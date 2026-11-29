@@ -155,7 +155,7 @@
                 $totalEpisodeRecords = $null
 
                 do {
-                    $pagedEpisodesQuery = "$OtherMediaServerUrl/Items?ParentId=$($slib.ItemId)&Recursive=true$fieldsParam&IncludeItemTypes=Episode&CollapseBoxSetItems=false&StartIndex=$episodeStartIndex&Limit=$episodeLimit"
+                    $pagedEpisodesQuery = "$OtherMediaServerUrl/Items?ParentId=$($slib.ItemId)&Recursive=true$fieldsParam&IncludeItemTypes=Episode&CollapseBoxSetItems=false&IsMissing=false&ExcludeLocationTypes=Virtual&StartIndex=$episodeStartIndex&Limit=$episodeLimit"
                     try {
                         $pagedResult = Invoke-RestMethod -Method Get -Uri $pagedEpisodesQuery -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
                     }
@@ -166,6 +166,7 @@
 
                     if ($pagedResult -and $pagedResult.Items -and $pagedResult.Items.Count -gt 0) {
                         foreach ($ep in $pagedResult.Items) {
+                            if ($ep.LocationType -eq 'Virtual' -or $ep.IsVirtualItem -eq $true) { continue }
                             if ($ep.MediaStreams) {
                                 $vid = $ep.MediaStreams | Where-Object Type -eq 'Video' | Select-Object -First 1
                                 $currentRange = ($UseEmby -eq 'true') ? $vid.ExtendedVideoType : $vid.VideoRangeType

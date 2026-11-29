@@ -1029,7 +1029,7 @@ async def fetch_show_episode_stream_data(http_client, server_type, server_url, i
             season_streams[season_number] = aggregate_episode_streams(season_items, language_order)
     elif server_type in ("jellyfin", "emby"):
         headers = {"X-Emby-Token": credentials.get("api_key"), "Accept": "application/json"}
-        response = await http_client.get(f"{server_url}/Shows/{item_id}/Seasons", headers=headers)
+        response = await http_client.get(f"{server_url}/Shows/{item_id}/Seasons?isMissing=false", headers=headers)
         if response.status_code != 200:
             return None
         for season in response.json().get("Items", []):
@@ -1044,12 +1044,15 @@ async def fetch_show_episode_stream_data(http_client, server_type, server_url, i
             season_id = str(season_id)
             seasons.append({"id": season_id, "season_number": season_number})
             response = await http_client.get(
-                f"{server_url}/Shows/{item_id}/Episodes?SeasonId={urllib.parse.quote(season_id, safe='')}&Fields=MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path",
+                f"{server_url}/Shows/{item_id}/Episodes?SeasonId={urllib.parse.quote(season_id, safe='')}&isMissing=false&Fields=MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path",
                 headers=headers,
             )
             if response.status_code != 200:
                 return None
-            episode_items = response.json().get("Items", [])
+            episode_items = [
+                ep for ep in response.json().get("Items", [])
+                if ep.get("LocationType") != "Virtual" and ep.get("IsVirtualItem") is not True
+            ]
             episodes_by_season[season_id] = episode_items
             season_items = []
             for episode in episode_items:
@@ -6117,7 +6120,7 @@ async def _run_overlay_sync_task(
                                                       for season in await silo.seasons(item_id)]
                             elif show_stream_data is None and s_type in ["jellyfin", "emby"]:
                                 em_s_resp = await http_client.get(
-                                    f"{s_url}/Shows/{item_id}/Seasons",
+                                    f"{s_url}/Shows/{item_id}/Seasons?isMissing=false",
                                     headers=headers
                                 )
                                 if em_s_resp.status_code == 200:
@@ -6185,8 +6188,11 @@ async def _run_overlay_sync_task(
                                             season_episode_items = (show_stream_data or {}).get("episodes_by_season", {}).get(str(s_rk))
                                             if season_episode_items is None:
                                                 episode_response = await http_client.get(f"{s_url}/Shows/{item_id}/Episodes",
-                                                    params={"SeasonId": str(s_rk), "Fields": "MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path"}, headers=headers)
-                                                season_episode_items = episode_response.json().get("Items", []) if episode_response.status_code == 200 else []
+                                                    params={"SeasonId": str(s_rk), "isMissing": "false", "Fields": "MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path"}, headers=headers)
+                                                season_episode_items = [
+                                                    ep for ep in episode_response.json().get("Items", [])
+                                                    if ep.get("LocationType") != "Virtual" and ep.get("IsVirtualItem") is not True
+                                                ] if episode_response.status_code == 200 else []
                                             season_episode_numbers = [int(node["IndexNumber"]) for node in season_episode_items if node.get("IndexNumber") is not None]
                                         season_ratings = await resolve_season_ratings(s_type, str(s_rk), f"{title} S{s_num:02d}",
                                             item, s_num, season_episode_numbers, dyn_settings["simkl_client_id"], http_client,
@@ -6543,10 +6549,13 @@ async def _run_overlay_sync_task(
                                             em_episode_items = season_episode_items if season_episode_items is not None else (show_stream_data or {}).get("episodes_by_season", {}).get(str(s_rk))
                                             if em_episode_items is None:
                                                 em_ep_resp = await http_client.get(
-                                                    f"{s_url}/Shows/{item_id}/Episodes?SeasonId={s_rk}&Fields=MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path",
+                                                    f"{s_url}/Shows/{item_id}/Episodes?SeasonId={s_rk}&isMissing=false&Fields=MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path",
                                                     headers=headers
                                                 )
-                                                em_episode_items = em_ep_resp.json().get("Items", []) if em_ep_resp.status_code == 200 else []
+                                                em_episode_items = [
+                                                    ep for ep in em_ep_resp.json().get("Items", [])
+                                                    if ep.get("LocationType") != "Virtual" and ep.get("IsVirtualItem") is not True
+                                                ] if em_ep_resp.status_code == 200 else []
                                             if em_episode_items is not None:
                                                 for ep_obj in em_episode_items:
                                                     ep_rk = ep_obj.get("Id")

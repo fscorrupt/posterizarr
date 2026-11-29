@@ -1589,7 +1589,7 @@ function MassDownloadJellyEmbyArtwork {
             }
 
             if ($item.Type -eq "Series") {
-                $seasons = (Invoke-RestMethod -Uri "$OtherMediaServerUrl/Shows/$($item.Id)/Seasons" -Headers $global:OtherMediaServerHeaders).Items
+                $seasons = (Invoke-RestMethod -Uri "$OtherMediaServerUrl/Shows/$($item.Id)/Seasons?isMissing=false" -Headers $global:OtherMediaServerHeaders).Items
                 foreach ($season in $seasons) {
                     $sNum = if ($null -ne $season.IndexNumber) { $season.IndexNumber.ToString("D2") } else { "00" }
                     $sDest = if ($LibraryFolders) { Join-Path $entryDir "Season$sNum.jpg" } else { Join-Path $entryDir "$($rootFolderName)_season$sNum.jpg" }
@@ -1606,8 +1606,9 @@ function MassDownloadJellyEmbyArtwork {
                     }
                 }
 
-                $episodes = (Invoke-RestMethod -Uri "$OtherMediaServerUrl/Shows/$($item.Id)/Episodes?Fields=ParentIndexNumber,IndexNumber" -Headers $global:OtherMediaServerHeaders).Items
+                $episodes = (Invoke-RestMethod -Uri "$OtherMediaServerUrl/Shows/$($item.Id)/Episodes?Fields=ParentIndexNumber,IndexNumber&isMissing=false" -Headers $global:OtherMediaServerHeaders).Items
                 foreach ($ep in $episodes) {
+                    if ($ep.LocationType -eq 'Virtual' -or $ep.IsVirtualItem -eq $true) { continue }
                     $sNum = if ($null -ne $ep.ParentIndexNumber) { $ep.ParentIndexNumber.ToString("D2") } else { "00" }
                     $eNum = if ($null -ne $ep.IndexNumber) { $ep.IndexNumber.ToString("D2") } else { "00" }
                     $naming = "S$($sNum)E$($eNum)"
@@ -2359,7 +2360,7 @@ function MassRestoreJellyEmbyArtwork {
         }
 
         if ($item.Type -eq "Series") {
-            $seasons = (Invoke-RestMethod -Uri "$OtherMediaServerUrl/Shows/$($item.Id)/Seasons" -Headers $global:OtherMediaServerHeaders).Items
+            $seasons = (Invoke-RestMethod -Uri "$OtherMediaServerUrl/Shows/$($item.Id)/Seasons?isMissing=false" -Headers $global:OtherMediaServerHeaders).Items
             foreach ($season in $seasons) {
                 $sNum = if ($null -ne $season.IndexNumber) { $season.IndexNumber.ToString("D2") } else { "00" }
                 $sDest = if ($LibraryFolders) { Join-Path $entryDir "Season$sNum.jpg" } else { Join-Path $entryDir "$($rootFolderName)_season$sNum.jpg" }
@@ -2369,8 +2370,9 @@ function MassRestoreJellyEmbyArtwork {
                 }
             }
 
-            $episodes = (Invoke-RestMethod -Uri "$OtherMediaServerUrl/Shows/$($item.Id)/Episodes?Fields=ParentIndexNumber,IndexNumber" -Headers $global:OtherMediaServerHeaders).Items
+            $episodes = (Invoke-RestMethod -Uri "$OtherMediaServerUrl/Shows/$($item.Id)/Episodes?Fields=ParentIndexNumber,IndexNumber&isMissing=false" -Headers $global:OtherMediaServerHeaders).Items
             foreach ($ep in $episodes) {
+                if ($ep.LocationType -eq 'Virtual' -or $ep.IsVirtualItem -eq $true) { continue }
                 $sNum = if ($null -ne $ep.ParentIndexNumber) { $ep.ParentIndexNumber.ToString("D2") } else { "00" }
                 $eNum = if ($null -ne $ep.IndexNumber) { $ep.IndexNumber.ToString("D2") } else { "00" }
                 $naming = "S$($sNum)E$($eNum)"
