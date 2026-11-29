@@ -15706,7 +15706,7 @@ async def replace_asset_from_url(
         raise HTTPException(status_code=500, detail="An internal error occurred.")
 
 
-async def trigger_manual_run_internal(request: ManualModeRequest, *, title_regeneration=False):
+async def trigger_manual_run_internal(request: ManualModeRequest, *, title_regeneration=False, skip_media_server_upload=False):
     """
     Internal function to trigger manual run without HTTP overhead
     This is called from replace_asset_from_url
@@ -15832,13 +15832,20 @@ async def trigger_manual_run_internal(request: ManualModeRequest, *, title_regen
     # Start the process in background
     # IMPORTANT: Do NOT redirect stdout/stderr to PIPE if we're not reading them!
     # This prevents the process from hanging when the buffer fills up
+    run_env = None
+    if title_regeneration or skip_media_server_upload:
+        run_env = {**os.environ}
+        if title_regeneration:
+            run_env["POSTERIZARR_TITLE_REGENERATION"] = "1"
+        if skip_media_server_upload:
+            run_env["POSTERIZARR_SKIP_MEDIA_SERVER_UPLOAD"] = "1"
     current_process = subprocess.Popen(
         command,
         cwd=str(BASE_DIR),
         stdout=None,  # Let output go to console/log
         stderr=None,  # Let output go to console/log
         text=True,
-        env={**os.environ, "POSTERIZARR_TITLE_REGENERATION": "1"} if title_regeneration else None,
+        env=run_env,
     )
     current_process.posterizarr_title_regeneration = title_regeneration
     current_mode = "manual"
@@ -15913,7 +15920,8 @@ async def regenerate_asset_title(job, manual=False):
         with process_lock:
             if RUNNING_FILE.exists() or (current_process and current_process.poll() is None):
                 return False
-            await trigger_manual_run_internal(request, title_regeneration=True)
+            skip_direct_upload = (not settings.get("enabled", False)) and (not settings.get("title_change_upload_to_server", True))
+            await trigger_manual_run_internal(request, title_regeneration=True, skip_media_server_upload=skip_direct_upload)
             process = current_process
         exit_code = await asyncio.to_thread(process.wait)
     finally:
@@ -15931,6 +15939,9 @@ async def regenerate_asset_title(job, manual=False):
 
     target_media_type = "movie" if media_type == "movie" else "show"
     target_asset_type = "titlecard" if media_type == "episode" else ("season" if media_type == "season" else "poster")
+    if not settings.get("enabled", False) and not settings.get("title_change_upload_to_server", True):
+        logger.info("[TitleChanges] Recreated %s in asset folder only (direct media server upload disabled).", target.name)
+        return True
     if settings.get("enabled", False):
         target_item = {
             "id": job["parent_id"] if media_type == "episode" else job["item_id"],
@@ -22283,6 +22294,7 @@ class DynamicOverlaysSettingsRequest(BaseModel):
     regenerate_assets_on_title_change: Optional[bool] = None
     title_change_interval_minutes: Optional[int] = Field(default=None, ge=5, le=10080)
     title_change_dry_run: Optional[bool] = None
+    title_change_upload_to_server: Optional[bool] = None
     change_detection_dry_run: Optional[bool] = None
     fast_bulk_query_enabled: Optional[bool] = None
     debug_logging: Optional[bool] = None

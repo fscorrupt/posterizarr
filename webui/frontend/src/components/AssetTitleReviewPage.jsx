@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, CheckCircle2, Clapperboard, Clock, Layers, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clapperboard, Clock, FolderOpen, Layers, Loader2 } from "lucide-react";
 import WorkspaceHeader from "./WorkspaceHeader";
 import EpisodeTitleReview from "./EpisodeTitleReview";
 import { useToast } from "../context/ToastContext";
@@ -24,6 +24,7 @@ export default function AssetTitleReviewPage() {
     regenerate_assets_on_title_change: false,
     title_change_interval_minutes: 60,
     title_change_dry_run: false,
+    title_change_upload_to_server: true,
     last_title_change_check_at: null,
     last_title_change_summary: null,
   });
@@ -81,6 +82,7 @@ export default function AssetTitleReviewPage() {
 
   const autoRecreate = settings.regenerate_assets_on_title_change === true;
   const dryRun = Boolean(settings.title_change_dry_run);
+  const uploadToServer = settings.title_change_upload_to_server !== false;
   const overlaysActive = Boolean(settings.enabled);
   const intervalMinutes = Number(settings.title_change_interval_minutes) || 60;
   const lastCheckAt = settings.last_title_change_check_at;
@@ -100,13 +102,23 @@ export default function AssetTitleReviewPage() {
           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
             overlaysActive
               ? "border-theme-primary/30 bg-theme-primary/10 text-theme-primary"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+              : uploadToServer
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                : "border-sky-500/30 bg-sky-500/10 text-sky-400"
           }`}
         >
-          {overlaysActive ? <Layers className="h-3.5 w-3.5 shrink-0" /> : <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
+          {overlaysActive ? (
+            <Layers className="h-3.5 w-3.5 shrink-0" />
+          ) : uploadToServer ? (
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+          ) : (
+            <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+          )}
           {overlaysActive
             ? t("assetTitleReview.overlaysActiveBadge", "Dynamic Overlays active — overlays re-sync automatically")
-            : t("assetTitleReview.standaloneBadge", "Standalone mode — direct upload to media server")}
+            : uploadToServer
+              ? t("assetTitleReview.standaloneBadge", "Standalone mode — direct upload to media server")
+              : t("assetTitleReview.standaloneAssetOnlyBadge", "Standalone mode — asset folder only")}
         </span>
       </WorkspaceHeader>
 
@@ -182,6 +194,25 @@ export default function AssetTitleReviewPage() {
                 </span>
               )}
             </label>
+
+            {!overlaysActive && (
+              <label
+                className="flex items-center gap-2 cursor-pointer text-theme-text"
+                title={t(
+                  "assetTitleReview.uploadToServerHint",
+                  "Upload recreated artwork directly to Plex, Jellyfin, or Emby. Disable to update the asset folder only (e.g. for Kometa)."
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={uploadToServer}
+                  disabled={loading || saving}
+                  onChange={event => updateSetting({ title_change_upload_to_server: event.target.checked })}
+                  className="h-4 w-4 rounded accent-emerald-500"
+                />
+                <span>{t("assetTitleReview.uploadToServerLabel", "Upload to media server")}</span>
+              </label>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-theme-muted">

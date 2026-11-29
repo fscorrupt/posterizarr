@@ -149,10 +149,11 @@ own standalone page and settings under **Asset Management > Asset Title Review**
 
 **Asset Management > Asset Title Review** (`/asset-title-review`) is a standalone
 feature that works even when Dynamic Overlays is off, with its own check
-interval and Dry Run switch. When Dynamic Overlays is enabled, recreated artwork
-is automatically passed through targeted overlay sync before upload; otherwise
-it uploads directly to Plex, Jellyfin, or Emby. Read the full **[Asset Title
-Review guide](asset_title_review.md)**.
+interval, Dry Run switch, and standalone **Upload to media server** toggle
+(enabled by default; disable for asset-folder-only / Kometa workflows). When
+Dynamic Overlays is enabled, recreated artwork is automatically passed through
+targeted overlay sync before upload. Read the full **[Asset Title Review
+guide](asset_title_review.md)**.
 
 ### Overlay Cache & Ratings Cache
 

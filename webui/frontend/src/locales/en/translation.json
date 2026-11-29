@@ -11,6 +11,9 @@
     "neverChecked": "Never",
     "summary": "{{detected}} detected · {{regenerated}} recreated",
     "standaloneBadge": "Standalone mode — direct upload to media server",
+    "standaloneAssetOnlyBadge": "Standalone mode — asset folder only",
+    "uploadToServerLabel": "Upload to media server",
+    "uploadToServerHint": "Upload recreated artwork directly to Plex, Jellyfin, or Emby. Disable to update the asset folder only (e.g. for Kometa).",
     "overlaysActiveBadge": "Dynamic Overlays active — overlays re-sync automatically",
     "saved": "Title check settings saved.",
     "saveFailed": "Could not save title check settings."
