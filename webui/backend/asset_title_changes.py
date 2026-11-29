@@ -845,6 +845,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                     res = await client.get(url + "/Items", headers=headers, params={
                         "ParentId": folder.get("ItemId") or folder["Id"], "Recursive": "true",
                         "IncludeItemTypes": ",".join(req_types), "Fields": "Path,ProviderIds",
+                        "IsMissing": "false",
                         "StartIndex": len(rows), "Limit": 500})
                     res.raise_for_status()
                     body = res.json()
@@ -875,6 +876,8 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                                       "provider_ids": {k.casefold(): v for k, v in (parent.get("ProviderIds") or {}).items()},
                                       "season": row.get("IndexNumber"), "episode": None})
                     elif row_type == "Episode" and enabled_types.get("episode"):
+                        if row.get("LocationType") == "Virtual" or row.get("IsVirtualItem") is True:
+                            continue
                         parent = parents.get(row.get("SeriesId"))
                         if parent is None:
                             continue

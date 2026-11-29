@@ -88,17 +88,26 @@
                 Write-Entry -Message "Proceeding with: $($seriesItem.Name) (ID: $seriesId)" -Path $global:configLogging -Color Green -log Info
 
                 # Get Season
-                $seasons = Invoke-RestMethod -Uri "$OtherMediaServerUrl/Items?ParentId=$seriesId&Fields=ProviderIds,SeasonUserData,OriginalTitle,Path,Overview,ProductionYear,Tags,Width,Height,MediaStreams&IncludeItemTypes=Season" -Headers $global:OtherMediaServerHeaders
-                $seasonItem = $seasons.Items | Where-Object { $_.IndexNumber -eq $seasonIndex }
+                if ([string]::IsNullOrWhiteSpace([string]$seasonIndex)) {
+                    HandleScriptExit -Message "Missing season number in Sonarr trigger for series $($seriesItem.Name)"
+                }
+                $seasons = Invoke-RestMethod -Uri "$OtherMediaServerUrl/Items?ParentId=$seriesId&Fields=ProviderIds,SeasonUserData,OriginalTitle,Path,Overview,ProductionYear,Tags,Width,Height,MediaStreams&IncludeItemTypes=Season&IsMissing=false" -Headers $global:OtherMediaServerHeaders
+                $seasonItem = $seasons.Items | Where-Object { $null -ne $_.IndexNumber -and [string]$_.IndexNumber -eq ([string]$seasonIndex).Trim() }
 
                 if (-not $seasonItem) {
                     HandleScriptExit -Message "Season $seasonIndex not found for series $($seriesItem.Name)"
                 }
 
                 # Get Episode
+                if ([string]::IsNullOrWhiteSpace([string]$episodeIndex)) {
+                    HandleScriptExit -Message "Missing episode number in Sonarr trigger for series $($seriesItem.Name) season $seasonIndex"
+                }
                 $seasonId = $seasonItem.Id
-                $episodes = Invoke-RestMethod -Uri "$OtherMediaServerUrl/Items?ParentId=$seasonId&Recursive=true&Fields=Width,Height,MediaStreams&IncludeItemTypes=Episode" -Headers $global:OtherMediaServerHeaders
-                $episodeItem = $episodes.Items | Where-Object { $_.IndexNumber -eq $episodeIndex }
+                $episodes = Invoke-RestMethod -Uri "$OtherMediaServerUrl/Items?ParentId=$seasonId&Recursive=true&Fields=Width,Height,MediaStreams&IncludeItemTypes=Episode&IsMissing=false&ExcludeLocationTypes=Virtual" -Headers $global:OtherMediaServerHeaders
+                $episodeItem = $episodes.Items | Where-Object {
+                    $_.LocationType -ne 'Virtual' -and $_.IsVirtualItem -ne $true -and
+                    $null -ne $_.IndexNumber -and [string]$_.IndexNumber -eq ([string]$episodeIndex).Trim()
+                }
 
                 if (-not $episodeItem) {
                     HandleScriptExit -Message "Episode $episodeIndex not found in season $seasonIndex"
@@ -1194,7 +1203,7 @@
             }
         }
         if ($Seasondata) {
-            $SeasonsTemp = $Seasondata.MediaContainer.Directory | Where-Object { $_.Title -ne 'All episodes' }
+            $SeasonsTemp = $Seasondata.MediaContainer.Directory | Where-Object { $_.type -eq 'season' -and $_.Title -ne 'All episodes' }
             $SeasonNames = $SeasonsTemp.Title -join ';'
             $SeasonNumbers = $SeasonsTemp.index -join ','
             $SeasonRatingkeys = $SeasonsTemp.ratingKey -join ','

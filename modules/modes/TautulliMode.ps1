@@ -148,7 +148,7 @@
             }
         }
         if ($Seasondata) {
-            $SeasonsTemp = $Seasondata.MediaContainer.Directory | Where-Object { $_.Title -ne 'All episodes' }
+            $SeasonsTemp = $Seasondata.MediaContainer.Directory | Where-Object { $_.type -eq 'season' -and $_.Title -ne 'All episodes' }
             $SeasonNames = $SeasonsTemp.Title -join ';'
             $SeasonNumbers = $SeasonsTemp.index -join ','
             $SeasonRatingkeys = $SeasonsTemp.ratingKey -join ','

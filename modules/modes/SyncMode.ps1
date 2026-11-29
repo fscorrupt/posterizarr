@@ -368,7 +368,7 @@ function Select-SameLocationMatch {
                     }
                 }
                 if ($Seasondata) {
-                    $SeasonsTemp = $Seasondata.MediaContainer.Directory | Where-Object { $_.Title -ne 'All episodes' }
+                    $SeasonsTemp = $Seasondata.MediaContainer.Directory | Where-Object { $_.type -eq 'season' -and $_.Title -ne 'All episodes' }
                     $SeasonNames = $SeasonsTemp.Title -join ';'
                     $SeasonNumbers = $SeasonsTemp.index -join ','
                     $SeasonRatingkeys = $SeasonsTemp.ratingKey -join ','
@@ -611,7 +611,7 @@ function Select-SameLocationMatch {
                 $totalEpisodeRecords = $null
 
                 do {
-                    $pagedEpisodesQuery = "$OtherMediaServerUrl/Items?ParentId=$($otherlib.ItemId)&Recursive=true&IncludeItemTypes=Episode&CollapseBoxSetItems=false&StartIndex=$episodeStartIndex&Limit=$episodeLimit"
+                    $pagedEpisodesQuery = "$OtherMediaServerUrl/Items?ParentId=$($otherlib.ItemId)&Recursive=true&IncludeItemTypes=Episode&CollapseBoxSetItems=false&IsMissing=false&ExcludeLocationTypes=Virtual&StartIndex=$episodeStartIndex&Limit=$episodeLimit"
                     try {
                         $pagedResult = Invoke-RestMethod -Method Get -Uri $pagedEpisodesQuery -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
                     }
@@ -621,7 +621,10 @@ function Select-SameLocationMatch {
                     }
 
                     if ($pagedResult -and $pagedResult.Items -and $pagedResult.Items.Count -gt 0) {
-                        $syncEpisodesList.AddRange($pagedResult.Items)
+                        foreach ($ep in $pagedResult.Items) {
+                            if ($ep.LocationType -eq 'Virtual' -or $ep.IsVirtualItem -eq $true) { continue }
+                            $syncEpisodesList.Add($ep)
+                        }
                         $episodeStartIndex += $pagedResult.Items.Count
                         $totalEpisodeRecords = $pagedResult.TotalRecordCount
                     }

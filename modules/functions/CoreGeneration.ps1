@@ -4663,7 +4663,13 @@ function Invoke-TitleCardCreation {
                 if ($global:titles.Count -gt $i -and $null -ne $global:titles[$i]) { $global:EPTitle = $($global:titles[$i].Trim()) } else { $global:EPTitle = $null }
                 if ($global:EPResolutions.Count -gt $i -and $null -ne $global:EPResolutions[$i]) { $global:EPResolution = $($global:EPResolutions[$i].Trim()) } else { $global:EPResolution = $null }
                 if ($global:episode_numbers.Count -gt $i -and $null -ne $global:episode_numbers[$i]) { $global:episodenumber = $($global:episode_numbers[$i].Trim()) } else { $global:episodenumber = $null }
-                $global:FileNaming = "S" + "$global:season_number".PadLeft(2, '0') + "E" + "$global:episodenumber".PadLeft(2, '0')
+                $seasonNumberTrimmed = [string]$global:season_number
+                if ([string]::IsNullOrWhiteSpace($seasonNumberTrimmed) -or [string]::IsNullOrWhiteSpace([string]$global:episodenumber)) {
+                    Write-Entry -Subtext "Skipping title card for '$global:show_name' at index $i because season or episode number is empty." -Path $global:configLogging -Color Yellow -log Warning
+                    continue
+                }
+                $seasonNumberTrimmed = $seasonNumberTrimmed.Trim()
+                $global:FileNaming = "S" + $seasonNumberTrimmed.PadLeft(2, '0') + "E" + "$global:episodenumber".PadLeft(2, '0')
                 $bullet = [char]0x2022
                 $global:SeasonEPNumber = "$SeasonTCText $global:season_number $bullet $EpisodeTCText $global:episodenumber"
                 $Titletext = "$global:show_name ($global:FileNaming)"
@@ -5456,7 +5462,13 @@ function Invoke-TitleCardCreation {
                 if ($global:titles.Count -gt $i -and $null -ne $global:titles[$i]) { $global:EPTitle = $($global:titles[$i].Trim()) } else { $global:EPTitle = $null }
                 if ($global:EPResolutions.Count -gt $i -and $null -ne $global:EPResolutions[$i]) { $global:EPResolution = $($global:EPResolutions[$i].Trim()) } else { $global:EPResolution = $null }
                 if ($global:episode_numbers.Count -gt $i -and $null -ne $global:episode_numbers[$i]) { $global:episodenumber = $($global:episode_numbers[$i].Trim()) } else { $global:episodenumber = $null }
-                $global:FileNaming = "S" + "$global:season_number".PadLeft(2, '0') + "E" + "$global:episodenumber".PadLeft(2, '0')
+                $seasonNumberTrimmed = [string]$global:season_number
+                if ([string]::IsNullOrWhiteSpace($seasonNumberTrimmed) -or [string]::IsNullOrWhiteSpace([string]$global:episodenumber)) {
+                    Write-Entry -Subtext "Skipping title card for '$global:show_name' at index $i because season or episode number is empty." -Path $global:configLogging -Color Yellow -log Warning
+                    continue
+                }
+                $seasonNumberTrimmed = $seasonNumberTrimmed.Trim()
+                $global:FileNaming = "S" + $seasonNumberTrimmed.PadLeft(2, '0') + "E" + "$global:episodenumber".PadLeft(2, '0')
                 $bullet = [char]0x2022
                 $global:SeasonEPNumber = "$SeasonTCText $global:season_number $bullet $EpisodeTCText $global:episodenumber"
 

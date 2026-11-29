@@ -148,6 +148,10 @@
                 $Matchedpath = $null
                 $Seasondata = $null
                 $Metadata = $null
+                $SeasonNames = $null
+                $SeasonNumbers = $null
+                $SeasonRatingkeys = $null
+                $SeasonPosterUrl = $null
                 $needSeasonData = ($contentquery -eq 'Directory')
                 $needFullMetadata = $false
 
@@ -351,7 +355,7 @@
                     }
                 }
                 if ($Seasondata) {
-                    $SeasonsTemp = $Seasondata.MediaContainer.Directory | Where-Object { $_.Title -ne 'All episodes' }
+                    $SeasonsTemp = $Seasondata.MediaContainer.Directory | Where-Object { $_.type -eq 'season' -and $_.Title -ne 'All episodes' }
                     $SeasonNames = $SeasonsTemp.Title -join ';'
                     $SeasonNumbers = $SeasonsTemp.index -join ','
                     $SeasonRatingkeys = $SeasonsTemp.ratingKey -join ','
