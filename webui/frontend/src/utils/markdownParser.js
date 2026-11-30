@@ -114,6 +114,39 @@ export function parseInlineTokens(input) {
       }
     }
 
+    // 2b. HTML inline formatting tags (<strong>/<b>, <em>/<i>, <code>)
+    if (cleaned[i] === "<" && /^<(strong|b|em|i|code)\b/i.test(cleaned.slice(i))) {
+      const strongMatch = /^<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/i.exec(cleaned.slice(i));
+      if (strongMatch) {
+        const children = parseInlineTokens(strongMatch[2]);
+        if (children.length > 0) {
+          tokens.push({ type: "bold", children });
+        }
+        i += strongMatch[0].length;
+        continue;
+      }
+
+      const emMatch = /^<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/i.exec(cleaned.slice(i));
+      if (emMatch) {
+        const children = parseInlineTokens(emMatch[2]);
+        if (children.length > 0) {
+          tokens.push({ type: "italic", children });
+        }
+        i += emMatch[0].length;
+        continue;
+      }
+
+      const codeMatch = /^<code\b[^>]*>([\s\S]*?)<\/code>/i.exec(cleaned.slice(i));
+      if (codeMatch) {
+        const codeValue = decodeBasicEntities(stripUnsafeTags(codeMatch[1]));
+        if (codeValue) {
+          tokens.push({ type: "code", value: codeValue });
+        }
+        i += codeMatch[0].length;
+        continue;
+      }
+    }
+
     // 3. Any other raw HTML tag -> strip cleanly
     if (cleaned[i] === "<") {
       const tagMatch = /^<\/?[a-zA-Z][^>]*>/.exec(cleaned.slice(i));
@@ -215,8 +248,18 @@ export function parseInlineTokens(input) {
       }
     }
 
+    // 11. Common HTML entities decoded safely as literal text (never re-parsed as HTML)
+    if (cleaned[i] === "&") {
+      const entityMatch = /^&(?:amp|lt|gt|quot|#39|nbsp);/i.exec(cleaned.slice(i));
+      if (entityMatch) {
+        pushTextToken(tokens, BASIC_ENTITY_MAP[entityMatch[0].toLowerCase()] || entityMatch[0]);
+        i += entityMatch[0].length;
+        continue;
+      }
+    }
+
     // Plain character
-    pushTextToken(tokens, decodeBasicEntities(cleaned[i]));
+    pushTextToken(tokens, cleaned[i]);
     i += 1;
   }
 
@@ -373,7 +416,7 @@ function parsePositiveDimension(rawValue) {
   return Number.isInteger(num) && num >= 16 && num <= 2400 ? num : null;
 }
 
-function parseHtmlBlock(rawHtml) {
+function parseHtmlBlock(rawHtml, inheritCenter = false) {
   const cleaned = stripBlockedTagContent(rawHtml).trim();
   const blocks = [];
 
@@ -407,7 +450,9 @@ function parseHtmlBlock(rawHtml) {
       const hasOnlyLinksAndSeparators =
         tokens.some((t) => t.type === "link") &&
         tokens.every((t) => t.type === "link" || (t.type === "text" && /^[\s·|•\-]+$/.test(t.value)));
-      if (hasOnlyLinksAndSeparators && /^<(?:p|div)\b[^>]*align\s*=\s*["']?center["']?/i.test(cleaned)) {
+      const isCentered =
+        inheritCenter || /^<(?:p|div)\b[^>]*align\s*=\s*["']?center["']?/i.test(cleaned);
+      if (hasOnlyLinksAndSeparators && isCentered) {
         blocks.push({
           type: "linkBar",
           items: tokens.filter((t) => t.type === "link"),
@@ -427,8 +472,9 @@ function parseHtmlBlock(rawHtml) {
  * Parse a Markdown string (including GitHub release notes HTML fragments like <p align="center">)
  * into render-ready block AST nodes.
  */
-export function parseMarkdownBlocks(markdown) {
+export function parseMarkdownBlocks(markdown, options = {}) {
   if (!markdown || typeof markdown !== "string") return [];
+  const inheritCenter = Boolean(options?.inheritCenter);
   const normalized = markdown.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   const lines = normalized.split("\n");
   const blocks = [];
@@ -458,23 +504,78 @@ export function parseMarkdownBlocks(markdown) {
       continue;
     }
 
-    // 2. Centered/block HTML tags (<p ...>...</p>, <div ...>...</div>)
-    if (/^<(?:p|div)\b/i.test(trimmed)) {
-      const tagName = /^<(\w+)/i.exec(trimmed)[1].toLowerCase();
-      const closeRe = new RegExp(`</${tagName}>`, "i");
+    // 2a. Container <div> blocks: track nested depth and recurse so inner Markdown/HTML blocks render properly
+    if (/^<div\b/i.test(trimmed)) {
+      const divTagRe = /<\/?div\b[^>]*>/gi;
+      const htmlLines = [];
+      let depth = 0;
+      let j = i;
+      while (j < lines.length) {
+        const curLine = lines[j];
+        htmlLines.push(curLine);
+        divTagRe.lastIndex = 0;
+        let tagMatch;
+        while ((tagMatch = divTagRe.exec(curLine)) !== null) {
+          if (/^<\/div/i.test(tagMatch[0])) {
+            depth -= 1;
+          } else if (!/\/>\s*$/.test(tagMatch[0])) {
+            depth += 1;
+          }
+        }
+        if (depth <= 0) break;
+        j += 1;
+      }
+      const rawBlock = htmlLines.join("\n").trim();
+      const isCentered =
+        inheritCenter || /^<div\b[^>]*align\s*=\s*["']?center["']?/i.test(trimmed);
+      const inner = rawBlock
+        .replace(/^<div\b[^>]*>/i, "")
+        .replace(/<\/div>\s*$/i, "")
+        .trim();
+      if (inner && inner.length < rawBlock.length) {
+        blocks.push(...parseMarkdownBlocks(inner, { inheritCenter: isCentered }));
+      }
+      i = j + 1;
+      continue;
+    }
+
+    // 2b. Block <p> tags (<p ...>...</p>)
+    if (/^<p\b/i.test(trimmed)) {
       const htmlLines = [line];
       let j = i;
-      if (!closeRe.test(line)) {
+      if (!/<\/p>/i.test(line)) {
         j += 1;
         while (j < lines.length) {
           htmlLines.push(lines[j]);
-          if (closeRe.test(lines[j])) break;
+          if (/<\/p>/i.test(lines[j])) break;
           j += 1;
         }
       }
-      const htmlBlocks = parseHtmlBlock(htmlLines.join("\n"));
+      const htmlBlocks = parseHtmlBlock(htmlLines.join("\n"), inheritCenter);
       blocks.push(...htmlBlocks);
       i = j + 1;
+      continue;
+    }
+
+    // 2c. Standalone HTML <img> (optionally wrapped in <a>...</a>)
+    if (/^(?:<a\b[^>]*>\s*)?<img\b[^>]*>(?:\s*<\/a>)?\s*$/i.test(trimmed)) {
+      blocks.push(...parseHtmlBlock(trimmed, inheritCenter));
+      i += 1;
+      continue;
+    }
+
+    // 2d. Standalone HTML headings (<h1>..<h4>)
+    const htmlHeadingMatch = /^<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1>\s*$/i.exec(trimmed);
+    if (htmlHeadingMatch) {
+      const tokens = parseInlineTokens(htmlHeadingMatch[2].trim());
+      if (tokens.length > 0) {
+        blocks.push({
+          type: "heading",
+          level: Number(htmlHeadingMatch[1]),
+          tokens,
+        });
+      }
+      i += 1;
       continue;
     }
 
@@ -551,7 +652,8 @@ export function parseMarkdownBlocks(markdown) {
       if (!curTrim) break;
       if (
         /^```/.test(curTrim) ||
-        /^<(?:p|div)\b/i.test(curTrim) ||
+        /^<(?:p|div|img|h[1-4])\b/i.test(curTrim) ||
+        /^(?:<a\b[^>]*>\s*)?<img\b/i.test(curTrim) ||
         /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/.test(curTrim) ||
         /^(#{1,4})\s+/.test(curTrim) ||
         isHorizontalRule(curTrim) ||
@@ -565,10 +667,13 @@ export function parseMarkdownBlocks(markdown) {
       i += 1;
     }
     if (paraLines.length > 0) {
-      blocks.push({
-        type: "paragraph",
-        tokens: parseInlineTokens(paraLines.join(" ")),
-      });
+      const tokens = parseInlineTokens(paraLines.join(" "));
+      if (tokens.length > 0) {
+        blocks.push({
+          type: "paragraph",
+          tokens,
+        });
+      }
     } else {
       i += 1;
     }
