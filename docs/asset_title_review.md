@@ -16,8 +16,10 @@ the Dynamic Overlays Master Switch, Background Checking, and **Automatic Overlay
 Turn on the page's standalone **Dry Run** switch to log eligible changes without
 recreating files or uploading artwork; keep it off to apply changes. When Dynamic
 Overlays is enabled and the library has overlay rules configured, recreated assets
-automatically run through targeted overlay sync before upload; otherwise they are
-uploaded directly to Plex, Jellyfin, or Emby.
+automatically run through targeted overlay sync before upload; in standalone mode
+(Dynamic Overlays off), **Upload to media server** (`title_change_upload_to_server`)
+is enabled by default for direct upload to Plex, Jellyfin, or Emby, and can be
+disabled to update only the local asset folder (for example when using Kometa).
 
 The monitor checks existing text-enabled artwork on Plex, Jellyfin, and Emby
 according to `config.json`: episode titlecards (when `TitleCards` and episode

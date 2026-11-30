@@ -1055,7 +1055,10 @@
         # This design choice prioritizes data integrity and gives users control over when and how their media server metadata is updated, especially in scenarios where image processing might be complex or prone to errors
         # By ensuring that media server updates only occur after successful image processing, we can maintain a more reliable and consistent user experience, reducing the likelihood of issues caused by failed image manipulations while still providing the convenience of automatic updates when desired.
         # Additionally, the media server update logic is designed to be flexible and adaptable to different server types (Plex, Emby, Jellyfin) and various asset types (movies, shows, seasons, episodes), allowing for a wide range of use cases and configurations while still maintaining a clear and structured approach to updating media metadata based on the processed images.
-        if ($global:DynamicOverlaysEnabled -eq $true -or $DynamicOverlaysEnabled -eq $true) {
+        if ($env:POSTERIZARR_SKIP_MEDIA_SERVER_UPLOAD -eq '1') {
+            Write-Entry -Subtext "Direct media server upload skipped (asset folder only mode)." -Path $global:configLogging -Color Cyan -log Info
+        }
+        elseif ($global:DynamicOverlaysEnabled -eq $true -or $DynamicOverlaysEnabled -eq $true) {
             Write-Entry -Subtext "Dynamic Overlays enabled: Suppressing direct media server upload in Manual Mode. Finalized overlaid artwork will be pushed by overlay service." -Path $global:configLogging -Color DarkMagenta -log Info
         }
         elseif ($UseSilo -eq 'true' -and $TitleCard) {

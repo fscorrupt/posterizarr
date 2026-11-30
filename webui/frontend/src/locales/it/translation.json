@@ -11,6 +11,10 @@
     "neverChecked": "Mai",
     "summary": "{{detected}} rilevati · {{regenerated}} ricreati",
     "standaloneBadge": "Modalità autonoma — caricamento diretto sul server multimediale",
+    "standaloneAssetOnlyBadge": "Modalità autonoma — solo cartella asset",
+    "uploadToServerLabel": "Carica sul server multimediale",
+    "uploadToServerHint": "Carica le immagini ricreate direttamente su Plex, Jellyfin o Emby. Disattiva per aggiornare solo la cartella asset (es. per Kometa).",
+    "uploadToServerOverlaysLockedHint": "Attivato automaticamente mentre Dynamic Overlays è attivo — le immagini ricreate vengono sincronizzate e caricate tramite Dynamic Overlays.",
     "overlaysActiveBadge": "Dynamic Overlays attivo — gli overlay vengono risincronizzati automaticamente",
     "saved": "Impostazioni di verifica titoli salvate.",
     "saveFailed": "Impossibile salvare le impostazioni di verifica titoli."

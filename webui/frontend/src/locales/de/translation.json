@@ -11,6 +11,10 @@
     "neverChecked": "Nie",
     "summary": "{{detected}} erkannt · {{regenerated}} neu erstellt",
     "standaloneBadge": "Eigenständiger Modus — direkter Upload zum Medienserver",
+    "standaloneAssetOnlyBadge": "Eigenständiger Modus — nur Asset-Ordner",
+    "uploadToServerLabel": "Zum Medienserver hochladen",
+    "uploadToServerHint": "Lädt neu erstellte Grafiken direkt zu Plex, Jellyfin oder Emby hoch. Deaktivieren, um nur den Asset-Ordner zu aktualisieren (z. B. für Kometa).",
+    "uploadToServerOverlaysLockedHint": "Automatisch aktiviert, solange Dynamic Overlays aktiv ist — neu erstellte Grafiken werden über Dynamic Overlays synchronisiert und hochgeladen.",
     "overlaysActiveBadge": "Dynamic Overlays aktiv — Overlays werden automatisch mit synchronisiert",
     "saved": "Einstellungen für den Titelabgleich gespeichert.",
     "saveFailed": "Einstellungen für den Titelabgleich konnten nicht gespeichert werden."
