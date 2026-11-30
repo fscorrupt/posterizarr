@@ -14,6 +14,7 @@
     "standaloneAssetOnlyBadge": "Modo autónomo — apenas pasta de assets",
     "uploadToServerLabel": "Enviar para o servidor de mídia",
     "uploadToServerHint": "Envia as imagens recriadas diretamente para o Plex, Jellyfin ou Emby. Desative para atualizar apenas a pasta de assets (ex. para Kometa).",
+    "uploadToServerOverlaysLockedHint": "Ativado automaticamente enquanto Dynamic Overlays está ativo — as imagens recriadas são sincronizadas e enviadas através de Dynamic Overlays.",
     "overlaysActiveBadge": "Dynamic Overlays ativo — as sobreposições são ressincronizadas automaticamente",
     "saved": "Definições de verificação de títulos guardadas.",
     "saveFailed": "Não foi possível guardar as definições de verificação de títulos."

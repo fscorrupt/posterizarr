@@ -195,24 +195,35 @@ export default function AssetTitleReviewPage() {
               )}
             </label>
 
-            {!overlaysActive && (
-              <label
-                className="flex items-center gap-2 cursor-pointer text-theme-text"
-                title={t(
-                  "assetTitleReview.uploadToServerHint",
-                  "Upload recreated artwork directly to Plex, Jellyfin, or Emby. Disable to update the asset folder only (e.g. for Kometa)."
-                )}
-              >
-                <input
-                  type="checkbox"
-                  checked={uploadToServer}
-                  disabled={loading || saving}
-                  onChange={event => updateSetting({ title_change_upload_to_server: event.target.checked })}
-                  className="h-4 w-4 rounded accent-emerald-500"
-                />
-                <span>{t("assetTitleReview.uploadToServerLabel", "Upload to media server")}</span>
-              </label>
-            )}
+            <label
+              className={`flex items-center gap-2 ${
+                overlaysActive ? "cursor-not-allowed text-theme-muted opacity-60" : "cursor-pointer text-theme-text"
+              }`}
+              title={
+                overlaysActive
+                  ? t(
+                      "assetTitleReview.uploadToServerOverlaysLockedHint",
+                      "Enabled automatically while Dynamic Overlays is active — recreated artwork is synced and uploaded through Dynamic Overlays."
+                    )
+                  : t(
+                      "assetTitleReview.uploadToServerHint",
+                      "Upload recreated artwork directly to Plex, Jellyfin, or Emby. Disable to update the asset folder only (e.g. for Kometa)."
+                    )
+              }
+            >
+              <input
+                type="checkbox"
+                checked={overlaysActive ? true : uploadToServer}
+                disabled={overlaysActive || loading || saving}
+                onChange={event => {
+                  if (!overlaysActive) {
+                    updateSetting({ title_change_upload_to_server: event.target.checked });
+                  }
+                }}
+                className={`h-4 w-4 rounded accent-emerald-500 ${overlaysActive ? "cursor-not-allowed" : ""}`}
+              />
+              <span>{t("assetTitleReview.uploadToServerLabel", "Upload to media server")}</span>
+            </label>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-theme-muted">

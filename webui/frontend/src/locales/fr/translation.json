@@ -14,6 +14,7 @@
     "standaloneAssetOnlyBadge": "Mode autonome — dossier d’assets uniquement",
     "uploadToServerLabel": "Envoyer vers le serveur multimédia",
     "uploadToServerHint": "Envoie directement les images recréées vers Plex, Jellyfin ou Emby. Désactivez cette option pour mettre à jour uniquement le dossier d’assets (ex. pour Kometa).",
+    "uploadToServerOverlaysLockedHint": "Activé automatiquement tant que Dynamic Overlays est actif — les images recréées sont synchronisées et envoyées via Dynamic Overlays.",
     "overlaysActiveBadge": "Dynamic Overlays actif — les superpositions sont resynchronisées automatiquement",
     "saved": "Paramètres de vérification des titres enregistrés.",
     "saveFailed": "Impossible d’enregistrer les paramètres de vérification des titres."
