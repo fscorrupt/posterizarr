@@ -2183,7 +2183,27 @@
       "estimated": "est.",
       "overlapDetected": "Sobrepõe outra tarefa",
       "every": "A cada",
-      "day": "Dia"
+      "day": "Dia",
+      "summaryDayEmpty": "Nenhuma tarefa agendada neste dia.",
+      "summaryDayClean": "{{count}} tarefas agendadas (~{{duration}} no total) — sem sobreposições.",
+      "summaryDayOverlap": "Sobreposição às {{time}}: {{first}} & {{second}} ({{count}} tarefas · ~{{duration}} no total)",
+      "summaryWeekClean": "{{count}} tarefas agendadas esta semana (~{{duration}} no total) — sem sobreposições.",
+      "summaryWeekOverlap": "{{overlaps}} sobreposição(ões) esta semana ({{count}} tarefas · ~{{duration}} no total)",
+      "summaryMonthClean": "{{count}} tarefas agendadas este mês (~{{duration}} no total) — sem sobreposições.",
+      "summaryMonthOverlap": "{{overlaps}} sobreposição(ões) este mês ({{count}} tarefas · ~{{duration}} no total)",
+      "hourlyLoadHint": "Atividade por hora (altura = duração)",
+      "showAllDay": "Mostrar dia inteiro",
+      "quietPeriod": "Tranquilo",
+      "noRunsInPeriod": "Nenhuma tarefa agendada",
+      "moreRuns": "+{{count}} mais",
+      "openDayView": "Abrir visão 24h",
+      "runsShort": "{{count}} exec.",
+      "periods": {
+        "night": "Noite",
+        "morning": "Manhã",
+        "afternoon": "Tarde",
+        "evening": "Noite"
+      }
     },
     "backgroundMonitors": {
       "title": "Monitores em segundo plano",
@@ -2230,7 +2250,9 @@
           "name": "Logs Directory Watcher",
           "shortName": "Logs Watcher"
         }
-      }
+      },
+      "plainTitle": "Verificações automáticas em segundo plano (independentes)",
+      "nextShortPrefix": "próximo ~{{time}}"
     }
   },
   "testGallery": {

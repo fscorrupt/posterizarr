@@ -2183,7 +2183,27 @@
       "estimated": "stim.",
       "overlapDetected": "Si sovrappone a un altro job",
       "every": "Ogni",
-      "day": "Giorno"
+      "day": "Giorno",
+      "summaryDayEmpty": "Nessuna attività pianificata in questo giorno.",
+      "summaryDayClean": "{{count}} attività pianificate (~{{duration}} totali) — nessuna sovrapposizione.",
+      "summaryDayOverlap": "Sovrapposizione alle {{time}}: {{first}} & {{second}} ({{count}} attività · ~{{duration}} totali)",
+      "summaryWeekClean": "{{count}} attività pianificate questa settimana (~{{duration}} totali) — nessuna sovrapposizione.",
+      "summaryWeekOverlap": "{{overlaps}} sovrapposizione/i questa settimana ({{count}} attività · ~{{duration}} totali)",
+      "summaryMonthClean": "{{count}} attività pianificate questo mese (~{{duration}} totali) — nessuna sovrapposizione.",
+      "summaryMonthOverlap": "{{overlaps}} sovrapposizione/i questo mese ({{count}} attività · ~{{duration}} totali)",
+      "hourlyLoadHint": "Attività per ora (altezza = durata)",
+      "showAllDay": "Mostra tutto il giorno",
+      "quietPeriod": "Tranquillo",
+      "noRunsInPeriod": "Nessuna attività pianificata",
+      "moreRuns": "+{{count}} altri",
+      "openDayView": "Apri vista 24h",
+      "runsShort": "{{count}} esec.",
+      "periods": {
+        "night": "Notte",
+        "morning": "Mattina",
+        "afternoon": "Pomeriggio",
+        "evening": "Sera"
+      }
     },
     "backgroundMonitors": {
       "title": "Monitor in background",
@@ -2230,7 +2250,9 @@
           "name": "Logs Directory Watcher",
           "shortName": "Logs Watcher"
         }
-      }
+      },
+      "plainTitle": "Controlli automatici in background (indipendenti)",
+      "nextShortPrefix": "prossimo ~{{time}}"
     }
   },
   "testGallery": {

@@ -2183,7 +2183,27 @@
       "estimated": "est.",
       "overlapDetected": "Overlaps another job",
       "every": "Every",
-      "day": "Day"
+      "day": "Day",
+      "summaryDayEmpty": "No scheduled runs on this day.",
+      "summaryDayClean": "{{count}} scheduled runs (~{{duration}} total) — no overlaps.",
+      "summaryDayOverlap": "Overlap at {{time}}: {{first}} & {{second}} ({{count}} runs · ~{{duration}} total)",
+      "summaryWeekClean": "{{count}} scheduled runs this week (~{{duration}} total) — no overlaps.",
+      "summaryWeekOverlap": "{{overlaps}} overlap(s) this week ({{count}} runs · ~{{duration}} total)",
+      "summaryMonthClean": "{{count}} scheduled runs this month (~{{duration}} total) — no overlaps.",
+      "summaryMonthOverlap": "{{overlaps}} overlap(s) this month ({{count}} runs · ~{{duration}} total)",
+      "hourlyLoadHint": "Activity by hour (bar height = runtime)",
+      "showAllDay": "Show full day",
+      "quietPeriod": "Quiet",
+      "noRunsInPeriod": "No scheduled tasks",
+      "moreRuns": "+{{count}} more",
+      "openDayView": "Open 24h view",
+      "runsShort": "{{count}} runs",
+      "periods": {
+        "night": "Night",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening"
+      }
     },
     "backgroundMonitors": {
       "title": "Background Monitors",
@@ -2230,7 +2250,9 @@
           "name": "Logs Directory Watcher",
           "shortName": "Logs Watcher"
         }
-      }
+      },
+      "plainTitle": "Automatic background checks (run independently)",
+      "nextShortPrefix": "next ~{{time}}"
     }
   },
   "testGallery": {

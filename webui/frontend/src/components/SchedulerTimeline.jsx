@@ -5,13 +5,14 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
-  Clock,
-  Activity,
+  CheckCircle2,
   Pencil,
   ExternalLink,
   Eye,
   EyeOff,
   Calendar,
+  X,
+  Clock,
 } from "lucide-react";
 import {
   getDatePartsInTimezone,
@@ -19,31 +20,33 @@ import {
   createDateFromYMD,
   shiftCalendarYMD,
   getScheduleOccurrencesForDay,
-  getMonitorOccurrencesForDay,
   detectScheduleOverlaps,
-  assignSwimlanes,
   buildWeekMatrix,
   buildMonthMatrix,
   formatDurationShort,
   formatIntervalShort,
-  formatMinutesHHMM,
 } from "../utils/schedulerTimeline";
 
-const MODE_BAR_COLORS = {
-  normal: { bar: "bg-theme-primary/25 border-theme-primary text-theme-text", dot: "bg-theme-primary" },
-  syncjelly: { bar: "bg-blue-500/25 border-blue-400 text-blue-200", dot: "bg-blue-400" },
-  syncemby: { bar: "bg-green-500/25 border-green-400 text-green-200", dot: "bg-green-400" },
-  syncsilo: { bar: "bg-emerald-500/25 border-emerald-400 text-emerald-200", dot: "bg-emerald-400" },
-  backup: { bar: "bg-amber-500/25 border-amber-400 text-amber-200", dot: "bg-amber-400" },
-  logoupdater: { bar: "bg-purple-500/25 border-purple-400 text-purple-200", dot: "bg-purple-400" },
-  plexsync: { bar: "bg-amber-500/25 border-amber-500 text-amber-200", dot: "bg-amber-500" },
-  pleximagecleanup: { bar: "bg-rose-500/25 border-rose-400 text-rose-200", dot: "bg-rose-400" },
-  kometadefaults: { bar: "bg-cyan-500/25 border-cyan-400 text-cyan-200", dot: "bg-cyan-400" },
-  dynamicoverlays: { bar: "bg-emerald-500/25 border-emerald-400 text-emerald-200", dot: "bg-emerald-400" },
-  animetafill: { bar: "bg-pink-500/25 border-pink-400 text-pink-200", dot: "bg-pink-400" },
+const MODE_ACCENTS = {
+  normal: { border: "border-l-theme-primary", fill: "bg-theme-primary", dot: "bg-theme-primary" },
+  syncjelly: { border: "border-l-blue-400", fill: "bg-blue-400", dot: "bg-blue-400" },
+  syncemby: { border: "border-l-green-400", fill: "bg-green-400", dot: "bg-green-400" },
+  syncsilo: { border: "border-l-emerald-400", fill: "bg-emerald-400", dot: "bg-emerald-400" },
+  backup: { border: "border-l-amber-400", fill: "bg-amber-400", dot: "bg-amber-400" },
+  logoupdater: { border: "border-l-purple-400", fill: "bg-purple-400", dot: "bg-purple-400" },
+  plexsync: { border: "border-l-amber-500", fill: "bg-amber-500", dot: "bg-amber-500" },
+  pleximagecleanup: { border: "border-l-rose-400", fill: "bg-rose-400", dot: "bg-rose-400" },
+  kometadefaults: { border: "border-l-cyan-400", fill: "bg-cyan-400", dot: "bg-cyan-400" },
+  dynamicoverlays: { border: "border-l-emerald-400", fill: "bg-emerald-400", dot: "bg-emerald-400" },
+  animetafill: { border: "border-l-pink-400", fill: "bg-pink-400", dot: "bg-pink-400" },
 };
 
-const HOUR_TICKS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24];
+const DAY_PERIODS = [
+  { id: "night", startHour: 0, endHour: 6, range: "00–06" },
+  { id: "morning", startHour: 6, endHour: 12, range: "06–12" },
+  { id: "afternoon", startHour: 12, endHour: 18, range: "12–18" },
+  { id: "evening", startHour: 18, endHour: 24, range: "18–24" },
+];
 
 const SchedulerTimeline = ({
   schedules = [],
@@ -58,43 +61,82 @@ const SchedulerTimeline = ({
   const [viewMode, setViewMode] = useState("24h");
   const [showMonitors, setShowMonitors] = useState(true);
   const [anchorParts, setAnchorParts] = useState(() => getDatePartsInTimezone(new Date(), timezone));
-  const [selectedItem, setSelectedItem] = useState(null);
+  const [selectedHour, setSelectedHour] = useState(null);
+  const [selectedMonthDateKey, setSelectedMonthDateKey] = useState(null);
 
   const todayParts = useMemo(() => getDatePartsInTimezone(new Date(), timezone), [timezone]);
   const todayKey = makeDateKey(todayParts);
   const anchorKey = makeDateKey(anchorParts);
   const isViewingToday = anchorKey === todayKey;
-  const nowMinutes = todayParts.hour * 60 + todayParts.minute;
-
   const locale = i18n.language || undefined;
 
   const getModeLabel = (mode) =>
     modeConfigs[mode]?.label || t(`schedulerSettings.modes.${mode}`, mode);
 
-  const getMonitorLabel = (id) =>
-    t(`schedulerSettings.backgroundMonitors.items.${id}.name`, id);
+  const getRunLabel = (occ) => occ.schedule?.description || getModeLabel(occ.mode);
 
-  // 24h view data
+  const getMonitorShortName = (id) =>
+    t(
+      `schedulerSettings.backgroundMonitors.items.${id}.shortName`,
+      t(`schedulerSettings.backgroundMonitors.items.${id}.name`, id)
+    );
+
+  // 24h view data + hourly load buckets + 4 period groups
   const dayData = useMemo(() => {
     const occs = getScheduleOccurrencesForDay(schedules, anchorParts, timezone, modeMetrics);
     const { overlaps, overlappingIds } = detectScheduleOverlaps(occs);
-    const { items, laneCount } = assignSwimlanes(occs);
-    const monitorData = getMonitorOccurrencesForDay(backgroundMonitors, anchorParts, timezone);
-    const continuousMonitors = backgroundMonitors.filter(
-      (m) => m.enabled && m.schedule_type === "continuous"
-    );
     const totalSeconds = occs.reduce((sum, o) => sum + (o.effectiveDurationSeconds || 0), 0);
+
+    const hours = Array.from({ length: 24 }, (_, h) => ({
+      hour: h,
+      runs: [],
+      totalSec: 0,
+      hasOverlap: false,
+    }));
+
+    occs.forEach((occ) => {
+      const h = Math.min(23, Math.max(0, Math.floor(occ.startMin / 60)));
+      hours[h].runs.push(occ);
+      hours[h].totalSec += occ.effectiveDurationSeconds || 0;
+      if (overlappingIds.has(occ.id)) {
+        hours[h].hasOverlap = true;
+      }
+    });
+
+    const maxHourSec = Math.max(1, ...hours.map((b) => b.totalSec));
+
+    const periods = DAY_PERIODS.map((p) => {
+      const runs = occs.filter((occ) => {
+        const h = Math.min(23, Math.max(0, Math.floor(occ.startMin / 60)));
+        return h >= p.startHour && h < p.endHour;
+      });
+      const periodSec = runs.reduce((sum, r) => sum + (r.effectiveDurationSeconds || 0), 0);
+      const hasOverlap = runs.some((r) => overlappingIds.has(r.id));
+      return { ...p, runs, totalSeconds: periodSec, hasOverlap };
+    });
+
     return {
-      items,
-      laneCount,
+      items: occs,
+      hours,
+      maxHourSec,
+      periods,
       overlaps,
       overlappingIds,
-      monitorTicks: monitorData.ticks,
-      monitorBands: monitorData.bands,
-      continuousMonitors,
       totalSeconds,
     };
-  }, [schedules, backgroundMonitors, anchorParts, timezone, modeMetrics]);
+  }, [schedules, anchorParts, timezone, modeMetrics]);
+
+  const filteredHourItems = useMemo(() => {
+    if (selectedHour === null) return [];
+    return dayData.items.filter(
+      (occ) => Math.min(23, Math.max(0, Math.floor(occ.startMin / 60))) === selectedHour
+    );
+  }, [dayData.items, selectedHour]);
+
+  const activeMonitors = useMemo(
+    () => backgroundMonitors.filter((m) => m.enabled || m.running),
+    [backgroundMonitors]
+  );
 
   // Week matrix data
   const weekDays = useMemo(
@@ -102,17 +144,40 @@ const SchedulerTimeline = ({
     [schedules, anchorParts, timezone, modeMetrics]
   );
 
+  const weekStats = useMemo(() => {
+    const totalRuns = weekDays.reduce((s, d) => s + d.occurrences.length, 0);
+    const totalSeconds = weekDays.reduce((s, d) => s + (d.totalDurationSeconds || 0), 0);
+    const overlaps = weekDays.reduce((s, d) => s + d.overlapCount, 0);
+    const maxDaySec = Math.max(1, ...weekDays.map((d) => d.totalDurationSeconds || 0));
+    return { totalRuns, totalSeconds, overlaps, maxDaySec };
+  }, [weekDays]);
+
   // Month matrix data
   const monthCells = useMemo(
     () => buildMonthMatrix(schedules, anchorParts.year, anchorParts.month - 1, timezone, modeMetrics),
     [schedules, anchorParts.year, anchorParts.month, timezone, modeMetrics]
   );
 
-  const activeOverlapsCount = useMemo(() => {
-    if (viewMode === "24h") return dayData.overlaps.length;
-    if (viewMode === "week") return weekDays.reduce((s, d) => s + d.overlapCount, 0);
-    return monthCells.reduce((s, c) => s + (c.inCurrentMonth ? c.overlapCount : 0), 0);
-  }, [viewMode, dayData.overlaps.length, weekDays, monthCells]);
+  const monthStats = useMemo(() => {
+    const currentCells = monthCells.filter((c) => c.inCurrentMonth);
+    const totalRuns = currentCells.reduce((s, c) => s + c.occurrences.length, 0);
+    const totalSeconds = currentCells.reduce((s, c) => s + (c.totalDurationSeconds || 0), 0);
+    const overlaps = currentCells.reduce((s, c) => s + c.overlapCount, 0);
+    return { totalRuns, totalSeconds, overlaps };
+  }, [monthCells]);
+
+  const activeMonthCell = useMemo(() => {
+    if (monthCells.length === 0) return null;
+    if (selectedMonthDateKey) {
+      const explicit = monthCells.find((c) => c.dateKey === selectedMonthDateKey);
+      if (explicit) return explicit;
+    }
+    return (
+      monthCells.find((c) => c.isToday) ||
+      monthCells.find((c) => c.inCurrentMonth && c.dateParts.day === 1) ||
+      monthCells[0]
+    );
+  }, [monthCells, selectedMonthDateKey]);
 
   const navigateDate = (direction) => {
     if (viewMode === "24h") {
@@ -130,12 +195,14 @@ const SchedulerTimeline = ({
         };
       });
     }
-    setSelectedItem(null);
+    setSelectedHour(null);
+    setSelectedMonthDateKey(null);
   };
 
   const resetToToday = () => {
     setAnchorParts(getDatePartsInTimezone(new Date(), timezone));
-    setSelectedItem(null);
+    setSelectedHour(null);
+    setSelectedMonthDateKey(null);
   };
 
   const headerDateLabel = useMemo(() => {
@@ -170,7 +237,6 @@ const SchedulerTimeline = ({
   }, [anchorParts, viewMode, weekDays, locale]);
 
   const weekdayHeaders = useMemo(() => {
-    // Monday-anchored 2024-01-01 is a Monday
     return Array.from({ length: 7 }, (_, idx) => {
       const d = new Date(Date.UTC(2024, 0, 1 + idx, 12, 0, 0));
       return d.toLocaleDateString(locale, { timeZone: "UTC", weekday: "short" });
@@ -180,13 +246,116 @@ const SchedulerTimeline = ({
   const drillIntoDay = (parts) => {
     setAnchorParts(parts);
     setViewMode("24h");
-    setSelectedItem(null);
+    setSelectedHour(null);
   };
 
+  const formatEstTime = (iso) => {
+    if (!iso) return null;
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return null;
+      return d.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: timezone || undefined,
+      });
+    } catch {
+      return null;
+    }
+  };
+
+  // Plain-language summary banner content for the current view
+  const summaryBanner = useMemo(() => {
+    if (viewMode === "24h") {
+      const count = dayData.items.length;
+      const dur = formatDurationShort(dayData.totalSeconds) || "0s";
+      if (count === 0) {
+        return {
+          hasOverlap: false,
+          empty: true,
+          text: t("schedulerSettings.timeline.summaryDayEmpty", "No scheduled runs on this day."),
+        };
+      }
+      if (dayData.overlaps.length > 0) {
+        const firstOv = dayData.overlaps[0];
+        return {
+          hasOverlap: true,
+          empty: false,
+          text: t("schedulerSettings.timeline.summaryDayOverlap", {
+            time: firstOv.atLabel,
+            first: getRunLabel(firstOv.first),
+            second: getRunLabel(firstOv.second),
+            count,
+            duration: dur,
+            defaultValue: "Overlap at {{time}}: {{first}} & {{second}} ({{count}} runs · ~{{duration}} total)",
+          }),
+        };
+      }
+      return {
+        hasOverlap: false,
+        empty: false,
+        text: t("schedulerSettings.timeline.summaryDayClean", {
+          count,
+          duration: dur,
+          defaultValue: "{{count}} scheduled runs (~{{duration}} total) — no overlaps.",
+        }),
+      };
+    }
+
+    if (viewMode === "week") {
+      const dur = formatDurationShort(weekStats.totalSeconds) || "0s";
+      if (weekStats.overlaps > 0) {
+        return {
+          hasOverlap: true,
+          empty: false,
+          text: t("schedulerSettings.timeline.summaryWeekOverlap", {
+            overlaps: weekStats.overlaps,
+            count: weekStats.totalRuns,
+            duration: dur,
+            defaultValue: "{{overlaps}} overlap(s) this week ({{count}} runs · ~{{duration}} total)",
+          }),
+        };
+      }
+      return {
+        hasOverlap: false,
+        empty: weekStats.totalRuns === 0,
+        text: t("schedulerSettings.timeline.summaryWeekClean", {
+          count: weekStats.totalRuns,
+          duration: dur,
+          defaultValue: "{{count}} scheduled runs this week (~{{duration}} total) — no overlaps.",
+        }),
+      };
+    }
+
+    const dur = formatDurationShort(monthStats.totalSeconds) || "0s";
+    if (monthStats.overlaps > 0) {
+      return {
+        hasOverlap: true,
+        empty: false,
+        text: t("schedulerSettings.timeline.summaryMonthOverlap", {
+          overlaps: monthStats.overlaps,
+          count: monthStats.totalRuns,
+          duration: dur,
+          defaultValue: "{{overlaps}} overlap(s) this month ({{count}} runs · ~{{duration}} total)",
+        }),
+      };
+    }
+    return {
+      hasOverlap: false,
+      empty: monthStats.totalRuns === 0,
+      text: t("schedulerSettings.timeline.summaryMonthClean", {
+        count: monthStats.totalRuns,
+        duration: dur,
+        defaultValue: "{{count}} scheduled runs this month (~{{duration}} total) — no overlaps.",
+      }),
+    };
+  }, [viewMode, dayData, weekStats, monthStats, modeConfigs, t]);
+
   return (
-    <div className="bg-theme-card rounded-xl border border-theme p-4 space-y-3 shadow-sm">
+    <div className="bg-theme-card rounded-xl border border-theme p-3.5 sm:p-4 space-y-3 shadow-sm">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-theme-text mr-1">
             <Calendar className="w-4 h-4 text-theme-primary" />
@@ -204,9 +373,9 @@ const SchedulerTimeline = ({
                 type="button"
                 onClick={() => {
                   setViewMode(tab.id);
-                  setSelectedItem(null);
+                  setSelectedHour(null);
                 }}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                className={`min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
                   viewMode === tab.id
                     ? "bg-theme-primary text-white shadow-sm"
                     : "text-theme-muted hover:text-theme-text"
@@ -217,57 +386,42 @@ const SchedulerTimeline = ({
             ))}
           </div>
 
-          <div className="inline-flex items-center gap-1 bg-theme-bg border border-theme rounded-lg px-1.5 py-0.5">
+          <div className="inline-flex items-center gap-0.5 bg-theme-bg border border-theme rounded-lg px-1 py-0.5">
             <button
               type="button"
               onClick={() => navigateDate(-1)}
-              className="p-1 text-theme-muted hover:text-theme-text rounded transition-colors"
+              className="min-h-[30px] min-w-[28px] flex items-center justify-center text-theme-muted hover:text-theme-text rounded transition-colors"
               aria-label="Previous"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={resetToToday}
-              className={`px-2 py-0.5 text-[11px] font-medium rounded transition-colors ${
-                isViewingToday
-                  ? "text-theme-primary"
-                  : "text-theme-muted hover:text-theme-text"
+              className={`min-h-[30px] px-2 text-[11px] font-medium rounded transition-colors ${
+                isViewingToday ? "text-theme-primary" : "text-theme-muted hover:text-theme-text"
               }`}
             >
               {t("schedulerSettings.timeline.today", "Today")}
             </button>
-            <span className="text-xs font-medium text-theme-text px-1 min-w-[115px] text-center">
+            <span className="text-xs font-medium text-theme-text px-1 text-center truncate max-w-[155px] sm:max-w-none">
               {headerDateLabel}
             </span>
             <button
               type="button"
               onClick={() => navigateDate(1)}
-              className="p-1 text-theme-muted hover:text-theme-text rounded transition-colors"
+              className="min-h-[30px] min-w-[28px] flex items-center justify-center text-theme-muted hover:text-theme-text rounded transition-colors"
               aria-label="Next"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {!schedulerEnabled && schedules.length > 0 && (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-theme-bg border border-theme text-theme-muted">
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md bg-theme-bg border border-theme text-theme-muted">
               {t("schedulerSettings.timeline.schedulerPaused", "Scheduler paused (preview)")}
-            </span>
-          )}
-
-          {activeOverlapsCount > 0 && (
-            <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300"
-              title={t("schedulerSettings.timeline.overlapHint", "Two or more scheduled runs overlap based on average duration")}
-            >
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-              {t("schedulerSettings.timeline.overlapsCount", {
-                count: activeOverlapsCount,
-                defaultValue: "{{count}} overlap(s)",
-              })}
             </span>
           )}
 
@@ -275,7 +429,7 @@ const SchedulerTimeline = ({
             <button
               type="button"
               onClick={() => setShowMonitors((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+              className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                 showMonitors
                   ? "bg-cyan-500/10 border-cyan-500/30 text-cyan-300"
                   : "bg-theme-bg border-theme text-theme-muted hover:text-theme-text"
@@ -288,451 +442,620 @@ const SchedulerTimeline = ({
         </div>
       </div>
 
-      {/* 24H VIEW */}
+      {/* Plain-Language Summary Banner */}
+      <div
+        className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs ${
+          summaryBanner.hasOverlap
+            ? "bg-amber-500/10 border-amber-500/40 text-amber-200"
+            : summaryBanner.empty
+            ? "bg-theme-bg border-theme text-theme-muted"
+            : "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
+        }`}
+      >
+        {summaryBanner.hasOverlap ? (
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+        ) : (
+          <CheckCircle2
+            className={`w-4 h-4 shrink-0 ${
+              summaryBanner.empty ? "text-theme-muted" : "text-emerald-400"
+            }`}
+          />
+        )}
+        <span className="font-medium leading-snug">{summaryBanner.text}</span>
+      </div>
+
+      {/* 24H VIEW: Hourly Load Bars + 4-Period Overview + Automatic Background Checks */}
       {viewMode === "24h" && (
-        <div className="space-y-2">
-          <div className="relative bg-theme-bg border border-theme rounded-lg p-3 overflow-x-auto">
-            <div className="min-w-[600px]">
-              {/* Hour ruler */}
-              <div className="relative h-5 border-b border-theme/70 mb-2">
-                {HOUR_TICKS.map((hour) => (
-                  <div
-                    key={hour}
-                    className="absolute top-0 text-[10px] font-mono text-theme-muted -translate-x-1/2 select-none"
-                    style={{ left: `${(hour / 24) * 100}%` }}
-                  >
-                    {String(hour).padStart(2, "0")}
-                  </div>
-                ))}
-              </div>
-
-              {/* Scheduler track */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-theme-muted font-semibold">
-                  <span>{t("schedulerSettings.schedules", "Schedules")}</span>
-                  <span>
-                    {dayData.items.length > 0
-                      ? `${dayData.items.length} ${t("schedulerSettings.timeline.runs", "runs")} · ${t("schedulerSettings.timeline.avgTotal", "Ø total")}: ${formatDurationShort(dayData.totalSeconds) || "0s"}`
-                      : t("schedulerSettings.timeline.noRunsOnDay", "No scheduled runs on this day")}
-                  </span>
-                </div>
-
-                <div
-                  className="relative rounded-md bg-theme-card/40 border border-theme/50"
-                  style={{ height: `${Math.max(36, dayData.laneCount * 26 + 8)}px` }}
+        <div className="space-y-3">
+          {/* Hourly Activity Chart (00-23) */}
+          <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-theme-muted">
+              <span>
+                {t(
+                  "schedulerSettings.timeline.hourlyLoadHint",
+                  "Activity by hour (bar height = runtime)"
+                )}
+              </span>
+              {selectedHour !== null && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedHour(null)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-theme-primary/15 border border-theme-primary/40 text-theme-primary text-[11px] font-medium"
                 >
-                  {/* Vertical 2h gridlines */}
-                  {HOUR_TICKS.slice(1, -1).map((hour) => (
-                    <div
-                      key={hour}
-                      className="absolute top-0 bottom-0 w-px bg-theme-border/40 pointer-events-none"
-                      style={{ left: `${(hour / 24) * 100}%` }}
-                    />
-                  ))}
-
-                  {/* Current time line */}
-                  {isViewingToday && (
-                    <div
-                      className="absolute top-0 bottom-0 w-0.5 bg-red-400/80 z-20 pointer-events-none"
-                      style={{ left: `${(nowMinutes / 1440) * 100}%` }}
-                      title={`${t("schedulerSettings.timeline.now", "Now")}: ${formatMinutesHHMM(nowMinutes)}`}
-                    >
-                      <span className="absolute -top-1.5 -left-1 w-2.5 h-2.5 rounded-full bg-red-400" />
-                    </div>
-                  )}
-
-                  {dayData.items.map((occ) => {
-                    const colors = MODE_BAR_COLORS[occ.mode] || MODE_BAR_COLORS.normal;
-                    const leftPct = (occ.startMin / 1440) * 100;
-                    const widthPct = Math.max(1.6, ((occ.endMin - occ.startMin) / 1440) * 100);
-                    const isOverlap = dayData.overlappingIds.has(occ.id);
-                    const isSelected = selectedItem?.kind === "schedule" && selectedItem?.data?.id === occ.id;
-                    const durText = formatDurationShort(occ.effectiveDurationSeconds);
-                    const titleLabel = occ.schedule?.description || getModeLabel(occ.mode);
-
-                    return (
-                      <button
-                        key={occ.id}
-                        type="button"
-                        onClick={() => setSelectedItem({ kind: "schedule", data: occ })}
-                        onMouseEnter={() => setSelectedItem({ kind: "schedule", data: occ })}
-                        className={`absolute h-5 rounded border text-[10px] font-medium px-1.5 flex items-center gap-1 truncate transition-all z-10 ${colors.bar} ${
-                          !occ.measuredDuration ? "border-dashed opacity-85" : ""
-                        } ${isOverlap ? "ring-1 ring-amber-400" : ""} ${
-                          isSelected ? "ring-2 ring-white/70 scale-[1.02] z-20" : "hover:brightness-110"
-                        } ${!schedulerEnabled ? "opacity-60" : ""}`}
-                        style={{
-                          left: `${Math.min(98.4, leftPct)}%`,
-                          width: `${Math.min(100 - Math.min(98.4, leftPct), widthPct)}%`,
-                          top: `${4 + occ.lane * 26}px`,
-                        }}
-                        title={`${occ.timeLabel} · ${titleLabel}${durText ? ` (~${durText})` : ""}`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${colors.dot}`} />
-                        <span className="truncate">
-                          {occ.timeLabel} {titleLabel}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Background Monitors track */}
-              {showMonitors && backgroundMonitors.length > 0 && (
-                <div className="space-y-1 mt-2.5 pt-2 border-t border-theme/50">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-wider text-theme-muted font-semibold">
-                    <span>
-                      {t("schedulerSettings.backgroundMonitors.trackTitle", "Background Monitors (Read-Only · Est.)")}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5 normal-case font-normal">
-                      {dayData.monitorBands.map((band) => (
-                        <button
-                          key={band.id}
-                          type="button"
-                          onClick={() => setSelectedItem({ kind: "monitor", data: band.monitor })}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/25 text-cyan-300 text-[10px] hover:bg-cyan-500/20"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                          {getMonitorLabel(band.monitor.id)} · {formatIntervalShort(band.intervalMinutes)} ({band.countPerDay}×/d)
-                        </button>
-                      ))}
-                      {dayData.continuousMonitors.map((mon) => (
-                        <button
-                          key={mon.id}
-                          type="button"
-                          onClick={() => setSelectedItem({ kind: "monitor", data: mon })}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] hover:bg-emerald-500/20"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          {getMonitorLabel(mon.id)} · {t("schedulerSettings.backgroundMonitors.continuous", "Continuous")}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="relative h-7 rounded-md bg-theme-card/30 border border-dashed border-theme/60">
-                    {HOUR_TICKS.slice(1, -1).map((hour) => (
-                      <div
-                        key={hour}
-                        className="absolute top-0 bottom-0 w-px bg-theme-border/30 pointer-events-none"
-                        style={{ left: `${(hour / 24) * 100}%` }}
-                      />
-                    ))}
-                    {isViewingToday && (
-                      <div
-                        className="absolute top-0 bottom-0 w-0.5 bg-red-400/50 z-10 pointer-events-none"
-                        style={{ left: `${(nowMinutes / 1440) * 100}%` }}
-                      />
-                    )}
-                    {dayData.monitorTicks.length === 0 ? (
-                      <div className="h-full flex items-center justify-center text-[10px] text-theme-muted/70">
-                        {dayData.monitorBands.length > 0 || dayData.continuousMonitors.length > 0
-                          ? t("schedulerSettings.timeline.highFreqMonitorsOnly", "Continuous / sub-30m system loops shown above")
-                          : t("schedulerSettings.timeline.noActiveIntervalMonitors", "No active interval monitors")}
-                      </div>
-                    ) : (
-                      dayData.monitorTicks.map((tick) => {
-                        const leftPct = (tick.startMin / 1440) * 100;
-                        const widthPct = Math.max(0.8, (tick.durationMin / 1440) * 100);
-                        const isSelected =
-                          selectedItem?.kind === "monitor" && selectedItem?.data?.id === tick.monitor.id;
-                        return (
-                          <button
-                            key={tick.id}
-                            type="button"
-                            onClick={() => setSelectedItem({ kind: "monitor", data: tick.monitor, tick })}
-                            onMouseEnter={() => setSelectedItem({ kind: "monitor", data: tick.monitor, tick })}
-                            className={`absolute top-1.5 bottom-1.5 rounded-sm bg-cyan-400/35 border border-cyan-400/70 hover:bg-cyan-400/60 transition-all ${
-                              isSelected ? "ring-2 ring-cyan-300 z-20" : ""
-                            }`}
-                            style={{
-                              left: `${Math.min(99, leftPct)}%`,
-                              width: `${Math.min(100 - Math.min(99, leftPct), widthPct)}%`,
-                            }}
-                            title={`~${tick.timeLabel} · ${getMonitorLabel(tick.monitor.id)}`}
-                          />
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
+                  <span>
+                    {String(selectedHour).padStart(2, "0")}:00 ({filteredHourItems.length})
+                  </span>
+                  <X className="w-3 h-3" />
+                </button>
               )}
+            </div>
+
+            <div className="grid grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))] gap-1">
+              {dayData.hours.map((bucket) => {
+                const isCurrentHour = isViewingToday && todayParts.hour === bucket.hour;
+                const isSelected = selectedHour === bucket.hour;
+                const hasRuns = bucket.runs.length > 0;
+                const fillPct = hasRuns
+                  ? Math.max(24, Math.round((bucket.totalSec / dayData.maxHourSec) * 100))
+                  : 0;
+
+                return (
+                  <button
+                    key={bucket.hour}
+                    type="button"
+                    onClick={() =>
+                      setSelectedHour((prev) => (prev === bucket.hour ? null : bucket.hour))
+                    }
+                    className={`relative min-h-[60px] rounded-md border px-0.5 py-1 flex flex-col items-center justify-between transition-all ${
+                      isSelected
+                        ? "ring-2 ring-theme-primary bg-theme-primary/15 border-theme-primary"
+                        : bucket.hasOverlap
+                        ? "bg-amber-500/10 border-amber-400/70 hover:bg-amber-500/20"
+                        : hasRuns
+                        ? "bg-theme-card/70 border-theme hover:border-theme-primary/60"
+                        : "bg-theme-card/25 border-theme/40 hover:bg-theme-hover/40"
+                    } ${isCurrentHour && !isSelected ? "ring-1 ring-red-400/80" : ""}`}
+                  >
+                    {isCurrentHour && (
+                      <span className="px-1 py-[1px] rounded bg-red-500/85 text-white text-[8px] font-bold uppercase leading-none">
+                        {t("schedulerSettings.timeline.now", "Now")}
+                      </span>
+                    )}
+                    {!isCurrentHour && bucket.hasOverlap && (
+                      <AlertTriangle className="w-2.5 h-2.5 text-amber-400" />
+                    )}
+
+                    {/* Stacked duration bar */}
+                    <div className="w-full h-7 flex items-end justify-center px-0.5 mt-auto">
+                      {hasRuns && (
+                        <div
+                          className={`w-full rounded-sm overflow-hidden flex flex-col-reverse gap-[1px] ${
+                            !schedulerEnabled ? "opacity-60" : ""
+                          }`}
+                          style={{ height: `${fillPct}%` }}
+                        >
+                          {bucket.runs.map((run) => {
+                            const accent = MODE_ACCENTS[run.mode] || MODE_ACCENTS.normal;
+                            const share = Math.max(
+                              1,
+                              Math.round(
+                                ((run.effectiveDurationSeconds || 60) / Math.max(1, bucket.totalSec)) * 100
+                              )
+                            );
+                            return (
+                              <div
+                                key={run.id}
+                                className={`w-full ${accent.fill}`}
+                                style={{ flexGrow: share }}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <span
+                      className={`text-[10px] font-mono leading-none mt-1 ${
+                        isCurrentHour
+                          ? "text-red-300 font-bold"
+                          : hasRuns
+                          ? "text-theme-text font-semibold"
+                          : "text-theme-muted/70"
+                      }`}
+                    >
+                      {String(bucket.hour).padStart(2, "0")}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Detail bar */}
-          {selectedItem && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-theme-bg border border-theme text-xs">
-              {selectedItem.kind === "schedule" ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                    <span className="font-mono font-semibold text-theme-primary">
-                      {selectedItem.data.timeLabel}
-                    </span>
-                    <span className="font-semibold text-theme-text">
-                      {getModeLabel(selectedItem.data.mode)}
-                    </span>
-                    {selectedItem.data.schedule?.description && (
-                      <span className="text-theme-muted truncate max-w-[240px]">
-                        — {selectedItem.data.schedule.description}
-                      </span>
-                    )}
-                    <span className="text-theme-muted">
-                      {t("schedulerSettings.timeline.lastDuration", "Last")}:{" "}
-                      <strong className="text-theme-text">
-                        {formatDurationShort(selectedItem.data.lastDurationSeconds) || "—"}
-                      </strong>
-                    </span>
-                    <span className="text-theme-muted">
-                      {t("schedulerSettings.timeline.avgDuration", "Ø")}:{" "}
-                      <strong className="text-theme-text">
-                        {selectedItem.data.avgDurationSeconds != null
-                          ? formatDurationShort(selectedItem.data.avgDurationSeconds)
-                          : `~${formatDurationShort(selectedItem.data.effectiveDurationSeconds)} (${t("schedulerSettings.timeline.estimated", "est.")})`}
-                      </strong>
-                    </span>
-                    {selectedItem.data.runCount > 0 && (
-                      <span className="text-theme-muted">
-                        ({selectedItem.data.runCount}×)
-                      </span>
-                    )}
-                    {dayData.overlappingIds.has(selectedItem.data.id) && (
-                      <span className="inline-flex items-center gap-1 text-amber-300 font-medium">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        {t("schedulerSettings.timeline.overlapDetected", "Overlaps another job")}
-                      </span>
-                    )}
-                  </div>
-                  {onEditSchedule && (
-                    <button
-                      type="button"
-                      onClick={() => onEditSchedule(selectedItem.data.schedule, selectedItem.data.scheduleIndex)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-theme-card border border-theme hover:border-theme-primary text-theme-text text-[11px] transition-colors"
-                    >
-                      <Pencil className="w-3 h-3" />
-                      {t("common.edit", "Edit")}
-                    </button>
-                  )}
-                </>
+          {/* Either filtered single-hour details OR 4-Period Day Overview (Night/Morning/Afternoon/Evening) */}
+          {selectedHour !== null ? (
+            <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-theme-text">
+                  {String(selectedHour).padStart(2, "0")}:00 – {String((selectedHour + 1) % 24).padStart(2, "0")}:00
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedHour(null)}
+                  className="text-xs text-theme-primary hover:underline"
+                >
+                  {t("schedulerSettings.timeline.showAllDay", "Show full day")}
+                </button>
+              </div>
+              {filteredHourItems.length === 0 ? (
+                <div className="text-xs text-theme-muted py-2">
+                  {t("schedulerSettings.timeline.quietPeriod", "Quiet — no runs scheduled")}
+                </div>
               ) : (
-                <>
-                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-semibold uppercase">
-                      {t("schedulerSettings.backgroundMonitors.readOnlyBadge", "Read-Only")}
-                    </span>
-                    <span className="font-semibold text-theme-text">
-                      {getMonitorLabel(selectedItem.data.id)}
-                    </span>
-                    {selectedItem.tick && (
-                      <span className="font-mono text-cyan-300">~{selectedItem.tick.timeLabel}</span>
-                    )}
-                    <span className="text-theme-muted">
-                      {selectedItem.data.interval_minutes
-                        ? `${t("schedulerSettings.timeline.every", "Every")} ${formatIntervalShort(selectedItem.data.interval_minutes)}`
-                        : t("schedulerSettings.backgroundMonitors.continuous", "Continuous")}
-                    </span>
-                    <span className="text-theme-muted">
-                      {t("schedulerSettings.timeline.lastDuration", "Last")}:{" "}
-                      <strong className="text-theme-text">
-                        {formatDurationShort(selectedItem.data.last_duration_seconds) || "—"}
-                      </strong>
-                    </span>
-                    <span className="text-theme-muted">
-                      {t("schedulerSettings.timeline.avgDuration", "Ø")}:{" "}
-                      <strong className="text-theme-text">
-                        {formatDurationShort(selectedItem.data.avg_duration_seconds) || "—"}
-                      </strong>
-                    </span>
-                  </div>
-                  {selectedItem.data.config_path && (
-                    <Link
-                      to={selectedItem.data.config_path}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-theme-card border border-theme hover:border-theme-primary text-theme-primary text-[11px] transition-colors"
-                    >
-                      {t("schedulerSettings.backgroundMonitors.configure", "Configure")}
-                      <ExternalLink className="w-3 h-3" />
-                    </Link>
-                  )}
-                </>
+                <div className="space-y-1.5">
+                  {filteredHourItems.map((occ) => {
+                    const accent = MODE_ACCENTS[occ.mode] || MODE_ACCENTS.normal;
+                    const isOverlap = dayData.overlappingIds.has(occ.id);
+                    const lastDur = formatDurationShort(occ.lastDurationSeconds);
+                    const avgDur =
+                      occ.avgDurationSeconds != null
+                        ? formatDurationShort(occ.avgDurationSeconds)
+                        : `~${formatDurationShort(occ.effectiveDurationSeconds)}`;
+
+                    return (
+                      <div
+                        key={occ.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-l-4 ${accent.border} ${
+                          isOverlap ? "bg-amber-500/5 border-amber-500/40" : "bg-theme-card/60 border-theme"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="font-mono text-xs font-bold text-theme-text">
+                            {occ.timeLabel}
+                          </span>
+                          <span className="text-xs font-semibold text-theme-text truncate">
+                            {getRunLabel(occ)}
+                          </span>
+                          {isOverlap && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300">
+                              <AlertTriangle className="w-3 h-3 text-amber-400" />
+                              {t("schedulerSettings.timeline.overlapDetected", "Overlaps another job")}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 text-[11px] text-theme-muted">
+                          {lastDur && (
+                            <span>
+                              {t("schedulerSettings.timeline.lastDuration", "Last")}:{" "}
+                              <strong className="text-theme-text">{lastDur}</strong>
+                            </span>
+                          )}
+                          <span>
+                            {t("schedulerSettings.timeline.avgDuration", "Ø")}:{" "}
+                            <strong className="text-theme-text">{avgDur}</strong>
+                          </span>
+                          {onEditSchedule && (
+                            <button
+                              type="button"
+                              onClick={() => onEditSchedule(occ.schedule, occ.scheduleIndex)}
+                              className="p-1.5 rounded bg-theme-bg border border-theme hover:border-theme-primary text-theme-muted hover:text-theme-text"
+                              title={t("schedulerSettings.editSchedule", "Edit schedule")}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+              {dayData.periods.map((period) => {
+                const periodDur = formatDurationShort(period.totalSeconds);
+                return (
+                  <div
+                    key={period.id}
+                    className={`bg-theme-bg rounded-lg border p-2.5 flex flex-col gap-2 ${
+                      period.hasOverlap ? "border-amber-500/50" : "border-theme"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-theme/60">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-theme-text">
+                          {t(`schedulerSettings.timeline.periods.${period.id}`, period.id)}
+                        </span>
+                        <span className="text-[10px] font-mono text-theme-muted">
+                          {period.range}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-medium text-theme-muted">
+                        {period.runs.length > 0
+                          ? `${period.runs.length}× · ~${periodDur}`
+                          : t("schedulerSettings.timeline.quietPeriod", "Quiet")}
+                      </span>
+                    </div>
+
+                    {period.runs.length === 0 ? (
+                      <div className="text-[11px] text-theme-muted/65 py-1">
+                        {t("schedulerSettings.timeline.noRunsInPeriod", "No scheduled tasks")}
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        {period.runs.map((occ) => {
+                          const accent = MODE_ACCENTS[occ.mode] || MODE_ACCENTS.normal;
+                          const isOverlap = dayData.overlappingIds.has(occ.id);
+                          const dur = formatDurationShort(occ.effectiveDurationSeconds);
+
+                          return (
+                            <button
+                              key={occ.id}
+                              type="button"
+                              onClick={() =>
+                                onEditSchedule && onEditSchedule(occ.schedule, occ.scheduleIndex)
+                              }
+                              className={`w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-l-4 transition-colors ${accent.border} ${
+                                isOverlap
+                                  ? "bg-amber-500/10 border-amber-500/40"
+                                  : "bg-theme-card/50 border-theme/70 hover:border-theme-primary/50"
+                              } ${!schedulerEnabled ? "opacity-75" : ""}`}
+                            >
+                              <span className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-mono text-[11px] font-bold text-theme-text shrink-0">
+                                  {occ.timeLabel}
+                                </span>
+                                <span className="text-[11px] text-theme-text truncate">
+                                  {getRunLabel(occ)}
+                                </span>
+                              </span>
+                              <span className="flex items-center gap-1 shrink-0 text-[10px] font-mono text-theme-muted">
+                                {isOverlap && <AlertTriangle className="w-3 h-3 text-amber-400" />}
+                                {dur && <span>{occ.measuredDuration ? dur : `~${dur}`}</span>}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Automatic Background Checks Strip (Plain Language) */}
+          {showMonitors && activeMonitors.length > 0 && (
+            <div className="bg-theme-bg border border-dashed border-theme/70 rounded-lg p-2.5 space-y-1.5">
+              <div className="text-[10px] uppercase tracking-wider font-semibold text-theme-muted">
+                {t(
+                  "schedulerSettings.backgroundMonitors.plainTitle",
+                  "Automatic background checks (run independently)"
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activeMonitors.map((mon) => {
+                  const name = getMonitorShortName(mon.id);
+                  const intervalText =
+                    mon.schedule_type === "continuous"
+                      ? t("schedulerSettings.backgroundMonitors.continuous", "Continuous")
+                      : t("schedulerSettings.backgroundMonitors.everyInterval", {
+                          interval: formatIntervalShort(mon.interval_minutes),
+                          defaultValue: "Every {{interval}}",
+                        });
+                  const est = formatEstTime(mon.next_run);
+                  const nextText = est
+                    ? t("schedulerSettings.backgroundMonitors.nextShortPrefix", {
+                        time: est,
+                        defaultValue: "next ~{{time}}",
+                      })
+                    : null;
+
+                  return (
+                    <Link
+                      key={mon.id}
+                      to={mon.config_path || "/scheduler#background-monitors"}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-theme-card border border-theme hover:border-cyan-500/40 text-[11px] transition-colors"
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          mon.running
+                            ? "bg-green-400 animate-pulse"
+                            : mon.category === "system"
+                            ? "bg-emerald-400"
+                            : "bg-cyan-400"
+                        }`}
+                      />
+                      <span className="font-medium text-theme-text">{name}</span>
+                      <span className="text-[10px] text-theme-muted">
+                        {[intervalText, nextText].filter(Boolean).join(" · ")}
+                      </span>
+                      <ExternalLink className="w-3 h-3 text-theme-muted/70 shrink-0" />
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* WEEK MATRIX */}
+      {/* WEEK VIEW: True 7-Column Readable Calendar Week (Desktop + Mobile) */}
       {viewMode === "week" && (
-        <div className="bg-theme-bg border border-theme rounded-lg p-3 overflow-x-auto">
-          <div className="min-w-[680px] space-y-1">
-            {/* Hour header */}
-            <div className="grid grid-cols-[120px_repeat(24,minmax(0,1fr))] gap-0.5 text-[10px] font-mono text-theme-muted pb-1 border-b border-theme/70">
-              <div className="font-sans font-semibold uppercase tracking-wider">
-                {t("schedulerSettings.timeline.day", "Day")}
-              </div>
-              {Array.from({ length: 24 }, (_, h) => (
-                <div key={h} className="text-center">
-                  {String(h).padStart(2, "0")}
-                </div>
-              ))}
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-7 gap-2">
+          {weekDays.map((day) => {
+            const dObj = createDateFromYMD(day.dateParts.year, day.dateParts.month, day.dateParts.day);
+            const dayName = dObj.toLocaleDateString(locale, { timeZone: "UTC", weekday: "short" });
+            const dateShort = dObj.toLocaleDateString(locale, {
+              timeZone: "UTC",
+              day: "2-digit",
+              month: "2-digit",
+            });
+            const totalDur = formatDurationShort(day.totalDurationSeconds);
+            const loadPct =
+              day.totalDurationSeconds > 0
+                ? Math.max(12, Math.round((day.totalDurationSeconds / weekStats.maxDaySec) * 100))
+                : 0;
 
-            {weekDays.map((day) => {
-              const dObj = createDateFromYMD(day.dateParts.year, day.dateParts.month, day.dateParts.day);
-              const dayName = dObj.toLocaleDateString(locale, { timeZone: "UTC", weekday: "short" });
-              const dateShort = dObj.toLocaleDateString(locale, {
-                timeZone: "UTC",
-                day: "2-digit",
-                month: "2-digit",
-              });
-              const totalDur = formatDurationShort(day.totalDurationSeconds);
-
-              return (
-                <div
-                  key={day.dateKey}
-                  className={`grid grid-cols-[120px_repeat(24,minmax(0,1fr))] gap-0.5 items-center rounded py-0.5 ${
-                    day.isToday ? "bg-theme-primary/10" : "hover:bg-theme-hover/40"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => drillIntoDay(day.dateParts)}
-                    className="flex flex-col text-left px-1.5 py-0.5 rounded hover:text-theme-primary transition-colors"
-                  >
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-theme-text">
-                      <span>{dayName}</span>
-                      <span className="text-[10px] font-normal text-theme-muted">{dateShort}</span>
-                      {day.overlapCount > 0 && (
-                        <AlertTriangle className="w-3 h-3 text-amber-400" />
-                      )}
-                    </div>
-                    <span className="text-[10px] text-theme-muted">
-                      {day.occurrences.length > 0
-                        ? `${day.occurrences.length}× · ${totalDur || "0s"}`
-                        : "—"}
-                    </span>
-                  </button>
-
-                  {day.hours.map((bucket) => {
-                    const count = bucket.items.length;
-                    const tooltip = count > 0
-                      ? bucket.items
-                          .map(
-                            (o) =>
-                              `${o.timeLabel} ${o.schedule?.description || getModeLabel(o.mode)} (~${formatDurationShort(o.effectiveDurationSeconds)})`
-                          )
-                          .join("\n")
-                      : `${String(bucket.hour).padStart(2, "0")}:00`;
-
-                    return (
-                      <button
-                        key={bucket.hour}
-                        type="button"
-                        onClick={() => drillIntoDay(day.dateParts)}
-                        title={tooltip}
-                        className={`h-7 rounded-sm border flex flex-wrap items-center justify-center gap-0.5 p-0.5 transition-colors ${
-                          bucket.hasOverlap
-                            ? "border-amber-400/70 bg-amber-500/15"
-                            : count > 0
-                            ? "border-theme-primary/30 bg-theme-primary/10 hover:bg-theme-primary/20"
-                            : "border-theme/40 bg-theme-card/40 hover:bg-theme-hover/50"
-                        }`}
-                      >
-                        {bucket.items.slice(0, 3).map((item) => {
-                          const colors = MODE_BAR_COLORS[item.mode] || MODE_BAR_COLORS.normal;
-                          return <span key={item.id} className={`w-1.5 h-1.5 rounded-full ${colors.dot}`} />;
-                        })}
-                        {count > 3 && (
-                          <span className="text-[8px] font-bold text-theme-text leading-none">
-                            +{count - 3}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* MONTH MATRIX */}
-      {viewMode === "month" && (
-        <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-1.5">
-          <div className="grid grid-cols-7 gap-1 text-[10px] font-semibold uppercase tracking-wider text-theme-muted text-center">
-            {weekdayHeaders.map((label, idx) => (
-              <div key={idx} className="py-1">
-                {label}
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-7 gap-1">
-            {monthCells.map((cell) => {
-              const loadClasses = [
-                "bg-theme-card/40 border-theme/50",
-                "bg-theme-primary/5 border-theme/70",
-                "bg-theme-primary/10 border-theme-primary/30",
-                "bg-theme-primary/20 border-theme-primary/40",
-                "bg-theme-primary/30 border-theme-primary/60",
-              ][cell.loadLevel];
-
-              const totalDur = formatDurationShort(cell.totalDurationSeconds);
-
-              return (
+            return (
+              <div
+                key={day.dateKey}
+                className={`rounded-lg border p-2.5 flex flex-col gap-2 ${
+                  day.isToday
+                    ? "bg-theme-primary/10 border-theme-primary/50"
+                    : "bg-theme-bg border-theme"
+                }`}
+              >
+                {/* Clickable Day Header */}
                 <button
-                  key={cell.dateKey}
                   type="button"
-                  onClick={() => drillIntoDay(cell.dateParts)}
-                  className={`min-h-[64px] p-1.5 rounded-md border text-left flex flex-col justify-between transition-all hover:border-theme-primary ${loadClasses} ${
-                    !cell.inCurrentMonth ? "opacity-40" : ""
-                  } ${cell.isToday ? "ring-1 ring-theme-primary" : ""}`}
+                  onClick={() => drillIntoDay(day.dateParts)}
+                  className="text-left space-y-1.5 group"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={`text-xs font-semibold ${
-                        cell.isToday ? "text-theme-primary" : "text-theme-text"
-                      }`}
-                    >
-                      {cell.dateParts.day}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-theme-text group-hover:text-theme-primary transition-colors">
+                        {dayName}
+                      </span>
+                      <span className="text-[11px] text-theme-muted">{dateShort}</span>
+                    </div>
                     <div className="flex items-center gap-1">
-                      {cell.overlapCount > 0 && (
-                        <AlertTriangle className="w-3 h-3 text-amber-400" />
+                      {day.isToday && (
+                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-theme-primary/20 text-theme-primary">
+                          {t("schedulerSettings.timeline.today", "Today")}
+                        </span>
                       )}
-                      {totalDur && cell.occurrences.length > 0 && (
-                        <span className="text-[9px] font-mono text-theme-muted">{totalDur}</span>
+                      {day.overlapCount > 0 && (
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
                       )}
                     </div>
                   </div>
 
-                  {cell.occurrences.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {cell.occurrences.slice(0, 3).map((occ) => {
-                        const colors = MODE_BAR_COLORS[occ.mode] || MODE_BAR_COLORS.normal;
-                        return (
-                          <span
-                            key={occ.id}
-                            className={`inline-flex items-center gap-1 px-1 py-0.2 rounded text-[9px] border truncate max-w-full ${colors.bar}`}
-                            title={`${occ.timeLabel} ${getModeLabel(occ.mode)}`}
-                          >
-                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${colors.dot}`} />
-                            <span className="truncate">{occ.timeLabel}</span>
-                          </span>
-                        );
-                      })}
-                      {cell.occurrences.length > 3 && (
-                        <span className="text-[9px] text-theme-muted font-medium px-1">
-                          +{cell.occurrences.length - 3}
-                        </span>
+                  {/* Thin load bar + plain summary */}
+                  <div className="space-y-1">
+                    <div className="h-1.5 w-full rounded-full bg-theme-card overflow-hidden">
+                      {loadPct > 0 && (
+                        <div
+                          className={`h-full rounded-full ${
+                            day.overlapCount > 0 ? "bg-amber-400" : "bg-theme-primary"
+                          }`}
+                          style={{ width: `${loadPct}%` }}
+                        />
                       )}
                     </div>
-                  )}
+                    <div className="text-[10px] text-theme-muted">
+                      {day.occurrences.length > 0
+                        ? `${t("schedulerSettings.timeline.runsShort", {
+                            count: day.occurrences.length,
+                            defaultValue: "{{count}} runs",
+                          })} · ~${totalDur}`
+                        : t("schedulerSettings.timeline.quietPeriod", "Quiet")}
+                    </div>
+                  </div>
                 </button>
-              );
-            })}
+
+                {/* Readable Run Rows */}
+                {day.occurrences.length > 0 && (
+                  <div className="space-y-1 pt-1 border-t border-theme/50">
+                    {day.occurrences.slice(0, 6).map((occ) => {
+                      const accent = MODE_ACCENTS[occ.mode] || MODE_ACCENTS.normal;
+                      const isOverlap = day.overlaps?.some(
+                        (ov) => ov.first.id === occ.id || ov.second.id === occ.id
+                      );
+                      return (
+                        <button
+                          key={occ.id}
+                          type="button"
+                          onClick={() => drillIntoDay(day.dateParts)}
+                          className={`w-full text-left px-1.5 py-1 rounded border border-l-[3px] text-[11px] flex items-center justify-between gap-1.5 transition-colors ${accent.border} ${
+                            isOverlap
+                              ? "bg-amber-500/10 border-amber-500/40"
+                              : "bg-theme-card/60 border-theme/60 hover:border-theme-primary/50"
+                          }`}
+                        >
+                          <span className="min-w-0 truncate">
+                            <span className="font-mono font-semibold text-theme-text mr-1">
+                              {occ.timeLabel}
+                            </span>
+                            <span className="text-theme-text">{getRunLabel(occ)}</span>
+                          </span>
+                          <span className="shrink-0 text-[10px] font-mono text-theme-muted">
+                            {formatDurationShort(occ.effectiveDurationSeconds)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {day.occurrences.length > 6 && (
+                      <button
+                        type="button"
+                        onClick={() => drillIntoDay(day.dateParts)}
+                        className="w-full text-center py-1 text-[11px] font-medium text-theme-primary hover:underline"
+                      >
+                        {t("schedulerSettings.timeline.moreRuns", {
+                          count: day.occurrences.length - 6,
+                          defaultValue: "+{{count}} more",
+                        })}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* MONTH VIEW: Clear Daily Load Cells + Always-Visible Selected Day Breakdown */}
+      {viewMode === "month" && (
+        <div className="space-y-2.5">
+          <div className="bg-theme-bg border border-theme rounded-lg p-2.5 sm:p-3 space-y-1.5">
+            <div className="grid grid-cols-7 gap-1 text-[10px] font-semibold uppercase tracking-wider text-theme-muted text-center">
+              {weekdayHeaders.map((label, idx) => (
+                <div key={idx} className="py-1">
+                  {label}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-1">
+              {monthCells.map((cell) => {
+                const loadClasses = [
+                  "bg-theme-card/40 border-theme/50",
+                  "bg-theme-primary/5 border-theme/70",
+                  "bg-theme-primary/10 border-theme-primary/30",
+                  "bg-theme-primary/20 border-theme-primary/40",
+                  "bg-theme-primary/30 border-theme-primary/60",
+                ][cell.loadLevel];
+
+                const totalDur = formatDurationShort(cell.totalDurationSeconds);
+                const isSelected = activeMonthCell?.dateKey === cell.dateKey;
+
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => setSelectedMonthDateKey(cell.dateKey)}
+                    className={`min-h-[48px] sm:min-h-[60px] p-1.5 rounded-md border text-left flex flex-col justify-between transition-all hover:border-theme-primary ${loadClasses} ${
+                      !cell.inCurrentMonth ? "opacity-40" : ""
+                    } ${
+                      isSelected
+                        ? "ring-2 ring-theme-primary border-theme-primary"
+                        : cell.isToday
+                        ? "ring-1 ring-theme-primary/70"
+                        : ""
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`text-xs font-semibold ${
+                          cell.isToday ? "text-theme-primary" : "text-theme-text"
+                        }`}
+                      >
+                        {cell.dateParts.day}
+                      </span>
+                      {cell.overlapCount > 0 && (
+                        <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
+                      )}
+                    </div>
+
+                    {cell.occurrences.length > 0 ? (
+                      <>
+                        {/* Mobile: clear count pill */}
+                        <span className="sm:hidden inline-flex items-center justify-center self-start px-1.5 py-0.2 rounded bg-theme-primary/20 text-[10px] font-semibold text-theme-text">
+                          {cell.occurrences.length}×
+                        </span>
+                        {/* Desktop: plain text count + duration */}
+                        <div className="hidden sm:flex flex-col leading-tight">
+                          <span className="text-[11px] font-medium text-theme-text">
+                            {t("schedulerSettings.timeline.runsShort", {
+                              count: cell.occurrences.length,
+                              defaultValue: "{{count}} runs",
+                            })}
+                          </span>
+                          {totalDur && (
+                            <span className="text-[10px] text-theme-muted">~{totalDur}</span>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-[10px] text-theme-muted/50 hidden sm:inline">—</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {/* Inline Selected-Day Detail Card */}
+          {activeMonthCell && (
+            <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs">
+                  <Clock className="w-3.5 h-3.5 text-theme-primary" />
+                  <span className="font-semibold text-theme-text">
+                    {createDateFromYMD(
+                      activeMonthCell.dateParts.year,
+                      activeMonthCell.dateParts.month,
+                      activeMonthCell.dateParts.day
+                    ).toLocaleDateString(locale, {
+                      timeZone: "UTC",
+                      weekday: "long",
+                      day: "2-digit",
+                      month: "short",
+                    })}
+                  </span>
+                  <span className="text-theme-muted">
+                    ({t("schedulerSettings.timeline.runsShort", {
+                      count: activeMonthCell.occurrences.length,
+                      defaultValue: "{{count}} runs",
+                    })}
+                    {activeMonthCell.totalDurationSeconds > 0
+                      ? ` · ~${formatDurationShort(activeMonthCell.totalDurationSeconds)}`
+                      : ""})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => drillIntoDay(activeMonthCell.dateParts)}
+                  className="text-xs font-semibold text-theme-primary hover:underline"
+                >
+                  {t("schedulerSettings.timeline.openDayView", "Open 24h view")} →
+                </button>
+              </div>
+
+              {activeMonthCell.occurrences.length === 0 ? (
+                <div className="text-xs text-theme-muted">
+                  {t("schedulerSettings.timeline.noRunsOnDay", "No scheduled runs on this day.")}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+                  {activeMonthCell.occurrences.map((occ) => {
+                    const accent = MODE_ACCENTS[occ.mode] || MODE_ACCENTS.normal;
+                    return (
+                      <button
+                        key={occ.id}
+                        type="button"
+                        onClick={() =>
+                          onEditSchedule && onEditSchedule(occ.schedule, occ.scheduleIndex)
+                        }
+                        className={`text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border border-l-4 ${accent.border} bg-theme-card/50 border-theme hover:border-theme-primary/50 text-xs transition-colors`}
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono font-semibold text-theme-text shrink-0">
+                            {occ.timeLabel}
+                          </span>
+                          <span className="truncate text-theme-text">{getRunLabel(occ)}</span>
+                        </span>
+                        <span className="shrink-0 text-[10px] font-mono text-theme-muted">
+                          ~{formatDurationShort(occ.effectiveDurationSeconds)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

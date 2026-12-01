@@ -739,101 +739,10 @@ function Dashboard() {
                     </div>
                 );
               })() : (
-                <div className="flex items-center gap-2 text-xs text-theme-muted opacity-60">
+                <div className="flex items-center gap-2 text-xs text-theme-muted h-full opacity-60">
                     <AlertCircle className="w-3 h-3" /> {t("dashboard.controlDeck.noSchedules")}
                 </div>
               )}
-
-              {/* Read-Only Background Monitors Summary (visible even if Scheduler is disabled) */}
-              {Array.isArray(schedulerStatus.background_monitors) && schedulerStatus.background_monitors.length > 0 && (() => {
-                const allMonitors = schedulerStatus.background_monitors;
-                const activeUserMonitors = allMonitors.filter(
-                  (m) => m.category === "monitor" && (m.enabled || m.running)
-                );
-                const activeSystemTasks = allMonitors.filter(
-                  (m) => m.category === "system" && (m.enabled || m.running)
-                );
-                const formatEstTime = (iso) => {
-                  if (!iso) return null;
-                  try {
-                    const d = new Date(iso);
-                    if (Number.isNaN(d.getTime())) return null;
-                    return d.toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hour12: false,
-                      timeZone: schedulerStatus.timezone || undefined,
-                    });
-                  } catch {
-                    return null;
-                  }
-                };
-                const totalActive = activeUserMonitors.length + activeSystemTasks.length;
-
-                return (
-                  <div className="border-t border-theme/60 pt-2.5 mt-3 space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-theme-muted">
-                      <span>{t("dashboard.controlDeck.backgroundTasks", "Background Tasks")}</span>
-                      <Link to="/scheduler#background-monitors" className="text-cyan-400 hover:text-cyan-300 font-semibold">
-                        {t("dashboard.controlDeck.activeMonitors", { count: totalActive, defaultValue: "{{count}} active" })}
-                      </Link>
-                    </div>
-
-                    {activeUserMonitors.length > 0 ? (
-                      <div className="space-y-1">
-                        {activeUserMonitors.map((mon) => {
-                          const shortName = t(
-                            `schedulerSettings.backgroundMonitors.items.${mon.id}.shortName`,
-                            t(`schedulerSettings.backgroundMonitors.items.${mon.id}.name`, mon.id)
-                          );
-                          const est = formatEstTime(mon.next_run);
-                          const intervalText = formatIntervalShort(mon.interval_minutes);
-                          return (
-                            <Link
-                              key={mon.id}
-                              to={mon.config_path || "/scheduler"}
-                              className="flex items-center justify-between gap-2 text-[11px] py-0.5 px-1.5 -mx-1.5 rounded hover:bg-theme-hover/60 transition-colors"
-                            >
-                              <span className="flex items-center gap-1.5 min-w-0">
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                    mon.running ? "bg-green-400 animate-pulse" : "bg-cyan-400"
-                                  }`}
-                                />
-                                <span className="text-theme-text truncate">{shortName}</span>
-                              </span>
-                              <span className="shrink-0 font-mono text-[10px] text-theme-muted">
-                                {mon.running
-                                  ? t("dashboard.controlDeck.running", "Running")
-                                  : [intervalText, est ? `~${est}` : null].filter(Boolean).join(" · ")}
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="text-[11px] text-theme-muted/70">
-                        {t("dashboard.controlDeck.noUserMonitorsActive", "No user monitors active")}
-                      </div>
-                    )}
-
-                    {activeSystemTasks.length > 0 && (
-                      <Link
-                        to="/scheduler#background-monitors"
-                        className="inline-flex items-center gap-1 text-[10px] text-theme-muted hover:text-cyan-300 transition-colors pt-0.5"
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
-                        <span>
-                          {t("dashboard.controlDeck.systemTasksActive", {
-                            count: activeSystemTasks.length,
-                            defaultValue: "+{{count}} system tasks active",
-                          })}
-                        </span>
-                      </Link>
-                    )}
-                  </div>
-                );
-              })()}
           </div>
         </div>
 
@@ -939,6 +848,104 @@ function Dashboard() {
            </div>
         </div>
         </div>
+        {Array.isArray(schedulerStatus.background_monitors) && (() => {
+          const allMonitors = schedulerStatus.background_monitors;
+          const activeUserMonitors = allMonitors.filter(
+            (m) => m.category === "monitor" && (m.enabled || m.running)
+          );
+          const activeSystemTasks = allMonitors.filter(
+            (m) => m.category === "system" && (m.enabled || m.running)
+          );
+          const totalActive = activeUserMonitors.length + activeSystemTasks.length;
+          if (totalActive === 0) return null;
+
+          const formatEstTime = (iso) => {
+            if (!iso) return null;
+            try {
+              const d = new Date(iso);
+              if (Number.isNaN(d.getTime())) return null;
+              return d.toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+                timeZone: schedulerStatus.timezone || undefined,
+              });
+            } catch {
+              return null;
+            }
+          };
+
+          return (
+            <div className="border-t border-theme bg-theme-bg/35 px-6 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-theme-muted shrink-0">
+                  {t("dashboard.controlDeck.backgroundTasks", "Background Tasks")}
+                </span>
+                {activeUserMonitors.map((mon) => {
+                  const shortName = t(
+                    `schedulerSettings.backgroundMonitors.items.${mon.id}.shortName`,
+                    t(`schedulerSettings.backgroundMonitors.items.${mon.id}.name`, mon.id)
+                  );
+                  const est = formatEstTime(mon.next_run);
+                  const intervalText = formatIntervalShort(mon.interval_minutes);
+                  const badgeText = mon.running
+                    ? t("dashboard.controlDeck.running", "Running")
+                    : est
+                    ? `~${est}`
+                    : intervalText;
+                  const tooltip = [shortName, intervalText, est ? `~${est}` : null]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <Link
+                      key={mon.id}
+                      to={mon.config_path || "/scheduler#background-monitors"}
+                      title={tooltip}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-theme-hover/60 hover:bg-theme-hover border border-theme hover:border-cyan-500/40 text-[11px] transition-colors"
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          mon.running ? "bg-green-400 animate-pulse" : "bg-cyan-400"
+                        }`}
+                      />
+                      <span className="text-theme-text font-medium">{shortName}</span>
+                      {badgeText && (
+                        <span className="font-mono text-[10px] text-theme-muted">{badgeText}</span>
+                      )}
+                    </Link>
+                  );
+                })}
+                {activeSystemTasks.length > 0 && (
+                  <Link
+                    to="/scheduler#background-monitors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-theme-hover/40 hover:bg-theme-hover border border-theme/70 text-[11px] text-theme-muted hover:text-cyan-300 transition-colors"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+                    <span>
+                      {t("dashboard.controlDeck.systemTasksActive", {
+                        count: activeSystemTasks.length,
+                        defaultValue: "+{{count}} system tasks active",
+                      })}
+                    </span>
+                  </Link>
+                )}
+              </div>
+
+              <Link
+                to="/scheduler#background-monitors"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 transition-colors shrink-0"
+              >
+                <span>
+                  {t("dashboard.controlDeck.activeMonitors", {
+                    count: totalActive,
+                    defaultValue: "{{count}} active",
+                  })}
+                </span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+          );
+        })()}
         {status.running && (
           <div className="relative bg-gradient-to-r from-orange-500/10 to-red-500/10 border-t border-orange-500/20 px-5 py-3 flex items-center gap-3">
             <div className="absolute top-0 left-0 w-1 h-full bg-orange-500"></div>

@@ -1318,6 +1318,22 @@ const SchedulerSettings = () => {
                             })}
                           </div>
                         )}
+
+                        <div className="sm:hidden flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-theme-muted">
+                          <span>
+                            {t("schedulerSettings.next", "Next")}:{" "}
+                            <span className="text-theme-text font-medium">
+                              {jobMatch?.next_run ? formatCompactTime(jobMatch.next_run) : "—"}
+                            </span>
+                          </span>
+                          {(lastDur || avgDur) && (
+                            <span>
+                              {lastDur ? `${t("schedulerSettings.timeline.lastDuration", "Last")}: ${lastDur}` : ""}
+                              {lastDur && avgDur ? " · " : ""}
+                              {avgDur ? `${t("schedulerSettings.timeline.avgDuration", "Ø")}: ${avgDur}` : ""}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 

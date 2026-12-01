@@ -2183,7 +2183,27 @@
       "estimated": "est.",
       "overlapDetected": "Chevauche une autre tâche",
       "every": "Toutes les",
-      "day": "Jour"
+      "day": "Jour",
+      "summaryDayEmpty": "Aucune tâche planifiée ce jour.",
+      "summaryDayClean": "{{count}} tâches planifiées (~{{duration}} au total) — aucun chevauchement.",
+      "summaryDayOverlap": "Chevauchement à {{time}} : {{first}} & {{second}} ({{count}} tâches · ~{{duration}} au total)",
+      "summaryWeekClean": "{{count}} tâches planifiées cette semaine (~{{duration}} au total) — aucun chevauchement.",
+      "summaryWeekOverlap": "{{overlaps}} chevauchement(s) cette semaine ({{count}} tâches · ~{{duration}} au total)",
+      "summaryMonthClean": "{{count}} tâches planifiées ce mois-ci (~{{duration}} au total) — aucun chevauchement.",
+      "summaryMonthOverlap": "{{overlaps}} chevauchement(s) ce mois-ci ({{count}} tâches · ~{{duration}} au total)",
+      "hourlyLoadHint": "Activité par heure (hauteur = durée)",
+      "showAllDay": "Afficher toute la journée",
+      "quietPeriod": "Calme",
+      "noRunsInPeriod": "Aucune tâche planifiée",
+      "moreRuns": "+{{count}} de plus",
+      "openDayView": "Ouvrir la vue 24h",
+      "runsShort": "{{count}} tâches",
+      "periods": {
+        "night": "Nuit",
+        "morning": "Matin",
+        "afternoon": "Après-midi",
+        "evening": "Soir"
+      }
     },
     "backgroundMonitors": {
       "title": "Moniteurs d'arrière-plan",
@@ -2230,7 +2250,9 @@
           "name": "Logs Directory Watcher",
           "shortName": "Logs Watcher"
         }
-      }
+      },
+      "plainTitle": "Vérifications automatiques en arrière-plan (indépendantes)",
+      "nextShortPrefix": "prochain ~{{time}}"
     }
   },
   "testGallery": {

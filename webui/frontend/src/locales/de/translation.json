@@ -2183,7 +2183,27 @@
       "estimated": "gesch.",
       "overlapDetected": "Überschneidet anderen Job",
       "every": "Alle",
-      "day": "Tag"
+      "day": "Tag",
+      "summaryDayEmpty": "Keine geplanten Aufgaben an diesem Tag.",
+      "summaryDayClean": "{{count}} geplante Aufgaben (~{{duration}} gesamt) — keine Überschneidungen.",
+      "summaryDayOverlap": "Überschneidung um {{time}}: {{first}} & {{second}} ({{count}} Aufgaben · ~{{duration}} gesamt)",
+      "summaryWeekClean": "{{count}} geplante Aufgaben diese Woche (~{{duration}} gesamt) — keine Überschneidungen.",
+      "summaryWeekOverlap": "{{overlaps}} Überschneidung(en) diese Woche ({{count}} Aufgaben · ~{{duration}} gesamt)",
+      "summaryMonthClean": "{{count}} geplante Aufgaben diesen Monat (~{{duration}} gesamt) — keine Überschneidungen.",
+      "summaryMonthOverlap": "{{overlaps}} Überschneidung(en) diesen Monat ({{count}} Aufgaben · ~{{duration}} gesamt)",
+      "hourlyLoadHint": "Aktivität pro Stunde (Balkenhöhe = Laufzeit)",
+      "showAllDay": "Ganzen Tag anzeigen",
+      "quietPeriod": "Ruhig",
+      "noRunsInPeriod": "Keine Aufgaben geplant",
+      "moreRuns": "+{{count}} weitere",
+      "openDayView": "24h-Ansicht öffnen",
+      "runsShort": "{{count}} Läufe",
+      "periods": {
+        "night": "Nacht",
+        "morning": "Morgen",
+        "afternoon": "Nachmittag",
+        "evening": "Abend"
+      }
     },
     "backgroundMonitors": {
       "title": "Hintergrund-Monitore",
@@ -2230,7 +2250,9 @@
           "name": "Logs Directory Watcher",
           "shortName": "Logs-Watcher"
         }
-      }
+      },
+      "plainTitle": "Automatische Hintergrund-Checks (laufen unabhängig)",
+      "nextShortPrefix": "ca. {{time}}"
     }
   },
   "testGallery": {
