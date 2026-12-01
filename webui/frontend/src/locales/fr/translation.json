@@ -2158,7 +2158,8 @@
       "startTimeLabel": "Heure de départ",
       "dayOfWeekLabel": "Jour de la semaine",
       "monthLabel": "Mois",
-      "descriptionLabel": "Description"
+      "descriptionLabel": "Description",
+      "quickTimes": "Rapide"
     },
     "timeline": {
       "title": "Chronologie d'exécution",
@@ -2252,7 +2253,8 @@
         }
       },
       "plainTitle": "Vérifications automatiques en arrière-plan (indépendantes)",
-      "nextShortPrefix": "prochain ~{{time}}"
+      "nextShortPrefix": "prochain ~{{time}}",
+      "openPage": "Ouvrir"
     },
     "planner": {
       "tabs": {

@@ -1410,15 +1410,27 @@ const SchedulerSettings = () => {
                         )}
                       </div>
 
-                      {monitor.config_path && (
-                        <Link
-                          to={monitor.config_path}
-                          className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-theme-card border border-theme hover:border-theme-primary text-[11px] font-medium text-theme-primary transition-colors"
-                        >
-                          <span>{t("schedulerSettings.backgroundMonitors.configure", "Configure")}</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </Link>
-                      )}
+                      {monitor.config_path && (() => {
+                        const isConfigurable =
+                          monitor.configurable ?? monitor.category === "monitor";
+                        return (
+                          <Link
+                            to={monitor.config_path}
+                            className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-theme-card border border-theme text-[11px] font-medium transition-colors ${
+                              isConfigurable
+                                ? "hover:border-theme-primary text-theme-primary"
+                                : "hover:border-theme-muted text-theme-muted hover:text-theme-text"
+                            }`}
+                          >
+                            <span>
+                              {isConfigurable
+                                ? t("schedulerSettings.backgroundMonitors.configure", "Configure")
+                                : t("schedulerSettings.backgroundMonitors.openPage", "Open")}
+                            </span>
+                            <ExternalLink className="w-3 h-3" />
+                          </Link>
+                        );
+                      })()}
                     </div>
                   </div>
                 );

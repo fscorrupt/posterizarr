@@ -2158,7 +2158,8 @@
       "startTimeLabel": "Startzeit / Anker",
       "dayOfWeekLabel": "Wochentag",
       "monthLabel": "Monat",
-      "descriptionLabel": "Beschreibung"
+      "descriptionLabel": "Beschreibung",
+      "quickTimes": "Schnell"
     },
     "timeline": {
       "title": "Ausführungs-Timeline",
@@ -2252,7 +2253,8 @@
         }
       },
       "plainTitle": "Automatische Hintergrund-Checks (laufen unabhängig)",
-      "nextShortPrefix": "ca. {{time}}"
+      "nextShortPrefix": "ca. {{time}}",
+      "openPage": "Öffnen"
     },
     "planner": {
       "tabs": {

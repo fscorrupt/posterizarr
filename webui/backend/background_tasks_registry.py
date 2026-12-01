@@ -160,6 +160,7 @@ def collect_background_monitors(
         **_metric_fields(metrics, "asset_title_review"),
         "status": "running" if title_review_running else ("active" if title_enabled else "disabled"),
         "config_path": "/asset-title-review",
+        "configurable": True,
         "summary": title_summary if isinstance(title_summary, dict) else None,
     })
 
@@ -184,6 +185,7 @@ def collect_background_monitors(
         **_metric_fields(metrics, "overlay_change_detection"),
         "status": "running" if overlay_running else ("active" if overlay_enabled else "disabled"),
         "config_path": "/dynamic-overlays?tab=media-changes",
+        "configurable": True,
         "summary": {
             "auto_resync": bool(settings.get("auto_resync_on_change", True)),
             **(overlay_summary if isinstance(overlay_summary, dict) else {}),
@@ -232,6 +234,7 @@ def collect_background_monitors(
         **_metric_fields(metrics, "ratings_auto_refresh"),
         "status": "running" if ratings_running else ("error" if (ratings_error and ratings_enabled) else ("active" if ratings_enabled else "disabled")),
         "config_path": "/dynamic-overlays?tab=ratings-cache",
+        "configurable": True,
         "summary": ratings_summary,
     })
 
@@ -279,6 +282,7 @@ def collect_background_monitors(
         **_metric_fields(metrics, "imdb_dataset_update"),
         "status": "running" if imdb_running else ("error" if (imdb_error and imdb_enabled) else ("active" if imdb_enabled else "disabled")),
         "config_path": "/dynamic-overlays?tab=ratings-cache",
+        "configurable": True,
         "summary": imdb_summary,
     })
 
@@ -301,6 +305,7 @@ def collect_background_monitors(
         **_metric_fields(metrics, "asset_cache_refresh", fallback_duration=cache_state.get("last_duration_seconds")),
         "status": "running" if cache_running else ("active" if cache_enabled else "disabled"),
         "config_path": "/asset-overview",
+        "configurable": False,
         "summary": cache_state.get("summary"),
     })
 
@@ -347,6 +352,7 @@ def collect_background_monitors(
         **_metric_fields(metrics, "episode_coordinate_backfill"),
         "status": backfill_status,
         "config_path": "/dynamic-overlays?tab=ratings-cache",
+        "configurable": False,
         "summary": backfill_summary,
     })
 
@@ -367,6 +373,7 @@ def collect_background_monitors(
         "run_count": 0,
         "status": "active" if lw_enabled else "disabled",
         "config_path": "/logs",
+        "configurable": False,
         "summary": {"poll_seconds": lw_state.get("poll_interval", 5)} if lw_enabled else None,
     })
 

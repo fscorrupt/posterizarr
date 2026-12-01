@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect } from "react";
 import {
   Clock,
   Plus,
@@ -19,9 +19,11 @@ import {
 import { useTranslation } from "react-i18next";
 import MediaServerLogo from "./MediaServerLogo";
 import SiloSupportNotice from "./SiloSupportNotice";
+import { MODE_ACCENTS } from "./SchedulerTimeline";
 
 const hours = Array.from({ length: 24 }, (_, i) => i.toString().padStart(2, "0"));
 const minutes = Array.from({ length: 60 }, (_, i) => i.toString().padStart(2, "0"));
+const QUICK_TIMES = ["00:00", "02:00", "06:00", "12:00", "18:00"];
 
 const ScheduleFormModal = ({
   isOpen,
@@ -96,32 +98,14 @@ const ScheduleFormModal = ({
 }) => {
   const { t } = useTranslation();
 
-  const [timePickerOpen, setTimePickerOpen] = useState(false);
-  const [modeDropdownOpen, setModeDropdownOpen] = useState(false);
-  const [freqDropdownOpen, setFreqDropdownOpen] = useState(false);
-  const [monthDropdownOpen, setMonthDropdownOpen] = useState(false);
-
-  const timePickerRef = useRef(null);
-  const modeDropdownRef = useRef(null);
-  const freqDropdownRef = useRef(null);
-  const monthDropdownRef = useRef(null);
-
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onClose();
     };
-    const handleClickOutside = (event) => {
-      if (timePickerRef.current && !timePickerRef.current.contains(event.target)) setTimePickerOpen(false);
-      if (modeDropdownRef.current && !modeDropdownRef.current.contains(event.target)) setModeDropdownOpen(false);
-      if (freqDropdownRef.current && !freqDropdownRef.current.contains(event.target)) setFreqDropdownOpen(false);
-      if (monthDropdownRef.current && !monthDropdownRef.current.contains(event.target)) setMonthDropdownOpen(false);
-    };
     window.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("mousedown", handleClickOutside);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [isOpen, onClose]);
 
@@ -143,40 +127,81 @@ const ScheduleFormModal = ({
   };
 
   const handleTimeSelect = (hour, minute) => {
-    setNewTime(`${hour}:${minute}`);
-    setSelectedHour(hour);
-    setSelectedMinute(minute);
-    setTimePickerOpen(false);
+    const h = String(hour ?? "00").padStart(2, "0");
+    const m = String(minute ?? "00").padStart(2, "0");
+    setNewTime(`${h}:${m}`);
+    setSelectedHour(h);
+    setSelectedMinute(m);
   };
 
   const isEditing = editingIndex !== null && editingIndex !== undefined;
+  const activeModeCfg = modeConfigs[newMode] || {};
+  const activeAccent = MODE_ACCENTS[newMode] || MODE_ACCENTS.normal;
+  const activeModeLabel = runModes.find((m) => m.id === newMode)?.label || newMode;
+  const activeFreqLabel = frequencies.find((f) => f.id === frequency)?.label || frequency;
+  const displayHour = String(selectedHour || newTime?.split(":")[0] || "00").padStart(2, "0");
+  const displayMinute = String(selectedMinute || newTime?.split(":")[1] || "00").padStart(2, "0");
+  const displayTime = `${displayHour}:${displayMinute}`;
+
+  const scheduleSummaryExtra =
+    frequency === "weekly"
+      ? daysOfWeek.find((d) => d.id === dayOfWeek)?.label
+      : frequency === "monthly"
+      ? months.find((m) => m.id === newMonth)?.label
+      : frequency === "interval"
+      ? `${intervalValue} ${intervalUnits.find((u) => u.id === intervalUnit)?.label || intervalUnit}`
+      : null;
 
   return (
     <div
-      className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-4 overscroll-contain app-dialog-backdrop"
+      className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-2 sm:p-4 overscroll-contain app-dialog-backdrop"
       onClick={onClose}
     >
       <div
-        className="bg-theme-card border border-theme-primary rounded-xl max-w-2xl w-full max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden app-dialog-panel"
+        className="bg-theme-card border border-theme rounded-xl max-w-2xl w-full max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden app-dialog-panel"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="bg-theme-primary px-5 py-3.5 rounded-t-xl flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5 text-white">
-            <Clock className="w-5 h-5" />
-            <h3 className="text-base sm:text-lg font-bold">
-              {isEditing
-                ? t("schedulerSettings.editingSchedule", { number: editingIndex + 1 })
-                : t("schedulerSettings.modal.addTitle", "Add Schedule")}
-            </h3>
+        {/* TimePlanner Header */}
+        <div className="bg-theme-bg border-b border-theme px-4 sm:px-5 py-3.5 rounded-t-xl flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${activeAccent.badge}`}
+            >
+              {activeModeCfg.logoServer ? (
+                <MediaServerLogo server={activeModeCfg.logoServer} className="w-4 h-4" />
+              ) : (
+                React.createElement(activeModeCfg.icon || Clock, {
+                  className: `w-4 h-4 ${activeAccent.text}`,
+                })
+              )}
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-bold text-theme-text truncate">
+                {isEditing
+                  ? t("schedulerSettings.editingSchedule", { number: editingIndex + 1 })
+                  : t("schedulerSettings.modal.addTitle", "Add Schedule")}
+              </h3>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-theme-muted mt-0.5">
+                <span className={`font-mono font-semibold ${activeAccent.text}`}>
+                  {displayTime}
+                </span>
+                <span>·</span>
+                <span>
+                  {activeFreqLabel}
+                  {scheduleSummaryExtra ? ` (${scheduleSummaryExtra})` : ""}
+                </span>
+                <span>·</span>
+                <span className="text-theme-text truncate">{activeModeLabel}</span>
+              </div>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-white/80 hover:text-white transition-all p-1 hover:bg-white/10 rounded"
+            className="text-theme-muted hover:text-theme-text transition-colors p-1.5 hover:bg-theme-hover rounded-lg shrink-0"
             aria-label={t("common.close", "Close")}
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -186,176 +211,163 @@ const ScheduleFormModal = ({
             {newMode === "syncsilo" && <SiloSupportNotice enabled scope="mirror" />}
             {newMode === "logoupdater" && <SiloSupportNotice enabled={isSiloConfigured} scope="logos" />}
 
-            {/* Row 1: Mode & Frequency */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="relative" ref={modeDropdownRef}>
-                <label className="block text-xs font-medium text-theme-muted mb-1">
-                  {t("schedulerSettings.runMode", "Run Mode")}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => !isUpdating && setModeDropdownOpen((v) => !v)}
-                  disabled={isUpdating}
-                  className="w-full px-3.5 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text hover:bg-theme-hover hover:border-theme-primary/50 focus:outline-none focus:ring-2 focus:ring-theme-primary disabled:opacity-50 transition-all flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    {modeConfigs[newMode]?.logoServer
-                      ? <MediaServerLogo server={modeConfigs[newMode].logoServer} className="w-4 h-4 shrink-0" />
-                      : React.createElement(modeConfigs[newMode]?.icon || Clock, {
-                          className: `w-4 h-4 shrink-0 ${modeConfigs[newMode]?.color || "text-theme-primary"}`,
-                        })}
-                    <span className="truncate">{runModes.find((m) => m.id === newMode)?.label}</span>
-                  </div>
-                  <ChevronDown className={`w-4 h-4 text-theme-muted transition-transform shrink-0 ${modeDropdownOpen ? "rotate-180" : ""}`} />
-                </button>
-                {modeDropdownOpen && !isUpdating && (
-                  <div className="absolute z-50 left-0 right-0 top-full mt-1.5 bg-theme-card border border-theme-primary rounded-lg shadow-xl max-h-60 overflow-y-auto">
-                    {runModes.map((mode) => (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() => {
-                          setNewMode(mode.id);
-                          setModeDropdownOpen(false);
-                        }}
-                        className={`w-full px-3.5 py-2.5 text-sm transition-all text-left flex items-center gap-2.5 ${
-                          newMode === mode.id
-                            ? "bg-theme-primary text-white"
-                            : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
-                        }`}
-                      >
-                        {modeConfigs[mode.id]?.logoServer
-                          ? <MediaServerLogo server={modeConfigs[mode.id].logoServer} className="w-4 h-4 shrink-0" />
-                          : React.createElement(modeConfigs[mode.id].icon, { className: "w-4 h-4 shrink-0" })}
-                        <span>{mode.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="relative" ref={freqDropdownRef}>
-                <label className="block text-xs font-medium text-theme-muted mb-1">
-                  {t("schedulerSettings.modal.frequencyLabel", "Frequency")}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => !isUpdating && setFreqDropdownOpen((v) => !v)}
-                  disabled={isUpdating}
-                  className="w-full px-3.5 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text hover:bg-theme-hover hover:border-theme-primary/50 focus:outline-none focus:ring-2 focus:ring-theme-primary disabled:opacity-50 transition-all flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-theme-primary" />
-                    <span>{frequencies.find((f) => f.id === frequency)?.label}</span>
-                  </div>
-                  <ChevronDown className={`w-4 h-4 text-theme-muted transition-transform ${freqDropdownOpen ? "rotate-180" : ""}`} />
-                </button>
-                {freqDropdownOpen && !isUpdating && (
-                  <div className="absolute z-50 left-0 right-0 top-full mt-1.5 bg-theme-card border border-theme-primary rounded-lg shadow-xl max-h-60 overflow-y-auto">
-                    {frequencies.map((freq) => (
-                      <button
-                        key={freq.id}
-                        type="button"
-                        onClick={() => {
-                          setFrequency(freq.id);
-                          setFreqDropdownOpen(false);
-                        }}
-                        className={`w-full px-3.5 py-2.5 text-sm transition-all text-left ${
-                          frequency === freq.id
-                            ? "bg-theme-primary text-white"
-                            : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
-                        }`}
-                      >
-                        {freq.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
+            {/* Section 1: Run Mode Selector Tiles (zero clipping, preserves mode colors) */}
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-theme-muted mb-2">
+                {t("schedulerSettings.runMode", "Run Mode")}
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {runModes.map((mode) => {
+                  const mCfg = modeConfigs[mode.id] || {};
+                  const accent = MODE_ACCENTS[mode.id] || MODE_ACCENTS.normal;
+                  const isSelected = newMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      disabled={isUpdating}
+                      title={mode.label}
+                      onClick={() => setNewMode(mode.id)}
+                      className={`px-2.5 py-2 rounded-lg border border-l-4 text-left transition-all flex items-center gap-2 disabled:opacity-50 ${
+                        accent.borderL
+                      } ${
+                        isSelected
+                          ? "bg-theme-bg border-theme-primary ring-1 ring-theme-primary text-theme-text shadow-sm"
+                          : "bg-theme-bg/50 border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                      }`}
+                    >
+                      {mCfg.logoServer ? (
+                        <MediaServerLogo server={mCfg.logoServer} className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        React.createElement(mCfg.icon || Clock, {
+                          className: `w-3.5 h-3.5 shrink-0 ${accent.text}`,
+                        })
+                      )}
+                      <span className="text-xs font-medium truncate flex-1">{mode.label}</span>
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${accent.dot}`} />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Row 2: Time & Frequency-specific inputs */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="relative" ref={timePickerRef}>
-                <label className="block text-xs font-medium text-theme-muted mb-1">
+            {/* Section 2: TimePlanner Schedule Block (Frequency + Time + Interval/Day/Month) */}
+            <div className="p-3.5 bg-theme-bg/60 border border-theme rounded-xl space-y-3.5">
+              {/* Frequency Segmented Pills */}
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-theme-muted mb-2">
+                  {t("schedulerSettings.modal.frequencyLabel", "Frequency")}
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {frequencies.map((freq) => {
+                    const selected = frequency === freq.id;
+                    return (
+                      <button
+                        key={freq.id}
+                        type="button"
+                        disabled={isUpdating}
+                        onClick={() => setFrequency(freq.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs border transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+                          selected
+                            ? "bg-theme-primary text-white border-theme-primary font-semibold"
+                            : "bg-theme-card border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                        }`}
+                      >
+                        <Calendar className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{freq.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Time Selector (Native 24h Hour:Minute + Quick Presets) */}
+              <div className="pt-2 border-t border-theme/70">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-theme-muted mb-2">
                   {frequency === "interval"
                     ? t("schedulerSettings.modal.startTimeLabel", "Anchor / Start Time")
                     : t("schedulerSettings.modal.timeLabel", "Execution Time")}
                 </label>
-                <button
-                  type="button"
-                  onClick={() => !isUpdating && setTimePickerOpen((v) => !v)}
-                  disabled={isUpdating}
-                  className="w-full px-3.5 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text hover:bg-theme-hover hover:border-theme-primary/50 focus:outline-none focus:ring-2 focus:ring-theme-primary disabled:opacity-50 transition-all flex items-center justify-between"
-                >
-                  <span className={newTime ? "font-mono" : "text-theme-muted"}>
-                    {newTime || t("schedulerSettings.timePlaceholder")}
-                  </span>
-                  <Clock className="w-4 h-4 text-theme-muted" />
-                </button>
-                {timePickerOpen && !isUpdating && (
-                  <div className="absolute z-50 left-0 right-0 top-full mt-1.5 bg-theme-card border border-theme-primary rounded-lg shadow-xl">
-                    <div className="flex divide-x divide-theme">
-                      <div className="flex-1 max-h-56 overflow-y-auto">
-                        <div className="sticky top-0 bg-theme-card border-b border-theme px-3 py-1.5 text-xs font-semibold text-theme-primary">
-                          {t("schedulerSettings.hour")}
-                        </div>
-                        {hours.map((hour) => (
-                          <button
-                            key={hour}
-                            type="button"
-                            onClick={() => handleTimeSelect(hour, selectedMinute)}
-                            className={`w-full px-3 py-1.5 text-sm transition-all text-center ${
-                              selectedHour === hour
-                                ? "bg-theme-primary text-white"
-                                : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
-                            }`}
-                          >
-                            {hour}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex-1 max-h-56 overflow-y-auto">
-                        <div className="sticky top-0 bg-theme-card border-b border-theme px-3 py-1.5 text-xs font-semibold text-theme-primary">
-                          {t("schedulerSettings.minute")}
-                        </div>
-                        {minutes.map((minute) => (
-                          <button
-                            key={minute}
-                            type="button"
-                            onClick={() => handleTimeSelect(selectedHour, minute)}
-                            className={`w-full px-3 py-1.5 text-sm transition-all text-center ${
-                              selectedMinute === minute
-                                ? "bg-theme-primary text-white"
-                                : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
-                            }`}
-                          >
-                            {minute}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="inline-flex items-center gap-1.5 bg-theme-card border border-theme rounded-lg px-2.5 py-1.5 shrink-0 self-start">
+                    <Clock className={`w-3.5 h-3.5 ${activeAccent.text} shrink-0`} />
+                    <select
+                      aria-label={t("schedulerSettings.hour", "Hour")}
+                      value={displayHour}
+                      disabled={isUpdating}
+                      onChange={(e) => handleTimeSelect(e.target.value, displayMinute)}
+                      className="bg-transparent text-sm font-mono font-semibold text-theme-text focus:outline-none cursor-pointer pr-1"
+                    >
+                      {hours.map((h) => (
+                        <option key={h} value={h} className="bg-theme-card text-theme-text">
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="font-mono font-bold text-theme-muted">:</span>
+                    <select
+                      aria-label={t("schedulerSettings.minute", "Minute")}
+                      value={displayMinute}
+                      disabled={isUpdating}
+                      onChange={(e) => handleTimeSelect(displayHour, e.target.value)}
+                      className="bg-transparent text-sm font-mono font-semibold text-theme-text focus:outline-none cursor-pointer pl-1"
+                    >
+                      {minutes.map((m) => (
+                        <option key={m} value={m} className="bg-theme-card text-theme-text">
+                          {m}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                )}
+
+                  {/* Quick Time Presets */}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] uppercase tracking-wider text-theme-muted mr-1">
+                      {t("schedulerSettings.modal.quickTimes", "Quick")}:
+                    </span>
+                    {QUICK_TIMES.map((preset) => {
+                      const [ph, pm] = preset.split(":");
+                      const isPresetActive = displayTime === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={isUpdating}
+                          onClick={() => handleTimeSelect(ph, pm)}
+                          className={`px-2 py-1 rounded text-[11px] font-mono border transition-colors disabled:opacity-50 ${
+                            isPresetActive
+                              ? "bg-theme-primary text-white border-theme-primary font-semibold"
+                              : "bg-theme-card border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
+              {/* Frequency-specific controls */}
               {frequency === "interval" && (
-                <div>
-                  <label className="block text-xs font-medium text-theme-muted mb-1">
+                <div className="pt-2 border-t border-theme/70">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-theme-muted mb-1.5">
                     {t("schedulerSettings.interval.every", "Every")}
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-2 max-w-xs">
                     <input
                       type="number"
                       min="1"
                       value={intervalValue}
+                      disabled={isUpdating}
                       onChange={(e) => setIntervalValue(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                      className="w-24 px-3 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:ring-2 focus:ring-theme-primary"
+                      className="w-24 px-3 py-2 bg-theme-card border border-theme rounded-lg text-sm font-mono text-theme-text focus:outline-none focus:ring-1 focus:ring-theme-primary"
                     />
                     <select
                       value={intervalUnit}
+                      disabled={isUpdating}
                       onChange={(e) => setIntervalUnit(e.target.value)}
-                      className="flex-1 px-3 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:ring-2 focus:ring-theme-primary"
+                      className="flex-1 px-3 py-2 bg-theme-card border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:ring-1 focus:ring-theme-primary"
                     >
                       {intervalUnits.map((unit) => (
                         <option key={unit.id} value={unit.id}>
@@ -368,124 +380,98 @@ const ScheduleFormModal = ({
               )}
 
               {frequency === "weekly" && (
-                <div>
-                  <label className="block text-xs font-medium text-theme-muted mb-1">
+                <div className="pt-2 border-t border-theme/70">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-theme-muted mb-2">
                     {t("schedulerSettings.modal.dayOfWeekLabel", "Day of Week")}
                   </label>
-                  <select
-                    value={dayOfWeek}
-                    onChange={(e) => setDayOfWeek(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:ring-2 focus:ring-theme-primary"
-                  >
-                    {daysOfWeek.map((day) => (
-                      <option key={day.id} value={day.id}>
-                        {day.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex flex-wrap gap-1.5">
+                    {daysOfWeek.map((day) => {
+                      const activeDay = dayOfWeek === day.id;
+                      return (
+                        <button
+                          key={day.id}
+                          type="button"
+                          disabled={isUpdating}
+                          onClick={() => setDayOfWeek(day.id)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs border transition-colors disabled:opacity-50 ${
+                            activeDay
+                              ? "bg-theme-primary text-white border-theme-primary font-semibold"
+                              : "bg-theme-card border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                          }`}
+                        >
+                          {day.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
               {frequency === "monthly" && (
-                <div className="relative" ref={monthDropdownRef}>
-                  <label className="block text-xs font-medium text-theme-muted mb-1">
-                    {t("schedulerSettings.modal.monthLabel", "Month")}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => !isUpdating && setMonthDropdownOpen((v) => !v)}
-                    disabled={isUpdating}
-                    className="w-full px-3.5 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text hover:bg-theme-hover hover:border-theme-primary/50 focus:outline-none focus:ring-2 focus:ring-theme-primary flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-theme-primary" />
-                      <span>{months.find((m) => m.id === newMonth)?.label}</span>
+                <div className="pt-2 border-t border-theme/70 space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-theme-muted mb-1.5">
+                      {t("schedulerSettings.modal.monthLabel", "Month")}
+                    </label>
+                    <div className="relative max-w-xs">
+                      <select
+                        value={newMonth}
+                        disabled={isUpdating}
+                        onChange={(e) => setNewMonth(e.target.value)}
+                        className="w-full px-3 py-2 bg-theme-card border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:ring-1 focus:ring-theme-primary appearance-none pr-8"
+                      >
+                        {months.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-theme-muted pointer-events-none absolute right-2.5 top-2.5" />
                     </div>
-                    <ChevronDown className={`w-4 h-4 text-theme-muted transition-transform ${monthDropdownOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {monthDropdownOpen && !isUpdating && (
-                    <div className="absolute z-50 left-0 right-0 top-full mt-1.5 bg-theme-card border border-theme-primary rounded-lg shadow-xl max-h-56 overflow-y-auto">
-                      {months.map((m) => (
+                  </div>
+
+                  <div>
+                    <div className="flex items-center gap-2 mb-2 text-xs font-medium text-theme-text">
+                      <Grid className="w-3.5 h-3.5 text-theme-primary" />
+                      {t("schedulerSettings.calendar.selectDays")}
+                    </div>
+                    <div className="grid grid-cols-7 sm:grid-cols-11 gap-1">
+                      {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
                         <button
-                          key={m.id}
+                          key={day}
                           type="button"
-                          onClick={() => {
-                            setNewMonth(m.id);
-                            setMonthDropdownOpen(false);
-                          }}
-                          className={`w-full px-3.5 py-2 text-sm text-left transition-all ${
-                            newMonth === m.id
-                              ? "bg-theme-primary text-white"
-                              : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
+                          disabled={isUpdating}
+                          onClick={() => toggleCalendarDay(day)}
+                          className={`h-8 rounded text-xs font-medium transition-colors border ${
+                            String(dayOfMonth).split(",").includes(day.toString())
+                              ? "bg-theme-primary text-white border-theme-primary"
+                              : "bg-theme-card text-theme-muted border-theme hover:border-theme-primary"
                           }`}
                         >
-                          {m.label}
+                          {day}
                         </button>
                       ))}
                     </div>
-                  )}
-                </div>
-              )}
-
-              {frequency === "daily" && (
-                <div>
-                  <label className="block text-xs font-medium text-theme-muted mb-1">
-                    {t("schedulerSettings.modal.descriptionLabel", "Description")}
-                  </label>
-                  <input
-                    type="text"
-                    value={newDescription}
-                    onChange={(e) => setNewDescription(e.target.value)}
-                    placeholder={t("schedulerSettings.descriptionPlaceholder")}
-                    disabled={isUpdating}
-                    className="w-full px-3.5 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text placeholder-theme-muted focus:outline-none focus:ring-2 focus:ring-theme-primary disabled:opacity-50"
-                  />
+                    <p className="mt-1.5 text-[10px] text-theme-muted">{t("schedulerSettings.calendar.hint")}</p>
+                  </div>
                 </div>
               )}
             </div>
 
-            {frequency !== "daily" && (
-              <div>
-                <label className="block text-xs font-medium text-theme-muted mb-1">
-                  {t("schedulerSettings.modal.descriptionLabel", "Description")}
-                </label>
-                <input
-                  type="text"
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  placeholder={t("schedulerSettings.descriptionPlaceholder")}
-                  disabled={isUpdating}
-                  className="w-full px-3.5 py-2.5 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text placeholder-theme-muted focus:outline-none focus:ring-2 focus:ring-theme-primary disabled:opacity-50"
-                />
-              </div>
-            )}
-
-            {/* Calendar Day Picker for Monthly */}
-            {frequency === "monthly" && (
-              <div className="p-3 bg-theme-bg border border-theme rounded-lg">
-                <div className="flex items-center gap-2 mb-2 text-xs font-medium text-theme-text">
-                  <Grid className="w-3.5 h-3.5 text-theme-primary" />
-                  {t("schedulerSettings.calendar.selectDays")}
-                </div>
-                <div className="grid grid-cols-7 sm:grid-cols-11 gap-1">
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
-                    <button
-                      key={day}
-                      type="button"
-                      onClick={() => toggleCalendarDay(day)}
-                      className={`h-8 rounded text-xs font-medium transition-all border ${
-                        String(dayOfMonth).split(",").includes(day.toString())
-                          ? "bg-theme-primary text-white border-theme-primary"
-                          : "bg-theme-card text-theme-muted border-theme hover:border-theme-primary/50"
-                      }`}
-                    >
-                      {day}
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-1.5 text-[10px] text-theme-muted">{t("schedulerSettings.calendar.hint")}</p>
-              </div>
-            )}
+            {/* Section 3: Description */}
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-theme-muted mb-1.5">
+                {t("schedulerSettings.modal.descriptionLabel", "Description")}
+              </label>
+              <input
+                type="text"
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                placeholder={t("schedulerSettings.descriptionPlaceholder")}
+                disabled={isUpdating}
+                className="w-full px-3.5 py-2 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text placeholder-theme-muted focus:outline-none focus:ring-1 focus:ring-theme-primary disabled:opacity-50"
+              />
+            </div>
 
             {/* Logo Updater Options */}
             {newMode === "logoupdater" && (
@@ -920,7 +906,7 @@ const ScheduleFormModal = ({
               className={`flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm disabled:opacity-50 ${
                 isEditing
                   ? "bg-amber-500 hover:bg-amber-600 text-black"
-                  : "bg-theme-primary hover:bg-theme-primary/90 text-white"
+                  : "bg-theme-primary hover:opacity-90 text-white"
               }`}
             >
               {isUpdating ? (

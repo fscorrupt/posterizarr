@@ -881,19 +881,29 @@ function Dashboard() {
                 <span className="text-[10px] font-bold uppercase tracking-widest text-theme-muted shrink-0">
                   {t("dashboard.controlDeck.backgroundTasks", "Background Tasks")}
                 </span>
-                {activeUserMonitors.map((mon) => {
+                {[...activeUserMonitors, ...activeSystemTasks].map((mon) => {
                   const shortName = t(
                     `schedulerSettings.backgroundMonitors.items.${mon.id}.shortName`,
                     t(`schedulerSettings.backgroundMonitors.items.${mon.id}.name`, mon.id)
                   );
                   const est = formatEstTime(mon.next_run);
                   const intervalText = formatIntervalShort(mon.interval_minutes);
+                  const isSystem = mon.category === "system";
                   const badgeText = mon.running
                     ? t("dashboard.controlDeck.running", "Running")
                     : est
                     ? `~${est}`
+                    : mon.schedule_type === "continuous"
+                    ? t("schedulerSettings.backgroundMonitors.continuous", "Continuous")
                     : intervalText;
-                  const tooltip = [shortName, intervalText, est ? `~${est}` : null]
+                  const tooltip = [
+                    shortName,
+                    intervalText ||
+                      (mon.schedule_type === "continuous"
+                        ? t("schedulerSettings.backgroundMonitors.continuous", "Continuous")
+                        : null),
+                    est ? `~${est}` : null,
+                  ]
                     .filter(Boolean)
                     .join(" · ");
                   return (
@@ -905,7 +915,11 @@ function Dashboard() {
                     >
                       <span
                         className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          mon.running ? "bg-green-400 animate-pulse" : "bg-cyan-400"
+                          mon.running
+                            ? "bg-green-400 animate-pulse"
+                            : isSystem
+                            ? "bg-emerald-400"
+                            : "bg-cyan-400"
                         }`}
                       />
                       <span className="text-theme-text font-medium">{shortName}</span>
@@ -915,20 +929,6 @@ function Dashboard() {
                     </Link>
                   );
                 })}
-                {activeSystemTasks.length > 0 && (
-                  <Link
-                    to="/scheduler#background-monitors"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-theme-hover/40 hover:bg-theme-hover border border-theme/70 text-[11px] text-theme-muted hover:text-cyan-300 transition-colors"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
-                    <span>
-                      {t("dashboard.controlDeck.systemTasksActive", {
-                        count: activeSystemTasks.length,
-                        defaultValue: "+{{count}} system tasks active",
-                      })}
-                    </span>
-                  </Link>
-                )}
               </div>
 
               <Link
