@@ -193,6 +193,22 @@ class RuntimeDatabase:
                 """
                 )
 
+                cursor.execute(
+                    "SELECT value FROM migration_info WHERE key = ?",
+                    ("cleanup_animetafill_fire_and_forget_v1",),
+                )
+                if cursor.fetchone() is None:
+                    cursor.execute(
+                        "DELETE FROM task_runtime_history WHERE task_key = 'schedule:animetafill' AND duration_seconds < 1.0"
+                    )
+                    cursor.execute(
+                        """
+                        INSERT OR REPLACE INTO migration_info (key, value, updated_at)
+                        VALUES (?, ?, ?)
+                        """,
+                        ("cleanup_animetafill_fire_and_forget_v1", "done", datetime.now().isoformat()),
+                    )
+
                 conn.commit()
                 conn.close()
                 logger.debug("Database initialization committed and connection closed")
@@ -1116,6 +1132,7 @@ class RuntimeDatabase:
                     SELECT task_key, category, duration_seconds, finished_at, status
                     FROM task_runtime_history
                     WHERE finished_at >= ?
+                      AND COALESCE(status, '') != 'skipped'
                     ORDER BY finished_at ASC, id ASC
                     """,
                     (cutoff_str,),

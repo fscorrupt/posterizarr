@@ -2338,6 +2338,11 @@ async def lifespan(app: FastAPI):
             set_background_runtime_recorder(runtime_db.record_task_runtime)
         except Exception as e:
             logger.debug(f"Could not attach overlay runtime recorder: {e}")
+        try:
+            from animetafill_service import set_animetafill_runtime_recorder
+            set_animetafill_runtime_recorder(runtime_db.record_task_runtime)
+        except Exception as e:
+            logger.debug(f"Could not attach AniMetaFill runtime recorder: {e}")
 
     # Seed bundled overlay assets non-destructively (e.g. regional flags on Docker upgrades)
     try:

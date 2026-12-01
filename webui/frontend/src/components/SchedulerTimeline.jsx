@@ -845,10 +845,16 @@ const SchedulerTimeline = ({
                 const accent = MODE_ACCENTS[canonical] || MODE_ACCENTS.normal;
                 const jobMatch = activeJobsMap.get(`posterizarr_${mode}_${index}`);
                 const metric = modeMetrics[canonical] || modeMetrics[mode] || null;
-                const lastDur = formatDurationShort(
-                  schedule.last_duration_seconds ?? metric?.last_duration_seconds
+                const rawLastDur =
+                  schedule.last_duration_seconds > 0
+                    ? schedule.last_duration_seconds
+                    : metric?.last_duration_seconds > 0
+                    ? metric.last_duration_seconds
+                    : null;
+                const lastDur = formatDurationShort(rawLastDur);
+                const avgDur = formatDurationShort(
+                  metric?.avg_duration_seconds > 0 ? metric.avg_duration_seconds : null
                 );
-                const avgDur = formatDurationShort(metric?.avg_duration_seconds);
                 const statusDotColor =
                   schedule.status === "failed"
                     ? "bg-red-400"

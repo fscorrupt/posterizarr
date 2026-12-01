@@ -192,10 +192,19 @@ export const getScheduleOccurrencesForDay = (
   schedules.forEach((schedule, index) => {
     const mode = canonicalizeMode(schedule.mode || "normal");
     const metric = modeMetrics?.[mode] || modeMetrics?.[schedule.mode] || null;
-    const avgSec = metric?.avg_duration_seconds ?? null;
-    const lastSec = metric?.last_duration_seconds ?? schedule.last_duration_seconds ?? null;
+    const rawAvg = metric?.avg_duration_seconds;
+    const avgSec =
+      rawAvg !== null && rawAvg !== undefined && Number(rawAvg) > 0 ? Number(rawAvg) : null;
+    const mLast = metric?.last_duration_seconds;
+    const sLast = schedule.last_duration_seconds;
+    const lastSec =
+      mLast !== null && mLast !== undefined && Number(mLast) > 0
+        ? Number(mLast)
+        : sLast !== null && sLast !== undefined && Number(sLast) > 0
+        ? Number(sLast)
+        : null;
     const effectiveSec = avgSec ?? lastSec ?? defaultDurationSeconds;
-    const measuredDuration = avgSec !== null && avgSec !== undefined ? true : (lastSec !== null && lastSec !== undefined);
+    const measuredDuration = avgSec !== null || lastSec !== null;
     const durationMin = Math.max(1, effectiveSec / 60);
 
     const frequency = schedule.frequency || "daily";

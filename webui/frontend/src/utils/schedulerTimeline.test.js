@@ -178,3 +178,19 @@ test("mode workload breakdown sums cleanly and orders descending", () => {
   assert.equal(breakdown[1].mode, "backup");
   assert.equal(breakdown[1].percent, 25);
 });
+
+test("zero avg or last durations fall back to defaultDurationSeconds as unmeasured", () => {
+  const day = { year: 2026, month: 12, day: 1, weekday: 2, weekdayKey: "tue" };
+  const schedules = [
+    { time: "01:00", mode: "animetafill", frequency: "daily", last_duration_seconds: 0 },
+  ];
+  const metrics = {
+    animetafill: { avg_duration_seconds: 0, last_duration_seconds: 0, run_count: 1 },
+  };
+  const occs = getScheduleOccurrencesForDay(schedules, day, "Europe/Berlin", metrics, 180);
+  assert.equal(occs.length, 1);
+  assert.equal(occs[0].measuredDuration, false);
+  assert.equal(occs[0].avgDurationSeconds, null);
+  assert.equal(occs[0].lastDurationSeconds, null);
+  assert.equal(occs[0].effectiveDurationSeconds, 180);
+});

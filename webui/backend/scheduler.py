@@ -325,8 +325,11 @@ class PosterizarrScheduler:
                 try:
                     from plex_image_cleanup import run_scheduled_image_cleanup
                     result = await asyncio.to_thread(run_scheduled_image_cleanup, self.base_dir, schedule_config or {}, scheduled=scheduled_execution)
-                    run_status = "skipped" if result.get("skipped") else ("success" if result.get("success") else "failed")
-                    self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
+                    if result.get("skipped"):
+                        self.update_schedule_status(schedule_config, "skipped", last_run=datetime.now().isoformat())
+                    else:
+                        run_status = "success" if result.get("success") else "failed"
+                        self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
                     logger.info("Plex Image Cleanup finished: %s", result)
                 except Exception:
                     logger.exception("Plex Image Cleanup failed")
@@ -359,8 +362,11 @@ class PosterizarrScheduler:
                         config_path=config_path,
                         log_file_path=self.base_dir / "UILogs" / "PlexSync.log"
                     )
-                    run_status = "success" if res.get("success") else "failed"
-                    self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
+                    if res.get("is_running"):
+                        self.update_schedule_status(schedule_config, "skipped", last_run=datetime.now().isoformat())
+                    else:
+                        run_status = "success" if res.get("success") else "failed"
+                        self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
                 except Exception as ex:
                     logger.error(f"Error executing scheduled Plex Sync: {ex}", exc_info=True)
                     self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
@@ -391,8 +397,11 @@ class PosterizarrScheduler:
                         config_path=config_path,
                         log_file_path=self.base_dir / "UILogs" / "DynamicOverlaysSync.log"
                     )
-                    run_status = "success" if res.get("success") else "failed"
-                    self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
+                    if res.get("is_running") or res.get("is_enabled") is False:
+                        self.update_schedule_status(schedule_config, "skipped", last_run=datetime.now().isoformat())
+                    else:
+                        run_status = "success" if res.get("success") else "failed"
+                        self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
                 except Exception as ex:
                     logger.error(f"Error executing scheduled Dynamic Overlays Sync: {ex}", exc_info=True)
                     self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
@@ -406,9 +415,19 @@ class PosterizarrScheduler:
                 logger.info(f"Executing scheduled AniMetaFill Anime Sync: {schedule_config}")
                 try:
                     from animetafill_service import run_animetafill_sync_task
-                    res = run_animetafill_sync_task(force=False)
-                    run_status = "success" if res.get("success") else "failed"
-                    self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
+                    res = await asyncio.to_thread(
+                        run_animetafill_sync_task,
+                        force=False,
+                        wait=True,
+                        record_runtime=False,
+                    )
+                    if res.get("is_running"):
+                        self.update_schedule_status(schedule_config, "skipped", last_run=datetime.now().isoformat())
+                    else:
+                        run_status = "success" if res.get("success") else "failed"
+                        dur = res.get("duration_seconds")
+                        measured = dur if isinstance(dur, (int, float)) else (time.monotonic() - run_started_mono)
+                        self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, measured)
                 except Exception as ex:
                     logger.error(f"Error executing scheduled AniMetaFill task: {ex}", exc_info=True)
                     self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
