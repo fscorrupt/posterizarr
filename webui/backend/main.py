@@ -1018,6 +1018,7 @@ asset_cache = {
     "folders": [],
     "manual_gallery": {"libraries": [], "total_assets": 0},
 }
+_last_cache_scan_duration: Optional[float] = None
 
 # Background refresh control (already initialized above, see global variables)
 
@@ -1229,7 +1230,7 @@ def scan_and_cache_assets():
     Scans the assets directory and populates/refreshes the cache atomically.
     Builds a new cache in the background and replaces the old one at the end.
     """
-    global cache_scan_in_progress, asset_cache
+    global cache_scan_in_progress, asset_cache, _last_cache_scan_duration
 
     # Prevent overlapping scans (thread-safe)
     if cache_scan_in_progress:
@@ -1588,6 +1589,17 @@ def scan_and_cache_assets():
         # Release lock
         cache_scan_in_progress = False
         scan_duration = time.time() - scan_start_time
+        _last_cache_scan_duration = round(scan_duration, 2)
+        if globals().get("RUNTIME_DB_AVAILABLE") and globals().get("runtime_db") is not None:
+            try:
+                runtime_db.record_task_runtime(
+                    "monitor:asset_cache_refresh",
+                    _last_cache_scan_duration,
+                    status="success",
+                    category="monitor",
+                )
+            except Exception:
+                pass
         logger.info(
             f"Asset cache refresh finished in {scan_duration:.1f}s. "
             f"Found {len(new_cache['posters'])} posters, "
@@ -2307,7 +2319,11 @@ async def lifespan(app: FastAPI):
     # Initialize and start scheduler if available
     if SCHEDULER_AVAILABLE:
         try:
-            scheduler = PosterizarrScheduler(BASE_DIR, SCRIPT_PATH)
+            scheduler = PosterizarrScheduler(
+                BASE_DIR,
+                SCRIPT_PATH,
+                runtime_db=runtime_db if RUNTIME_DB_AVAILABLE else None,
+            )
             scheduler.start()
             logger.info("Scheduler initialized and started")
         except Exception as e:
@@ -2315,6 +2331,13 @@ async def lifespan(app: FastAPI):
             scheduler = None
     else:
         logger.info("Scheduler module not available, skipping scheduler initialization")
+
+    if RUNTIME_DB_AVAILABLE and runtime_db is not None:
+        try:
+            from overlay_sync_service import set_background_runtime_recorder
+            set_background_runtime_recorder(runtime_db.record_task_runtime)
+        except Exception as e:
+            logger.debug(f"Could not attach overlay runtime recorder: {e}")
 
     # Seed bundled overlay assets non-destructively (e.g. regional flags on Docker upgrades)
     try:
@@ -2359,6 +2382,13 @@ async def lifespan(app: FastAPI):
             dynamic_overlay_cache.prune_recipe_snapshots()
 
     ratings_refresh_service.set_deleted_item_cleanup(cleanup_deleted_media_item)
+    if RUNTIME_DB_AVAILABLE and runtime_db is not None:
+        ratings_refresh_service.set_runtime_recorder(runtime_db.record_task_runtime)
+        try:
+            from ratings_service import imdb_dataset
+            imdb_dataset.set_runtime_recorder(runtime_db.record_task_runtime)
+        except Exception as e:
+            logger.debug(f"Could not attach IMDb runtime recorder: {e}")
     ratings_refresh_service.start_periodic(CONFIG_PATH)
 
     yield
@@ -11669,7 +11699,7 @@ async def get_dashboard_all(include_version: bool = True):
     # Fetch scheduler status (if available)
     if SCHEDULER_AVAILABLE and scheduler:
         try:
-            scheduler_status = scheduler.get_status()
+            scheduler_status = _get_enriched_scheduler_status()
             result["scheduler_status"] = {
                 "success": True,
                 "enabled": scheduler_status.get("enabled", False),
@@ -11678,7 +11708,10 @@ async def get_dashboard_all(include_version: bool = True):
                 "schedules": scheduler_status.get("schedules", []),
                 "active_jobs": scheduler_status.get("active_jobs", []),
                 "next_run": scheduler_status.get("next_run"),
+                "last_run": scheduler_status.get("last_run"),
                 "timezone": scheduler_status.get("timezone"),
+                "background_monitors": scheduler_status.get("background_monitors", []),
+                "mode_metrics": scheduler_status.get("mode_metrics", {}),
             }
         except Exception as e:
             logger.error(f"Error fetching scheduler status in dashboard/all: {e}")
@@ -11867,14 +11900,48 @@ async def get_test_gallery():
         return {"images": []}
 
 
+def _get_enriched_scheduler_status() -> Dict[str, Any]:
+    """Build scheduler status enriched with read-only background monitors and per-mode runtime metrics."""
+    status = scheduler.get_status()
+    try:
+        from background_tasks_registry import enrich_scheduler_status
+        asset_cache_state = {
+            "enabled": bool(globals().get("cache_refresh_running", False)),
+            "running": bool(globals().get("cache_scan_in_progress", False)),
+            "interval_seconds": CACHE_REFRESH_INTERVAL,
+            "last_scanned": asset_cache.get("last_scanned") or None,
+            "last_duration_seconds": _last_cache_scan_duration,
+            "summary": {
+                "posters": len(asset_cache.get("posters", [])),
+                "backgrounds": len(asset_cache.get("backgrounds", [])),
+                "seasons": len(asset_cache.get("seasons", [])),
+                "titlecards": len(asset_cache.get("titlecards", [])),
+            },
+        }
+        lw_instance = globals().get("logs_watcher")
+        logs_watcher_state = {
+            "running": bool(getattr(lw_instance, "is_running", False)) if lw_instance else False,
+            "poll_interval": getattr(lw_instance, "poll_interval", 5) if lw_instance else 5,
+        }
+        return enrich_scheduler_status(
+            status,
+            runtime_db=runtime_db if RUNTIME_DB_AVAILABLE else None,
+            asset_cache_state=asset_cache_state,
+            logs_watcher_state=logs_watcher_state,
+        )
+    except Exception as e:
+        logger.debug(f"Could not enrich scheduler status: {e}")
+        return {**status, "background_monitors": [], "mode_metrics": {}}
+
+
 @app.get("/api/scheduler/status")
 async def get_scheduler_status():
-    """Get current scheduler status and configuration"""
+    """Get current scheduler status, configuration, and read-only background monitors"""
     if not SCHEDULER_AVAILABLE or not scheduler:
         raise HTTPException(status_code=503, detail="Scheduler not available")
 
     try:
-        status = scheduler.get_status()
+        status = _get_enriched_scheduler_status()
         return {"success": True, **status}
     except Exception as e:
         logger.error(f"Error getting scheduler status: {e}")
@@ -12076,7 +12143,7 @@ async def remove_schedule_by_index(index: int):
         if success:
             import asyncio
             await asyncio.sleep(0.1)
-            status = scheduler.get_status()
+            status = _get_enriched_scheduler_status()
             return {"success": True, "message": f"Schedule removed at index {index}", **status}
         else:
             raise HTTPException(status_code=404, detail="Schedule index not found")
@@ -12103,7 +12170,7 @@ async def remove_schedule(time: str):
 
             await asyncio.sleep(0.1)
             # Get updated status after removal
-            status = scheduler.get_status()
+            status = _get_enriched_scheduler_status()
             return {"success": True, "message": f"Schedule removed: {time}", **status}
         else:
             raise HTTPException(status_code=404, detail="Schedule not found")
@@ -12122,7 +12189,7 @@ async def clear_all_schedules():
     try:
         scheduler.clear_schedules()
         # Get updated status immediately after clearing
-        status = scheduler.get_status()
+        status = _get_enriched_scheduler_status()
         return {"success": True, "message": "All schedules cleared", **status}
     except Exception as e:
         logger.error(f"Error clearing schedules: {e}")
@@ -12164,7 +12231,7 @@ async def restart_scheduler():
 
     try:
         scheduler.restart()
-        status = scheduler.get_status()
+        status = _get_enriched_scheduler_status()
         return {"success": True, "message": "Scheduler restarted", **status}
     except Exception as e:
         logger.error(f"Error restarting scheduler: {e}")

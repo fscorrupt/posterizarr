@@ -7635,6 +7635,39 @@ def get_last_detection_report(base_dir: Optional[Path] = None) -> Dict[str, Any]
 
 _change_detector_running = False
 _change_detector_thread = None
+_title_change_check_running = False
+_overlay_change_check_running = False
+_background_runtime_recorder = None
+
+
+def set_background_runtime_recorder(recorder):
+    """Register callback (task_key, duration_seconds, status, category, started_at, finished_at) for background monitors."""
+    global _background_runtime_recorder
+    _background_runtime_recorder = recorder
+
+
+def get_background_monitor_runtime_state() -> Dict[str, bool]:
+    """Return live execution flags for background monitor checks."""
+    return {
+        "asset_title_review": bool(_title_change_check_running),
+        "overlay_change_detection": bool(_overlay_change_check_running),
+    }
+
+
+def _record_background_monitor_runtime(task_key: str, duration_seconds: float, status: str, started_iso: str):
+    if _background_runtime_recorder is None:
+        return
+    try:
+        _background_runtime_recorder(
+            task_key,
+            duration_seconds,
+            status=status,
+            category="monitor",
+            started_at=started_iso,
+            finished_at=datetime.now().isoformat(),
+        )
+    except Exception:
+        pass
 
 def should_auto_resync_changed_items(settings: Dict[str, Any], changed_count: int) -> bool:
     return bool(
@@ -7651,6 +7684,7 @@ def _background_change_detector_loop(
     logs_dir: Optional[Path] = None
 ):
     """Background daemon loop that periodically autodetects media language, cut, runtime, and status changes."""
+    global _title_change_check_running, _overlay_change_check_running
     logger.info("[OverlayChangeDetector] Background media change monitor loop started.")
     if not base_dir:
         base_dir = Path(".")
@@ -7694,11 +7728,25 @@ def _background_change_detector_loop(
                     title_loop = asyncio.new_event_loop()
                     asyncio.set_event_loop(title_loop)
                     title_report = {"detected": 0, "regenerated": 0}
+                    title_started_iso = datetime.now().isoformat()
+                    title_t0 = time.monotonic()
+                    title_status = "success"
+                    _title_change_check_running = True
                     try:
                         from asset_title_changes import regenerate_changed_asset_titles
                         title_report = title_loop.run_until_complete(regenerate_changed_asset_titles(base_dir, config_path))
+                    except Exception:
+                        title_status = "failed"
+                        raise
                     finally:
+                        _title_change_check_running = False
                         title_loop.close()
+                        _record_background_monitor_runtime(
+                            "monitor:asset_title_review",
+                            time.monotonic() - title_t0,
+                            title_status,
+                            title_started_iso,
+                        )
 
                     latest_title_settings = get_dynamic_overlays_settings()
                     if latest_title_settings.get("regenerate_assets_on_title_change", False):
@@ -7775,56 +7823,72 @@ def _background_change_detector_loop(
                     continue
 
                 logger.info("[OverlayChangeDetector] Running scheduled bulk change detection...")
-                loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(loop)
-                report = {}
+                overlay_started_iso = datetime.now().isoformat()
+                overlay_t0 = time.monotonic()
+                overlay_run_status = "success"
+                _overlay_change_check_running = True
                 try:
-                    report = loop.run_until_complete(
-                        detect_media_changes(
-                            target_server="all",
-                            library="all",
-                            base_dir=base_dir,
-                            config_path=config_path
-                        )
-                    )
-                finally:
-                    loop.close()
-
-                latest_settings = get_dynamic_overlays_settings()
-                if not latest_settings.get("enabled", False) or not latest_settings.get("change_detection_enabled", True):
-                    logger.info("[OverlayChangeDetector] Master switch or background checking was disabled during scan; discarding the result.")
-                    for _ in range(30):
-                        if not _change_detector_running:
-                            break
-                        time.sleep(1)
-                    continue
-
-                save_dynamic_overlays_settings({
-                    "last_change_detection_at": datetime.now().isoformat(),
-                    "last_change_detection_summary": report.get("summary")
-                })
-
-                changed_count = report.get("changed_count", 0)
-                if should_auto_resync_changed_items(latest_settings, changed_count):
-                    logger.info(f"[OverlayChangeDetector] Detected {changed_count} updated media item(s). Auto-triggering resync...")
-                    resync_loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(resync_loop)
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    report = {}
                     try:
-                        resync_loop.run_until_complete(
-                            run_overlay_sync_task(
+                        report = loop.run_until_complete(
+                            detect_media_changes(
                                 target_server="all",
-                                scope="changed",
                                 library="all",
                                 base_dir=base_dir,
-                                config_path=config_path,
-                                log_file_path=logs_dir / "DynamicOverlaysSync.log"
+                                config_path=config_path
                             )
                         )
-                        logger.info(f"[OverlayChangeDetector] Auto-resync completed for {changed_count} item(s).")
                     finally:
-                        resync_loop.close()
-                else:
-                    logger.debug(f"[OverlayChangeDetector] Scan complete. {changed_count} changed item(s) found.")
+                        loop.close()
+
+                    latest_settings = get_dynamic_overlays_settings()
+                    if not latest_settings.get("enabled", False) or not latest_settings.get("change_detection_enabled", True):
+                        logger.info("[OverlayChangeDetector] Master switch or background checking was disabled during scan; discarding the result.")
+                        for _ in range(30):
+                            if not _change_detector_running:
+                                break
+                            time.sleep(1)
+                        continue
+
+                    save_dynamic_overlays_settings({
+                        "last_change_detection_at": datetime.now().isoformat(),
+                        "last_change_detection_summary": report.get("summary")
+                    })
+
+                    changed_count = report.get("changed_count", 0)
+                    if should_auto_resync_changed_items(latest_settings, changed_count):
+                        logger.info(f"[OverlayChangeDetector] Detected {changed_count} updated media item(s). Auto-triggering resync...")
+                        resync_loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(resync_loop)
+                        try:
+                            resync_loop.run_until_complete(
+                                run_overlay_sync_task(
+                                    target_server="all",
+                                    scope="changed",
+                                    library="all",
+                                    base_dir=base_dir,
+                                    config_path=config_path,
+                                    log_file_path=logs_dir / "DynamicOverlaysSync.log"
+                                )
+                            )
+                            logger.info(f"[OverlayChangeDetector] Auto-resync completed for {changed_count} item(s).")
+                        finally:
+                            resync_loop.close()
+                    else:
+                        logger.debug(f"[OverlayChangeDetector] Scan complete. {changed_count} changed item(s) found.")
+                except Exception:
+                    overlay_run_status = "failed"
+                    raise
+                finally:
+                    _overlay_change_check_running = False
+                    _record_background_monitor_runtime(
+                        "monitor:overlay_change_detection",
+                        time.monotonic() - overlay_t0,
+                        overlay_run_status,
+                        overlay_started_iso,
+                    )
 
         except Exception as e:
             logger.error(f"[OverlayChangeDetector] Error in background monitor loop: {e}", exc_info=True)

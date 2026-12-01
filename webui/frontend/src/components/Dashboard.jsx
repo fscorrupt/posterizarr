@@ -44,6 +44,11 @@ import Notification from "./Notification";
 import { useToast } from "../context/ToastContext";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatDateTimeInTimezone, getUpcomingSchedules } from "../utils/timeUtils";
+import {
+  canonicalizeMode,
+  formatDurationShort,
+  formatIntervalShort,
+} from "../utils/schedulerTimeline";
 import WorkspaceHeader from "./WorkspaceHeader";
 
 const API_URL = "/api";
@@ -109,6 +114,8 @@ function Dashboard() {
     active_jobs: [],
     next_run: null,
     timezone: null,
+    background_monitors: [],
+    mode_metrics: {},
   });
   const [systemInfo, setSystemInfo] = useState({
     platform: "...",
@@ -195,6 +202,8 @@ function Dashboard() {
             active_jobs: data.scheduler_status.active_jobs || [],
             next_run: data.scheduler_status.next_run || null,
             timezone: data.scheduler_status.timezone || null,
+            background_monitors: data.scheduler_status.background_monitors || [],
+            mode_metrics: data.scheduler_status.mode_metrics || {},
           });
         }
         if (data.system_info) {
@@ -698,31 +707,133 @@ function Dashboard() {
                     <div className="min-w-0 space-y-3" role="region" aria-label={t("dashboard.controlDeck.scheduler")}>
                       <div className="text-[11px] text-theme-muted">{t("dashboard.controlDeck.nextRun")}</div>
                       {upcoming.length === 0 && <p className="text-sm text-theme-muted">{t("dashboard.controlDeck.noUpcomingRuns")}</p>}
-                      <div className="space-y-3">
+                      <div className="space-y-2.5">
                           {upcoming.slice(0, 3).map(({ schedule, index, nextRun }, position) => {
                             const label = schedule.description || t(`schedulerSettings.modes.${schedule.mode || 'normal'}`);
+                            const modeKey = canonicalizeMode(schedule.mode || "normal");
+                            const avgDur = formatDurationShort(
+                              schedulerStatus.mode_metrics?.[modeKey]?.avg_duration_seconds
+                            );
                             return (
                               <Link key={index} to="/scheduler" className={`grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-3 border-l-2 pl-3 hover:text-blue-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${position === 0 ? 'border-blue-400' : 'border-theme'}`} title={`${formatDay(nextRun)} ${formatRun(nextRun)} - ${label}`}>
                                 <span className="flex flex-col gap-0.5">
                                   <span className={`font-mono tabular-nums ${position === 0 ? 'text-base font-semibold text-blue-300' : 'text-xs text-theme-muted'}`}>{formatRun(nextRun)}</span>
                                   <span className="text-[10px] text-theme-muted">{formatDay(nextRun)}</span>
                                 </span>
-                                <span className={`min-w-0 break-words leading-4 ${position === 0 ? 'text-sm font-medium text-theme-text' : 'text-xs text-theme-muted'}`}>{label}</span>
+                                <span className="min-w-0 flex items-baseline justify-between gap-1.5">
+                                  <span className={`min-w-0 break-words leading-4 ${position === 0 ? 'text-sm font-medium text-theme-text' : 'text-xs text-theme-muted'}`}>{label}</span>
+                                  {avgDur && (
+                                    <span className="shrink-0 text-[10px] font-mono text-theme-muted/80" title={t("schedulerSettings.timeline.avgDuration", "Avg")}>
+                                      Ø {avgDur}
+                                    </span>
+                                  )}
+                                </span>
                               </Link>
                             );
                           })}
                       </div>
-                      <Link to="/scheduler" className="flex items-center justify-between gap-2 pt-1 text-[11px] text-theme-muted hover:text-blue-400">
+                      <Link to="/scheduler" className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-theme-muted hover:text-blue-400">
                         <span>{upcoming.length} {t("dashboard.controlDeck.upcoming").toLowerCase()}</span>
                         <ArrowRight className="w-3.5 h-3.5" aria-label={t("dashboard.controlDeck.scheduler")} />
                       </Link>
                     </div>
                 );
               })() : (
-                <div className="flex items-center gap-2 text-xs text-theme-muted h-full opacity-60">
+                <div className="flex items-center gap-2 text-xs text-theme-muted opacity-60">
                     <AlertCircle className="w-3 h-3" /> {t("dashboard.controlDeck.noSchedules")}
                 </div>
               )}
+
+              {/* Read-Only Background Monitors Summary (visible even if Scheduler is disabled) */}
+              {Array.isArray(schedulerStatus.background_monitors) && schedulerStatus.background_monitors.length > 0 && (() => {
+                const allMonitors = schedulerStatus.background_monitors;
+                const activeUserMonitors = allMonitors.filter(
+                  (m) => m.category === "monitor" && (m.enabled || m.running)
+                );
+                const activeSystemTasks = allMonitors.filter(
+                  (m) => m.category === "system" && (m.enabled || m.running)
+                );
+                const formatEstTime = (iso) => {
+                  if (!iso) return null;
+                  try {
+                    const d = new Date(iso);
+                    if (Number.isNaN(d.getTime())) return null;
+                    return d.toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: false,
+                      timeZone: schedulerStatus.timezone || undefined,
+                    });
+                  } catch {
+                    return null;
+                  }
+                };
+                const totalActive = activeUserMonitors.length + activeSystemTasks.length;
+
+                return (
+                  <div className="border-t border-theme/60 pt-2.5 mt-3 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-theme-muted">
+                      <span>{t("dashboard.controlDeck.backgroundTasks", "Background Tasks")}</span>
+                      <Link to="/scheduler#background-monitors" className="text-cyan-400 hover:text-cyan-300 font-semibold">
+                        {t("dashboard.controlDeck.activeMonitors", { count: totalActive, defaultValue: "{{count}} active" })}
+                      </Link>
+                    </div>
+
+                    {activeUserMonitors.length > 0 ? (
+                      <div className="space-y-1">
+                        {activeUserMonitors.map((mon) => {
+                          const shortName = t(
+                            `schedulerSettings.backgroundMonitors.items.${mon.id}.shortName`,
+                            t(`schedulerSettings.backgroundMonitors.items.${mon.id}.name`, mon.id)
+                          );
+                          const est = formatEstTime(mon.next_run);
+                          const intervalText = formatIntervalShort(mon.interval_minutes);
+                          return (
+                            <Link
+                              key={mon.id}
+                              to={mon.config_path || "/scheduler"}
+                              className="flex items-center justify-between gap-2 text-[11px] py-0.5 px-1.5 -mx-1.5 rounded hover:bg-theme-hover/60 transition-colors"
+                            >
+                              <span className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                    mon.running ? "bg-green-400 animate-pulse" : "bg-cyan-400"
+                                  }`}
+                                />
+                                <span className="text-theme-text truncate">{shortName}</span>
+                              </span>
+                              <span className="shrink-0 font-mono text-[10px] text-theme-muted">
+                                {mon.running
+                                  ? t("dashboard.controlDeck.running", "Running")
+                                  : [intervalText, est ? `~${est}` : null].filter(Boolean).join(" · ")}
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-theme-muted/70">
+                        {t("dashboard.controlDeck.noUserMonitorsActive", "No user monitors active")}
+                      </div>
+                    )}
+
+                    {activeSystemTasks.length > 0 && (
+                      <Link
+                        to="/scheduler#background-monitors"
+                        className="inline-flex items-center gap-1 text-[10px] text-theme-muted hover:text-cyan-300 transition-colors pt-0.5"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+                        <span>
+                          {t("dashboard.controlDeck.systemTasksActive", {
+                            count: activeSystemTasks.length,
+                            defaultValue: "+{{count}} system tasks active",
+                          })}
+                        </span>
+                      </Link>
+                    )}
+                  </div>
+                );
+              })()}
           </div>
         </div>
 

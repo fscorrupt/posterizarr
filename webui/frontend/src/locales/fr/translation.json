@@ -1334,7 +1334,11 @@
       "retrying": "Nouvelle tentative",
       "ofDay": "de la journée",
       "start": "Début",
-      "end": "Fin"
+      "end": "Fin",
+      "backgroundTasks": "Tâches d'arrière-plan",
+      "activeMonitors": "{{count}} actif(s)",
+      "noUserMonitorsActive": "Aucun moniteur utilisateur actif",
+      "systemTasksActive": "+{{count}} tâches système actives"
     },
     "banners": {
       "executionInProgress": "Exécution du Script en Cours",
@@ -2141,6 +2145,92 @@
       "updateConfig": "Échec de la mise à jour de la configuration",
       "triggerRun": "Échec du déclenchement de l'exécution",
       "restartScheduler": "Échec du redémarrage du planificateur"
+    },
+    "controlBar": {
+      "summaryCounts": "{{jobs}} tâches · {{monitors}} moniteurs actifs",
+      "skipOverlap": "Ignorer si en cours"
+    },
+    "modal": {
+      "addButton": "Ajouter",
+      "addTitle": "Ajouter une planification",
+      "frequencyLabel": "Fréquence",
+      "timeLabel": "Heure d'exécution",
+      "startTimeLabel": "Heure de départ",
+      "dayOfWeekLabel": "Jour de la semaine",
+      "monthLabel": "Mois",
+      "descriptionLabel": "Description"
+    },
+    "timeline": {
+      "title": "Chronologie d'exécution",
+      "views": {
+        "day24h": "24h",
+        "week": "Semaine",
+        "month": "Mois"
+      },
+      "today": "Aujourd'hui",
+      "schedulerPaused": "Planificateur en pause (aperçu)",
+      "overlapHint": "Deux exécutions ou plus se chevauchent selon la durée moyenne",
+      "overlapsCount": "{{count}} chevauchement(s)",
+      "showMonitors": "Moniteurs",
+      "runs": "exéc.",
+      "avgTotal": "Ø total",
+      "noRunsOnDay": "Aucune exécution prévue ce jour",
+      "now": "Maintenant",
+      "highFreqMonitorsOnly": "Boucles système continues / <30m affichées ci-dessus",
+      "noActiveIntervalMonitors": "Aucun moniteur d'intervalle actif",
+      "lastDuration": "Dernière",
+      "avgDuration": "Ø",
+      "estimated": "est.",
+      "overlapDetected": "Chevauche une autre tâche",
+      "every": "Toutes les",
+      "day": "Jour"
+    },
+    "backgroundMonitors": {
+      "title": "Moniteurs d'arrière-plan",
+      "readOnlyBadge": "Lecture seule",
+      "subtitle": "Tâches d'intervalle backend indépendantes. Configurer sur leurs pages dédiées.",
+      "trackTitle": "Moniteurs d'arrière-plan (Lecture seule · Est.)",
+      "configure": "Configurer",
+      "showAll": "Tout afficher ({{count}})",
+      "hideSystem": "Vue compacte",
+      "continuous": "Continu",
+      "everyInterval": "Toutes les {{interval}}",
+      "systemBadge": "Système",
+      "lastShort": "Dernier",
+      "nextEstShort": "Suivant (~)",
+      "summary": {
+        "titleReview": "Détecté {{detected}}, régénéré {{regenerated}}"
+      },
+      "items": {
+        "asset_title_review": {
+          "name": "Asset Title Review",
+          "shortName": "Title Review"
+        },
+        "overlay_change_detection": {
+          "name": "Overlay Change Detection",
+          "shortName": "Overlay Check"
+        },
+        "ratings_auto_refresh": {
+          "name": "Ratings Auto Refresh",
+          "shortName": "Ratings"
+        },
+        "imdb_dataset_update": {
+          "name": "IMDb Dataset Sync",
+          "shortName": "IMDb Sync"
+        },
+        "asset_cache_refresh": {
+          "name": "Asset Cache Refresh",
+          "shortName": "Asset Cache"
+        },
+        "episode_coordinate_backfill": {
+          "name": "Episode Coordinate Backfill",
+          "shortName": "Coord Backfill"
+        },
+        "logs_watcher": {
+          "name": "Logs Directory Watcher",
+          "shortName": "Logs Watcher"
+        }
+      }
     }
   },
   "testGallery": {
