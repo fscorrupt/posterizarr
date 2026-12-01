@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   ChevronLeft,
@@ -6,6 +7,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   Pencil,
+  ExternalLink,
+  Eye,
+  EyeOff,
   Calendar,
   X,
   Clock,
@@ -20,10 +24,33 @@ import {
   buildWeekMatrix,
   buildMonthMatrix,
   formatDurationShort,
+  formatIntervalShort,
 } from "../utils/schedulerTimeline";
+
+const MODE_ACCENTS = {
+  normal: { border: "border-l-theme-primary", fill: "bg-theme-primary", dot: "bg-theme-primary" },
+  syncjelly: { border: "border-l-blue-400", fill: "bg-blue-400", dot: "bg-blue-400" },
+  syncemby: { border: "border-l-green-400", fill: "bg-green-400", dot: "bg-green-400" },
+  syncsilo: { border: "border-l-emerald-400", fill: "bg-emerald-400", dot: "bg-emerald-400" },
+  backup: { border: "border-l-amber-400", fill: "bg-amber-400", dot: "bg-amber-400" },
+  logoupdater: { border: "border-l-purple-400", fill: "bg-purple-400", dot: "bg-purple-400" },
+  plexsync: { border: "border-l-amber-500", fill: "bg-amber-500", dot: "bg-amber-500" },
+  pleximagecleanup: { border: "border-l-rose-400", fill: "bg-rose-400", dot: "bg-rose-400" },
+  kometadefaults: { border: "border-l-cyan-400", fill: "bg-cyan-400", dot: "bg-cyan-400" },
+  dynamicoverlays: { border: "border-l-emerald-400", fill: "bg-emerald-400", dot: "bg-emerald-400" },
+  animetafill: { border: "border-l-pink-400", fill: "bg-pink-400", dot: "bg-pink-400" },
+};
+
+const DAY_PERIODS = [
+  { id: "night", startHour: 0, endHour: 6, range: "00–06" },
+  { id: "morning", startHour: 6, endHour: 12, range: "06–12" },
+  { id: "afternoon", startHour: 12, endHour: 18, range: "12–18" },
+  { id: "evening", startHour: 18, endHour: 24, range: "18–24" },
+];
 
 const SchedulerTimeline = ({
   schedules = [],
+  backgroundMonitors = [],
   modeMetrics = {},
   modeConfigs = {},
   timezone = "Europe/Berlin",
@@ -32,6 +59,7 @@ const SchedulerTimeline = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [viewMode, setViewMode] = useState("24h");
+  const [showMonitors, setShowMonitors] = useState(true);
   const [anchorParts, setAnchorParts] = useState(() => getDatePartsInTimezone(new Date(), timezone));
   const [selectedHour, setSelectedHour] = useState(null);
   const [selectedMonthDateKey, setSelectedMonthDateKey] = useState(null);
@@ -47,7 +75,13 @@ const SchedulerTimeline = ({
 
   const getRunLabel = (occ) => occ.schedule?.description || getModeLabel(occ.mode);
 
-  // 24h view data + hourly load buckets
+  const getMonitorShortName = (id) =>
+    t(
+      `schedulerSettings.backgroundMonitors.items.${id}.shortName`,
+      t(`schedulerSettings.backgroundMonitors.items.${id}.name`, id)
+    );
+
+  // 24h view data + hourly load buckets + 4 period groups
   const dayData = useMemo(() => {
     const occs = getScheduleOccurrencesForDay(schedules, anchorParts, timezone, modeMetrics);
     const { overlaps, overlappingIds } = detectScheduleOverlaps(occs);
@@ -71,10 +105,21 @@ const SchedulerTimeline = ({
 
     const maxHourSec = Math.max(1, ...hours.map((b) => b.totalSec));
 
+    const periods = DAY_PERIODS.map((p) => {
+      const runs = occs.filter((occ) => {
+        const h = Math.min(23, Math.max(0, Math.floor(occ.startMin / 60)));
+        return h >= p.startHour && h < p.endHour;
+      });
+      const periodSec = runs.reduce((sum, r) => sum + (r.effectiveDurationSeconds || 0), 0);
+      const hasOverlap = runs.some((r) => overlappingIds.has(r.id));
+      return { ...p, runs, totalSeconds: periodSec, hasOverlap };
+    });
+
     return {
       items: occs,
       hours,
       maxHourSec,
+      periods,
       overlaps,
       overlappingIds,
       totalSeconds,
@@ -87,6 +132,11 @@ const SchedulerTimeline = ({
       (occ) => Math.min(23, Math.max(0, Math.floor(occ.startMin / 60))) === selectedHour
     );
   }, [dayData.items, selectedHour]);
+
+  const activeMonitors = useMemo(
+    () => backgroundMonitors.filter((m) => m.enabled || m.running),
+    [backgroundMonitors]
+  );
 
   // Week matrix data
   const weekDays = useMemo(
@@ -199,8 +249,24 @@ const SchedulerTimeline = ({
     setSelectedHour(null);
   };
 
-  // Inline plain-language summary text
-  const summaryInfo = useMemo(() => {
+  const formatEstTime = (iso) => {
+    if (!iso) return null;
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return null;
+      return d.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: timezone || undefined,
+      });
+    } catch {
+      return null;
+    }
+  };
+
+  // Plain-language summary banner content for the current view
+  const summaryBanner = useMemo(() => {
     if (viewMode === "24h") {
       const count = dayData.items.length;
       const dur = formatDurationShort(dayData.totalSeconds) || "0s";
@@ -288,8 +354,8 @@ const SchedulerTimeline = ({
 
   return (
     <div className="bg-theme-card rounded-xl border border-theme p-3.5 sm:p-4 space-y-3 shadow-sm">
-      {/* Compact Header Toolbar + Inline Status Summary */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      {/* Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-theme-text mr-1">
             <Calendar className="w-4 h-4 text-theme-primary" />
@@ -309,7 +375,7 @@ const SchedulerTimeline = ({
                   setViewMode(tab.id);
                   setSelectedHour(null);
                 }}
-                className={`min-h-[28px] px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                className={`min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
                   viewMode === tab.id
                     ? "bg-theme-primary text-white shadow-sm"
                     : "text-theme-muted hover:text-theme-text"
@@ -324,7 +390,7 @@ const SchedulerTimeline = ({
             <button
               type="button"
               onClick={() => navigateDate(-1)}
-              className="min-h-[28px] min-w-[26px] flex items-center justify-center text-theme-muted hover:text-theme-text rounded transition-colors"
+              className="min-h-[30px] min-w-[28px] flex items-center justify-center text-theme-muted hover:text-theme-text rounded transition-colors"
               aria-label="Previous"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -332,7 +398,7 @@ const SchedulerTimeline = ({
             <button
               type="button"
               onClick={resetToToday}
-              className={`min-h-[28px] px-2 text-[11px] font-medium rounded transition-colors ${
+              className={`min-h-[30px] px-2 text-[11px] font-medium rounded transition-colors ${
                 isViewingToday ? "text-theme-primary" : "text-theme-muted hover:text-theme-text"
               }`}
             >
@@ -344,7 +410,7 @@ const SchedulerTimeline = ({
             <button
               type="button"
               onClick={() => navigateDate(1)}
-              className="min-h-[28px] min-w-[26px] flex items-center justify-center text-theme-muted hover:text-theme-text rounded transition-colors"
+              className="min-h-[30px] min-w-[28px] flex items-center justify-center text-theme-muted hover:text-theme-text rounded transition-colors"
               aria-label="Next"
             >
               <ChevronRight className="w-4 h-4" />
@@ -352,41 +418,58 @@ const SchedulerTimeline = ({
           </div>
         </div>
 
-        {/* Inline plain-language summary */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
           {!schedulerEnabled && schedules.length > 0 && (
-            <span className="text-[11px] px-2 py-0.5 rounded bg-theme-bg border border-theme text-theme-muted">
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md bg-theme-bg border border-theme text-theme-muted">
               {t("schedulerSettings.timeline.schedulerPaused", "Scheduler paused (preview)")}
             </span>
           )}
-          <div
-            className={`inline-flex items-center gap-1.5 ${
-              summaryInfo.hasOverlap
-                ? "text-amber-300"
-                : summaryInfo.empty
-                ? "text-theme-muted"
-                : "text-theme-muted"
-            }`}
-          >
-            {summaryInfo.hasOverlap ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            ) : (
-              <CheckCircle2
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  summaryInfo.empty ? "text-theme-muted/60" : "text-green-400"
-                }`}
-              />
-            )}
-            <span>{summaryInfo.text}</span>
-          </div>
+
+          {viewMode === "24h" && (
+            <button
+              type="button"
+              onClick={() => setShowMonitors((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                showMonitors
+                  ? "bg-cyan-500/10 border-cyan-500/30 text-cyan-300"
+                  : "bg-theme-bg border-theme text-theme-muted hover:text-theme-text"
+              }`}
+            >
+              {showMonitors ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              <span>{t("schedulerSettings.timeline.showMonitors", "Monitors")}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 24H VIEW: Airy 24h Vertical Bar Chart + Optional Click-to-Inspect Hour Strip */}
+      {/* Plain-Language Summary Banner */}
+      <div
+        className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs ${
+          summaryBanner.hasOverlap
+            ? "bg-amber-500/10 border-amber-500/40 text-amber-200"
+            : summaryBanner.empty
+            ? "bg-theme-bg border-theme text-theme-muted"
+            : "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
+        }`}
+      >
+        {summaryBanner.hasOverlap ? (
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+        ) : (
+          <CheckCircle2
+            className={`w-4 h-4 shrink-0 ${
+              summaryBanner.empty ? "text-theme-muted" : "text-emerald-400"
+            }`}
+          />
+        )}
+        <span className="font-medium leading-snug">{summaryBanner.text}</span>
+      </div>
+
+      {/* 24H VIEW: Hourly Load Bars + 4-Period Overview + Automatic Background Checks */}
       {viewMode === "24h" && (
-        <div className="space-y-2.5">
-          <div className="bg-theme-bg border border-theme rounded-lg px-3 pt-2.5 pb-2 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] text-theme-muted">
+        <div className="space-y-3">
+          {/* Hourly Activity Chart (00-23) */}
+          <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-theme-muted">
               <span>
                 {t(
                   "schedulerSettings.timeline.hourlyLoadHint",
@@ -397,7 +480,7 @@ const SchedulerTimeline = ({
                 <button
                   type="button"
                   onClick={() => setSelectedHour(null)}
-                  className="inline-flex items-center gap-1 text-theme-primary hover:underline text-[11px] font-medium"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-theme-primary/15 border border-theme-primary/40 text-theme-primary text-[11px] font-medium"
                 >
                   <span>
                     {String(selectedHour).padStart(2, "0")}:00 ({filteredHourItems.length})
@@ -407,13 +490,13 @@ const SchedulerTimeline = ({
               )}
             </div>
 
-            <div className="grid grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))] gap-1 items-end pt-1">
+            <div className="grid grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))] gap-1">
               {dayData.hours.map((bucket) => {
                 const isCurrentHour = isViewingToday && todayParts.hour === bucket.hour;
                 const isSelected = selectedHour === bucket.hour;
                 const hasRuns = bucket.runs.length > 0;
                 const fillPct = hasRuns
-                  ? Math.max(20, Math.round((bucket.totalSec / dayData.maxHourSec) * 100))
+                  ? Math.max(24, Math.round((bucket.totalSec / dayData.maxHourSec) * 100))
                   : 0;
 
                 return (
@@ -423,52 +506,61 @@ const SchedulerTimeline = ({
                     onClick={() =>
                       setSelectedHour((prev) => (prev === bucket.hour ? null : bucket.hour))
                     }
-                    className={`group relative flex flex-col items-center justify-end py-1 px-0.5 rounded-md transition-colors ${
+                    className={`relative min-h-[60px] rounded-md border px-0.5 py-1 flex flex-col items-center justify-between transition-all ${
                       isSelected
-                        ? "bg-theme-primary/15 ring-1 ring-theme-primary"
-                        : isCurrentHour
-                        ? "bg-theme-card/70 ring-1 ring-red-400/60"
-                        : "hover:bg-theme-card/50"
-                    }`}
+                        ? "ring-2 ring-theme-primary bg-theme-primary/15 border-theme-primary"
+                        : bucket.hasOverlap
+                        ? "bg-amber-500/10 border-amber-400/70 hover:bg-amber-500/20"
+                        : hasRuns
+                        ? "bg-theme-card/70 border-theme hover:border-theme-primary/60"
+                        : "bg-theme-card/25 border-theme/40 hover:bg-theme-hover/40"
+                    } ${isCurrentHour && !isSelected ? "ring-1 ring-red-400/80" : ""}`}
                   >
-                    {/* Current hour badge or overlap indicator */}
-                    <div className="h-3.5 flex items-center justify-center">
-                      {isCurrentHour ? (
-                        <span className="px-1 py-[1px] rounded bg-red-500/85 text-white text-[8px] font-bold uppercase leading-none">
-                          {t("schedulerSettings.timeline.now", "Now")}
-                        </span>
-                      ) : bucket.hasOverlap ? (
-                        <AlertTriangle className="w-2.5 h-2.5 text-amber-400" />
-                      ) : hasRuns && bucket.runs.length > 1 ? (
-                        <span className="text-[9px] font-mono text-theme-muted leading-none">
-                          {bucket.runs.length}×
-                        </span>
-                      ) : null}
-                    </div>
+                    {isCurrentHour && (
+                      <span className="px-1 py-[1px] rounded bg-red-500/85 text-white text-[8px] font-bold uppercase leading-none">
+                        {t("schedulerSettings.timeline.now", "Now")}
+                      </span>
+                    )}
+                    {!isCurrentHour && bucket.hasOverlap && (
+                      <AlertTriangle className="w-2.5 h-2.5 text-amber-400" />
+                    )}
 
-                    {/* Vertical Bar */}
-                    <div className="w-full h-11 flex items-end justify-center px-1 border-b border-theme/60 pb-0.5">
-                      {hasRuns ? (
+                    {/* Stacked duration bar */}
+                    <div className="w-full h-7 flex items-end justify-center px-0.5 mt-auto">
+                      {hasRuns && (
                         <div
-                          className={`w-full max-w-[16px] rounded-t-sm transition-all ${
-                            bucket.hasOverlap
-                              ? "bg-amber-400"
-                              : "bg-theme-primary/80 group-hover:bg-theme-primary"
-                          } ${!schedulerEnabled ? "opacity-55" : ""}`}
+                          className={`w-full rounded-sm overflow-hidden flex flex-col-reverse gap-[1px] ${
+                            !schedulerEnabled ? "opacity-60" : ""
+                          }`}
                           style={{ height: `${fillPct}%` }}
-                        />
-                      ) : (
-                        <div className="w-full max-w-[12px] h-[2px] rounded-full bg-theme-border/40" />
+                        >
+                          {bucket.runs.map((run) => {
+                            const accent = MODE_ACCENTS[run.mode] || MODE_ACCENTS.normal;
+                            const share = Math.max(
+                              1,
+                              Math.round(
+                                ((run.effectiveDurationSeconds || 60) / Math.max(1, bucket.totalSec)) * 100
+                              )
+                            );
+                            return (
+                              <div
+                                key={run.id}
+                                className={`w-full ${accent.fill}`}
+                                style={{ flexGrow: share }}
+                              />
+                            );
+                          })}
+                        </div>
                       )}
                     </div>
 
                     <span
-                      className={`text-[10px] font-mono leading-none mt-1.5 ${
+                      className={`text-[10px] font-mono leading-none mt-1 ${
                         isCurrentHour
                           ? "text-red-300 font-bold"
                           : hasRuns
                           ? "text-theme-text font-semibold"
-                          : "text-theme-muted/60"
+                          : "text-theme-muted/70"
                       }`}
                     >
                       {String(bucket.hour).padStart(2, "0")}
@@ -479,29 +571,29 @@ const SchedulerTimeline = ({
             </div>
           </div>
 
-          {/* Click-to-inspect selected hour detail strip */}
-          {selectedHour !== null && (
-            <div className="bg-theme-bg border border-theme rounded-lg px-3 py-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-theme-text">
+          {/* Either filtered single-hour details OR 4-Period Day Overview (Night/Morning/Afternoon/Evening) */}
+          {selectedHour !== null ? (
+            <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-theme-text">
                   {String(selectedHour).padStart(2, "0")}:00 – {String((selectedHour + 1) % 24).padStart(2, "0")}:00
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelectedHour(null)}
-                  className="text-theme-muted hover:text-theme-text inline-flex items-center gap-1"
+                  className="text-xs text-theme-primary hover:underline"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  {t("schedulerSettings.timeline.showAllDay", "Show full day")}
                 </button>
               </div>
-
               {filteredHourItems.length === 0 ? (
-                <div className="text-xs text-theme-muted">
-                  {t("schedulerSettings.timeline.noRunsInPeriod", "No scheduled tasks")}
+                <div className="text-xs text-theme-muted py-2">
+                  {t("schedulerSettings.timeline.quietPeriod", "Quiet — no runs scheduled")}
                 </div>
               ) : (
-                <div className="divide-y divide-theme/50">
+                <div className="space-y-1.5">
                   {filteredHourItems.map((occ) => {
+                    const accent = MODE_ACCENTS[occ.mode] || MODE_ACCENTS.normal;
                     const isOverlap = dayData.overlappingIds.has(occ.id);
                     const lastDur = formatDurationShort(occ.lastDurationSeconds);
                     const avgDur =
@@ -512,15 +604,19 @@ const SchedulerTimeline = ({
                     return (
                       <div
                         key={occ.id}
-                        className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-l-4 ${accent.border} ${
+                          isOverlap ? "bg-amber-500/5 border-amber-500/40" : "bg-theme-card/60 border-theme"
+                        }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="font-mono font-semibold text-theme-text">
+                          <span className="font-mono text-xs font-bold text-theme-text">
                             {occ.timeLabel}
                           </span>
-                          <span className="text-theme-text truncate">{getRunLabel(occ)}</span>
+                          <span className="text-xs font-semibold text-theme-text truncate">
+                            {getRunLabel(occ)}
+                          </span>
                           {isOverlap && (
-                            <span className="inline-flex items-center gap-1 text-[10px] text-amber-300">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-300">
                               <AlertTriangle className="w-3 h-3 text-amber-400" />
                               {t("schedulerSettings.timeline.overlapDetected", "Overlaps another job")}
                             </span>
@@ -541,7 +637,7 @@ const SchedulerTimeline = ({
                             <button
                               type="button"
                               onClick={() => onEditSchedule(occ.schedule, occ.scheduleIndex)}
-                              className="p-1 text-theme-muted hover:text-theme-primary rounded"
+                              className="p-1.5 rounded bg-theme-bg border border-theme hover:border-theme-primary text-theme-muted hover:text-theme-text"
                               title={t("schedulerSettings.editSchedule", "Edit schedule")}
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -554,11 +650,137 @@ const SchedulerTimeline = ({
                 </div>
               )}
             </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+              {dayData.periods.map((period) => {
+                const periodDur = formatDurationShort(period.totalSeconds);
+                return (
+                  <div
+                    key={period.id}
+                    className={`bg-theme-bg rounded-lg border p-2.5 flex flex-col gap-2 ${
+                      period.hasOverlap ? "border-amber-500/50" : "border-theme"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-theme/60">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-theme-text">
+                          {t(`schedulerSettings.timeline.periods.${period.id}`, period.id)}
+                        </span>
+                        <span className="text-[10px] font-mono text-theme-muted">
+                          {period.range}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-medium text-theme-muted">
+                        {period.runs.length > 0
+                          ? `${period.runs.length}× · ~${periodDur}`
+                          : t("schedulerSettings.timeline.quietPeriod", "Quiet")}
+                      </span>
+                    </div>
+
+                    {period.runs.length === 0 ? (
+                      <div className="text-[11px] text-theme-muted/65 py-1">
+                        {t("schedulerSettings.timeline.noRunsInPeriod", "No scheduled tasks")}
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        {period.runs.map((occ) => {
+                          const accent = MODE_ACCENTS[occ.mode] || MODE_ACCENTS.normal;
+                          const isOverlap = dayData.overlappingIds.has(occ.id);
+                          const dur = formatDurationShort(occ.effectiveDurationSeconds);
+
+                          return (
+                            <button
+                              key={occ.id}
+                              type="button"
+                              onClick={() =>
+                                onEditSchedule && onEditSchedule(occ.schedule, occ.scheduleIndex)
+                              }
+                              className={`w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 rounded border border-l-4 transition-colors ${accent.border} ${
+                                isOverlap
+                                  ? "bg-amber-500/10 border-amber-500/40"
+                                  : "bg-theme-card/50 border-theme/70 hover:border-theme-primary/50"
+                              } ${!schedulerEnabled ? "opacity-75" : ""}`}
+                            >
+                              <span className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-mono text-[11px] font-bold text-theme-text shrink-0">
+                                  {occ.timeLabel}
+                                </span>
+                                <span className="text-[11px] text-theme-text truncate">
+                                  {getRunLabel(occ)}
+                                </span>
+                              </span>
+                              <span className="flex items-center gap-1 shrink-0 text-[10px] font-mono text-theme-muted">
+                                {isOverlap && <AlertTriangle className="w-3 h-3 text-amber-400" />}
+                                {dur && <span>{occ.measuredDuration ? dur : `~${dur}`}</span>}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Automatic Background Checks Strip (Plain Language) */}
+          {showMonitors && activeMonitors.length > 0 && (
+            <div className="bg-theme-bg border border-dashed border-theme/70 rounded-lg p-2.5 space-y-1.5">
+              <div className="text-[10px] uppercase tracking-wider font-semibold text-theme-muted">
+                {t(
+                  "schedulerSettings.backgroundMonitors.plainTitle",
+                  "Automatic background checks (run independently)"
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activeMonitors.map((mon) => {
+                  const name = getMonitorShortName(mon.id);
+                  const intervalText =
+                    mon.schedule_type === "continuous"
+                      ? t("schedulerSettings.backgroundMonitors.continuous", "Continuous")
+                      : t("schedulerSettings.backgroundMonitors.everyInterval", {
+                          interval: formatIntervalShort(mon.interval_minutes),
+                          defaultValue: "Every {{interval}}",
+                        });
+                  const est = formatEstTime(mon.next_run);
+                  const nextText = est
+                    ? t("schedulerSettings.backgroundMonitors.nextShortPrefix", {
+                        time: est,
+                        defaultValue: "next ~{{time}}",
+                      })
+                    : null;
+
+                  return (
+                    <Link
+                      key={mon.id}
+                      to={mon.config_path || "/scheduler#background-monitors"}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-theme-card border border-theme hover:border-cyan-500/40 text-[11px] transition-colors"
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          mon.running
+                            ? "bg-green-400 animate-pulse"
+                            : mon.category === "system"
+                            ? "bg-emerald-400"
+                            : "bg-cyan-400"
+                        }`}
+                      />
+                      <span className="font-medium text-theme-text">{name}</span>
+                      <span className="text-[10px] text-theme-muted">
+                        {[intervalText, nextText].filter(Boolean).join(" · ")}
+                      </span>
+                      <ExternalLink className="w-3 h-3 text-theme-muted/70 shrink-0" />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
       )}
 
-      {/* WEEK VIEW: Calm Monochrome 7-Column Calendar Week */}
+      {/* WEEK VIEW: True 7-Column Readable Calendar Week (Desktop + Mobile) */}
       {viewMode === "week" && (
         <div className="grid grid-cols-1 md:grid-cols-7 gap-2">
           {weekDays.map((day) => {
@@ -584,6 +806,7 @@ const SchedulerTimeline = ({
                     : "bg-theme-bg border-theme"
                 }`}
               >
+                {/* Clickable Day Header */}
                 <button
                   type="button"
                   onClick={() => drillIntoDay(day.dateParts)}
@@ -608,8 +831,9 @@ const SchedulerTimeline = ({
                     </div>
                   </div>
 
+                  {/* Thin load bar + plain summary */}
                   <div className="space-y-1">
-                    <div className="h-1 w-full rounded-full bg-theme-card overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-theme-card overflow-hidden">
                       {loadPct > 0 && (
                         <div
                           className={`h-full rounded-full ${
@@ -630,9 +854,11 @@ const SchedulerTimeline = ({
                   </div>
                 </button>
 
+                {/* Readable Run Rows */}
                 {day.occurrences.length > 0 && (
-                  <div className="divide-y divide-theme/40 border-t border-theme/50 pt-1">
+                  <div className="space-y-1 pt-1 border-t border-theme/50">
                     {day.occurrences.slice(0, 6).map((occ) => {
+                      const accent = MODE_ACCENTS[occ.mode] || MODE_ACCENTS.normal;
                       const isOverlap = day.overlaps?.some(
                         (ov) => ov.first.id === occ.id || ov.second.id === occ.id
                       );
@@ -641,13 +867,17 @@ const SchedulerTimeline = ({
                           key={occ.id}
                           type="button"
                           onClick={() => drillIntoDay(day.dateParts)}
-                          className={`w-full text-left py-1 px-1 rounded text-[11px] flex items-center justify-between gap-1.5 transition-colors hover:bg-theme-card/60 ${
-                            isOverlap ? "text-amber-300" : "text-theme-text"
+                          className={`w-full text-left px-1.5 py-1 rounded border border-l-[3px] text-[11px] flex items-center justify-between gap-1.5 transition-colors ${accent.border} ${
+                            isOverlap
+                              ? "bg-amber-500/10 border-amber-500/40"
+                              : "bg-theme-card/60 border-theme/60 hover:border-theme-primary/50"
                           }`}
                         >
                           <span className="min-w-0 truncate">
-                            <span className="font-mono font-semibold mr-1">{occ.timeLabel}</span>
-                            <span className="text-theme-muted">{getRunLabel(occ)}</span>
+                            <span className="font-mono font-semibold text-theme-text mr-1">
+                              {occ.timeLabel}
+                            </span>
+                            <span className="text-theme-text">{getRunLabel(occ)}</span>
                           </span>
                           <span className="shrink-0 text-[10px] font-mono text-theme-muted">
                             {formatDurationShort(occ.effectiveDurationSeconds)}
@@ -659,7 +889,7 @@ const SchedulerTimeline = ({
                       <button
                         type="button"
                         onClick={() => drillIntoDay(day.dateParts)}
-                        className="w-full text-center pt-1.5 text-[11px] font-medium text-theme-primary hover:underline"
+                        className="w-full text-center py-1 text-[11px] font-medium text-theme-primary hover:underline"
                       >
                         {t("schedulerSettings.timeline.moreRuns", {
                           count: day.occurrences.length - 6,
@@ -675,7 +905,7 @@ const SchedulerTimeline = ({
         </div>
       )}
 
-      {/* MONTH VIEW: Calm Load Calendar + Selected Day List */}
+      {/* MONTH VIEW: Clear Daily Load Cells + Always-Visible Selected Day Breakdown */}
       {viewMode === "month" && (
         <div className="space-y-2.5">
           <div className="bg-theme-bg border border-theme rounded-lg p-2.5 sm:p-3 space-y-1.5">
@@ -690,11 +920,11 @@ const SchedulerTimeline = ({
             <div className="grid grid-cols-7 gap-1">
               {monthCells.map((cell) => {
                 const loadClasses = [
-                  "bg-theme-card/30 border-theme/40",
-                  "bg-theme-primary/5 border-theme/60",
-                  "bg-theme-primary/10 border-theme-primary/25",
-                  "bg-theme-primary/15 border-theme-primary/35",
-                  "bg-theme-primary/25 border-theme-primary/50",
+                  "bg-theme-card/40 border-theme/50",
+                  "bg-theme-primary/5 border-theme/70",
+                  "bg-theme-primary/10 border-theme-primary/30",
+                  "bg-theme-primary/20 border-theme-primary/40",
+                  "bg-theme-primary/30 border-theme-primary/60",
                 ][cell.loadLevel];
 
                 const totalDur = formatDurationShort(cell.totalDurationSeconds);
@@ -705,8 +935,8 @@ const SchedulerTimeline = ({
                     key={cell.dateKey}
                     type="button"
                     onClick={() => setSelectedMonthDateKey(cell.dateKey)}
-                    className={`min-h-[46px] sm:min-h-[58px] p-1.5 rounded-md border text-left flex flex-col justify-between transition-all hover:border-theme-primary ${loadClasses} ${
-                      !cell.inCurrentMonth ? "opacity-35" : ""
+                    className={`min-h-[48px] sm:min-h-[60px] p-1.5 rounded-md border text-left flex flex-col justify-between transition-all hover:border-theme-primary ${loadClasses} ${
+                      !cell.inCurrentMonth ? "opacity-40" : ""
                     } ${
                       isSelected
                         ? "ring-2 ring-theme-primary border-theme-primary"
@@ -746,7 +976,7 @@ const SchedulerTimeline = ({
                         </div>
                       </>
                     ) : (
-                      <span className="text-[10px] text-theme-muted/40 hidden sm:inline">—</span>
+                      <span className="text-[10px] text-theme-muted/50 hidden sm:inline">—</span>
                     )}
                   </button>
                 );
@@ -797,26 +1027,29 @@ const SchedulerTimeline = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-                  {activeMonthCell.occurrences.map((occ) => (
-                    <button
-                      key={occ.id}
-                      type="button"
-                      onClick={() =>
-                        onEditSchedule && onEditSchedule(occ.schedule, occ.scheduleIndex)
-                      }
-                      className="text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border bg-theme-card/50 border-theme hover:border-theme-primary/50 text-xs transition-colors"
-                    >
-                      <span className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-mono font-semibold text-theme-text shrink-0">
-                          {occ.timeLabel}
+                  {activeMonthCell.occurrences.map((occ) => {
+                    const accent = MODE_ACCENTS[occ.mode] || MODE_ACCENTS.normal;
+                    return (
+                      <button
+                        key={occ.id}
+                        type="button"
+                        onClick={() =>
+                          onEditSchedule && onEditSchedule(occ.schedule, occ.scheduleIndex)
+                        }
+                        className={`text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border border-l-4 ${accent.border} bg-theme-card/50 border-theme hover:border-theme-primary/50 text-xs transition-colors`}
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono font-semibold text-theme-text shrink-0">
+                            {occ.timeLabel}
+                          </span>
+                          <span className="truncate text-theme-text">{getRunLabel(occ)}</span>
                         </span>
-                        <span className="truncate text-theme-text">{getRunLabel(occ)}</span>
-                      </span>
-                      <span className="shrink-0 text-[10px] font-mono text-theme-muted">
-                        ~{formatDurationShort(occ.effectiveDurationSeconds)}
-                      </span>
-                    </button>
-                  ))}
+                        <span className="shrink-0 text-[10px] font-mono text-theme-muted">
+                          ~{formatDurationShort(occ.effectiveDurationSeconds)}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
