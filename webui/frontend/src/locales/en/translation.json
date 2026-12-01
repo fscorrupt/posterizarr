@@ -2253,6 +2253,22 @@
       },
       "plainTitle": "Automatic background checks (run independently)",
       "nextShortPrefix": "next ~{{time}}"
+    },
+    "planner": {
+      "tabs": {
+        "timeline": "Timeline",
+        "allRules": "All Rules",
+        "month": "Month"
+      },
+      "freeGap": "{{duration}} free",
+      "planHere": "Plan here",
+      "dayOverview": "Day Overview",
+      "workloadByMode": "Runtime by Mode",
+      "noOverlaps": "No overlaps",
+      "scheduledRuns": "Runs",
+      "estTotal": "Est. Total",
+      "viewAllRules": "View all rules",
+      "scheduleOnDay": "Add schedule"
     }
   },
   "testGallery": {

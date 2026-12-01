@@ -10,6 +10,8 @@ import {
   assignSwimlanes,
   buildWeekMatrix,
   buildMonthMatrix,
+  buildDayTimelineEntries,
+  buildModeWorkloadBreakdown,
 } from "./schedulerTimeline.js";
 
 test("mode canonicalization and compact formatting", () => {
@@ -130,4 +132,49 @@ test("week and month matrix generation", () => {
   assert.equal(dec1.occurrences.length, 2);
   assert.equal(dec1.overlapCount, 1);
   assert.equal(dec15.occurrences.length, 2);
+});
+
+test("TimePlanner vertical entries: gaps, now marker, past/active state, and overlap warnings", () => {
+  const day = { year: 2026, month: 12, day: 1, weekday: 2, weekdayKey: "tue" };
+  const schedules = [
+    { time: "02:00", mode: "normal", frequency: "daily" },
+    { time: "02:05", mode: "plexsync", frequency: "daily" },
+    { time: "08:00", mode: "backup", frequency: "daily" },
+  ];
+  const metrics = {
+    normal: { avg_duration_seconds: 600 }, // 10m -> 02:00..02:10
+    plexsync: { avg_duration_seconds: 300 }, // 5m -> 02:05..02:10
+    backup: { avg_duration_seconds: 1200 }, // 20m -> 08:00..08:20
+  };
+  const occs = getScheduleOccurrencesForDay(schedules, day, "Europe/Berlin", metrics);
+  // Simulate current time 05:00 (300 min)
+  const entries = buildDayTimelineEntries(occs, 300, true);
+  const types = entries.map((e) => e.type);
+  assert.deepEqual(types, ["gap", "run", "run", "overlap_warning", "gap", "now", "run", "gap"]);
+
+  assert.equal(entries[1].isPast, true);
+  assert.equal(entries[6].isPast, false);
+  assert.equal(entries[4].durationMin, 350); // 02:10 to 08:00 = 350 min
+  assert.match(entries[4].suggestedTime, /^\d{2}:\d{2}$/);
+  assert.equal(entries[5].timeLabel, "05:00");
+});
+
+test("mode workload breakdown sums cleanly and orders descending", () => {
+  const day = { year: 2026, month: 12, day: 1, weekday: 2, weekdayKey: "tue" };
+  const schedules = [
+    { time: "02:00", mode: "normal", frequency: "daily" },
+    { time: "04:00", mode: "normal", frequency: "daily" },
+    { time: "06:00", mode: "backup", frequency: "daily" },
+  ];
+  const metrics = {
+    normal: { avg_duration_seconds: 300 }, // 2x300 = 600s
+    backup: { avg_duration_seconds: 200 }, // 1x200 = 200s
+  };
+  const occs = getScheduleOccurrencesForDay(schedules, day, "Europe/Berlin", metrics);
+  const breakdown = buildModeWorkloadBreakdown(occs);
+  assert.equal(breakdown.length, 2);
+  assert.equal(breakdown[0].mode, "normal");
+  assert.equal(breakdown[0].percent, 75);
+  assert.equal(breakdown[1].mode, "backup");
+  assert.equal(breakdown[1].percent, 25);
 });

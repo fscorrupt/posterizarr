@@ -2253,6 +2253,22 @@
       },
       "plainTitle": "Verificações automáticas em segundo plano (independentes)",
       "nextShortPrefix": "próximo ~{{time}}"
+    },
+    "planner": {
+      "tabs": {
+        "timeline": "Linha do tempo",
+        "allRules": "Todas as regras",
+        "month": "Mês"
+      },
+      "freeGap": "{{duration}} livres",
+      "planHere": "Agendar aqui",
+      "dayOverview": "Resumo do dia",
+      "workloadByMode": "Duração por modo",
+      "noOverlaps": "Sem sobreposições",
+      "scheduledRuns": "Exec.",
+      "estTotal": "Total est.",
+      "viewAllRules": "Ver todas as regras",
+      "scheduleOnDay": "Adicionar"
     }
   },
   "testGallery": {

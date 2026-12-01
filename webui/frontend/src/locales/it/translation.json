@@ -2253,6 +2253,22 @@
       },
       "plainTitle": "Controlli automatici in background (indipendenti)",
       "nextShortPrefix": "prossimo ~{{time}}"
+    },
+    "planner": {
+      "tabs": {
+        "timeline": "Timeline",
+        "allRules": "Tutte le regole",
+        "month": "Mese"
+      },
+      "freeGap": "{{duration}} liberi",
+      "planHere": "Pianifica qui",
+      "dayOverview": "Riepilogo giorno",
+      "workloadByMode": "Durata per modalità",
+      "noOverlaps": "Nessuna sovrapposizione",
+      "scheduledRuns": "Esec.",
+      "estTotal": "Totale stim.",
+      "viewAllRules": "Vedi tutte le regole",
+      "scheduleOnDay": "Aggiungi"
     }
   },
   "testGallery": {

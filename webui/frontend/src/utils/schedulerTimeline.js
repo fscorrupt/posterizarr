@@ -492,3 +492,162 @@ export const buildMonthMatrix = (
 
   return cells;
 };
+
+const computeSuggestedGapTime = (startMin, endMin) => {
+  const duration = endMin - startMin;
+  const raw = duration >= 60 ? startMin + Math.floor(duration / 2) : startMin + Math.floor(duration / 2);
+  let snapped = Math.round(raw / 15) * 15;
+  if (snapped < startMin) snapped = Math.ceil(startMin / 15) * 15;
+  if (snapped >= endMin) snapped = Math.max(startMin, endMin - 15);
+  return formatMinutesHHMM(Math.max(0, Math.min(1439, snapped)));
+};
+
+export const buildDayTimelineEntries = (
+  occurrences = [],
+  nowMinutes = 0,
+  isViewingToday = false
+) => {
+  const sorted = [...occurrences].sort(
+    (a, b) => a.startMin - b.startMin || a.scheduleIndex - b.scheduleIndex
+  );
+  const { overlaps, overlappingIds } = detectScheduleOverlaps(sorted);
+  const overlapBySecondId = new Map();
+  overlaps.forEach((ov) => {
+    if (!overlapBySecondId.has(ov.second.id)) {
+      overlapBySecondId.set(ov.second.id, []);
+    }
+    overlapBySecondId.get(ov.second.id).push(ov);
+  });
+
+  if (sorted.length === 0) {
+    if (isViewingToday) {
+      return [
+        {
+          type: "now",
+          id: "now_marker",
+          minutes: nowMinutes,
+          timeLabel: formatMinutesHHMM(nowMinutes),
+        },
+      ];
+    }
+    return [];
+  }
+
+  const timelineItems = [];
+  const makeGap = (id, startMin, endMin) => {
+    const startRounded = Math.round(startMin);
+    const endRounded = Math.round(endMin);
+    const durationMin = Math.max(1, endRounded - startRounded);
+    return {
+      type: "gap",
+      id,
+      sortMin: startMin,
+      startMin: startRounded,
+      endMin: endRounded,
+      durationMin,
+      startLabel: formatMinutesHHMM(startRounded),
+      endLabel: formatMinutesHHMM(endRounded),
+      suggestedTime: computeSuggestedGapTime(startRounded, endRounded),
+    };
+  };
+
+  if (sorted[0].startMin >= 60) {
+    timelineItems.push(makeGap("gap_leading", 0, sorted[0].startMin));
+  }
+
+  let runningMaxEnd = 0;
+  sorted.forEach((occ, idx) => {
+    if (idx > 0 && occ.startMin - runningMaxEnd >= 15) {
+      timelineItems.push(makeGap(`gap_${idx}`, runningMaxEnd, occ.startMin));
+    }
+    const isPast = isViewingToday && occ.endMin <= nowMinutes;
+    const isNow = isViewingToday && occ.startMin <= nowMinutes && nowMinutes < occ.endMin;
+    timelineItems.push({
+      type: "run",
+      id: occ.id,
+      sortMin: occ.startMin,
+      occurrence: occ,
+      isPast,
+      isNow,
+      isOverlap: overlappingIds.has(occ.id),
+    });
+
+    const attachedOverlaps = overlapBySecondId.get(occ.id) || [];
+    attachedOverlaps.forEach((ov, ovIdx) => {
+      timelineItems.push({
+        type: "overlap_warning",
+        id: `overlap_${occ.id}_${ovIdx}`,
+        sortMin: occ.startMin + 0.001,
+        atLabel: ov.atLabel,
+        first: ov.first,
+        second: ov.second,
+        overlapMinutes: ov.overlapMinutes,
+      });
+    });
+
+    runningMaxEnd = Math.max(runningMaxEnd, occ.endMin);
+  });
+
+  if (1440 - runningMaxEnd >= 60) {
+    timelineItems.push(makeGap("gap_trailing", runningMaxEnd, 1440));
+  }
+
+  if (!isViewingToday) {
+    return timelineItems;
+  }
+
+  const nowEntry = {
+    type: "now",
+    id: "now_marker",
+    sortMin: nowMinutes,
+    minutes: nowMinutes,
+    timeLabel: formatMinutesHHMM(nowMinutes),
+  };
+
+  const withNow = [];
+  let inserted = false;
+  for (let i = 0; i < timelineItems.length; i += 1) {
+    const item = timelineItems[i];
+    if (!inserted && item.sortMin > nowMinutes) {
+      withNow.push(nowEntry);
+      inserted = true;
+    }
+    withNow.push(item);
+  }
+  if (!inserted) {
+    withNow.push(nowEntry);
+  }
+  return withNow;
+};
+
+export const buildModeWorkloadBreakdown = (occurrences = []) => {
+  if (!occurrences.length) return [];
+  const buckets = new Map();
+  let grandTotal = 0;
+  occurrences.forEach((occ) => {
+    const sec = Math.max(0, Number(occ.effectiveDurationSeconds || 0));
+    grandTotal += sec;
+    const prev = buckets.get(occ.mode) || { mode: occ.mode, count: 0, totalSeconds: 0 };
+    prev.count += 1;
+    prev.totalSeconds += sec;
+    buckets.set(occ.mode, prev);
+  });
+
+  const sorted = Array.from(buckets.values()).sort(
+    (a, b) => b.totalSeconds - a.totalSeconds || b.count - a.count
+  );
+
+  if (grandTotal <= 0) {
+    return sorted.map((item) => ({ ...item, percent: Math.round(100 / sorted.length) }));
+  }
+
+  let runningPct = 0;
+  return sorted.map((item, idx) => {
+    if (idx === sorted.length - 1) {
+      return { ...item, percent: Math.max(1, 100 - runningPct) };
+    }
+    const pct = Math.max(1, Math.round((item.totalSeconds / grandTotal) * 100));
+    runningPct += pct;
+    return { ...item, percent: pct };
+  });
+};

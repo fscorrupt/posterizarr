@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -10,6 +10,8 @@ import {
   Play,
   Calendar,
   AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
   Loader2,
   Zap,
   ChevronDown,
@@ -28,16 +30,17 @@ import {
 } from "lucide-react";
 import { useToast } from "../context/ToastContext";
 import ConfirmDialog from "./ConfirmDialog";
-import { formatDateTimeInTimezone, sortSchedulesByTime } from "../utils/timeUtils";
+import { formatDateTimeInTimezone } from "../utils/timeUtils";
 import {
-  canonicalizeMode,
   formatDurationShort,
   formatIntervalShort,
+  buildModeWorkloadBreakdown,
+  createDateFromYMD,
 } from "../utils/schedulerTimeline";
 import WorkspaceHeader from "./WorkspaceHeader";
 import SiloSupportNotice from "./SiloSupportNotice";
 import MediaServerLogo from "./MediaServerLogo";
-import SchedulerTimeline from "./SchedulerTimeline";
+import SchedulerTimeline, { MODE_ACCENTS } from "./SchedulerTimeline";
 import ScheduleFormModal from "./ScheduleFormModal";
 
 const API_URL = "/api";
@@ -423,8 +426,14 @@ const SchedulerSettings = () => {
     }
   };
 
-  const openAddModal = () => {
+  const openAddModal = (prefillTime = "") => {
     resetFormState();
+    if (typeof prefillTime === "string" && prefillTime.includes(":")) {
+      const [h, m] = prefillTime.split(":");
+      setNewTime(prefillTime);
+      if (h) setSelectedHour(h);
+      if (m) setSelectedMinute(m);
+    }
     setModalOpen(true);
   };
 
@@ -813,6 +822,16 @@ const SchedulerSettings = () => {
     [backgroundMonitors]
   );
 
+  const [selectedDaySummary, setSelectedDaySummary] = useState(null);
+  const handleSelectedDayChange = useCallback((summary) => {
+    setSelectedDaySummary(summary);
+  }, []);
+
+  const workloadBreakdown = useMemo(
+    () => buildModeWorkloadBreakdown(selectedDaySummary?.items || []),
+    [selectedDaySummary]
+  );
+
   const visibleMonitors = useMemo(() => {
     if (showAllMonitors) return backgroundMonitors;
     return backgroundMonitors.filter(
@@ -1126,206 +1145,255 @@ const SchedulerSettings = () => {
         </div>
       </div>
 
-      {/* 24h / Week / Month Timeline & Matrix */}
-      <SchedulerTimeline
-        schedules={config?.schedules || []}
-        backgroundMonitors={backgroundMonitors}
-        modeMetrics={modeMetrics}
-        modeConfigs={modeConfigs}
-        timezone={timezone}
-        schedulerEnabled={Boolean(config?.enabled)}
-        onEditSchedule={handleEditSchedule}
-      />
+      {/* 2-Column TimePlanner Workspace */}
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
+        {/* LEFT: Vertical TimePlanner (Timeline | All Rules | Month) */}
+        <SchedulerTimeline
+          schedules={config?.schedules || []}
+          activeJobsMap={activeJobsMap}
+          modeMetrics={modeMetrics}
+          modeConfigs={modeConfigs}
+          frequencies={frequencies}
+          months={months}
+          daysOfWeek={daysOfWeek}
+          timezone={timezone}
+          schedulerEnabled={Boolean(config?.enabled)}
+          isUpdating={isUpdating}
+          isExecuting={Boolean(status?.is_executing)}
+          onAddSchedule={openAddModal}
+          onEditSchedule={handleEditSchedule}
+          onDeleteSchedule={removeSchedule}
+          onRunSchedule={triggerScheduleNow}
+          onClearAll={() => setClearAllConfirm(true)}
+          onOpenCleanupLog={() => navigate("/logs", { state: { logFile: "PlexImageCleanup.log" } })}
+          onSelectedDayChange={handleSelectedDayChange}
+        />
 
-      {/* 2-Column Workspace Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-4 items-start">
-        {/* LEFT: Scheduled Jobs */}
-        <div className="bg-theme-card rounded-xl shadow-sm border border-theme p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-theme-primary/10">
-                <Clock className="w-4 h-4 text-theme-primary" />
+        {/* RIGHT SIDEBAR: Day Overview & Workload + Background Monitors */}
+        <div className="space-y-4">
+          {/* Card 1: Day Overview & Workload */}
+          {selectedDaySummary && (
+            <div className="bg-theme-card rounded-xl shadow-sm border border-theme p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-theme-text">
+                    {t("schedulerSettings.planner.dayOverview", "Day Overview")}
+                  </h2>
+                  <p className="text-xs text-theme-muted truncate">
+                    {createDateFromYMD(
+                      selectedDaySummary.dateParts.year,
+                      selectedDaySummary.dateParts.month,
+                      selectedDaySummary.dateParts.day
+                    ).toLocaleDateString(undefined, {
+                      timeZone: "UTC",
+                      weekday: "long",
+                      day: "2-digit",
+                      month: "short",
+                    })}
+                  </p>
+                </div>
+
+                {selectedDaySummary.overlaps?.length > 0 ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-medium shrink-0">
+                    <AlertTriangle className="w-3 h-3 text-amber-400" />
+                    {t("schedulerSettings.timeline.overlapsCount", {
+                      count: selectedDaySummary.overlaps.length,
+                      defaultValue: "{{count}} overlap(s)",
+                    })}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-medium shrink-0">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                    {t("schedulerSettings.planner.noOverlaps", "No overlaps")}
+                  </span>
+                )}
               </div>
-              <h2 className="text-base font-semibold text-theme-primary">
-                {t("schedulerSettings.schedules")}
-              </h2>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-theme-bg border border-theme text-theme-muted">
-                {config?.schedules?.length || 0}
-              </span>
-            </div>
 
-            <div className="flex items-center gap-2">
-              {config?.schedules?.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="bg-theme-bg border border-theme rounded-lg px-3 py-2">
+                  <div className="text-[10px] uppercase tracking-wider text-theme-muted font-semibold">
+                    {t("schedulerSettings.planner.scheduledRuns", "Runs")}
+                  </div>
+                  <div className="text-lg font-bold text-theme-text">
+                    {selectedDaySummary.items?.length || 0}
+                  </div>
+                </div>
+                <div className="bg-theme-bg border border-theme rounded-lg px-3 py-2">
+                  <div className="text-[10px] uppercase tracking-wider text-theme-muted font-semibold">
+                    {t("schedulerSettings.planner.estTotal", "Est. Total")}
+                  </div>
+                  <div className="text-lg font-bold text-theme-text">
+                    {selectedDaySummary.totalSeconds > 0
+                      ? `~${formatDurationShort(selectedDaySummary.totalSeconds)}`
+                      : "0s"}
+                  </div>
+                </div>
+              </div>
+
+              {workloadBreakdown.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <div className="text-[10px] uppercase tracking-wider text-theme-muted font-semibold">
+                    {t("schedulerSettings.planner.workloadByMode", "Runtime by Mode")}
+                  </div>
+
+                  {/* Colored Stacked Bar */}
+                  <div className="h-2.5 w-full rounded-full bg-theme-bg border border-theme overflow-hidden flex gap-[1px]">
+                    {workloadBreakdown.map((item) => {
+                      const accent = MODE_ACCENTS[item.mode] || MODE_ACCENTS.normal;
+                      return (
+                        <div
+                          key={item.mode}
+                          className={`h-full ${accent.dot}`}
+                          style={{ width: `${item.percent}%` }}
+                          title={`${modeConfigs[item.mode]?.label || item.mode}: ${formatDurationShort(item.totalSeconds)}`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {/* Per-Mode Breakdown */}
+                  <div className="space-y-1">
+                    {workloadBreakdown.map((item) => {
+                      const accent = MODE_ACCENTS[item.mode] || MODE_ACCENTS.normal;
+                      const label =
+                        modeConfigs[item.mode]?.label ||
+                        t(`schedulerSettings.modes.${item.mode}`, item.mode);
+                      return (
+                        <div
+                          key={item.mode}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${accent.dot}`} />
+                            <span className="text-theme-text truncate">{label}</span>
+                            <span className="text-[10px] text-theme-muted shrink-0">
+                              ({item.count}×)
+                            </span>
+                          </span>
+                          <span className="font-mono text-[11px] text-theme-muted shrink-0">
+                            ~{formatDurationShort(item.totalSeconds)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Card 2: Read-Only Background Monitors */}
+          <div
+            id="background-monitors"
+            className="bg-theme-card rounded-xl shadow-sm border border-theme p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="p-1.5 rounded-lg bg-cyan-500/10">
+                  <Radio className="w-4 h-4 text-cyan-400" />
+                </div>
+                <h2 className="text-base font-semibold text-theme-text truncate">
+                  {t("schedulerSettings.backgroundMonitors.title", "Background Monitors")}
+                </h2>
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                  {t("schedulerSettings.backgroundMonitors.readOnlyBadge", "Read-Only")}
+                </span>
+              </div>
+
+              {(hiddenMonitorsCount > 0 || showAllMonitors) && (
                 <button
                   type="button"
-                  onClick={() => setClearAllConfirm(true)}
-                  disabled={isUpdating}
-                  className="text-xs text-red-400 hover:text-red-300 font-medium disabled:opacity-50 px-2 py-1 rounded hover:bg-red-500/10 transition-colors"
+                  onClick={() => setShowAllMonitors((v) => !v)}
+                  className="text-[11px] text-theme-muted hover:text-theme-primary transition-colors"
                 >
-                  {t("schedulerSettings.clearAll")}
+                  {showAllMonitors
+                    ? t("schedulerSettings.backgroundMonitors.hideSystem", "Compact view")
+                    : t("schedulerSettings.backgroundMonitors.showAll", {
+                        count: backgroundMonitors.length,
+                        defaultValue: "Show all ({{count}})",
+                      })}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={openAddModal}
-                disabled={isUpdating}
-                className="flex items-center gap-1 px-2.5 py-1 bg-theme-primary/15 hover:bg-theme-primary/25 text-theme-primary border border-theme-primary/30 rounded-lg text-xs font-medium transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t("schedulerSettings.add", "Add")}</span>
-              </button>
             </div>
-          </div>
 
-          {config?.schedules?.length > 0 ? (
+            <p className="text-xs text-theme-muted leading-snug">
+              {t(
+                "schedulerSettings.backgroundMonitors.subtitle",
+                "Independent backend interval tasks. Configure them on their respective pages."
+              )}
+            </p>
+
             <div className="space-y-2">
-              {sortSchedulesByTime(config.schedules).map(({ schedule, index }) => {
-                const mode = schedule.mode || "normal";
-                const canonical = canonicalizeMode(mode);
-                const mConfig = modeConfigs[mode] ||
-                  modeConfigs.normal || {
-                    icon: Clock,
-                    color: "text-theme-primary",
-                    bgColor: "bg-theme-primary/10",
-                    label: mode,
-                  };
-                const Icon = mConfig.icon || Clock;
-                const freqVal = schedule.frequency || "daily";
-                const freqLabel = frequencies.find((f) => f.id === freqVal)?.label || freqVal;
-                let detailText = "";
-                const monthVal = schedule.month || "*";
-                const monthLabel = months.find((m) => m.id === monthVal)?.label || monthVal;
-
-                if (freqVal === "interval") {
-                  detailText = t("schedulerSettings.interval.summary", {
-                    count: schedule.interval_value,
-                    unit: t(`schedulerSettings.interval.${schedule.interval_unit}`),
-                  });
-                } else {
-                  if (monthVal !== "*") detailText = `${monthLabel} `;
-                  if (freqVal === "weekly") {
-                    detailText +=
-                      daysOfWeek.find((d) => d.id === schedule.day_of_week)?.label ||
-                      schedule.day_of_week;
-                  } else if (freqVal === "monthly") {
-                    detailText += t("schedulerSettings.daySummary", { day: schedule.day });
-                  }
-                }
-
-                const jobMatch = activeJobsMap.get(`posterizarr_${mode}_${index}`);
-                const metric = modeMetrics[canonical] || modeMetrics[mode] || null;
-                const lastDur = formatDurationShort(
-                  schedule.last_duration_seconds ?? metric?.last_duration_seconds
+              {visibleMonitors.map((monitor) => {
+                const monitorName = t(
+                  `schedulerSettings.backgroundMonitors.items.${monitor.id}.name`,
+                  monitor.id
                 );
-                const avgDur = formatDurationShort(metric?.avg_duration_seconds);
-                const statusDotColor =
-                  schedule.status === "failed"
-                    ? "bg-red-400"
-                    : schedule.status === "retrying"
-                    ? "bg-amber-400 animate-pulse"
-                    : schedule.status === "success"
-                    ? "bg-green-400"
-                    : "bg-theme-muted/50";
+                const intervalLabel =
+                  monitor.schedule_type === "continuous"
+                    ? t("schedulerSettings.backgroundMonitors.continuous", "Continuous")
+                    : t("schedulerSettings.backgroundMonitors.everyInterval", {
+                        interval: formatIntervalShort(monitor.interval_minutes),
+                        defaultValue: "Every {{interval}}",
+                      });
+                const lastDur = formatDurationShort(monitor.last_duration_seconds);
+                const avgDur = formatDurationShort(monitor.avg_duration_seconds);
+                const summaryText = formatMonitorSummary(monitor);
+
+                const dotClass = monitor.running
+                  ? "bg-green-400 animate-pulse"
+                  : monitor.status === "error"
+                  ? "bg-red-400"
+                  : monitor.enabled
+                  ? "bg-cyan-400"
+                  : "bg-theme-muted/50";
 
                 return (
                   <div
-                    key={index}
-                    className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 bg-theme-bg rounded-lg border border-theme hover:border-theme-primary/50 hover:bg-theme-hover/60 transition-all"
+                    key={monitor.id}
+                    className={`px-3 py-2.5 rounded-lg border bg-theme-bg transition-colors ${
+                      monitor.enabled || monitor.running
+                        ? "border-theme hover:border-cyan-500/40"
+                        : "border-theme/60 opacity-65"
+                    }`}
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <div className={`p-2 rounded-lg shrink-0 ${mConfig.bgColor}`}>
-                        {mConfig.logoServer ? (
-                          <MediaServerLogo server={mConfig.logoServer} className="w-4 h-4" />
-                        ) : (
-                          <Icon className={`w-4 h-4 ${mConfig.color}`} />
-                        )}
-                      </div>
-
+                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${statusDotColor}`}
-                            title={schedule.status || "pending"}
-                          />
-                          <span className="font-mono font-semibold text-sm text-theme-text">
-                            {freqVal === "interval" ? (
-                              <span className="inline-flex items-center gap-1">
-                                <Activity className="w-3.5 h-3.5 text-theme-muted" />
-                                {schedule.time || ""}
-                              </span>
-                            ) : (
-                              schedule.time
-                            )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
+                          <span className="text-xs font-semibold text-theme-text truncate">
+                            {monitorName}
                           </span>
-                          <span
-                            className={`text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded border ${mConfig.color} ${mConfig.bgColor} border-current opacity-85`}
-                          >
-                            {mConfig.label}
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-theme-card border border-theme text-theme-muted">
+                            {intervalLabel}
                           </span>
-                          <span className="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded border border-theme-muted/30 text-theme-muted">
-                            {freqLabel}
-                            {detailText ? `, ${detailText}` : ""}
-                          </span>
+                          {monitor.category === "system" && (
+                            <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-theme-hover text-theme-muted">
+                              {t("schedulerSettings.backgroundMonitors.systemBadge", "System")}
+                            </span>
+                          )}
+                          {monitor.status === "completed" && (
+                            <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-green-500/15 text-green-300">
+                              {t("dashboard.controlDeck.completed", "Completed")}
+                            </span>
+                          )}
                         </div>
 
-                        {schedule.description && (
-                          <div className="text-xs text-theme-muted mt-0.5 truncate">
-                            {schedule.description}
-                          </div>
-                        )}
-
-                        {mode === "logoupdater" && (
-                          <div className="flex flex-wrap gap-2 mt-0.5 text-[10px] text-purple-300/75 font-medium">
-                            <span>{t("schedulerSettings.scheduleDetails.library", { library: schedule.library || "all" })}</span>
-                            {schedule.force_replace && <span>• {t("schedulerSettings.logoUpdater.forceReplace")}</span>}
-                            {schedule.exif_check && <span>• {t("schedulerSettings.logoUpdater.exifCheck")}</span>}
-                            {schedule.revert && <span className="text-red-400">• {t("schedulerSettings.logoUpdater.revertMode").toUpperCase()}</span>}
-                          </div>
-                        )}
-
-                        {mode === "plexsync" && (
-                          <div className="flex flex-wrap gap-1.5 mt-0.5 text-[10px] text-amber-400/80 font-medium">
-                            <span>{t("schedulerSettings.scheduleDetails.library", { library: schedule.library || "all" })}</span>
-                            <span>•</span>
-                            <span>
-                              {t("schedulerSettings.scheduleDetails.types", {
-                                types: Array.isArray(schedule.asset_types)
-                                  ? schedule.asset_types.join(", ")
-                                  : schedule.asset_types || "all",
-                              })}
-                            </span>
-                          </div>
-                        )}
-
-                        {mode === "kometadefaults" && (
-                          <div className="flex flex-wrap gap-1.5 mt-0.5 text-[10px] text-cyan-400/80 font-medium">
-                            <span>{t("schedulerSettings.scheduleDetails.sourceOfficialTemplates")}</span>
-                            <span>•</span>
-                            <span>{t("schedulerSettings.scheduleDetails.target", { path: "Overlayfiles/dynamic_overlays/defaults/" })}</span>
-                          </div>
-                        )}
-
-                        {mode === "pleximagecleanup" && (
-                          <div className="mt-0.5 text-[11px] text-theme-muted break-words">
-                            {t("schedulerSettings.cleanup.scheduleSummary", {
-                              mode: mConfig.label,
-                              action:
-                                schedule.cleanup_read_only !== false
-                                  ? t("schedulerSettings.cleanup.readOnlyReport")
-                                  : t(`schedulerSettings.cleanup.actions.${schedule.cleanup_action || "report"}`),
-                              age: schedule.minimum_age_days ?? 7,
-                              path: schedule.plex_data_path,
-                            })}
-                          </div>
-                        )}
-
-                        <div className="sm:hidden flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-theme-muted">
-                          <span>
-                            {t("schedulerSettings.next", "Next")}:{" "}
-                            <span className="text-theme-text font-medium">
-                              {jobMatch?.next_run ? formatCompactTime(jobMatch.next_run) : "—"}
-                            </span>
-                          </span>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-theme-muted">
+                          {monitor.schedule_type !== "continuous" && (
+                            <>
+                              <span>
+                                {t("schedulerSettings.backgroundMonitors.lastShort", "Last")}:{" "}
+                                <span className="text-theme-text">{formatCompactTime(monitor.last_run)}</span>
+                              </span>
+                              {monitor.enabled && monitor.next_run && (
+                                <span>
+                                  {t("schedulerSettings.backgroundMonitors.nextEstShort", "Next (~)")}:{" "}
+                                  <span className="text-cyan-300">{formatCompactTime(monitor.next_run)}</span>
+                                </span>
+                              )}
+                            </>
+                          )}
                           {(lastDur || avgDur) && (
                             <span>
                               {lastDur ? `${t("schedulerSettings.timeline.lastDuration", "Last")}: ${lastDur}` : ""}
@@ -1334,230 +1402,28 @@ const SchedulerSettings = () => {
                             </span>
                           )}
                         </div>
-                      </div>
-                    </div>
 
-                    {/* Inline Telemetry & Actions */}
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="hidden sm:flex flex-col items-end text-[11px] leading-tight">
-                        <span className="text-theme-muted">
-                          {t("schedulerSettings.next", "Next")}:{" "}
-                          <span className="text-theme-text font-medium">
-                            {jobMatch?.next_run ? formatCompactTime(jobMatch.next_run) : "—"}
-                          </span>
-                        </span>
-                        <span className="text-theme-muted">
-                          {lastDur ? `${t("schedulerSettings.timeline.lastDuration", "Last")}: ${lastDur}` : ""}
-                          {lastDur && avgDur ? " · " : ""}
-                          {avgDur ? `${t("schedulerSettings.timeline.avgDuration", "Ø")}: ${avgDur}` : ""}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-0.5">
-                        {mode === "pleximagecleanup" && (
-                          <button
-                            type="button"
-                            onClick={() => navigate("/logs", { state: { logFile: "PlexImageCleanup.log" } })}
-                            className="p-1.5 text-theme-muted hover:text-theme-text rounded-lg"
-                            title={t("schedulerSettings.cleanup.viewLog")}
-                          >
-                            <FileText className="w-4 h-4" />
-                          </button>
+                        {summaryText && (
+                          <div className="mt-0.5 text-[10px] text-theme-muted/90 truncate">
+                            {summaryText}
+                          </div>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => triggerScheduleNow(schedule)}
-                          disabled={isUpdating || status?.is_executing}
-                          className="p-1.5 text-green-400 hover:bg-green-500/10 rounded-lg transition-all disabled:opacity-50"
-                          title={t("schedulerSettings.runModeNow", { mode: mConfig.label })}
-                          aria-label={t("schedulerSettings.runModeNow", { mode: mConfig.label })}
-                        >
-                          <Play className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleEditSchedule(schedule, index)}
-                          disabled={isUpdating}
-                          className="p-1.5 text-theme-muted hover:text-amber-400 hover:bg-amber-500/10 rounded-lg transition-all"
-                          title={t("schedulerSettings.editSchedule")}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeSchedule(schedule.time, index)}
-                          disabled={isUpdating}
-                          className="p-1.5 text-red-400 hover:bg-red-500/10 rounded-lg transition-all"
-                          title={t("schedulerSettings.deleteSchedule")}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </div>
+
+                      {monitor.config_path && (
+                        <Link
+                          to={monitor.config_path}
+                          className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-theme-card border border-theme hover:border-theme-primary text-[11px] font-medium text-theme-primary transition-colors"
+                        >
+                          <span>{t("schedulerSettings.backgroundMonitors.configure", "Configure")}</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      )}
                     </div>
                   </div>
                 );
               })}
             </div>
-          ) : (
-            <div className="text-center py-8 bg-theme-bg rounded-lg border border-theme">
-              <Clock className="w-10 h-10 mx-auto mb-2 text-theme-muted opacity-30" />
-              <p className="text-sm font-semibold text-theme-text mb-1">
-                {t("schedulerSettings.noSchedulesConfigured")}
-              </p>
-              <p className="text-xs text-theme-muted mb-3">{t("schedulerSettings.addScheduleHint")}</p>
-              <button
-                type="button"
-                onClick={openAddModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-theme-primary text-white rounded-lg text-xs font-medium"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {t("schedulerSettings.modal.addButton", "Add Schedule")}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* RIGHT: Read-Only Background Monitors */}
-        <div
-          id="background-monitors"
-          className="bg-theme-card rounded-xl shadow-sm border border-theme p-4 space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="p-1.5 rounded-lg bg-cyan-500/10">
-                <Radio className="w-4 h-4 text-cyan-400" />
-              </div>
-              <h2 className="text-base font-semibold text-theme-text truncate">
-                {t("schedulerSettings.backgroundMonitors.title", "Background Monitors")}
-              </h2>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                {t("schedulerSettings.backgroundMonitors.readOnlyBadge", "Read-Only")}
-              </span>
-            </div>
-
-            {(hiddenMonitorsCount > 0 || showAllMonitors) && (
-              <button
-                type="button"
-                onClick={() => setShowAllMonitors((v) => !v)}
-                className="text-[11px] text-theme-muted hover:text-theme-primary transition-colors"
-              >
-                {showAllMonitors
-                  ? t("schedulerSettings.backgroundMonitors.hideSystem", "Compact view")
-                  : t("schedulerSettings.backgroundMonitors.showAll", {
-                      count: backgroundMonitors.length,
-                      defaultValue: "Show all ({{count}})",
-                    })}
-              </button>
-            )}
-          </div>
-
-          <p className="text-xs text-theme-muted leading-snug">
-            {t(
-              "schedulerSettings.backgroundMonitors.subtitle",
-              "Independent backend interval tasks. Configure them on their respective pages."
-            )}
-          </p>
-
-          <div className="space-y-2">
-            {visibleMonitors.map((monitor) => {
-              const monitorName = t(
-                `schedulerSettings.backgroundMonitors.items.${monitor.id}.name`,
-                monitor.id
-              );
-              const intervalLabel =
-                monitor.schedule_type === "continuous"
-                  ? t("schedulerSettings.backgroundMonitors.continuous", "Continuous")
-                  : t("schedulerSettings.backgroundMonitors.everyInterval", {
-                      interval: formatIntervalShort(monitor.interval_minutes),
-                      defaultValue: "Every {{interval}}",
-                    });
-              const lastDur = formatDurationShort(monitor.last_duration_seconds);
-              const avgDur = formatDurationShort(monitor.avg_duration_seconds);
-              const summaryText = formatMonitorSummary(monitor);
-
-              const dotClass = monitor.running
-                ? "bg-green-400 animate-pulse"
-                : monitor.status === "error"
-                ? "bg-red-400"
-                : monitor.enabled
-                ? "bg-cyan-400"
-                : "bg-theme-muted/50";
-
-              return (
-                <div
-                  key={monitor.id}
-                  className={`px-3 py-2.5 rounded-lg border bg-theme-bg transition-colors ${
-                    monitor.enabled || monitor.running
-                      ? "border-theme hover:border-cyan-500/40"
-                      : "border-theme/60 opacity-65"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
-                        <span className="text-xs font-semibold text-theme-text truncate">
-                          {monitorName}
-                        </span>
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-theme-card border border-theme text-theme-muted">
-                          {intervalLabel}
-                        </span>
-                        {monitor.category === "system" && (
-                          <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-theme-hover text-theme-muted">
-                            {t("schedulerSettings.backgroundMonitors.systemBadge", "System")}
-                          </span>
-                        )}
-                        {monitor.status === "completed" && (
-                          <span className="text-[9px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-green-500/15 text-green-300">
-                            {t("dashboard.controlDeck.completed", "Completed")}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-theme-muted">
-                        {monitor.schedule_type !== "continuous" && (
-                          <>
-                            <span>
-                              {t("schedulerSettings.backgroundMonitors.lastShort", "Last")}:{" "}
-                              <span className="text-theme-text">{formatCompactTime(monitor.last_run)}</span>
-                            </span>
-                            {monitor.enabled && monitor.next_run && (
-                              <span>
-                                {t("schedulerSettings.backgroundMonitors.nextEstShort", "Next (~)")}:{" "}
-                                <span className="text-cyan-300">{formatCompactTime(monitor.next_run)}</span>
-                              </span>
-                            )}
-                          </>
-                        )}
-                        {(lastDur || avgDur) && (
-                          <span>
-                            {lastDur ? `${t("schedulerSettings.timeline.lastDuration", "Last")}: ${lastDur}` : ""}
-                            {lastDur && avgDur ? " · " : ""}
-                            {avgDur ? `${t("schedulerSettings.timeline.avgDuration", "Ø")}: ${avgDur}` : ""}
-                          </span>
-                        )}
-                      </div>
-
-                      {summaryText && (
-                        <div className="mt-0.5 text-[10px] text-theme-muted/90 truncate">
-                          {summaryText}
-                        </div>
-                      )}
-                    </div>
-
-                    {monitor.config_path && (
-                      <Link
-                        to={monitor.config_path}
-                        className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-theme-card border border-theme hover:border-theme-primary text-[11px] font-medium text-theme-primary transition-colors"
-                      >
-                        <span>{t("schedulerSettings.backgroundMonitors.configure", "Configure")}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
       </div>

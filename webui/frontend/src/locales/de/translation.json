@@ -2253,6 +2253,22 @@
       },
       "plainTitle": "Automatische Hintergrund-Checks (laufen unabhängig)",
       "nextShortPrefix": "ca. {{time}}"
+    },
+    "planner": {
+      "tabs": {
+        "timeline": "Zeitplan",
+        "allRules": "Alle Regeln",
+        "month": "Monat"
+      },
+      "freeGap": "{{duration}} frei",
+      "planHere": "Hier planen",
+      "dayOverview": "Tagesübersicht",
+      "workloadByMode": "Laufzeit nach Modus",
+      "noOverlaps": "Keine Überschneidungen",
+      "scheduledRuns": "Läufe",
+      "estTotal": "Gesamt ca.",
+      "viewAllRules": "Alle Regeln anzeigen",
+      "scheduleOnDay": "Aufgabe planen"
     }
   },
   "testGallery": {
