@@ -99,3 +99,6 @@ webui/backend/test_multi_rating_horizontal_layout.py
 webui/backend/test_save_layout_preserves_settings.py
 webui/frontend/src/utils/assetReplacerFilters.test.js
 webui/backend/test_scheduler_monitors.py
+webui/backend/test_folder_view_browse.py
+webui/backend/test_media_server_image_and_404.py
+webui/frontend/src/utils/imageCropMath.test.js

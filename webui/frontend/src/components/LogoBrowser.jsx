@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import SiloSupportNotice from "./SiloSupportNotice";
 import MediaServerLogo from "./MediaServerLogo";
 import { useTranslation } from "react-i18next";
 import {
   Folder,
   Film,
-  Tv,
   RefreshCw,
   Search,
   ChevronLeft,
@@ -15,7 +13,6 @@ import {
   ArrowUpDown,
   Square,
   CheckSquare,
-  Server,
   Loader2,
   X,
   Menu
@@ -24,6 +21,12 @@ import { useToast } from "../context/ToastContext";
 import AssetSearchModal from "./AssetSearchModal";
 import CompactImageSizeSlider from "./CompactImageSizeSlider";
 import { buildResponsiveGridClass } from "../utils/gridClass";
+import {
+  WorkspaceActionButton,
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 const API_URL = "/api";
 
@@ -57,13 +60,13 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
   };
 
   return (
-    <div className="flex items-center justify-center gap-2 mt-8 pb-8">
+    <div className="flex items-center justify-center gap-1.5 mt-4 pb-2">
       <button
         onClick={() => handlePageChange(currentPage - 1)}
         disabled={currentPage === 1}
-        className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+        className="px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
       >
-        <ChevronLeft className="w-4 h-4" />
+        <ChevronLeft className="w-3.5 h-3.5" />
         {t("pagination.previous", "Previous")}
       </button>
 
@@ -72,16 +75,16 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
           <button
             key={index}
             onClick={() => handlePageChange(page)}
-            className={`w-10 h-10 flex items-center justify-center rounded-lg text-sm font-semibold transition-all shadow-sm ${
+            className={`w-8 h-8 flex items-center justify-center rounded-md text-xs font-semibold transition-colors ${
               currentPage === page
                 ? "bg-theme-primary text-white"
-                : "bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 text-theme-text"
+                : "bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary text-theme-text"
             }`}
           >
             {page}
           </button>
         ) : (
-          <span key={`ellipsis-${index}`} className="w-10 h-10 flex items-center justify-center text-theme-muted">
+          <span key={`ellipsis-${index}`} className="w-8 h-8 flex items-center justify-center text-xs text-theme-muted">
             ...
           </span>
         )
@@ -90,10 +93,10 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
       <button
         onClick={() => handlePageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
-        className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+        className="px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
       >
         {t("pagination.next", "Next")}
-        <ChevronRight className="w-4 h-4" />
+        <ChevronRight className="w-3.5 h-3.5" />
       </button>
     </div>
   );
@@ -378,329 +381,305 @@ const LogoBrowser = () => {
   const displayedItems = sortedItems.slice(startIndex, startIndex + itemsPerPage);
 
   return (
-    <div className="workspace-page workspace-media-grid">
-      <WorkspaceHeader icon={ImageIcon} title="Media Server Logos" />
-
-      {/* LEFT SIDEBAR (Mimicking Gallery Folders list) */}
-      <div className={`w-full bg-theme-bg border-b md:border-b-0 md:border-r border-theme flex-col flex-shrink-0 md:h-full max-h-[45vh] md:max-h-none overflow-y-auto z-20 ${isSidebarOpen ? 'flex' : 'hidden md:flex'}`}>
-
-        {/* Server Selector Top Block */}
-        <div className="p-4 border-b border-theme bg-theme-card">
-          <h2 className="text-lg font-bold flex items-center gap-2 text-theme-text mb-3">
-            <Server className="w-5 h-5 text-theme-primary" />
-            Media Servers
-          </h2>
-          {servers.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              {servers.map((server) => (
-                <button
-                  key={server.id}
-                  onClick={() => setActiveServer(server)}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left flex items-center gap-2 ${
-                    activeServer?.id === server.id
-                      ? "bg-theme-primary text-white"
-                      : "bg-theme-bg text-theme-text hover:bg-theme-hover border border-theme"
-                  }`}
-                >
-                  <MediaServerLogo server={server.id} className="w-4 h-4" />
-                  {server.name}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-theme-muted">No servers configured.</p>
-          )}
-        </div>
-
-        {/* Libraries List */}
-        <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
-          <h3 className="text-xs font-bold text-theme-muted uppercase tracking-wider mb-2 ml-1">
-            Libraries
-          </h3>
-          <div className="flex flex-col gap-1">
-            {libraries.map((lib) => (
-              <button
-                key={lib.name}
-                onClick={() => setActiveLibrary(lib)}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-left shadow-sm ${
-                  activeLibrary?.name === lib.name
-                    ? "bg-theme-secondary text-white border border-theme-secondary"
-                    : "bg-theme-card text-theme-text hover:bg-theme-hover border border-transparent"
-                }`}
-              >
-                <Folder className="w-4 h-4 flex-shrink-0 opacity-70" />
-                <span className="truncate">{lib.name}</span>
-              </button>
-            ))}
-            {libraries.length === 0 && activeServer && (
-              <p className="text-sm text-theme-muted p-2">No libraries found.</p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* RIGHT MAIN PANEL */}
-      <div className="min-w-0 flex flex-col overflow-hidden bg-theme-bg">
-        {/* Top Controls Header */}
-        <div className="p-4 border-b border-theme bg-theme-card shadow-sm z-10 flex flex-col gap-3">
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                className="md:hidden p-2 bg-theme-card hover:bg-theme-hover border border-theme rounded-lg text-theme-text transition-colors shadow-sm"
-                title="Toggle Sidebar"
-              >
-                <Menu className="w-5 h-5 text-theme-primary" />
-              </button>
-              <h2 className="text-base font-semibold text-theme-text flex flex-wrap items-center gap-2">
-                <ImageIcon className="w-6 h-6 text-theme-primary" />
-                {activeLibrary ? activeLibrary.name : "Logo Browser"}
-                {activeLibrary && !loadingItems && (
-                   <span className="text-sm text-theme-muted font-normal ml-2">
-                     ({sortedItems.length} items)
-                   </span>
-                )}
-              </h2>
-            </div>
-
-            {/* Actions / Sorting / Sizing */}
-            {activeLibrary && (
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Size Slider */}
-                <div className="flex flex-col items-center mr-2 relative group">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[10px] font-bold text-theme-muted uppercase tracking-tighter">
-                      Size
-                    </span>
-                    <span className="flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-theme-primary text-white text-[10px] font-black shadow-sm">
-                      {imageSize}
-                    </span>
-                  </div>
-                  <CompactImageSizeSlider
-                    value={imageSize}
-                    onChange={setImageSize}
-                    storageKey="logo-browser-image-size"
-                  />
-                </div>
-
-                {/* Sorting */}
-                <div className="relative" ref={sortDropdownRef}>
+    <WorkspaceShell>
+      <WorkspaceControlBar
+        icon={ImageIcon}
+        title="Media Server Logos"
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
+            {servers.length > 0 && (
+              <div className="inline-flex items-center rounded-md border border-theme bg-theme-bg p-0.5 gap-0.5">
+                {servers.map((server) => (
                   <button
-                    onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
-                    className="flex items-center gap-2 px-3 py-2 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text text-sm font-medium transition-all shadow-sm"
+                    key={server.id}
+                    type="button"
+                    onClick={() => setActiveServer(server)}
+                    className={`px-2 py-0.5 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                      activeServer?.id === server.id
+                        ? "bg-theme-primary text-white shadow-sm"
+                        : "text-theme-muted hover:text-theme-text"
+                    }`}
                   >
-                    <ArrowUpDown className="w-4 h-4 text-theme-primary" />
-                    <span>Sort</span>
+                    <MediaServerLogo server={server.id} className="w-3.5 h-3.5" />
+                    <span>{server.name}</span>
                   </button>
-
-                  {sortDropdownOpen && (
-                    <div className="absolute z-50 right-0 top-full mt-2 w-48 bg-theme-card border border-theme-primary/50 rounded-lg shadow-xl overflow-hidden">
-                      <div className="py-1">
-                        <button
-                          onClick={() => { setSortOrder("name_asc"); setSortDropdownOpen(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm ${sortOrder === "name_asc" ? "bg-theme-primary/20 text-theme-primary" : "text-theme-text hover:bg-theme-hover"}`}
-                        >
-                          Name (A-Z)
-                        </button>
-                        <button
-                          onClick={() => { setSortOrder("name_desc"); setSortDropdownOpen(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm ${sortOrder === "name_desc" ? "bg-theme-primary/20 text-theme-primary" : "text-theme-text hover:bg-theme-hover"}`}
-                        >
-                          Name (Z-A)
-                        </button>
-                        <div className="border-t border-theme-border my-1"></div>
-                        <button
-                          onClick={() => { setSortOrder("date_newest"); setSortDropdownOpen(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm ${sortOrder === "date_newest" ? "bg-theme-primary/20 text-theme-primary" : "text-theme-text hover:bg-theme-hover"}`}
-                        >
-                          Newest Year
-                        </button>
-                        <button
-                          onClick={() => { setSortOrder("date_oldest"); setSortDropdownOpen(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm ${sortOrder === "date_oldest" ? "bg-theme-primary/20 text-theme-primary" : "text-theme-text hover:bg-theme-hover"}`}
-                        >
-                          Oldest Year
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  onClick={() => fetchItems(true, true)}
-                  disabled={loadingItems}
-                  className="flex items-center gap-2 px-3 py-2 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary/50 disabled:opacity-50 rounded-lg text-theme-text text-sm font-medium transition-all shadow-sm"
-                >
-                  <RefreshCw className={`w-4 h-4 text-theme-primary ${loadingItems ? "animate-spin" : ""}`} />
-                  Refresh
-                </button>
+                ))}
               </div>
             )}
+            {activeLibrary && !loadingItems && (
+              <span className="text-[11px] font-mono tabular-nums text-theme-muted px-2 py-0.5 rounded bg-theme-bg border border-theme">
+                {activeLibrary.name} · {sortedItems.length} items
+              </span>
+            )}
           </div>
+        }
+        actions={
+          <>
+            <WorkspaceActionButton
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+              className="md:hidden"
+              title="Toggle Sidebar"
+            >
+              <Menu className="w-3.5 h-3.5 text-theme-primary" />
+              <span>Libraries</span>
+            </WorkspaceActionButton>
+            {activeLibrary && (
+              <WorkspaceActionButton
+                onClick={() => fetchItems(true, true)}
+                disabled={loadingItems}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-theme-primary ${loadingItems ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </WorkspaceActionButton>
+            )}
+          </>
+        }
+      />
 
-          {/* Search Bar & Filters */}
-          {activeLibrary && (
-            <div className="flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-theme-muted" />
+      <WorkspaceCard padding="none" className="overflow-hidden">
+        <div className="flex flex-col md:flex-row min-h-[calc(100vh-11rem)]">
+          {/* LEFT SIDEBAR: Libraries */}
+          <aside className={`w-full md:w-52 bg-theme-bg border-b md:border-b-0 md:border-r border-theme flex-col shrink-0 max-h-[35vh] md:max-h-none overflow-y-auto p-2.5 custom-scrollbar ${isSidebarOpen ? 'flex' : 'hidden md:flex'}`}>
+            <div className="text-[10px] font-bold text-theme-muted uppercase tracking-wider mb-1.5 px-1.5">
+              Libraries
+            </div>
+            <div className="flex flex-col gap-1">
+              {libraries.map((lib) => (
+                <button
+                  key={lib.name}
+                  onClick={() => setActiveLibrary(lib)}
+                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-left ${
+                    activeLibrary?.name === lib.name
+                      ? "bg-theme-primary text-white"
+                      : "bg-theme-card text-theme-text hover:bg-theme-hover border border-transparent hover:border-theme"
+                  }`}
+                >
+                  <Folder className="w-3.5 h-3.5 flex-shrink-0 opacity-80" />
+                  <span className="truncate">{lib.name}</span>
+                </button>
+              ))}
+              {libraries.length === 0 && activeServer && (
+                <p className="text-xs text-theme-muted p-2">No libraries found.</p>
+              )}
+              {servers.length === 0 && (
+                <p className="text-xs text-theme-muted p-2">No servers configured.</p>
+              )}
+            </div>
+          </aside>
+
+          {/* RIGHT MAIN PANEL */}
+          <div className="flex-1 min-w-0 flex flex-col bg-theme-card">
+            {activeLibrary && (
+              <div className="px-3 py-2 border-b border-theme bg-theme-bg/40 flex flex-wrap items-center gap-2 z-10">
+                <div className="relative flex-1 min-w-[180px]">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-theme-muted" />
                   <input
                     type="text"
                     placeholder="Search logos..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary transition-colors text-sm"
+                    className="w-full pl-8 pr-7 py-1.5 bg-theme-bg border border-theme rounded-md text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary transition-colors text-xs"
                   />
                   {searchTerm && (
                     <button
                       onClick={() => setSearchTerm("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
+
                 <button
-                    onClick={async () => {
-                        const newShowMissing = !showMissingOnly;
-                        setShowMissingOnly(newShowMissing);
-                        if (newShowMissing && activeServer?.id === 'plex' && !plexLogosChecked && !checkingPlexLogos) {
-                            setCheckingPlexLogos(true);
-                            try {
-                                const ratingKeys = items.map(i => i.ratingKey);
-                                const res = await fetch(`${API_URL}/media-server/check-logos`, {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({
-                                        server_type: activeServer.id,
-                                        url: activeServer.url,
-                                        token: activeServer.token,
-                                        rating_keys: ratingKeys
-                                    })
-                                });
-                                const data = await res.json();
-                                if (data.success) {
-                                    setKnownPlexLogos(data.results);
-                                    setPlexLogosChecked(true);
-                                }
-                            } catch (e) {
-                                console.error("Failed to check logos", e);
-                            }
-                            setCheckingPlexLogos(false);
+                  onClick={async () => {
+                    const newShowMissing = !showMissingOnly;
+                    setShowMissingOnly(newShowMissing);
+                    if (newShowMissing && activeServer?.id === 'plex' && !plexLogosChecked && !checkingPlexLogos) {
+                      setCheckingPlexLogos(true);
+                      try {
+                        const ratingKeys = items.map(i => i.ratingKey);
+                        const res = await fetch(`${API_URL}/media-server/check-logos`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            server_type: activeServer.id,
+                            url: activeServer.url,
+                            token: activeServer.token,
+                            rating_keys: ratingKeys
+                          })
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                          setKnownPlexLogos(data.results);
+                          setPlexLogosChecked(true);
                         }
-                    }}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium border flex items-center justify-center gap-2 whitespace-nowrap transition-colors ${
-                        showMissingOnly
-                        ? 'bg-theme-primary border-theme-primary text-white'
-                        : 'bg-theme-bg border-theme text-theme-text hover:bg-theme-hover'
-                    }`}
+                      } catch (e) {
+                        console.error("Failed to check logos", e);
+                      }
+                      setCheckingPlexLogos(false);
+                    }
+                  }}
+                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium border flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    showMissingOnly
+                      ? 'bg-theme-primary border-theme-primary text-white'
+                      : 'bg-theme-bg border-theme text-theme-text hover:bg-theme-hover'
+                  }`}
                 >
-                    <Square className={`w-4 h-4 ${showMissingOnly ? 'hidden' : 'block'}`} />
-                    <CheckSquare className={`w-4 h-4 ${showMissingOnly ? 'block' : 'hidden'}`} />
-                    Missing Only
+                  <Square className={`w-3.5 h-3.5 ${showMissingOnly ? 'hidden' : 'block'}`} />
+                  <CheckSquare className={`w-3.5 h-3.5 ${showMissingOnly ? 'block' : 'hidden'}`} />
+                  <span>Missing Only</span>
                 </button>
-            </div>
-          )}
-        </div>
 
-        {/* Scrollable Grid Area */}
-        <div ref={gridContainerRef} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
-          <SiloSupportNotice enabled={activeServer?.id === "silo"} scope="logos" />
-          {checkingPlexLogos ? (
-            <div className="flex flex-col items-center justify-center h-full text-theme-muted">
-              <Loader2 className="w-12 h-12 animate-spin mb-4 text-theme-primary" />
-              <p className="text-lg font-medium text-theme-text">Scanning library for missing logos...</p>
-              <p className="text-sm opacity-70 mt-1">This may take a few seconds.</p>
-            </div>
-          ) : !activeServer || !activeLibrary ? (
-            <div className="flex flex-col items-center justify-center h-full text-theme-muted">
-              <ImageIcon className="w-16 h-16 opacity-20 mb-4" />
-              <p>Select a server and library to view logos.</p>
-            </div>
-          ) : loadingItems ? (
-            <div className="flex flex-col items-center justify-center h-full text-theme-muted">
-              <Loader2 className="w-10 h-10 animate-spin text-theme-primary mb-4" />
-              <p>Loading items from {activeLibrary.name}...</p>
-            </div>
-          ) : displayedItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-theme-muted">
-              <Film className="w-16 h-16 opacity-20 mb-4" />
-              <p>{searchTerm ? "No matching items found." : "No items found in this library."}</p>
-            </div>
-          ) : (
-            <>
-              <div className={`grid gap-4 ${buildResponsiveGridClass(imageSize)}`}>
-                {displayedItems.map((item) => (
-                  <div
-                    key={item.ratingKey}
-                    className="group bg-theme-card rounded-xl overflow-hidden border border-theme hover:border-theme-primary/50 transition-all hover:shadow-lg hover:shadow-theme-primary/10 flex flex-col relative"
+                <CompactImageSizeSlider
+                  compact
+                  value={imageSize}
+                  onChange={setImageSize}
+                  storageKey="logo-browser-image-size"
+                />
+
+                {/* Sorting */}
+                <div className="relative" ref={sortDropdownRef}>
+                  <button
+                    onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-theme-text text-xs font-medium transition-colors"
                   >
-                    <div className="aspect-[16/9] bg-theme-bg/50 relative flex items-center justify-center p-2">
-                        {item.hasLogo && item.logoUrl && (
-                            <img
-                                src={
-                                    updatedLogos[item.ratingKey]
-                                        ? `${item.logoUrl}&t=${updatedLogos[item.ratingKey]}`
-                                        : (cacheBuster ? `${item.logoUrl}&_cb=${cacheBuster}` : item.logoUrl)
-                                }
-                                alt={item.title}
-                                className="w-full h-full object-contain filter drop-shadow-md"
-                                loading="lazy"
-                                onError={(e) => {
-                                    e.target.style.display = 'none';
-                                    if (e.target.nextSibling) {
-                                        e.target.nextSibling.style.display = 'block';
-                                    }
-                                }}
-                            />
-                        )}
+                    <ArrowUpDown className="w-3.5 h-3.5 text-theme-primary" />
+                    <span>Sort</span>
+                  </button>
 
-                        <div className="text-center text-theme-muted opacity-30" style={{ display: (!item.hasLogo || !item.logoUrl) ? 'block' : 'none' }}>
-                            <ImageIcon className="w-8 h-8 mx-auto mb-1" />
-                            <span className="text-[10px] uppercase font-bold tracking-wider">No Logo</span>
-                        </div>
-
-                        {/* Hover Overlay */}
-                        <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-10">
-                            <button
-                                onClick={() => {
-                                    setSelectedItemForLogo(item);
-                                    setShowLogoSearch(true);
-                                }}
-                                className="px-3 py-1.5 bg-theme-primary hover:bg-theme-primary-hover text-white text-sm rounded-lg font-medium shadow-lg transition-transform transform scale-95 group-hover:scale-100 flex items-center gap-1.5"
-                            >
-                                <Search className="w-3.5 h-3.5" />
-                                Replace
-                            </button>
-                        </div>
+                  {sortDropdownOpen && (
+                    <div className="absolute z-50 right-0 top-full mt-1 w-44 bg-theme-card border border-theme-primary rounded-md shadow-xl overflow-hidden py-1">
+                      <button
+                        onClick={() => { setSortOrder("name_asc"); setSortDropdownOpen(false); }}
+                        className={`w-full text-left px-3 py-1.5 text-xs ${sortOrder === "name_asc" ? "bg-theme-primary text-white" : "text-theme-text hover:bg-theme-hover"}`}
+                      >
+                        Name (A-Z)
+                      </button>
+                      <button
+                        onClick={() => { setSortOrder("name_desc"); setSortDropdownOpen(false); }}
+                        className={`w-full text-left px-3 py-1.5 text-xs ${sortOrder === "name_desc" ? "bg-theme-primary text-white" : "text-theme-text hover:bg-theme-hover"}`}
+                      >
+                        Name (Z-A)
+                      </button>
+                      <div className="border-t border-theme my-1"></div>
+                      <button
+                        onClick={() => { setSortOrder("date_newest"); setSortDropdownOpen(false); }}
+                        className={`w-full text-left px-3 py-1.5 text-xs ${sortOrder === "date_newest" ? "bg-theme-primary text-white" : "text-theme-text hover:bg-theme-hover"}`}
+                      >
+                        Newest Year
+                      </button>
+                      <button
+                        onClick={() => { setSortOrder("date_oldest"); setSortDropdownOpen(false); }}
+                        className={`w-full text-left px-3 py-1.5 text-xs ${sortOrder === "date_oldest" ? "bg-theme-primary text-white" : "text-theme-text hover:bg-theme-hover"}`}
+                      >
+                        Oldest Year
+                      </button>
                     </div>
-
-                    <div className="p-2.5 bg-theme-card border-t border-theme">
-                      <p className="font-semibold text-xs truncate text-theme-text" title={item.title}>
-                        {item.title}
-                      </p>
-                      <p className="text-[10px] text-theme-muted mt-0.5 opacity-70">
-                        {item.year || "Unknown"}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  )}
+                </div>
               </div>
+            )}
 
-              <PaginationControls
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={(page) => {
-                  setCurrentPage(page);
-                  if (gridContainerRef.current) {
-                    gridContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-              />
-            </>
-          )}
+            {/* Scrollable Grid Area */}
+            <div ref={gridContainerRef} className="flex-1 overflow-y-auto p-3 custom-scrollbar">
+              <SiloSupportNotice enabled={activeServer?.id === "silo"} scope="logos" />
+              {checkingPlexLogos ? (
+                <div className="flex flex-col items-center justify-center py-16 text-theme-muted">
+                  <Loader2 className="w-8 h-8 animate-spin mb-3 text-theme-primary" />
+                  <p className="text-sm font-medium text-theme-text">Scanning library for missing logos...</p>
+                  <p className="text-xs opacity-70 mt-1">This may take a few seconds.</p>
+                </div>
+              ) : !activeServer || !activeLibrary ? (
+                <div className="flex flex-col items-center justify-center py-16 text-theme-muted text-xs">
+                  <ImageIcon className="w-10 h-10 opacity-20 mb-2" />
+                  <p>Select a server and library to view logos.</p>
+                </div>
+              ) : loadingItems ? (
+                <div className="flex flex-col items-center justify-center py-16 text-theme-muted text-xs">
+                  <Loader2 className="w-8 h-8 animate-spin text-theme-primary mb-2" />
+                  <p>Loading items from {activeLibrary.name}...</p>
+                </div>
+              ) : displayedItems.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-theme-muted text-xs">
+                  <Film className="w-10 h-10 opacity-20 mb-2" />
+                  <p>{searchTerm ? "No matching items found." : "No items found in this library."}</p>
+                </div>
+              ) : (
+                <>
+                  <div className={`grid gap-3 ${buildResponsiveGridClass(imageSize)}`}>
+                    {displayedItems.map((item) => (
+                      <div
+                        key={item.ratingKey}
+                        className="group bg-theme-bg rounded-lg overflow-hidden border border-theme hover:border-theme-primary transition-colors flex flex-col relative"
+                      >
+                        <div className="aspect-[16/9] bg-black/40 relative flex items-center justify-center p-2">
+                          {item.hasLogo && item.logoUrl && (
+                            <img
+                              src={
+                                updatedLogos[item.ratingKey]
+                                  ? `${item.logoUrl}&t=${updatedLogos[item.ratingKey]}`
+                                  : (cacheBuster ? `${item.logoUrl}&_cb=${cacheBuster}` : item.logoUrl)
+                              }
+                              alt={item.title}
+                              className="w-full h-full object-contain filter drop-shadow-md"
+                              loading="lazy"
+                              onError={(e) => {
+                                e.target.style.display = 'none';
+                                if (e.target.nextSibling) {
+                                  e.target.nextSibling.style.display = 'block';
+                                }
+                              }}
+                            />
+                          )}
+
+                          <div className="text-center text-theme-muted opacity-30" style={{ display: (!item.hasLogo || !item.logoUrl) ? 'block' : 'none' }}>
+                            <ImageIcon className="w-7 h-7 mx-auto mb-1" />
+                            <span className="text-[10px] uppercase font-bold tracking-wider">No Logo</span>
+                          </div>
+
+                          {/* Hover Overlay */}
+                          <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center z-10">
+                            <button
+                              onClick={() => {
+                                setSelectedItemForLogo(item);
+                                setShowLogoSearch(true);
+                              }}
+                              className="px-2.5 py-1 bg-theme-primary hover:opacity-90 text-white text-xs rounded-md font-medium shadow-md flex items-center gap-1.5"
+                            >
+                              <Search className="w-3.5 h-3.5" />
+                              Replace
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="px-2.5 py-2 bg-theme-card border-t border-theme">
+                          <p className="font-semibold text-xs truncate text-theme-text" title={item.title}>
+                            {item.title}
+                          </p>
+                          <p className="text-[10px] text-theme-muted mt-0.5">
+                            {item.year || "Unknown"}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <PaginationControls
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={(page) => {
+                      setCurrentPage(page);
+                      if (gridContainerRef.current) {
+                        gridContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+                      }
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      </WorkspaceCard>
 
       {showLogoSearch && selectedItemForLogo && (
         <AssetSearchModal
@@ -712,7 +691,7 @@ const LogoBrowser = () => {
           onSelectLogo={handleUploadLogo}
         />
       )}
-    </div>
+    </WorkspaceShell>
   );
 };
 

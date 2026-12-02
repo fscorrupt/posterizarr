@@ -5,15 +5,17 @@ import {
   Loader2,
   Image,
   AlertTriangle,
-  Film,
-  Tv,
-  Globe,
-  ImageOff,
-  Type,
-  Scissors,
+  ArrowRight,
+  Check,
+  X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDashboardLoading } from "../context/DashboardLoadingContext";
+import {
+  WorkspaceCard,
+  WorkspaceMetricTile,
+  WorkspaceActionButton,
+} from "./workspace";
 
 const API_URL = "/api";
 
@@ -154,11 +156,11 @@ function RuntimeStats({ refreshTrigger = 0, onHasDataChange }) {
 
   if (loading) {
     return (
-      <div className="bg-theme-card rounded-xl p-6 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="w-8 h-8 animate-spin text-theme-primary" />
+      <WorkspaceCard icon={Clock} title={t("dashboard.runtimeStats")} className="h-full">
+        <div className="flex items-center justify-center py-6">
+          <Loader2 className="w-5 h-5 animate-spin text-theme-primary" />
         </div>
-      </div>
+      </WorkspaceCard>
     );
   }
 
@@ -168,404 +170,189 @@ function RuntimeStats({ refreshTrigger = 0, onHasDataChange }) {
     return null;
   }
 
+  const formattedStartTime = runtimeStats.start_time
+    ? new Date(runtimeStats.start_time).toLocaleString("sv-SE").replace("T", " ").slice(5, 16)
+    : null;
+
+  const assetBreakdown = [
+    { key: "posters", label: t("assets.posters"), value: runtimeStats.posters, dot: "bg-green-400" },
+    { key: "seasons", label: t("assets.seasons"), value: runtimeStats.seasons, dot: "bg-orange-400" },
+    { key: "titlecards", label: t("assets.titleCards"), value: runtimeStats.titlecards, dot: "bg-cyan-400" },
+    { key: "backgrounds", label: t("assets.backgrounds"), value: runtimeStats.backgrounds, dot: "bg-purple-400" },
+    ...(runtimeStats.collections > 0
+      ? [{ key: "collections", label: t("assets.collections"), value: runtimeStats.collections, dot: "bg-yellow-400" }]
+      : []),
+  ];
+
+  const qualityChips = [
+    { key: "fallbacks", label: t("runtimeStats.fallbacks"), value: runtimeStats.fallbacks || 0, activeClass: "text-amber-400" },
+    { key: "textless", label: t("runtimeStats.textless"), value: runtimeStats.textless || 0, activeClass: "text-indigo-400" },
+    { key: "truncated", label: t("runtimeStats.truncated"), value: runtimeStats.truncated || 0, activeClass: "text-pink-400" },
+    { key: "text", label: t("runtimeStats.text"), value: runtimeStats.text || 0, activeClass: "text-teal-400" },
+    { key: "tba", label: t("runtimeStats.tbaSkipped"), value: runtimeStats.tba_skipped || 0, activeClass: "text-slate-300" },
+    { key: "jap_chn", label: t("runtimeStats.japChinesSkipped"), value: runtimeStats.jap_chines_skipped || 0, activeClass: "text-slate-300" },
+  ];
+
+  const hasCleanupStats =
+    (runtimeStats.images_cleared || 0) > 0 ||
+    (runtimeStats.folders_cleared || 0) > 0 ||
+    (runtimeStats.space_saved && runtimeStats.space_saved !== "0");
+
+  const hasErrors = (runtimeStats.errors || 0) > 0;
+
   return (
-    <div className="bg-theme-card rounded-xl p-5 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-      {/* Header with Refresh Button */}
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-semibold text-theme-text flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-theme-primary/10">
-            <Clock className="w-5 h-5 text-theme-primary" />
-          </div>
-          {t("dashboard.runtimeStats")}
-        </h2>
-        <button
-          onClick={() => fetchRuntimeStats()}
-          disabled={refreshing}
-          className="flex items-center gap-2 px-3 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm"
-          title={t("runtimeStats.refreshTooltip")}
-        >
-          <RefreshCw
-            className={`w-4 h-4 text-theme-primary ${
-              refreshing ? "animate-spin" : ""
-            }`}
-          />
-          <span className="text-xs font-medium">{t("common.refresh")}</span>
-        </button>
-      </div>
-
-      {/* Run Info - Mode and Start Time */}
-      {(runtimeStats.mode || runtimeStats.start_time) && (
-        <div className="mb-4 p-2 bg-theme-hover rounded-lg border border-theme">
-          <div className="flex items-center justify-between text-xs sm:text-sm">
-            {runtimeStats.mode && (
-              <div className="flex items-center gap-2">
-                <span className="text-theme-muted">{t("dashboard.mode")}:</span>
-                <span className="font-medium text-theme-primary capitalize">
-                  {runtimeStats.mode}
-                </span>
-              </div>
-            )}
-            {runtimeStats.start_time && (
-              <div className="flex items-center gap-2">
-                <span className="text-theme-muted">
-                  {t("dashboard.lastRun")}:
-                </span>
-                <span className="font-medium text-theme-text">
-                  {new Date(runtimeStats.start_time).toLocaleString("sv-SE").replace("T", " ")}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Runtime Card - Compacted */}
-      <div className="bg-theme-card rounded-xl p-4 border border-theme hover:border-theme-primary/50 transition-all shadow-sm mb-4">
-        <div className="flex items-center justify-between">
-          <div className="flex-1">
-            <p className="text-theme-muted text-xs mb-1 font-medium">
-              {t("runtimeStats.executionTime")}
-            </p>
-            <p className="text-2xl font-bold text-theme-primary">
-              {runtimeStats.runtime}
-            </p>
-          </div>
-          <div className="p-2 rounded-lg bg-theme-primary/10">
-            <Clock className="w-10 h-10 text-purple-400" />
-          </div>
-        </div>
-      </div>
-
-      {/* Stats Grid - High Density: up to 6 columns */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-        {/* Total Images */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("runtimeStats.totalImages")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.total_images}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-blue-500/10 shrink-0 ml-2">
-              <Image className="w-6 h-6 text-blue-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Posters */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("assets.posters")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.posters}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-green-500/10 shrink-0 ml-2">
-              <Film className="w-6 h-6 text-green-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Seasons */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("assets.seasons")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.seasons}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-orange-500/10 shrink-0 ml-2">
-              <Tv className="w-6 h-6 text-orange-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Backgrounds */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("assets.backgrounds")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.backgrounds}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-purple-500/10 shrink-0 ml-2">
-              <Image className="w-6 h-6 text-purple-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* TitleCards */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("assets.titleCards")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.titlecards}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-cyan-500/10 shrink-0 ml-2">
-              <Tv className="w-6 h-6 text-cyan-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Collections */}
-        {runtimeStats.collections > 0 && (
-          <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-            <div className="flex items-center justify-between">
-              <div className="flex-1 min-w-0">
-                <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                  {t("assets.collections")}
-                </p>
-                <p className="text-xl font-bold text-theme-text">
-                  {runtimeStats.collections}
-                </p>
-              </div>
-              <div className="p-1.5 rounded-lg bg-yellow-500/10 shrink-0 ml-2">
-                <Film className="w-6 h-6 text-yellow-400" />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Fallbacks */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("runtimeStats.fallbacks")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.fallbacks}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-amber-500/10 shrink-0 ml-2">
-              <ImageOff className="w-6 h-6 text-amber-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Textless */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("runtimeStats.textless")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.textless}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 shrink-0 ml-2">
-              <Image className="w-6 h-6 text-indigo-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Truncated */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("runtimeStats.truncated")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.truncated}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-pink-500/10 shrink-0 ml-2">
-              <Scissors className="w-6 h-6 text-pink-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Text */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("runtimeStats.text")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.text}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-teal-500/10 shrink-0 ml-2">
-              <Type className="w-6 h-6 text-teal-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* TBA Skipped */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("runtimeStats.tbaSkipped")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.tba_skipped}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-slate-500/10 shrink-0 ml-2">
-              <Film className="w-6 h-6 text-slate-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Jap/Chines Skipped */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                {t("runtimeStats.japChinesSkipped")}
-              </p>
-              <p className="text-xl font-bold text-theme-text">
-                {runtimeStats.jap_chines_skipped}
-              </p>
-            </div>
-            <div className="p-1.5 rounded-lg bg-gray-500/10 shrink-0 ml-2">
-              <Globe className="w-6 h-6 text-gray-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Errors */}
-        <div className="bg-theme-card rounded-xl p-3 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex-1 min-w-0">
-              <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 font-semibold truncate">
-                Script Errors
-              </p>
-              <p
-                className={`text-xl font-bold ${
-                  runtimeStats.errors > 0 ? "text-red-400" : "text-green-400"
-                }`}
-              >
-                {runtimeStats.errors}
-              </p>
-            </div>
-            <div
-              className={`p-1.5 rounded-lg shrink-0 ml-2 ${
-                runtimeStats.errors > 0 ? "bg-red-500/10" : "bg-green-500/10"
+    <WorkspaceCard
+      icon={Clock}
+      title={t("dashboard.runtimeStats")}
+      className="h-full"
+      badge={
+        runtimeStats.mode ? (
+          <span className="px-1.5 py-0.5 rounded bg-theme-hover border border-theme text-[10px] font-mono text-theme-text capitalize">
+            {runtimeStats.mode}
+          </span>
+        ) : null
+      }
+      actions={
+        <>
+          <WorkspaceActionButton
+            onClick={() => fetchRuntimeStats()}
+            disabled={refreshing}
+            iconOnly
+            title={t("runtimeStats.refreshTooltip")}
+            aria-label={t("common.refresh")}
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-theme-primary ${
+                refreshing ? "animate-spin" : ""
               }`}
-            >
-              <AlertTriangle
-                className={`w-6 h-6 ${
-                  runtimeStats.errors > 0 ? "text-red-400" : "text-green-400"
-                }`}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Additional Info Section - Compacted */}
-      <div className="mt-4 bg-theme-card rounded-xl p-4 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-        <h3 className="text-sm font-semibold text-theme-text mb-3 uppercase tracking-wider">
-          {t("runtimeStats.additionalInfo")}
-        </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          <div className="p-2 bg-theme-hover rounded-lg">
-            <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 truncate">
-              {t("runtimeStats.notificationSent")}
-            </p>
-            <p
-              className={`text-lg font-bold ${
-                runtimeStats.notification_sent
-                  ? "text-green-400"
-                  : "text-red-400"
-              }`}
-            >
-              {runtimeStats.notification_sent
-                ? t("common.yes").toUpperCase()
-                : t("common.no").toUpperCase()}
-            </p>
-          </div>
-          <div className="p-2 bg-theme-hover rounded-lg">
-            <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 truncate">Uptime Kuma</p>
-            <p
-              className={`text-lg font-bold ${
-                runtimeStats.uptime_kuma ? "text-green-400" : "text-red-400"
-              }`}
-            >
-              {runtimeStats.uptime_kuma
-                ? t("common.yes").toUpperCase()
-                : t("common.no").toUpperCase()}
-            </p>
-          </div>
-          <div className="p-2 bg-theme-hover rounded-lg">
-            <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 truncate">
-              {t("runtimeStats.imagesCleared")}
-            </p>
-            <p className="text-lg font-bold text-theme-text">
-              {runtimeStats.images_cleared}
-            </p>
-          </div>
-          <div className="p-2 bg-theme-hover rounded-lg">
-            <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 truncate">
-              {t("runtimeStats.foldersCleared")}
-            </p>
-            <p className="text-lg font-bold text-theme-text">
-              {runtimeStats.folders_cleared}
-            </p>
-          </div>
-          <div className="p-2 bg-theme-hover rounded-lg">
-            <p className="text-theme-muted text-[10px] uppercase tracking-wider mb-0.5 truncate">
-              {t("runtimeStats.spaceSaved")}
-            </p>
-            <p className="text-lg font-bold text-green-400">
-              {runtimeStats.space_saved || "0"}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Version Information - Compacted */}
-      {(runtimeStats.script_version || runtimeStats.im_version) && (
-        <div className="mt-4 bg-theme-card rounded-xl p-4 border border-theme hover:border-theme-primary/50 transition-all shadow-sm">
-          <h3 className="text-sm font-semibold text-theme-text mb-3 uppercase tracking-wider">
-            {t("runtimeStats.versionInfo")}
-          </h3>
-          <div className="grid grid-cols-2 gap-3">
+            />
+          </WorkspaceActionButton>
+          <WorkspaceActionButton to="/runtime-history" variant="ghost">
+            <span>{t("dashboard.openHistory", "History")}</span>
+            <ArrowRight className="w-3 h-3" />
+          </WorkspaceActionButton>
+        </>
+      }
+      footer={
+        runtimeStats.script_version || runtimeStats.im_version ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
             {runtimeStats.script_version && (
-              <div className="p-2 bg-theme-hover rounded-lg flex items-center justify-between">
-                <p className="text-theme-muted text-[10px] uppercase tracking-wider">
-                  {t("runtimeStats.scriptVersion")}
-                </p>
-                <p className="text-sm font-bold text-theme-primary">
+              <span>
+                {t("runtimeStats.scriptVersion")}:{" "}
+                <strong className="text-theme-primary font-semibold">
                   {runtimeStats.script_version}
-                </p>
-              </div>
+                </strong>
+              </span>
             )}
             {runtimeStats.im_version && (
-              <div className="p-2 bg-theme-hover rounded-lg flex items-center justify-between">
-                <p className="text-theme-muted text-[10px] uppercase tracking-wider">
-                  {t("runtimeStats.imVersion")}
-                </p>
-                <p className="text-sm font-bold text-theme-primary">
+              <span>
+                {t("runtimeStats.imVersion")}:{" "}
+                <strong className="text-theme-text font-semibold">
                   {runtimeStats.im_version}
-                </p>
-              </div>
+                </strong>
+              </span>
             )}
           </div>
+        ) : null
+      }
+    >
+      <div className="space-y-2.5">
+        {/* Hero 2-Col KPI Row */}
+        <div className="grid grid-cols-2 gap-2">
+          <WorkspaceMetricTile
+            label={t("runtimeStats.executionTime")}
+            value={runtimeStats.runtime}
+            valueClassName="text-theme-primary"
+            icon={Clock}
+            iconClassName="text-purple-400"
+            subtext={formattedStartTime ? `${t("dashboard.lastRun")}: ${formattedStartTime}` : null}
+          />
+          <WorkspaceMetricTile
+            label={t("runtimeStats.totalImages")}
+            value={runtimeStats.total_images ?? 0}
+            icon={hasErrors ? AlertTriangle : Image}
+            iconClassName={hasErrors ? "text-red-400" : "text-blue-400"}
+            subtext={
+              <span className={hasErrors ? "text-red-400 font-semibold" : "text-emerald-400"}>
+                {runtimeStats.errors ?? 0} Errors
+              </span>
+            }
+          />
         </div>
-      )}
-    </div>
+
+        {/* Asset Breakdown Matrix */}
+        <div className="grid grid-cols-2 gap-1.5">
+          {assetBreakdown.map((item) => (
+            <div
+              key={item.key}
+              className="bg-theme-bg border border-theme rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs min-w-0"
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${item.dot}`} />
+                <span className="text-theme-muted truncate text-[11px]">
+                  {item.label}
+                </span>
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-theme-text shrink-0">
+                {item.value ?? 0}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* Quality & Skipped Chips */}
+        <div className="flex flex-wrap gap-1.5">
+          {qualityChips.map((chip) => {
+            const count = chip.value;
+            return (
+              <span
+                key={chip.key}
+                className="px-2 py-0.5 rounded-md bg-theme-bg border border-theme text-[11px] inline-flex items-center gap-1.5"
+              >
+                <span className="text-theme-muted">{chip.label}</span>
+                <span
+                  className={`font-mono font-semibold tabular-nums ${
+                    count > 0 ? chip.activeClass : "text-theme-muted"
+                  }`}
+                >
+                  {count}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+
+        {/* Notification & Cleanup Strip */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1.5 border-t border-theme/60 text-[11px]">
+          <span className="inline-flex items-center gap-1 text-theme-muted">
+            {runtimeStats.notification_sent ? (
+              <Check className="w-3 h-3 text-emerald-400" />
+            ) : (
+              <X className="w-3 h-3 text-theme-muted/70" />
+            )}
+            <span>{t("runtimeStats.notificationSent")}</span>
+          </span>
+
+          <span className="inline-flex items-center gap-1 text-theme-muted">
+            {runtimeStats.uptime_kuma ? (
+              <Check className="w-3 h-3 text-emerald-400" />
+            ) : (
+              <X className="w-3 h-3 text-theme-muted/70" />
+            )}
+            <span>Uptime Kuma</span>
+          </span>
+
+          {hasCleanupStats && (
+            <span className="font-mono text-[10px] text-emerald-400 ml-auto">
+              {runtimeStats.images_cleared || 0} img · {runtimeStats.folders_cleared || 0} dir
+              {runtimeStats.space_saved && runtimeStats.space_saved !== "0"
+                ? ` · ${runtimeStats.space_saved}`
+                : ""}
+            </span>
+          )}
+        </div>
+      </div>
+    </WorkspaceCard>
   );
 }
 

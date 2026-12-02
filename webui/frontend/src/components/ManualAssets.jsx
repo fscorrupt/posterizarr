@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
+import { WorkspaceShell, WorkspaceControlBar, WorkspaceCard } from "./workspace";
 import {
   ImageIcon,
   Folder,
@@ -7,8 +7,6 @@ import {
   RefreshCw,
   Loader2,
   Search,
-  ChevronDown,
-  ChevronUp,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
@@ -25,132 +23,16 @@ import {
   Check,
   Calendar,
   HardDrive,
-  Eye,
   X,
   ArrowUpDown,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import CompactImageSizeSlider from "./CompactImageSizeSlider";
-import Notification from "./Notification";
 import { useToast } from "../context/ToastContext";
-import ConfirmDialog from "./ConfirmDialog";
-import AssetReplacer from "./AssetReplacer";
 import ScrollToButtons from "./ScrollToButtons";
-import ImagePreviewModal from "./ImagePreviewModal";
 import { buildResponsiveGridClass } from "../utils/gridClass";
 
 const API_URL = "/api";
-
-// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-// ++ NEW PAGINATION COMPONENT
-// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
-  const { t } = useTranslation();
-
-  const handlePageChange = (page) => {
-    if (page >= 1 && page <= totalPages) {
-      onPageChange(page);
-    }
-  };
-
-  const getPageNumbers = () => {
-    const pages = [];
-    const maxPagesToShow = 5; // Max 5 page buttons (e.g., 1 ... 4 5 6 ... 10)
-    const half = Math.floor(maxPagesToShow / 2);
-
-    if (totalPages <= maxPagesToShow + 2) {
-      // Show all pages if 7 or less
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      // Show first page
-      pages.push(1);
-
-      // Ellipsis after first page?
-      if (currentPage > half + 2) {
-        pages.push("...");
-      }
-
-      // Middle pages
-      let start = Math.max(2, currentPage - half);
-      let end = Math.min(totalPages - 1, currentPage + half);
-
-      if (currentPage <= half + 2) {
-        end = maxPagesToShow - 1;
-      }
-      if (currentPage >= totalPages - half - 1) {
-        start = totalPages - maxPagesToShow + 2;
-      }
-
-      for (let i = start; i <= end; i++) {
-        pages.push(i);
-      }
-
-      // Ellipsis before last page?
-      if (currentPage < totalPages - half - 1) {
-        pages.push("...");
-      }
-
-      // Show last page
-      pages.push(totalPages);
-    }
-
-    return pages;
-  };
-
-  if (totalPages <= 1) {
-    return null; // Don't show pagination if only one page
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-2 mt-8">
-      <button
-        onClick={() => handlePageChange(currentPage - 1)}
-        disabled={currentPage === 1}
-        className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-      >
-        <ChevronLeft className="w-4 h-4" />
-        {t("pagination.previous")}
-      </button>
-
-      {getPageNumbers().map((page, index) =>
-        typeof page === "number" ? (
-          <button
-            key={index}
-            onClick={() => handlePageChange(page)}
-            className={`w-10 h-10 flex items-center justify-center rounded-lg text-sm font-semibold transition-all shadow-sm ${
-              currentPage === page
-                ? "bg-theme-primary text-white"
-                : "bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 text-theme-text"
-            }`}
-          >
-            {page}
-          </button>
-        ) : (
-          <span
-            key={`ellipsis-${index}`}
-            className="w-10 h-10 flex items-center justify-center text-theme-muted"
-          >
-            ...
-          </span>
-        )
-      )}
-
-      <button
-        onClick={() => handlePageChange(currentPage + 1)}
-        disabled={currentPage === totalPages}
-        className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-      >
-        {t("pagination.next")}
-        <ChevronRight className="w-4 h-4" />
-      </button>
-    </div>
-  );
-};
-// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-// ++ END OF PAGINATION COMPONENT
-// ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 function ManualAssets() {
   const { t } = useTranslation();
@@ -441,15 +323,15 @@ function ManualAssets() {
   const getAssetTypeBadgeColor = (type) => {
     switch (type) {
       case "poster":
-        return "bg-theme-primary/20 text-theme-primary border-theme-primary/30";
+        return "bg-blue-500/20 text-blue-400 border-blue-500/40";
       case "background":
-        return "bg-purple-500/20 text-purple-400 border-purple-500/30";
+        return "bg-pink-500/20 text-pink-400 border-pink-500/40";
       case "season":
-        return "bg-green-500/20 text-green-400 border-green-500/30";
+        return "bg-indigo-500/20 text-indigo-400 border-indigo-500/40";
       case "titlecard":
-        return "bg-orange-500/20 text-orange-400 border-orange-500/30";
+        return "bg-cyan-500/20 text-cyan-400 border-cyan-500/40";
       default:
-        return "bg-theme-muted/20 text-theme-muted border-theme-muted/30";
+        return "bg-gray-500/20 text-theme-muted border-theme";
     }
   };
 
@@ -634,1102 +516,970 @@ function ManualAssets() {
   };
   // --- END Grid View Pagination ---
 
-  if (loading) {
+  const countAssetListStats = (assetsList) => {
+    const counts = { total: 0, posters: 0, backgrounds: 0, seasons: 0, titlecards: 0 };
+    for (const asset of assetsList) {
+      counts.total += 1;
+      if (asset.type === "poster") counts.posters += 1;
+      else if (asset.type === "background") counts.backgrounds += 1;
+      else if (asset.type === "season") counts.seasons += 1;
+      else if (asset.type === "titlecard") counts.titlecards += 1;
+    }
+    return counts;
+  };
+
+  const countFolderListStats = (foldersList) =>
+    countAssetListStats(foldersList.flatMap((f) => f.assets || []));
+
+  const overallStats = countFolderListStats(
+    libraries.flatMap((lib) => lib.folders || [])
+  );
+
+  const viewData = viewMode === "folder" ? getCurrentViewData() : null;
+  const allFolderAssets =
+    viewData && viewData.type === "assets" ? viewData.items : [];
+  const totalFolderPages = Math.ceil(allFolderAssets.length / itemsPerPage);
+  const displayedFolderAssets = allFolderAssets.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  const getCurrentFolderStats = () => {
+    if (currentPath.length === 0) return overallStats;
+    if (currentPath.length === 1) {
+      const lib = libraries.find((l) => l.name === currentPath[0]);
+      return countFolderListStats(lib?.folders || []);
+    }
+    if (currentPath.length === 2) {
+      const lib = libraries.find((l) => l.name === currentPath[0]);
+      const folder = lib?.folders.find((f) => f.name === currentPath[1]);
+      return countAssetListStats(folder?.assets || []);
+    }
+    return overallStats;
+  };
+  const currentLevelStats = getCurrentFolderStats();
+
+  const toggleSelectAllCurrentPage = (itemsOnPage) => {
+    if (itemsOnPage.length === 0) return;
+    if (selectedAssets.size === itemsOnPage.length) {
+      clearSelection();
+    } else {
+      setSelectedAssets(new Set(itemsOnPage.map((asset) => asset.path)));
+    }
+  };
+
+  const getPageNumbersList = (page, total) => {
+    const pages = [];
+    const maxPagesToShow = 5;
+    const half = Math.floor(maxPagesToShow / 2);
+    if (total <= maxPagesToShow + 2) {
+      for (let i = 1; i <= total; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (page > half + 2) pages.push("...");
+      let start = Math.max(2, page - half);
+      let end = Math.min(total - 1, page + half);
+      if (page <= half + 2) end = maxPagesToShow - 1;
+      if (page >= total - half - 1) start = total - maxPagesToShow + 2;
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (page < total - half - 1) pages.push("...");
+      pages.push(total);
+    }
+    return pages;
+  };
+
+  const renderManualAssetCard = (asset, showLocation = false) => {
+    const isSelected = bulkDeleteMode && selectedAssets.has(asset.path);
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 animate-spin text-theme-primary mx-auto mb-4" />
-          <p className="text-theme-muted">Loading manual assets...</p>
+      <div
+        key={asset.path}
+        className={`relative group bg-theme-bg border rounded-lg overflow-hidden transition-colors ${
+          isSelected
+            ? "ring-2 ring-theme-primary border-theme-primary"
+            : "border-theme hover:border-theme-primary"
+        }`}
+      >
+        <div
+          className={`${getAssetAspectRatio(
+            asset.type
+          )} bg-theme-bg-dark relative cursor-pointer overflow-hidden`}
+          onClick={() => {
+            if (bulkDeleteMode) {
+              toggleAssetSelection(asset.path);
+            } else {
+              setSelectedImage(asset);
+            }
+          }}
+        >
+          <img
+            src={`/api/thumbnail?path=${encodeURIComponent(asset.url)}`}
+            alt={asset.name}
+            className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+            loading="lazy"
+          />
+
+          {bulkDeleteMode ? (
+            <div
+              className="absolute top-1.5 left-1.5 z-10 cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleAssetSelection(asset.path);
+              }}
+            >
+              <div
+                className={`w-6 h-6 rounded flex items-center justify-center transition-colors ${
+                  isSelected
+                    ? "bg-theme-primary text-white"
+                    : "bg-black/60 text-white border border-white/40 hover:bg-black/80"
+                }`}
+              >
+                {isSelected ? (
+                  <Check className="w-4 h-4" />
+                ) : (
+                  <Square className="w-4 h-4" />
+                )}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteAsset(asset.path, asset.name);
+              }}
+              className="absolute top-1.5 right-1.5 z-10 p-1.5 rounded-md bg-black/70 hover:bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
+              title="Delete"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="px-2 py-1.5 border-t border-theme/70 bg-theme-card">
+          <p
+            className="text-[11px] font-medium text-theme-text truncate"
+            title={asset.path}
+          >
+            {asset.name}
+          </p>
+          <div className="flex items-center justify-between gap-1.5 mt-0.5">
+            <span className="text-[10px] font-mono text-theme-muted truncate">
+              {showLocation
+                ? `${asset.libraryName} / ${asset.folderName}`
+                : `${(asset.size / 1024).toFixed(0)} KB`}
+            </span>
+            <span
+              className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-semibold uppercase tracking-wide shrink-0 ${getAssetTypeBadgeColor(
+                asset.type
+              )}`}
+            >
+              {asset.type}
+            </span>
+          </div>
         </div>
       </div>
+    );
+  };
+
+  if (loading) {
+    return (
+      <WorkspaceShell>
+        <div className="flex items-center justify-center py-20">
+          <div className="text-center">
+            <Loader2 className="w-8 h-8 animate-spin text-theme-primary mx-auto mb-3" />
+            <p className="text-xs text-theme-muted">Loading manual assets...</p>
+          </div>
+        </div>
+      </WorkspaceShell>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-6">
-        <div className="flex items-center gap-3">
-          <AlertCircle className="w-6 h-6 text-red-400" />
-          <div>
-            <h3 className="text-lg font-semibold text-red-400">
-              Error Loading Manual Assets
-            </h3>
-            <p className="text-red-300/80">{error}</p>
+      <WorkspaceShell>
+        <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-5">
+          <div className="flex items-center gap-3">
+            <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+            <div>
+              <h3 className="text-sm font-semibold text-red-400">
+                Error Loading Manual Assets
+              </h3>
+              <p className="text-xs text-red-300/80 mt-0.5">{error}</p>
+            </div>
           </div>
         </div>
-      </div>
+      </WorkspaceShell>
     );
   }
 
-  return (
-    <div className="workspace-page space-y-6">
-      <ScrollToButtons />
-      <WorkspaceHeader title="Manual Assets" />
+  const activeItemsList =
+    viewMode === "grid" ? allGridAssets : allFolderAssets;
+  const activeDisplayedItems =
+    viewMode === "grid" ? displayedGridAssets : displayedFolderAssets;
+  const activeTotalPages =
+    viewMode === "grid" ? totalGridPages : totalFolderPages;
+  const showFooterPagination =
+    totalAssets > 0 &&
+    (viewMode === "grid"
+      ? allGridAssets.length > 0
+      : viewData?.type === "assets" && allFolderAssets.length > 0);
+  const startItemNum =
+    activeItemsList.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0;
+  const endItemNum = Math.min(currentPage * itemsPerPage, activeItemsList.length);
 
-      {/* View Mode Card */}
-      <div className="workspace-toolbar">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            <h3 className="text-base sm:text-lg font-semibold text-theme-text mb-1">
-              View Mode
+  return (
+    <WorkspaceShell>
+      <ScrollToButtons />
+
+      <WorkspaceControlBar
+        icon={FolderOpen}
+        title="Manual Assets"
+        meta={
+          <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono tabular-nums">
+            <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-theme-text font-semibold">
+              Total: {overallStats.total}
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-blue-400">
+              Posters: {overallStats.posters}
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-pink-400">
+              Backgrounds: {overallStats.backgrounds}
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-indigo-400">
+              Seasons: {overallStats.seasons}
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-cyan-400">
+              Episodes: {overallStats.titlecards}
+            </span>
+          </div>
+        }
+        actions={
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-theme-bg border border-theme gap-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                viewMode === "grid"
+                  ? "bg-theme-primary text-white font-semibold shadow-sm"
+                  : "text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+              <span>Grid View</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("folder")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+                viewMode === "folder"
+                  ? "bg-theme-primary text-white font-semibold shadow-sm"
+                  : "text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+              }`}
+            >
+              <FolderTree className="w-3.5 h-3.5 shrink-0" />
+              <span>Folder View</span>
+            </button>
+          </div>
+        }
+      />
+
+      <WorkspaceCard
+        padding="none"
+        footer={
+          showFooterPagination ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-theme-muted">
+                <span>
+                  Showing{" "}
+                  <strong className="font-mono text-theme-text">
+                    {startItemNum}–{endItemNum}
+                  </strong>{" "}
+                  of{" "}
+                  <strong className="font-mono text-theme-text">
+                    {activeItemsList.length}
+                  </strong>
+                  {viewMode === "grid" && allGridAssets.length !== totalAssets && (
+                    <span className="ml-1.5">({totalAssets} total)</span>
+                  )}
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <span>{t("gallery.itemsPerPage")}:</span>
+                  <select
+                    value={itemsPerPage}
+                    onChange={(e) =>
+                      handleItemsPerPageChange(Number(e.target.value))
+                    }
+                    className="bg-theme-bg border border-theme rounded px-1.5 py-0.5 text-[11px] font-mono text-theme-text focus:border-theme-primary outline-none"
+                  >
+                    {[25, 50, 100, 200, 500].map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {activeTotalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                    disabled={currentPage === 1}
+                    className="h-7 min-w-[28px] px-1.5 inline-flex items-center justify-center rounded-md bg-theme-bg border border-theme hover:bg-theme-hover disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 text-theme-text" />
+                  </button>
+
+                  {getPageNumbersList(currentPage, activeTotalPages).map(
+                    (page, idx) =>
+                      typeof page === "number" ? (
+                        <button
+                          key={page}
+                          type="button"
+                          onClick={() => setCurrentPage(page)}
+                          className={`h-7 min-w-[28px] px-2 inline-flex items-center justify-center rounded-md text-[11px] font-mono transition-colors ${
+                            currentPage === page
+                              ? "bg-theme-primary text-white font-semibold"
+                              : "bg-theme-bg border border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      ) : (
+                        <span
+                          key={`ellipsis-${idx}`}
+                          className="px-1 text-[11px] font-mono text-theme-muted"
+                        >
+                          ...
+                        </span>
+                      )
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage(Math.min(activeTotalPages, currentPage + 1))
+                    }
+                    disabled={currentPage >= activeTotalPages}
+                    className="h-7 min-w-[28px] px-1.5 inline-flex items-center justify-center rounded-md bg-theme-bg border border-theme hover:bg-theme-hover disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5 text-theme-text" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null
+        }
+      >
+        {totalAssets === 0 ? (
+          <div className="py-14 px-4 text-center">
+            <FolderOpen className="w-8 h-8 text-theme-muted/50 mx-auto mb-2" />
+            <h3 className="text-sm font-semibold text-theme-text mb-1">
+              No Manual Assets Found
             </h3>
-            <p className="text-xs sm:text-sm text-theme-muted">
-              {viewMode === "folder"
-                ? "Browse assets by navigating through libraries and folders"
-                : "Browse all assets by type (posters, backgrounds, seasons, titlecards)"}
+            <p className="text-xs text-theme-muted max-w-md mx-auto">
+              Assets saved without overlay processing will appear here. Use the Asset Replacer with the overlay toggle OFF to save assets to the manualassets/ folder.
             </p>
           </div>
-          <div className="flex gap-2 flex-shrink-0">
-            <button
-              onClick={() => setViewMode("grid")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg transition-all shadow-sm ${
-                viewMode === "grid"
-                  ? "bg-theme-primary text-white border-2 border-theme-primary"
-                  : "bg-theme-card hover:bg-theme-hover border border-theme-border hover:border-theme-primary/50 text-theme-text"
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4 flex-shrink-0" />
-              <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
-                Grid View
-              </span>
-            </button>
-            <button
-              onClick={() => setViewMode("folder")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg transition-all shadow-sm ${
-                viewMode === "folder"
-                  ? "bg-theme-primary text-white border-2 border-theme-primary"
-                  : "bg-theme-card hover:bg-theme-hover border border-theme-border hover:border-theme-primary/50 text-theme-text"
-              }`}
-            >
-              <FolderTree className="w-4 h-4 flex-shrink-0" />
-              <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
-                Folder View
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
+        ) : viewMode === "grid" ? (
+          <>
+            {/* Row 1: Library Filter Strip */}
+            <div className="px-3.5 py-2 border-b border-theme/70 bg-theme-bg/35 flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveLibrary("all")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors whitespace-nowrap ${
+                  activeLibrary === "all"
+                    ? "bg-theme-primary text-white border-theme-primary shadow-sm"
+                    : "bg-theme-bg border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                }`}
+              >
+                <Folder className="w-3.5 h-3.5 shrink-0" />
+                <span>All Libraries</span>
+                <span
+                  className={`text-[10px] font-mono tabular-nums ${
+                    activeLibrary === "all" ? "text-white/90" : "text-theme-muted"
+                  }`}
+                >
+                  {overallStats.total}
+                </span>
+              </button>
 
-      {/* Grid View - Folders and Controls */}
-      {viewMode === "grid" && totalAssets > 0 && (
-        <div className="bg-theme-card rounded-lg border border-theme-border p-3 sm:p-4">
-          {/* Header with Controls */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-0 mb-4">
-            <h2 className="text-lg sm:text-xl font-semibold text-theme-text flex items-center gap-2">
-              <FolderOpen className="w-5 h-5 text-theme-primary" />
-              Folders
-            </h2>
-            {/* Controls */}
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Image Size Slider with count badge */}
-              <div className="flex flex-col items-center mr-2 relative group">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[10px] font-bold text-theme-muted uppercase tracking-tighter">
-                    {t("imageSizeSlider.imageSize")}
-                  </span>
-                  <span className="flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-theme-primary text-white text-[10px] font-black shadow-sm shadow-theme-primary/20">
-                    {imageSize}
-                  </span>
+              {libraries.map((library) => {
+                const count = library.folders.reduce(
+                  (sum, f) => sum + f.asset_count,
+                  0
+                );
+                const isActive = activeLibrary === library.name;
+                return (
+                  <button
+                    key={library.name}
+                    type="button"
+                    onClick={() => setActiveLibrary(library.name)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors whitespace-nowrap ${
+                      isActive
+                        ? "bg-theme-primary text-white border-theme-primary shadow-sm"
+                        : "bg-theme-bg border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                    }`}
+                  >
+                    <Folder className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate max-w-[160px]">
+                      {library.name}
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono tabular-nums ${
+                        isActive ? "text-white/90" : "text-theme-muted"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Row 2: Dense Toolbar */}
+            <div className="px-3.5 py-2 border-b border-theme/70 bg-theme-bg/20 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-theme-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Search assets..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="h-7 w-full pl-8 pr-7 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
+
+                <span className="text-[11px] font-mono text-theme-muted whitespace-nowrap tabular-nums">
+                  {allGridAssets.length !== totalAssets
+                    ? `${allGridAssets.length} / ${totalAssets}`
+                    : `${allGridAssets.length}`}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <CompactImageSizeSlider
+                  compact
                   value={imageSize}
                   onChange={setImageSize}
                   storageKey="manual-assets-grid-size"
                 />
-              </div>
-              {/* Select Mode Toggle */}
-              <button
-                onClick={() => {
-                  setBulkDeleteMode(!bulkDeleteMode);
-                  if (bulkDeleteMode) clearSelection();
-                }}
-                className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-lg ${
-                  bulkDeleteMode
-                    ? "bg-orange-600 hover:bg-orange-700 text-white"
-                    : "bg-theme-primary hover:bg-theme-primary/90 text-white"
-                }`}
-              >
-                {bulkDeleteMode ? (
-                  <>
-                    <Square className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
-                    <span className="hidden sm:inline">Cancel Select</span>
-                    <span className="sm:hidden">Cancel</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckSquare className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
-                    <span>Select</span>
-                  </>
-                )}
-              </button>
 
-              {/* Sorting Dropdown (Grid View) */}
-              <div className="relative" ref={sortDropdownRef}>
-                <button
-                  onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
-                  className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text text-sm font-medium transition-all shadow-sm"
-                  title={t("common.sorting.title")}
-                >
-                  <ArrowUpDown className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 text-theme-primary" />
-                  <span className="hidden sm:inline">
-                    {sortOrder.includes("date")
-                      ? t("common.date")
-                      : t("common.name")}
-                  </span>
-                </button>
-
-                {sortDropdownOpen && (
-                  <div className="absolute z-50 right-0 top-full mt-2 w-48 bg-theme-card border border-theme-primary/50 rounded-lg shadow-xl overflow-hidden">
-                    <div className="py-1">
-                      <button
-                        onClick={() => {
-                          setSortOrder("name_asc");
-                          setSortDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm ${
-                          sortOrder === "name_asc"
-                            ? "bg-theme-primary/20 text-theme-primary"
-                            : "text-theme-text hover:bg-theme-hover"
-                        }`}
-                      >
-                        {t("common.sorting.nameAsc")}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSortOrder("name_desc");
-                          setSortDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm ${
-                          sortOrder === "name_desc"
-                            ? "bg-theme-primary/20 text-theme-primary"
-                            : "text-theme-text hover:bg-theme-hover"
-                        }`}
-                      >
-                        {t("common.sorting.nameDesc")}
-                      </button>
-                      <div className="border-t border-theme-border my-1"></div>
-                      <button
-                        onClick={() => {
-                          setSortOrder("date_newest");
-                          setSortDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm ${
-                          sortOrder === "date_newest"
-                            ? "bg-theme-primary/20 text-theme-primary"
-                            : "text-theme-text hover:bg-theme-hover"
-                        }`}
-                      >
-                        {t("common.sorting.dateNewest")}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSortOrder("date_oldest");
-                          setSortDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm ${
-                          sortOrder === "date_oldest"
-                            ? "bg-theme-primary/20 text-theme-primary"
-                            : "text-theme-text hover:bg-theme-hover"
-                        }`}
-                      >
-                        {t("common.sorting.dateOldest")}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Refresh Button */}
-              <button
-                onClick={() => fetchAssets(true)}
-                disabled={loading}
-                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme-border hover:border-theme-primary/50 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg text-theme-text text-sm font-medium transition-all shadow-sm"
-              >
-                <RefreshCw
-                  className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 text-theme-primary ${
-                    loading ? "animate-spin" : ""
-                  }`}
-                />
-                <span className="hidden sm:inline">Refresh</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Library Folder Tabs */}
-          <div className="flex flex-wrap gap-2 mb-4">
-            <button
-              onClick={() => setActiveLibrary("all")}
-              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap shadow-sm ${
-                activeLibrary === "all"
-                  ? "bg-theme-primary text-white scale-105 border-2 border-theme-primary"
-                  : "bg-theme-card text-theme-text hover:bg-theme-hover border border-theme-border hover:border-theme-primary/50 hover:scale-105"
-              }`}
-            >
-              <Folder className="w-4 h-4 flex-shrink-0" />
-              <span>All Libraries</span>
-              <span className="ml-1 px-2 py-0.5 bg-black/20 rounded-full text-xs font-semibold">
-                {libraries.reduce(
-                  (sum, lib) =>
-                    sum + lib.folders.reduce((s, f) => s + f.asset_count, 0),
-                  0
-                )}
-              </span>
-            </button>
-            {libraries.map((library) => (
-              <button
-                key={library.name}
-                onClick={() => setActiveLibrary(library.name)}
-                className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap shadow-sm ${
-                  activeLibrary === library.name
-                    ? "bg-theme-primary text-white scale-105 border-2 border-theme-primary"
-                    : "bg-theme-card text-theme-text hover:bg-theme-hover border border-theme-border hover:border-theme-primary/50 hover:scale-105"
-                }`}
-              >
-                <Folder className="w-4 h-4 flex-shrink-0" />
-                <span className="truncate max-w-[120px] sm:max-w-none">
-                  {library.name}
-                </span>
-                <span className="ml-1 px-2 py-0.5 bg-black/20 rounded-full text-xs font-semibold">
-                  {library.folders.reduce((sum, f) => sum + f.asset_count, 0)}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Search bar */}
-          <div className="relative mb-4">
-            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search assets..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-10 py-3 bg-theme-bg border border-theme-primary/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-theme-primary text-base text-theme-text"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-theme-muted hover:text-theme-text"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            )}
-          </div>
-
-          {/* Bulk Delete Controls - Show when select mode is active */}
-          {bulkDeleteMode && (
-            <div className="flex items-center gap-2 pt-2 border-t border-theme-border">
-              <button
-                onClick={toggleSelectAllGrid}
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-theme-hover hover:bg-theme-primary/70 border border-theme-border rounded-lg transition-all font-medium text-sm"
-              >
-                {selectedAssets.size === displayedGridAssets.length &&
-                displayedGridAssets.length > 0 ? (
-                  <Square className="w-4 h-4" />
-                ) : (
-                  <CheckSquare className="w-4 h-4" />
-                )}
-                <span className="hidden sm:inline">
-                  {selectedAssets.size === displayedGridAssets.length &&
-                  displayedGridAssets.length > 0
-                    ? "Deselect Page"
-                    : "Select Page"}
-                </span>
-              </button>
-              <button
-                onClick={clearSelection}
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-theme-hover hover:bg-theme-primary/70 border border-theme-border rounded-lg transition-all font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={selectedAssets.size === 0}
-              >
-                <Square className="w-4 h-4" />
-                <span className="hidden sm:inline">Clear</span>
-                <span className="sm:hidden">({selectedAssets.size})</span>
-                <span className="hidden sm:inline">
-                  ({selectedAssets.size})
-                </span>
-              </button>
-              {selectedAssets.size > 0 && (
-                <button
-                  onClick={bulkDeleteAssets}
-                  className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all font-medium shadow-lg text-sm"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Delete ({selectedAssets.size})
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Assets List */}
-      {totalAssets === 0 ? (
-        <div className="bg-theme-card border border-theme rounded-lg p-12 text-center">
-          <FolderOpen className="w-16 h-16 text-theme-muted mx-auto mb-4" />
-          <h3 className="text-xl font-semibold text-theme-text mb-2">
-            No Manual Assets Found
-          </h3>
-          <p className="text-theme-muted">
-            Assets saved without overlay processing will appear here.
-            <br />
-            Use the Asset Replacer with the overlay toggle OFF to save assets to
-            the manualassets/ folder.
-          </p>
-        </div>
-      ) : viewMode === "grid" ? (
-        /* Grid View - Assets Grid */
-        <>
-          <div className="bg-theme-card rounded-xl p-4 border border-theme">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-theme-text font-medium">
-                {t("gallery.showing", {
-                  displayed: displayedGridAssets.length,
-                  total: allGridAssets.length,
-                  folder:
-                    activeLibrary === "all" ? "all libraries" : activeLibrary,
-                })}
-              </span>
-              {allGridAssets.length !== totalAssets && (
-                <span className="text-theme-primary font-semibold">
-                  {t("gallery.filteredFrom", { total: totalAssets })}
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="bg-theme-card border border-theme rounded-lg p-4">
-            <div className={`grid ${getGridClass(imageSize)} gap-4`}>
-              {displayedGridAssets.map((asset) => (
-                <div
-                  key={asset.path}
-                  className={`relative group bg-theme-card border rounded-lg overflow-hidden transition-all hover:border-theme-primary/50 ${
-                    bulkDeleteMode && selectedAssets.has(asset.path)
-                      ? "ring-2 ring-theme-primary"
-                      : "border-theme"
-                  }`}
-                >
-                  {/* Selection Checkbox (Bulk Delete Mode) */}
-                  {bulkDeleteMode && (
-                    <div className="absolute top-2 left-2 z-10">
-                      <input
-                        type="checkbox"
-                        checked={selectedAssets.has(asset.path)}
-                        onChange={() => toggleAssetSelection(asset.path)}
-                        className="w-5 h-5 rounded border-2 border-theme-primary bg-theme-card cursor-pointer"
-                      />
-                    </div>
-                  )}
-
-                  {/* Image */}
-                  <div
-                    className={`${getAssetAspectRatio(
-                      asset.type
-                    )} bg-theme-bg-dark relative cursor-pointer`}
-                    onClick={() => {
-                      if (bulkDeleteMode) {
-                        toggleAssetSelection(asset.path);
-                      } else {
-                        setSelectedImage(asset);
-                      }
-                    }}
-                  >
-                    <img
-                      src={`/api/thumbnail?path=${encodeURIComponent(asset.url)}`}
-                      alt={asset.name}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-                    <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <Eye className="w-8 h-8 text-white" />
-                    </div>
-                  </div>
-
-                  {/* Asset Info */}
-                  <div className="p-2">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded border text-xs font-medium ${getAssetTypeBadgeColor(
-                          asset.type
-                        )}`}
-                      >
-                        {getAssetTypeIcon(asset.type)}
-                        <span className="capitalize">{asset.type}</span>
-                      </div>
-                    </div>
-                    <p className="text-xs text-theme-text font-medium truncate mb-1">
-                      {asset.name}
-                    </p>
-                    <p className="text-xs text-theme-muted truncate mb-1">
-                      {asset.libraryName} / {asset.folderName}
-                    </p>
-                    <p className="text-xs text-theme-muted">
-                      {(asset.size / 1024).toFixed(0)} KB
-                    </p>
-
-                    {/* Actions */}
-                    {!bulkDeleteMode && (
-                      <div className="flex gap-1 mt-2">
-                        <button
-                          onClick={() => setSelectedImage(asset)}
-                          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme rounded text-xs transition-all"
-                        >
-                          <Eye className="w-3 h-3" />
-                          View
-                        </button>
-                        <button
-                          onClick={() => deleteAsset(asset.path, asset.name)}
-                          className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 rounded text-xs transition-all"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Pagination for Grid View */}
-            {allGridAssets.length > 25 && (
-              <div className="mt-8 space-y-6">
-                <div className="flex justify-center">
-                  <div className="inline-flex items-center gap-3 px-6 py-3 bg-theme-card border border-theme-border rounded-xl shadow-md">
-                    <label className="text-sm font-medium text-theme-text">
-                      {t("gallery.itemsPerPage")}:
-                    </label>
-                    <div className="relative" ref={itemsPerPageDropdownRef}>
-                      <button
-                        onClick={() => {
-                          const shouldOpenUp = calculateDropdownPosition(
-                            itemsPerPageDropdownRef
-                          );
-                          setItemsPerPageDropdownUp(shouldOpenUp);
-                          setItemsPerPageDropdownOpen(
-                            !itemsPerPageDropdownOpen
-                          );
-                        }}
-                        className="px-4 py-2 bg-theme-bg text-theme-text border border-theme-border rounded-lg text-sm font-semibold hover:bg-theme-hover hover:border-theme-primary/50 focus:outline-none focus:ring-2 focus:ring-theme-primary transition-all cursor-pointer shadow-sm flex items-center gap-2"
-                      >
-                        <span>{itemsPerPage}</span>
-                        <ChevronDown
-                          className={`w-4 h-4 transition-transform ${
-                            itemsPerPageDropdownOpen ? "rotate-180" : ""
-                          }`}
-                        />
-                      </button>
-                      {itemsPerPageDropdownOpen && (
-                        <div
-                          className={`absolute z-50 right-0 ${
-                            itemsPerPageDropdownUp
-                              ? "bottom-full mb-2"
-                              : "top-full mt-2"
-                          } bg-theme-card border border-theme-primary rounded-lg shadow-xl overflow-hidden min-w-[80px] max-h-60 overflow-y-auto`}
-                        >
-                          {[25, 50, 100, 200, 500].map((value) => (
-                            <button
-                              key={value}
-                              onClick={() => {
-                                handleItemsPerPageChange(value);
-                                setItemsPerPageDropdownOpen(false);
-                              }}
-                              className={`w-full px-4 py-2 text-sm transition-all text-center ${
-                                itemsPerPage === value
-                                  ? "bg-theme-primary text-white"
-                                  : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
-                              }`}
-                            >
-                              {value}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <PaginationControls
-                  currentPage={currentPage}
-                  totalPages={totalGridPages}
-                  onPageChange={setCurrentPage}
-                />
-              </div>
-            )}
-          </div>
-        </>
-      ) : (
-        /* Folder View */
-        <>
-          {/* Breadcrumb Navigation */}
-          <div className="bg-theme-card border border-theme-border rounded-lg p-4 space-y-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={navigateHome}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all text-sm font-medium ${
-                  currentPath.length === 0
-                    ? "bg-theme-primary text-white scale-105"
-                    : "bg-theme-hover hover:bg-theme-primary/70 border border-theme-border text-theme-text"
-                }`}
-              >
-                <Home className="w-4 h-4" />
-                <span>Assets</span>
-              </button>
-
-              {currentPath.map((pathPart, index) => (
-                <React.Fragment key={index}>
-                  <ChevronRight className="w-4 h-4 text-theme-muted" />
+                {/* Sort Dropdown */}
+                <div className="relative" ref={sortDropdownRef}>
                   <button
-                    onClick={() => navigateToLevel(index + 1)}
-                    className={`px-3 py-2 rounded-lg transition-all text-sm font-medium ${
-                      index === currentPath.length - 1
-                        ? "bg-theme-primary text-white scale-105"
-                        : "bg-theme-hover hover:bg-theme-primary/70 border border-theme-border text-theme-text"
-                    }`}
+                    type="button"
+                    onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
+                    className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-theme-bg border border-theme hover:border-theme-primary text-theme-text transition-colors"
+                    title={t("common.sorting.title")}
                   >
-                    {pathPart}
+                    <ArrowUpDown className="w-3.5 h-3.5 text-theme-primary shrink-0" />
+                    <span className="hidden sm:inline">
+                      {sortOrder.includes("date")
+                        ? t("common.date")
+                        : t("common.name")}
+                    </span>
                   </button>
-                </React.Fragment>
-              ))}
+
+                  {sortDropdownOpen && (
+                    <div className="absolute z-50 right-0 top-full mt-1.5 w-44 bg-theme-card border border-theme rounded-lg shadow-xl overflow-hidden py-1">
+                      {[
+                        { id: "name_asc", label: t("common.sorting.nameAsc") },
+                        { id: "name_desc", label: t("common.sorting.nameDesc") },
+                        { divider: true },
+                        { id: "date_newest", label: t("common.sorting.dateNewest") },
+                        { id: "date_oldest", label: t("common.sorting.dateOldest") },
+                      ].map((opt, idx) =>
+                        opt.divider ? (
+                          <div key={`div-${idx}`} className="border-t border-theme my-1" />
+                        ) : (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setSortOrder(opt.id);
+                              setSortDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${
+                              sortOrder === opt.id
+                                ? "bg-theme-primary text-white font-medium"
+                                : "text-theme-text hover:bg-theme-hover"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkDeleteMode(!bulkDeleteMode);
+                    if (bulkDeleteMode) clearSelection();
+                  }}
+                  className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium border transition-colors ${
+                    bulkDeleteMode
+                      ? "bg-orange-600 hover:bg-orange-700 border-orange-600 text-white"
+                      : "bg-theme-bg border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover"
+                  }`}
+                >
+                  {bulkDeleteMode ? (
+                    <Square className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <CheckSquare className="w-3.5 h-3.5 text-theme-primary shrink-0" />
+                  )}
+                  <span>{bulkDeleteMode ? "Cancel" : "Select"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fetchAssets(true)}
+                  disabled={loading}
+                  className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-theme-bg border border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover disabled:opacity-50 transition-colors"
+                  title="Refresh"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 text-theme-primary shrink-0 ${
+                      loading ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span className="hidden sm:inline">Refresh</span>
+                </button>
+              </div>
             </div>
 
-            {/* Search and Controls */}
-            <div className="flex items-center gap-4 flex-wrap">
-              <div className="flex-1 min-w-[200px]">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted" />
-                  <input
-                    type="text"
-                    placeholder={
-                      currentPath.length === 0
-                        ? "Search libraries..."
-                        : currentPath.length === 1
-                        ? "Search items..."
-                        : "Search assets..."
-                    }
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-10 py-2 bg-theme-bg border border-theme-primary/50 rounded-lg focus:outline-none focus:ring-2 focus:ring-theme-primary text-sm text-theme-text"
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-theme-muted hover:text-theme-text"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Image Size Slider (only when showing assets) */}
-              {currentPath.length === 2 && (
-                <div className="flex flex-col items-center mr-2 relative group">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[10px] font-bold text-theme-muted uppercase tracking-tighter">
-                      {t("imageSizeSlider.imageSize")}
-                    </span>
-                    <span className="flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-theme-primary text-white text-[10px] font-black shadow-sm shadow-theme-primary/20">
-                      {imageSize}
-                    </span>
-                  </div>
-                  <CompactImageSizeSlider
-                    value={imageSize}
-                    onChange={setImageSize}
-                    min={2}
-                    max={20}
-                  />
-                </div>
-              )}
-
-              {/* Select Mode Controls */}
-              {currentPath.length === 2 && (
-                <>
-                  {bulkDeleteMode && (
-                    <>
-                      <button
-                        onClick={() => {
-                          const viewData = getCurrentViewData();
-                          const displayedFolderAssets =
-                            viewData.type === "assets"
-                              ? viewData.items.slice(
-                                  (currentPage - 1) * itemsPerPage,
-                                  currentPage * itemsPerPage
-                                )
-                              : [];
-
-                          if (
-                            selectedAssets.size === displayedFolderAssets.length
-                          ) {
-                            clearSelection();
-                          } else {
-                            setSelectedAssets(
-                              new Set(
-                                displayedFolderAssets.map((asset) => asset.path)
-                              )
-                            );
-                          }
-                        }}
-                        className="flex items-center gap-2 px-4 py-2 bg-theme-hover hover:bg-theme-primary/70 border border-theme-border rounded-lg transition-all font-medium text-sm"
-                      >
-                        {(() => {
-                          const viewData = getCurrentViewData();
-                          const displayedFolderAssets =
-                            viewData.type === "assets"
-                              ? viewData.items.slice(
-                                  (currentPage - 1) * itemsPerPage,
-                                  currentPage * itemsPerPage
-                                )
-                              : [];
-                          return selectedAssets.size ===
-                            displayedFolderAssets.length &&
-                            displayedFolderAssets.length > 0 ? (
-                            <Square className="w-5 h-5" />
-                          ) : (
-                            <CheckSquare className="w-5 h-5" />
-                          );
-                        })()}
-                        {(() => {
-                          const viewData = getCurrentViewData();
-                          const displayedFolderAssets =
-                            viewData.type === "assets"
-                              ? viewData.items.slice(
-                                  (currentPage - 1) * itemsPerPage,
-                                  currentPage * itemsPerPage
-                                )
-                              : [];
-                          return selectedAssets.size ===
-                            displayedFolderAssets.length &&
-                            displayedFolderAssets.length > 0
-                            ? "Deselect Page"
-                            : "Select Page";
-                        })()}
-                      </button>
-                      <button
-                        onClick={clearSelection}
-                        className="flex items-center gap-2 px-4 py-2 bg-theme-hover hover:bg-theme-primary/70 border border-theme-border rounded-lg transition-all font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                        disabled={selectedAssets.size === 0}
-                      >
-                        <Square className="w-5 h-5" />
-                        <span>Clear ({selectedAssets.size})</span>
-                      </button>
-                      {selectedAssets.size > 0 && (
-                        <button
-                          onClick={bulkDeleteAssets}
-                          className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all font-medium shadow-lg text-sm"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                          Delete ({selectedAssets.size})
-                        </button>
-                      )}
-                    </>
-                  )}
-
+            {/* Row 3: Bulk Delete Controls */}
+            {bulkDeleteMode && (
+              <div className="px-3.5 py-1.5 border-b border-theme bg-theme-bg/60 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={() => {
-                      setBulkDeleteMode(!bulkDeleteMode);
-                      if (bulkDeleteMode) clearSelection();
-                    }}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all shadow-lg text-sm ${
-                      bulkDeleteMode
-                        ? "bg-orange-600 hover:bg-orange-700 text-white"
-                        : "bg-theme-primary hover:bg-theme-primary/90 text-white"
-                    }`}
+                    type="button"
+                    onClick={() => toggleSelectAllCurrentPage(displayedGridAssets)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-theme-card border border-theme hover:border-theme-primary text-theme-text transition-colors"
                   >
-                    {bulkDeleteMode ? (
-                      <>
-                        <Square className="w-5 h-5" />
-                        Cancel Select
-                      </>
+                    {selectedAssets.size === displayedGridAssets.length &&
+                    displayedGridAssets.length > 0 ? (
+                      <Square className="w-3.5 h-3.5 text-theme-primary" />
                     ) : (
-                      <>
-                        <CheckSquare className="w-5 h-5" />
-                        Select
-                      </>
+                      <CheckSquare className="w-3.5 h-3.5 text-theme-primary" />
                     )}
+                    <span>
+                      {selectedAssets.size === displayedGridAssets.length &&
+                      displayedGridAssets.length > 0
+                        ? "Deselect Page"
+                        : "Select Page"}
+                    </span>
                   </button>
-                </>
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    disabled={selectedAssets.size === 0}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-theme-card border border-theme hover:border-theme-primary text-theme-text disabled:opacity-40 transition-colors"
+                  >
+                    Clear ({selectedAssets.size})
+                  </button>
+                </div>
+
+                {selectedAssets.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={bulkDeleteAssets}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-red-600 hover:bg-red-700 text-white transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete ({selectedAssets.size})</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Grid Canvas */}
+            <div className="p-3.5">
+              {displayedGridAssets.length === 0 ? (
+                <div className="py-14 text-center">
+                  <Search className="w-8 h-8 text-theme-muted/50 mx-auto mb-2" />
+                  <p className="text-xs text-theme-muted">
+                    No matching manual assets found.
+                  </p>
+                </div>
+              ) : (
+                <div className={`grid ${getGridClass(imageSize)} gap-2.5`}>
+                  {displayedGridAssets.map((asset) =>
+                    renderManualAssetCard(asset, true)
+                  )}
+                </div>
               )}
-
-              {/* Sorting Dropdown (Folder View) */}
-              <div className="relative" ref={sortDropdownRef}>
+            </div>
+          </>
+        ) : (
+          /* Folder View */
+          <>
+            {/* Row 1: Breadcrumbs + Live Level Stats */}
+            <div className="px-3.5 py-2 border-b border-theme/70 bg-theme-bg/35 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 flex-wrap min-w-0">
                 <button
-                  onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
-                  className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text text-sm font-medium transition-all shadow-sm"
-                  title={t("common.sorting.title")}
+                  type="button"
+                  onClick={navigateHome}
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium transition-colors ${
+                    currentPath.length === 0
+                      ? "bg-theme-primary text-white shadow-sm"
+                      : "bg-theme-bg border border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                  }`}
                 >
-                  <ArrowUpDown className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 text-theme-primary" />
-                  <span className="hidden sm:inline">
-                    {sortOrder.includes("date")
-                      ? t("common.date")
-                      : t("common.name")}
-                  </span>
+                  <Home className="w-3.5 h-3.5 shrink-0" />
+                  <span>Assets</span>
                 </button>
+                {currentPath.map((pathPart, index) => (
+                  <React.Fragment key={`${pathPart}-${index}`}>
+                    <ChevronRight className="w-3.5 h-3.5 text-theme-muted shrink-0" />
+                    <button
+                      type="button"
+                      onClick={() => navigateToLevel(index + 1)}
+                      className={`px-2 py-0.5 rounded-md text-xs font-medium transition-colors truncate max-w-[200px] ${
+                        index === currentPath.length - 1
+                          ? "bg-theme-primary text-white shadow-sm"
+                          : "bg-theme-bg border border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                      }`}
+                      title={pathPart}
+                    >
+                      {pathPart}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
 
-                {sortDropdownOpen && (
-                  <div className="absolute z-50 right-0 top-full mt-2 w-48 bg-theme-card border border-theme-primary/50 rounded-lg shadow-xl overflow-hidden">
-                    <div className="py-1">
-                      <button
-                        onClick={() => {
-                          setSortOrder("name_asc");
-                          setSortDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm ${
-                          sortOrder === "name_asc"
-                            ? "bg-theme-primary/20 text-theme-primary"
-                            : "text-theme-text hover:bg-theme-hover"
-                        }`}
-                      >
-                        {t("common.sorting.nameAsc")}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSortOrder("name_desc");
-                          setSortDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm ${
-                          sortOrder === "name_desc"
-                            ? "bg-theme-primary/20 text-theme-primary"
-                            : "text-theme-text hover:bg-theme-hover"
-                        }`}
-                      >
-                        {t("common.sorting.nameDesc")}
-                      </button>
-                      <div className="border-t border-theme-border my-1"></div>
-                      <button
-                        onClick={() => {
-                          setSortOrder("date_newest");
-                          setSortDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm ${
-                          sortOrder === "date_newest"
-                            ? "bg-theme-primary/20 text-theme-primary"
-                            : "text-theme-text hover:bg-theme-hover"
-                        }`}
-                      >
-                        {t("common.sorting.dateNewest")}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSortOrder("date_oldest");
-                          setSortDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm ${
-                          sortOrder === "date_oldest"
-                            ? "bg-theme-primary/20 text-theme-primary"
-                            : "text-theme-text hover:bg-theme-hover"
-                        }`}
-                      >
-                        {t("common.sorting.dateOldest")}
-                      </button>
-                    </div>
-                  </div>
+              <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono tabular-nums">
+                <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-theme-text font-semibold">
+                  Total: {currentLevelStats.total}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-blue-400">
+                  Posters: {currentLevelStats.posters}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-pink-400">
+                  Backgrounds: {currentLevelStats.backgrounds}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-indigo-400">
+                  Seasons: {currentLevelStats.seasons}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-cyan-400">
+                  Episodes: {currentLevelStats.titlecards}
+                </span>
+              </div>
+            </div>
+
+            {/* Row 2: Dense Toolbar */}
+            <div className="px-3.5 py-2 border-b border-theme/70 bg-theme-bg/20 flex flex-wrap items-center justify-between gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-theme-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder={
+                    currentPath.length === 0
+                      ? "Search libraries..."
+                      : currentPath.length === 1
+                      ? "Search items..."
+                      : "Search assets..."
+                  }
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-7 w-full pl-8 pr-7 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 )}
               </div>
 
-              <button
-                onClick={() => fetchAssets(true)}
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme-border hover:border-theme-primary/50 rounded-lg text-theme-text font-medium transition-all shadow-sm text-sm"
-              >
-                <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 text-theme-primary" />
-                <span className="hidden sm:inline">Refresh</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Content Area */}
-          {(() => {
-            const viewData = getCurrentViewData();
-
-            // --- Pagination logic for folder view assets ---
-            const allFolderAssets =
-              viewData.type === "assets" ? viewData.items : [];
-            const totalFolderPages = Math.ceil(
-              allFolderAssets.length / itemsPerPage
-            );
-            const displayedFolderAssets = allFolderAssets.slice(
-              (currentPage - 1) * itemsPerPage,
-              currentPage * itemsPerPage
-            );
-            // --- End pagination logic ---
-
-            if (viewData.type === "libraries") {
-              // Show library folders
-              return (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {viewData.items.map((library) => (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {currentPath.length === 2 && (
+                  <>
+                    <CompactImageSizeSlider
+                      compact
+                      value={imageSize}
+                      onChange={setImageSize}
+                      storageKey="manual-assets-grid-size"
+                      min={2}
+                      max={20}
+                    />
                     <button
-                      key={library.name}
-                      onClick={() => navigateToLibrary(library.name)}
-                      className="group relative bg-theme-card border border-theme-border rounded-lg p-4 transition-all text-left shadow-sm hover:shadow-md hover:border-theme-primary"
+                      type="button"
+                      onClick={() => {
+                        setBulkDeleteMode(!bulkDeleteMode);
+                        if (bulkDeleteMode) clearSelection();
+                      }}
+                      className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium border transition-colors ${
+                        bulkDeleteMode
+                          ? "bg-orange-600 hover:bg-orange-700 border-orange-600 text-white"
+                          : "bg-theme-bg border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover"
+                      }`}
                     >
-                      <div className="flex items-start gap-3">
-                        <div className="p-3 rounded-lg border border-theme-border group-hover:bg-theme-primary group-hover:border-theme-primary transition-colors">
-                          <Folder className="w-6 h-6 text-theme-muted group-hover:text-white transition-colors" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-medium text-theme-text truncate mb-1">
-                            {library.name}
-                          </h3>
-                          <div className="text-xs text-theme-muted space-y-1">
-                            <div>
-                              Total:{" "}
-                              {library.folders.reduce(
-                                (sum, f) => sum + f.asset_count,
-                                0
-                              )}{" "}
-                              assets
-                            </div>
-                            <div>
-                              Posters:{" "}
-                              {library.folders.reduce(
-                                (sum, f) =>
-                                  sum +
-                                  f.assets.filter((a) => a.type === "poster")
-                                    .length,
-                                0
-                              )}
-                            </div>
-                            <div>
-                              Backgrounds:{" "}
-                              {library.folders.reduce(
-                                (sum, f) =>
-                                  sum +
-                                  f.assets.filter(
-                                    (a) => a.type === "background"
-                                  ).length,
-                                0
-                              )}
-                            </div>
-                            <div>
-                              Seasons:{" "}
-                              {library.folders.reduce(
-                                (sum, f) =>
-                                  sum +
-                                  f.assets.filter((a) => a.type === "season")
-                                    .length,
-                                0
-                              )}
-                            </div>
-                            <div>
-                              Episodes:{" "}
-                              {library.folders.reduce(
-                                (sum, f) =>
-                                  sum +
-                                  f.assets.filter((a) => a.type === "titlecard")
-                                    .length,
-                                0
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+                      {bulkDeleteMode ? (
+                        <Square className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <CheckSquare className="w-3.5 h-3.5 text-theme-primary shrink-0" />
+                      )}
+                      <span>{bulkDeleteMode ? "Cancel" : "Select"}</span>
                     </button>
-                  ))}
+                  </>
+                )}
+
+                {/* Sort Dropdown */}
+                <div className="relative" ref={sortDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
+                    className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-theme-bg border border-theme hover:border-theme-primary text-theme-text transition-colors"
+                    title={t("common.sorting.title")}
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5 text-theme-primary shrink-0" />
+                    <span className="hidden sm:inline">
+                      {sortOrder.includes("date")
+                        ? t("common.date")
+                        : t("common.name")}
+                    </span>
+                  </button>
+
+                  {sortDropdownOpen && (
+                    <div className="absolute z-50 right-0 top-full mt-1.5 w-44 bg-theme-card border border-theme rounded-lg shadow-xl overflow-hidden py-1">
+                      {[
+                        { id: "name_asc", label: t("common.sorting.nameAsc") },
+                        { id: "name_desc", label: t("common.sorting.nameDesc") },
+                        { divider: true },
+                        { id: "date_newest", label: t("common.sorting.dateNewest") },
+                        { id: "date_oldest", label: t("common.sorting.dateOldest") },
+                      ].map((opt, idx) =>
+                        opt.divider ? (
+                          <div key={`div-${idx}`} className="border-t border-theme my-1" />
+                        ) : (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setSortOrder(opt.id);
+                              setSortDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${
+                              sortOrder === opt.id
+                                ? "bg-theme-primary text-white font-medium"
+                                : "text-theme-text hover:bg-theme-hover"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
                 </div>
-              );
-            } else if (viewData.type === "folders") {
-              // Show item folders
-              return (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {viewData.items.map((folder) => (
-                    <button
-                      key={folder.path}
-                      onClick={() =>
-                        navigateToFolder(currentPath[0], folder.name)
-                      }
-                      className="group relative bg-theme-card border border-theme-border rounded-lg p-4 transition-all text-left shadow-sm hover:shadow-md hover:border-theme-primary"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="p-3 rounded-lg border border-theme-border group-hover:bg-theme-primary group-hover:border-theme-primary transition-colors">
-                          <Folder className="w-6 h-6 text-theme-muted group-hover:text-white transition-colors" />
+
+                <button
+                  type="button"
+                  onClick={() => fetchAssets(true)}
+                  className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-theme-bg border border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover transition-colors"
+                  title="Refresh"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-theme-primary shrink-0" />
+                  <span className="hidden sm:inline">Refresh</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Row 3: Bulk Delete Bar (Assets level) */}
+            {currentPath.length === 2 && bulkDeleteMode && (
+              <div className="px-3.5 py-1.5 border-b border-theme bg-theme-bg/60 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleSelectAllCurrentPage(displayedFolderAssets)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-theme-card border border-theme hover:border-theme-primary text-theme-text transition-colors"
+                  >
+                    {selectedAssets.size === displayedFolderAssets.length &&
+                    displayedFolderAssets.length > 0 ? (
+                      <Square className="w-3.5 h-3.5 text-theme-primary" />
+                    ) : (
+                      <CheckSquare className="w-3.5 h-3.5 text-theme-primary" />
+                    )}
+                    <span>
+                      {selectedAssets.size === displayedFolderAssets.length &&
+                      displayedFolderAssets.length > 0
+                        ? "Deselect Page"
+                        : "Select Page"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    disabled={selectedAssets.size === 0}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-theme-card border border-theme hover:border-theme-primary text-theme-text disabled:opacity-40 transition-colors"
+                  >
+                    Clear ({selectedAssets.size})
+                  </button>
+                </div>
+
+                {selectedAssets.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={bulkDeleteAssets}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-red-600 hover:bg-red-700 text-white transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete ({selectedAssets.size})</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Folder View Content Area */}
+            <div className="p-3.5">
+              {viewData?.type === "libraries" ? (
+                viewData.items.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-theme-muted">
+                    No matching libraries found.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                    {viewData.items.map((library) => {
+                      const libStats = countFolderListStats(library.folders || []);
+                      return (
+                        <button
+                          key={library.name}
+                          type="button"
+                          onClick={() => navigateToLibrary(library.name)}
+                          title={`${library.name} · ${libStats.total} assets (P: ${libStats.posters} · B: ${libStats.backgrounds} · S: ${libStats.seasons} · E: ${libStats.titlecards})`}
+                          className="group p-2.5 rounded-lg bg-theme-bg border border-theme hover:border-theme-primary hover:bg-theme-hover transition-colors text-left flex items-center gap-3"
+                        >
+                          <div className="p-2 rounded-md bg-theme-card border border-theme group-hover:bg-theme-primary group-hover:border-theme-primary transition-colors shrink-0">
+                            <Folder className="w-4 h-4 text-theme-muted group-hover:text-white transition-colors" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="text-xs font-semibold text-theme-text truncate">
+                              {library.name}
+                            </h3>
+                            <span className="text-[10px] font-mono text-theme-muted tabular-nums">
+                              {libStats.total} assets
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )
+              ) : viewData?.type === "folders" ? (
+                viewData.items.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-theme-muted">
+                    No matching folders found.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
+                    {viewData.items.map((folder) => (
+                      <button
+                        key={folder.path}
+                        type="button"
+                        onClick={() =>
+                          navigateToFolder(currentPath[0], folder.name)
+                        }
+                        className="group px-2.5 py-2 rounded-lg bg-theme-bg border border-theme hover:border-theme-primary hover:bg-theme-hover transition-colors flex items-center gap-2.5 text-left"
+                      >
+                        <div className="p-1.5 rounded-md bg-theme-card border border-theme group-hover:bg-theme-primary group-hover:border-theme-primary transition-colors shrink-0">
+                          <Folder className="w-4 h-4 text-theme-muted group-hover:text-white transition-colors" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <h3 className="font-medium text-theme-text truncate mb-1">
+                          <div
+                            className="text-xs font-medium text-theme-text truncate"
+                            title={folder.name}
+                          >
                             {folder.name}
-                          </h3>
-                          <div className="text-xs text-theme-muted">
+                          </div>
+                          <div className="text-[10px] font-mono text-theme-muted">
                             {folder.asset_count} assets
                           </div>
                         </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              );
-            } else {
-              // Show assets grid
-              return (
-                <>
-                  <div className={`grid ${getGridClass(imageSize)} gap-4`}>
-                    {displayedFolderAssets.map((asset) => (
-                      <div
-                        key={asset.path}
-                        className={`relative group bg-theme-card border rounded-lg overflow-hidden transition-all shadow-sm hover:shadow-md ${
-                          bulkDeleteMode && selectedAssets.has(asset.path)
-                            ? "ring-2 ring-theme-primary border-theme-primary"
-                            : "border-theme-border hover:border-theme-primary/50"
-                        }`}
-                      >
-                        {/* Selection Checkbox (Bulk Delete Mode) */}
-                        {bulkDeleteMode && (
-                          <div className="absolute top-2 left-2 z-10">
-                            <div
-                              className={`w-6 h-6 rounded flex items-center justify-center border-2 transition-all ${
-                                selectedAssets.has(asset.path)
-                                  ? "bg-theme-primary border-theme-primary"
-                                  : "bg-white/90 border-gray-300"
-                              }`}
-                              onClick={() => toggleAssetSelection(asset.path)}
-                            >
-                              {selectedAssets.has(asset.path) && (
-                                <Check className="w-4 h-4 text-white" />
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Image */}
-                        <div
-                          className={`${getAssetAspectRatio(
-                            asset.type
-                          )} bg-gradient-to-br from-theme-bg to-theme-darker relative cursor-pointer overflow-hidden`}
-                          onClick={() => {
-                            if (bulkDeleteMode) {
-                              toggleAssetSelection(asset.path);
-                            } else {
-                              setSelectedImage(asset);
-                            }
-                          }}
-                        >
-                          <img
-                            src={`/api/thumbnail?path=${encodeURIComponent(asset.url)}`}
-                            alt={asset.name}
-                            className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                            loading="lazy"
-                          />
-                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <Eye className="w-6 h-6 text-white drop-shadow-lg" />
-                          </div>
-                        </div>
-
-                        {/* Asset Info */}
-                        <div className="p-2.5">
-                          <p className="text-xs text-theme-text font-semibold truncate mb-1">
-                            {asset.name}
-                          </p>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs text-theme-muted">
-                              {(asset.size / 1024).toFixed(0)} KB
-                            </span>
-                            <div
-                              className={`flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-medium ${getAssetTypeBadgeColor(
-                                asset.type
-                              )}`}
-                            >
-                              {getAssetTypeIcon(asset.type)}
-                              <span className="capitalize text-xs">
-                                {asset.type}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Actions */}
-                          {!bulkDeleteMode && (
-                            <div className="flex gap-1.5">
-                              <button
-                                onClick={() => setSelectedImage(asset)}
-                                className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 bg-theme-primary/10 hover:bg-theme-primary/20 border border-theme-primary/30 text-theme-primary rounded text-xs font-medium transition-all"
-                              >
-                                <Eye className="w-3 h-3" />
-                                View
-                              </button>
-                              <button
-                                onClick={() =>
-                                  deleteAsset(asset.path, asset.name)
-                                }
-                                className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 rounded text-xs font-medium transition-all"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                Delete
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-theme-muted shrink-0" />
+                      </button>
                     ))}
                   </div>
+                )
+              ) : displayedFolderAssets.length === 0 ? (
+                <div className="py-12 text-center text-xs text-theme-muted">
+                  No matching assets found.
+                </div>
+              ) : (
+                (() => {
+                  const portraitAssets = displayedFolderAssets.filter(
+                    (a) => a.type !== "background" && a.type !== "titlecard"
+                  );
+                  const landscapeAssets = displayedFolderAssets.filter(
+                    (a) => a.type === "background" || a.type === "titlecard"
+                  );
+                  const hasMixed =
+                    portraitAssets.length > 0 && landscapeAssets.length > 0;
 
-                  {/* Pagination for Folder View Assets */}
-                  {allFolderAssets.length > 25 && (
-                    <div className="mt-8 space-y-6">
-                      <div className="flex justify-center">
-                        <div className="inline-flex items-center gap-3 px-6 py-3 bg-theme-card border border-theme-border rounded-xl shadow-md">
-                          <label className="text-sm font-medium text-theme-text">
-                            {t("gallery.itemsPerPage")}:
-                          </label>
+                  if (hasMixed) {
+                    return (
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-theme-muted">
+                            Posters &amp; Seasons ({portraitAssets.length})
+                          </div>
                           <div
-                            className="relative"
-                            ref={itemsPerPageDropdownRef}
+                            className={`grid ${getGridClass(imageSize)} gap-2.5`}
                           >
-                            <button
-                              onClick={() => {
-                                const shouldOpenUp = calculateDropdownPosition(
-                                  itemsPerPageDropdownRef
-                                );
-                                setItemsPerPageDropdownUp(shouldOpenUp);
-                                setItemsPerPageDropdownOpen(
-                                  !itemsPerPageDropdownOpen
-                                );
-                              }}
-                              className="px-4 py-2 bg-theme-bg text-theme-text border border-theme-border rounded-lg text-sm font-semibold hover:bg-theme-hover hover:border-theme-primary/50 focus:outline-none focus:ring-2 focus:ring-theme-primary transition-all cursor-pointer shadow-sm flex items-center gap-2"
-                            >
-                              <span>{itemsPerPage}</span>
-                              <ChevronDown
-                                className={`w-4 h-4 transition-transform ${
-                                  itemsPerPageDropdownOpen ? "rotate-180" : ""
-                                }`}
-                              />
-                            </button>
-                            {itemsPerPageDropdownOpen && (
-                              <div
-                                className={`absolute z-50 right-0 ${
-                                  itemsPerPageDropdownUp
-                                    ? "bottom-full mb-2"
-                                    : "top-full mt-2"
-                                } bg-theme-card border border-theme-primary rounded-lg shadow-xl overflow-hidden min-w-[80px] max-h-60 overflow-y-auto`}
-                              >
-                                {[25, 50, 100, 200, 500].map((value) => (
-                                  <button
-                                    key={value}
-                                    onClick={() => {
-                                      handleItemsPerPageChange(value);
-                                      setItemsPerPageDropdownOpen(false);
-                                    }}
-                                    className={`w-full px-4 py-2 text-sm transition-all text-center ${
-                                      itemsPerPage === value
-                                        ? "bg-theme-primary text-white"
-                                        : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
-                                    }`}
-                                  >
-                                    {value}
-                                  </button>
-                                ))}
-                              </div>
+                            {portraitAssets.map((a) =>
+                              renderManualAssetCard(a, false)
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-theme-muted">
+                            Backgrounds &amp; Titlecards ({landscapeAssets.length})
+                          </div>
+                          <div
+                            className={`grid ${getGridClass(imageSize)} gap-2.5`}
+                          >
+                            {landscapeAssets.map((a) =>
+                              renderManualAssetCard(a, false)
                             )}
                           </div>
                         </div>
                       </div>
-                      <PaginationControls
-                        currentPage={currentPage}
-                        totalPages={totalFolderPages}
-                        onPageChange={setCurrentPage}
-                      />
+                    );
+                  }
+
+                  return (
+                    <div className={`grid ${getGridClass(imageSize)} gap-2.5`}>
+                      {displayedFolderAssets.map((a) =>
+                        renderManualAssetCard(a, false)
+                      )}
                     </div>
-                  )}
-                </>
-              );
-            }
-          })()}
-        </>
-      )}
+                  );
+                })()
+              )}
+            </div>
+          </>
+        )}
+      </WorkspaceCard>
 
       {/* Image Preview Modal */}
       {selectedImage && (
@@ -1838,7 +1588,7 @@ function ManualAssets() {
                     <a
                       href={selectedImage.url}
                       download={selectedImage.name}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 text-white rounded-lg transition-all"
+                      className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-theme-primary hover:opacity-90 text-white rounded-lg transition-all"
                     >
                       <Download className="w-4 h-4" />
                       Download
@@ -1866,7 +1616,7 @@ function ManualAssets() {
           </div>
         </div>
       )}
-    </div>
+    </WorkspaceShell>
   );
 }
 

@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, CheckCircle2, Clapperboard, Clock, FolderOpen, Layers, Loader2 } from "lucide-react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import EpisodeTitleReview from "./EpisodeTitleReview";
 import { useToast } from "../context/ToastContext";
+import {
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 const INTERVAL_OPTIONS = [
   { value: 15, key: "dynamicOverlays.changeDetection.every15Minutes", fallback: "Every 15 minutes" },
@@ -89,47 +93,48 @@ export default function AssetTitleReviewPage() {
   const lastSummary = settings.last_title_change_summary;
 
   return (
-    <div className="space-y-6">
-      <WorkspaceHeader
+    <WorkspaceShell>
+      <WorkspaceControlBar
         icon={Clapperboard}
         title={t("nav.assetTitleReview", "Asset Title Review")}
         subtitle={t(
           "assetTitleReview.subtitle",
           "Monitor text-enabled posters, season posters, and episode titlecards against Plex, Jellyfin, and Emby — works standalone without Dynamic Overlays."
         )}
-      >
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
-            overlaysActive
-              ? "border-theme-primary/30 bg-theme-primary/10 text-theme-primary"
+        meta={
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+              overlaysActive
+                ? "border-theme-primary bg-theme-bg text-theme-primary"
+                : uploadToServer
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  : "border-sky-500/30 bg-sky-500/10 text-sky-400"
+            }`}
+          >
+            {overlaysActive ? (
+              <Layers className="h-3 w-3 shrink-0" />
+            ) : uploadToServer ? (
+              <CheckCircle2 className="h-3 w-3 shrink-0" />
+            ) : (
+              <FolderOpen className="h-3 w-3 shrink-0" />
+            )}
+            {overlaysActive
+              ? t("assetTitleReview.overlaysActiveBadge", "Dynamic Overlays active — overlays re-sync automatically")
               : uploadToServer
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                : "border-sky-500/30 bg-sky-500/10 text-sky-400"
-          }`}
-        >
-          {overlaysActive ? (
-            <Layers className="h-3.5 w-3.5 shrink-0" />
-          ) : uploadToServer ? (
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-          ) : (
-            <FolderOpen className="h-3.5 w-3.5 shrink-0" />
-          )}
-          {overlaysActive
-            ? t("assetTitleReview.overlaysActiveBadge", "Dynamic Overlays active — overlays re-sync automatically")
-            : uploadToServer
-              ? t("assetTitleReview.standaloneBadge", "Standalone mode — direct upload to media server")
-              : t("assetTitleReview.standaloneAssetOnlyBadge", "Standalone mode — asset folder only")}
-        </span>
-      </WorkspaceHeader>
+                ? t("assetTitleReview.standaloneBadge", "Standalone mode — direct upload to media server")
+                : t("assetTitleReview.standaloneAssetOnlyBadge", "Standalone mode — asset folder only")}
+          </span>
+        }
+      />
 
-      <div className="bg-theme-card border border-theme rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <WorkspaceCard padding="sm" className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-theme-text flex items-center gap-2">
+            <h2 className="text-xs font-semibold text-theme-text flex items-center gap-2">
               {t("assetTitleReview.autoRecreateLabel", "Recreate artwork when titles change")}
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin text-theme-muted" />}
             </h2>
-            <p className="mt-1 text-xs text-theme-muted leading-relaxed">
+            <p className="mt-0.5 text-xs text-theme-muted leading-relaxed">
               {t(
                 "assetTitleReview.autoRecreateHint",
                 "Automatically checks for newly renamed titles at the configured interval and recreates & uploads text-enabled artwork. Historical ImageChoices review candidates remain manual."
@@ -155,17 +160,17 @@ export default function AssetTitleReviewPage() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-theme/70 pt-4 text-xs">
-          <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-theme pt-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-theme-muted">
-              <Clock className="h-4 w-4 shrink-0 text-theme-primary" />
+              <Clock className="h-3.5 w-3.5 shrink-0 text-theme-primary" />
               <span>{t("assetTitleReview.intervalLabel", "Check interval")}</span>
               <select
                 aria-label={t("assetTitleReview.intervalLabel", "Check interval")}
                 value={intervalMinutes}
                 disabled={loading || saving}
                 onChange={event => updateSetting({ title_change_interval_minutes: Number(event.target.value) })}
-                className="rounded-lg border border-theme bg-theme-bg px-2.5 py-1.5 text-xs font-medium text-theme-text"
+                className="rounded-md border border-theme bg-theme-bg px-2 py-1 text-xs font-medium text-theme-text"
               >
                 {!INTERVAL_OPTIONS.some(opt => opt.value === intervalMinutes) && (
                   <option value={intervalMinutes}>{intervalMinutes} min</option>
@@ -184,7 +189,7 @@ export default function AssetTitleReviewPage() {
                 checked={dryRun}
                 disabled={loading || saving}
                 onChange={event => updateSetting({ title_change_dry_run: event.target.checked })}
-                className="h-4 w-4 rounded accent-amber-500"
+                className="h-3.5 w-3.5 rounded accent-amber-500"
               />
               <span>{t("assetTitleReview.dryRunLabel", "Dry Run")}</span>
               {dryRun && (
@@ -220,13 +225,13 @@ export default function AssetTitleReviewPage() {
                     updateSetting({ title_change_upload_to_server: event.target.checked });
                   }
                 }}
-                className={`h-4 w-4 rounded accent-emerald-500 ${overlaysActive ? "cursor-not-allowed" : ""}`}
+                className={`h-3.5 w-3.5 rounded accent-emerald-500 ${overlaysActive ? "cursor-not-allowed" : ""}`}
               />
               <span>{t("assetTitleReview.uploadToServerLabel", "Upload to media server")}</span>
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-theme-muted">
+          <div className="flex flex-wrap items-center gap-2.5 text-theme-muted">
             <span>
               {t("assetTitleReview.lastCheck", "Last automatic check")}:{" "}
               <strong className="font-medium text-theme-text">
@@ -234,7 +239,7 @@ export default function AssetTitleReviewPage() {
               </strong>
             </span>
             {lastSummary && (
-              <span className="rounded-lg border border-theme bg-theme-hover/50 px-2.5 py-1 text-[11px] text-theme-text">
+              <span className="rounded-md border border-theme bg-theme-bg px-2 py-0.5 text-[11px] font-mono tabular-nums text-theme-text">
                 {t("assetTitleReview.summary", "{{detected}} detected · {{regenerated}} recreated", {
                   detected: lastSummary.detected ?? 0,
                   regenerated: lastSummary.regenerated ?? 0,
@@ -243,11 +248,11 @@ export default function AssetTitleReviewPage() {
             )}
           </div>
         </div>
-      </div>
+      </WorkspaceCard>
 
-      <div className="bg-theme-card border border-theme rounded-2xl p-5 sm:p-6 shadow-sm">
+      <WorkspaceCard padding="sm">
         <EpisodeTitleReview enabled={true} dryRun={dryRun} standalone />
-      </div>
-    </div>
+      </WorkspaceCard>
+    </WorkspaceShell>
   );
 }

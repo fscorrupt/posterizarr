@@ -1463,7 +1463,10 @@
       },
       "schedulerWarning": "Une planification automatique est déjà active. Lancez un test ou vérifiez votre style avant la prochaine exécution.",
       "manageScheduler": "Gérer le planificateur"
-    }
+    },
+    "openOverview": "Aperçu",
+    "openHistory": "Historique",
+    "openPlanner": "Planificateur"
   },
   "config": {
     "title": "Configuration",
@@ -3247,7 +3250,7 @@
         "configDesc": "Remplissez les détails exactement comme indiqué ci-dessous :",
         "auth": "Authentification Optionnelle",
         "authDesc": "Si vous souhaitez utiliser une clé API pour la sécurité, utilisez ce format d'URL :",
-        "authInfo": "Générez une clé API dans les paramètres WebUI de Posterizarr."
+        "authInfo": "Générez une clé API dans les paramètres WebUI de Posterizarr. Transmettez-la via ?api_key=YOUR_API_KEY dans l'URL ou via l'en-tête HTTP (Authorization: Bearer YOUR_API_KEY ou X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3309,7 +3312,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Générez une clé API dans les paramètres WebUI de Posterizarr.)"
+            "info": "Générez une clé API dans les paramètres WebUI de Posterizarr. Transmettez-la via ?api_key=YOUR_API_KEY dans l'URL ou via l'en-tête HTTP (Authorization: Bearer YOUR_API_KEY ou X-API-Key: YOUR_API_KEY)."
           },
           {
             "title": "Définir les déclencheurs",

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   RefreshCw,
@@ -25,6 +24,12 @@ import {
 import { useTranslation } from "react-i18next";
 import Notification from "./Notification";
 import { useToast } from "../context/ToastContext";
+import {
+  WorkspaceActionButton,
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 const API_URL = "/api";
 const isDev = import.meta.env.DEV;
@@ -78,9 +83,9 @@ const LogLevelFilter = ({ levelFilters, setLevelFilters }) => {
     <div className="flex flex-wrap items-center gap-2">
       <button
         onClick={toggleAll}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm border ${
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors border ${
           allOn
-            ? "bg-theme-primary/10 text-theme-primary border-theme-primary/50"
+            ? "bg-theme-primary text-white border-theme-primary"
             : "bg-theme-bg text-theme-muted border-theme hover:bg-theme-hover"
         }`}
       >
@@ -92,9 +97,9 @@ const LogLevelFilter = ({ levelFilters, setLevelFilters }) => {
         <button
           key={key}
           onClick={() => toggleFilter(key)}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm border ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors border ${
             levelFilters[key]
-              ? `bg-theme-primary/10 ${color} ${border}`
+              ? `bg-theme-card ${color} ${border}`
               : `bg-theme-bg text-theme-muted border-theme opacity-50 hover:opacity-100`
           }`}
         >
@@ -788,73 +793,64 @@ function LogViewer() {
   const StatusIcon = displayStatus.icon;
 
   return (
-    <div className="workspace-page space-y-6">
-      {/* Header */}
-      {/* +++ MODIFIED: Added gap-4 and new button +++ */}
-      <WorkspaceHeader title={t("sidebar.logs")}>
-        {/* Gather Support Logs Button */}
-        <button
-          onClick={gatherSupportZip}
-          disabled={isGatheringSupportZip}
-          className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-primary/10 border border-theme-primary/50 rounded-lg text-theme-primary text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isGatheringSupportZip ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <LifeBuoy className="w-4 h-4" />
-          )}
-          {t("logViewer.gatherSupport")}
-        </button>
-
-        {/* Connection Status Badge */}
-        <div
-          className={`flex items-center gap-3 px-4 py-2 rounded-lg bg-theme-card border ${
-            connected
-              ? "border-green-500/50"
-              : isReconnecting
-              ? "border-yellow-500/50"
-              : "border-red-500/50"
-          } shadow-sm`}
-        >
-          <div className="relative">
+    <WorkspaceShell>
+      <WorkspaceControlBar
+        icon={FileText}
+        title={t("sidebar.logs")}
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
             <div
-              className={`w-3 h-3 rounded-full ${displayStatus.color} ${
-                connected || isReconnecting ? "animate-pulse" : ""
+              className={`inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-theme-bg border text-xs font-medium ${
+                connected
+                  ? "border-green-500/40 text-green-400"
+                  : isReconnecting
+                  ? "border-yellow-500/40 text-yellow-400"
+                  : "border-red-500/40 text-red-400"
               }`}
-            ></div>
-            {(connected || isReconnecting) && (
-              <div
-                className={`absolute inset-0 w-3 h-3 rounded-full ${
-                  displayStatus.color
-                } ${connected || isReconnecting ? "animate-ping" : ""}`}
-              ></div>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <StatusIcon className="w-4 h-4 text-theme-muted" />
-            <span className="text-sm font-medium text-theme-text">
-              {displayStatus.text}
+            >
+              <span className="relative flex h-2 w-2">
+                {(connected || isReconnecting) && (
+                  <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${displayStatus.color}`} />
+                )}
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${displayStatus.color}`} />
+              </span>
+              <StatusIcon className="w-3.5 h-3.5" />
+              <span>{displayStatus.text}</span>
+            </div>
+            <span className="text-[11px] font-mono tabular-nums text-theme-muted px-2 py-0.5 rounded bg-theme-bg border border-theme">
+              {t("logViewer.entries", { count: filteredLogs.length })}
             </span>
           </div>
-        </div>
-      </WorkspaceHeader>
-      {/* +++ END MODIFICATION +++ */}
-
+        }
+        actions={
+          <WorkspaceActionButton
+            onClick={gatherSupportZip}
+            disabled={isGatheringSupportZip}
+          >
+            {isGatheringSupportZip ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-theme-primary" />
+            ) : (
+              <LifeBuoy className="w-3.5 h-3.5 text-theme-primary" />
+            )}
+            <span>{t("logViewer.gatherSupport")}</span>
+          </WorkspaceActionButton>
+        }
+      />
 
       {status.running && (
-        <div className="bg-orange-950/40 rounded-xl p-4 border border-orange-600/50">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-orange-600/20">
-                <Activity className="w-5 h-5 text-orange-400" />
+        <div className="bg-orange-950/40 rounded-lg p-3 border border-orange-600/50">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-md bg-orange-600/20">
+                <Activity className="w-4 h-4 text-orange-400" />
               </div>
               <div>
-                <p className="font-medium text-orange-200">
+                <p className="text-xs sm:text-sm font-medium text-orange-200">
                   {t("logViewer.scriptRunning")}
                 </p>
-                <p className="text-sm text-orange-300/80">
+                <p className="text-xs text-orange-300/80">
                   {status.current_mode && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-500/20 text-orange-200 mr-2">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-orange-500/20 text-orange-200 mr-2">
                       {t("logViewer.mode")}: {status.current_mode}
                     </span>
                   )}
@@ -865,12 +861,12 @@ function LogViewer() {
             <button
               onClick={stopScript}
               disabled={loading}
-              className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 rounded-lg font-medium transition-all shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 disabled:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 rounded-md text-xs font-medium text-white transition-colors"
             >
               {loading ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Square className="w-4 h-4" />
+                <Square className="w-3.5 h-3.5" />
               )}
               {t("logViewer.stopScript")}
             </button>
@@ -880,17 +876,17 @@ function LogViewer() {
 
       {/* Redirect Banner after completion (e.g. testing mode) */}
       {redirectBanner && (
-        <div className="bg-blue-950/50 rounded-xl p-4 border border-blue-500/60 shadow-lg animate-in fade-in duration-200">
+        <div className="bg-blue-950/50 rounded-lg p-3 border border-blue-500/60 animate-in fade-in duration-200">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-500/20 text-blue-400 flex-shrink-0">
-                <TestTube className="w-5 h-5 text-blue-400" />
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-md bg-blue-500/20 text-blue-400 flex-shrink-0">
+                <TestTube className="w-4 h-4 text-blue-400" />
               </div>
               <div>
-                <p className="font-semibold text-blue-200">
+                <p className="text-xs sm:text-sm font-semibold text-blue-200">
                   {t("logViewer.testCompletedTitle")}
                 </p>
-                <p className="text-sm text-blue-300/80">
+                <p className="text-xs text-blue-300/80">
                   {redirectCountdown !== null
                     ? t("logViewer.redirectingIn", {
                         count: redirectCountdown,
@@ -905,7 +901,7 @@ function LogViewer() {
                 <button
                   type="button"
                   onClick={handleCancelRedirect}
-                  className="px-3 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme rounded-lg text-xs font-medium text-theme-text transition-all cursor-pointer"
+                  className="px-2.5 py-1 bg-theme-bg hover:bg-theme-hover border border-theme rounded-md text-xs font-medium text-theme-text transition-colors cursor-pointer"
                 >
                   {t("logViewer.stayOnLogs")}
                 </button>
@@ -916,7 +912,7 @@ function LogViewer() {
                   handleCancelRedirect();
                   navigate(redirectToOnFinish);
                 }}
-                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-xs font-semibold text-white transition-all shadow flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1 bg-blue-600 hover:bg-blue-500 rounded-md text-xs font-semibold text-white transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <span>{t("logViewer.viewTestGalleryNow")}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -926,191 +922,170 @@ function LogViewer() {
         </div>
       )}
 
-      {/* Controls Section */}
-      <div className="relative z-20 bg-theme-card rounded-xl p-6 border border-theme shadow-sm">
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      {/* Compact Controls Card */}
+      <WorkspaceCard padding="sm" className="relative z-20 space-y-2.5">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
           {/* Log Selector */}
-          <div className="flex-1 w-full lg:max-w-md">
-            <label className="block text-sm font-medium text-theme-text mb-2">
-              {t("logViewer.selectLogFile")}
-            </label>
-            <div className="relative" ref={dropdownRef}>
-              <button
-                onClick={() => setDropdownOpen(!dropdownOpen)}
-                className="w-full px-4 py-3 bg-theme-bg border border-theme rounded-lg text-theme-text text-sm flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary/50 transition-all shadow-sm"
-              >
-                <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-theme-primary" />
-                  <span className="font-medium">
-                    {selectedLog || "Select a log"}
-                  </span>
-                  {selectedLog &&
-                    availableLogs.find((l) => l.name === selectedLog) && (
-                      <span className="text-theme-muted text-xs">
-                        (
-                        {(
-                          availableLogs.find((l) => l.name === selectedLog)
-                            .size / 1024
-                        ).toFixed(2)}{" "}
-                        KB)
-                      </span>
-                    )}
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 transition-transform ${
-                    dropdownOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
+          <div className="flex-1 w-full lg:max-w-md relative" ref={dropdownRef}>
+            <button
+              onClick={() => setDropdownOpen(!dropdownOpen)}
+              className="w-full px-3 py-1.5 bg-theme-bg border border-theme rounded-md text-theme-text text-xs flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary transition-colors"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-3.5 h-3.5 text-theme-primary shrink-0" />
+                <span className="font-medium truncate">
+                  {selectedLog || "Select a log"}
+                </span>
+                {selectedLog &&
+                  availableLogs.find((l) => l.name === selectedLog) && (
+                    <span className="text-theme-muted text-[11px] font-mono shrink-0">
+                      (
+                      {(
+                        availableLogs.find((l) => l.name === selectedLog)
+                          .size / 1024
+                      ).toFixed(2)}{" "}
+                      KB)
+                    </span>
+                  )}
+              </div>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                  dropdownOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
 
-              {dropdownOpen && (
-                <div className="absolute z-30 w-full mt-2 bg-theme-card border border-theme-primary rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                  {availableLogs.map((log) => (
-                    <button
-                      key={log.name}
-                      onClick={() => {
-                        console.log(`User selected log: ${log.name}`);
-                        setSelectedLog(log.name);
-                        setDropdownOpen(false);
-                      }}
-                      className={`w-full px-4 py-3 text-left text-sm transition-all ${
-                        selectedLog === log.name
-                          ? "bg-theme-primary text-white"
-                          : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium">{log.name}</span>
-                        <span className="text-xs opacity-80">
-                          {(log.size / 1024).toFixed(2)} KB
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {dropdownOpen && (
+              <div className="absolute z-30 w-full mt-1 bg-theme-card border border-theme-primary rounded-md shadow-lg max-h-60 overflow-y-auto">
+                {availableLogs.map((log) => (
+                  <button
+                    key={log.name}
+                    onClick={() => {
+                      console.log(`User selected log: ${log.name}`);
+                      setSelectedLog(log.name);
+                      setDropdownOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 text-left text-xs transition-colors ${
+                      selectedLog === log.name
+                        ? "bg-theme-primary text-white"
+                        : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium truncate">{log.name}</span>
+                      <span className="text-[11px] opacity-80 font-mono shrink-0 ml-2">
+                        {(log.size / 1024).toFixed(2)} KB
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Auto-scroll Toggle Switch */}
-            <label className="flex items-center gap-3 px-4 py-2 bg-theme-bg border border-theme rounded-lg cursor-pointer hover:bg-theme-hover transition-all">
-              <span className="text-sm text-theme-text font-medium">
+            <label className="flex items-center gap-2 px-2.5 py-1 bg-theme-bg border border-theme rounded-md cursor-pointer hover:bg-theme-hover transition-colors">
+              <span className="text-xs text-theme-text font-medium">
                 {t("logViewer.autoScroll")}
               </span>
-              <div className="relative inline-block w-11 h-6">
+              <div className="relative inline-block w-8 h-4">
                 <input
                   type="checkbox"
                   checked={autoScroll}
                   onChange={(e) => setAutoScroll(e.target.checked)}
                   className="peer sr-only"
                 />
-                <div className="w-11 h-6 bg-gray-600 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-theme-primary/50 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-theme-primary"></div>
+                <div className="w-8 h-4 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-4 rtl:peer-checked:after:-translate-x-4 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-theme-primary"></div>
               </div>
             </label>
 
-            {/* Refresh Button */}
             <button
               onClick={() => fetchAvailableLogs(true)}
               disabled={isRefreshing}
-              className="flex items-center gap-2 px-4 py-2 bg-theme-bg hover:bg-theme-hover border border-theme disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-sm font-medium transition-all hover:scale-[1.02] shadow-sm"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed rounded-md text-xs font-medium text-theme-text transition-colors"
             >
               <RefreshCw
-                className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`}
+                className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`}
               />
               {t("logViewer.refresh")}
             </button>
 
-            {/* Load Full Log Button */}
             <button
               onClick={() => fetchFullLogFile(selectedLog)}
               disabled={!selectedLog || isLoadingFullLog}
-              className="flex items-center gap-2 px-4 py-2 bg-theme-bg hover:bg-theme-hover border border-theme disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-sm font-medium transition-all hover:scale-[1.02] shadow-sm"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed rounded-md text-xs font-medium text-theme-text transition-colors"
             >
               {isLoadingFullLog ? (
-                <Loader2 className="w-4 h-4 animate-spin text-theme-primary" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-theme-primary" />
               ) : (
-                <Database className="w-4 h-4 text-theme-primary" />
+                <Database className="w-3.5 h-3.5 text-theme-primary" />
               )}
               {t("logViewer.loadFull")}
             </button>
 
-            {/* Download Button */}
             <button
               onClick={downloadLogs}
               disabled={!selectedLog || filteredLogs.length === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text text-sm font-medium transition-all hover:scale-[1.02] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-theme-text text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Download className="w-4 h-4 text-theme-primary" />
+              <Download className="w-3.5 h-3.5 text-theme-primary" />
               {t("logViewer.download")}
             </button>
 
-            {/* +++ BUTTON REMOVED FROM HERE +++ */}
-
-            {/* Clear Button */}
             <button
               onClick={clearLogs}
-              className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-red-500/50 rounded-lg text-theme-text text-sm font-medium transition-all hover:scale-[1.02] shadow-sm"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-red-500/50 rounded-md text-theme-text text-xs font-medium transition-colors"
             >
-              <Trash2 className="w-4 h-4 text-red-400" />
+              <Trash2 className="w-3.5 h-3.5 text-red-400" />
               {t("logViewer.clear")}
             </button>
           </div>
         </div>
 
         {/* FILTER/SEARCH ROW */}
-        <div className="mt-4 pt-4 border-t border-theme-border flex flex-col xl:flex-row gap-4">
+        <div className="pt-2.5 border-t border-theme flex flex-col xl:flex-row items-stretch xl:items-center gap-2.5">
           {/* Search Bar */}
-          <div className="min-w-0 flex-grow">
-            <label className="block text-sm font-medium text-theme-text mb-2">
-              {t("logViewer.searchLogs")}
-            </label>
-            <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 transform -translate-y-1/2 w-4 h-4 text-theme-muted" />
-              <input
-                type="text"
-                placeholder={t("logViewer.searchPlaceholder")}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-10 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-theme-muted focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary transition-all"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => setSearchTerm("")}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-theme-muted hover:text-theme-text"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+          <div className="min-w-0 flex-grow relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-theme-muted" />
+            <input
+              type="text"
+              placeholder={t("logViewer.searchPlaceholder")}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-8 pr-8 py-1.5 bg-theme-bg border border-theme rounded-md text-xs text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary transition-colors"
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
           {/* Level Filters */}
           <div className="min-w-0 xl:shrink-0">
-            <label className="block text-sm font-medium text-theme-text mb-2">
-              {t("logViewer.filterLevel")}
-            </label>
             <LogLevelFilter
               levelFilters={levelFilters}
               setLevelFilters={setLevelFilters}
             />
           </div>
         </div>
-      </div>
+      </WorkspaceCard>
 
       {/* Log Display Section */}
-      <div className="relative z-0 bg-theme-card rounded-xl border border-theme shadow-sm overflow-hidden">
+      <WorkspaceCard padding="none" className="relative z-0 overflow-hidden">
         {/* Log Container Header */}
-        <div className="bg-theme-bg px-4 sm:px-6 py-3 border-b border-theme flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex items-center gap-3">
-            <div className="p-1.5 rounded bg-theme-primary/10">
-              <FileText className="w-4 h-4 text-theme-primary" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-theme-text">
+        <div className="bg-theme-bg px-3 py-2 border-b border-theme flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex items-center gap-2.5">
+            <FileText className="w-4 h-4 text-theme-primary shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-xs font-semibold text-theme-text truncate">
                 {selectedLog || t("logViewer.noLogSelected")}
               </h3>
-              <p className="text-xs text-theme-muted">
+              <p className="text-[11px] text-theme-muted">
                 {selectedLog
                   ? t("logViewer.showingLast")
                   : t("logViewer.pleaseSelectLog")}
@@ -1118,17 +1093,17 @@ function LogViewer() {
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs text-theme-muted">
-            <span className="font-mono">
+            <span className="font-mono text-[11px]">
               {t("logViewer.entries", { count: filteredLogs.length })}
             </span>
             {connected && (
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-green-500/10 border border-green-500/30 rounded text-green-400">
+              <div className="flex items-center gap-1 px-2 py-0.5 bg-green-500/10 border border-green-500/30 rounded text-[11px] text-green-400">
                 <CheckCircle className="w-3 h-3" />
                 <span>{t("logViewer.status.live")}</span>
               </div>
             )}
             {isReconnecting && (
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-yellow-500/10 border border-yellow-500/30 rounded text-yellow-400 animate-pulse">
+              <div className="flex items-center gap-1 px-2 py-0.5 bg-yellow-500/10 border border-yellow-500/30 rounded text-[11px] text-yellow-400 animate-pulse">
                 <RefreshCw className="w-3 h-3 animate-spin" />
                 <span>{t("logViewer.status.reconnecting")}</span>
               </div>
@@ -1136,30 +1111,31 @@ function LogViewer() {
           </div>
         </div>
 
-        {/* Hint Box */}
-        <div className="bg-theme-primary/10 border border-theme-primary/30 rounded-lg p-3 mb-4 flex gap-3 text-sm text-theme-text items-start">
-          <Info className="w-5 h-5 text-theme-primary flex-shrink-0 mt-0.5" />
+        {/* Hint Strip */}
+        <div className="bg-theme-bg border-b border-theme px-3 py-2 flex gap-2 text-xs text-theme-muted items-center">
+          <Info className="w-3.5 h-3.5 text-theme-primary flex-shrink-0" />
           <div>
-            <strong>{t("logViewer.parallelProcessingHintTitle")}</strong> {t("logViewer.parallelProcessingHint", { workerId: "[T32]" })}
+            <strong className="text-theme-text">{t("logViewer.parallelProcessingHintTitle")}</strong>{" "}
+            {t("logViewer.parallelProcessingHint", { workerId: "[T32]" })}
           </div>
         </div>
 
         {/* Terminal-Style Log Container */}
         <div
           ref={logContainerRef}
-          className="h-[700px] overflow-y-auto bg-black p-4"
+          className="h-[650px] overflow-y-auto bg-black p-3"
           style={{ scrollbarWidth: "thin" }}
         >
           {filteredLogs.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center">
-              <FileText className="w-16 h-16 text-gray-700 mb-4" />
-              <p className="text-gray-500 font-medium mb-2">
+              <FileText className="w-12 h-12 text-gray-700 mb-3" />
+              <p className="text-gray-500 text-sm font-medium mb-1">
                 {logs.length > 0 &&
                 (searchTerm || !Object.values(levelFilters).every((v) => v))
                   ? t("logViewer.noMatchingLogs")
                   : t("logViewer.noLogs")}
               </p>
-              <p className="text-gray-600 text-sm">
+              <p className="text-gray-600 text-xs">
                 {logs.length > 0 &&
                 (searchTerm || !Object.values(levelFilters).every((v) => v))
                   ? t("logViewer.adjustFilters")
@@ -1170,17 +1146,10 @@ function LogViewer() {
             </div>
           ) : (
             <div className="font-mono text-[11px] leading-relaxed">
-              {filteredLogs.map((parsed, index) => { // 'parsed' is { raw, level }
-                // Get color based on parsed level
-                const logColor = getLogColor(parsed.level); // Use parsed.level
-
+              {filteredLogs.map((parsed, index) => {
+                const logColor = getLogColor(parsed.level);
                 return (
-                  <div
-                    key={index}
-                    // ...
-                    style={{ color: logColor }}
-                  >
-                    {/* Render the raw line */}
+                  <div key={index} style={{ color: logColor }}>
                     <pre className="whitespace-pre-wrap m-0 p-0">{parsed.raw}</pre>
                   </div>
                 );
@@ -1190,8 +1159,8 @@ function LogViewer() {
         </div>
 
         {/* Footer */}
-        <div className="bg-theme-bg px-6 py-3 border-t border-theme flex items-center justify-between text-xs text-theme-muted">
-          <div className="flex items-center gap-4">
+        <div className="bg-theme-bg px-3 py-2 border-t border-theme flex items-center justify-between text-[11px] text-theme-muted">
+          <div className="flex items-center gap-3">
             <span className="font-mono">
               {t("logViewer.logEntries", { count: filteredLogs.length })}
               {logs.length !== filteredLogs.length &&
@@ -1205,20 +1174,20 @@ function LogViewer() {
             </span>
           </div>
           {connected && (
-            <div className="flex items-center gap-2 text-green-400">
+            <div className="flex items-center gap-1.5 text-green-400">
               <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
               <span>{t("logViewer.receivingUpdates")}</span>
             </div>
           )}
           {isReconnecting && (
-            <div className="flex items-center gap-2 text-yellow-400">
+            <div className="flex items-center gap-1.5 text-yellow-400">
               <RefreshCw className="w-3 h-3 animate-spin" />
               <span>{t("logViewer.status.reconnecting")}</span>
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </WorkspaceCard>
+    </WorkspaceShell>
   );
 }
 

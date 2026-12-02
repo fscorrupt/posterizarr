@@ -1463,7 +1463,10 @@
       },
       "schedulerWarning": "Una pianificazione automatica è già attiva. Esegui prima Testing Mode o verifica lo stile prima della prossima esecuzione.",
       "manageScheduler": "Gestisci pianificatore"
-    }
+    },
+    "openOverview": "Panoramica",
+    "openHistory": "Cronologia",
+    "openPlanner": "Pianificatore"
   },
   "config": {
     "title": "Configurazione",
@@ -3247,7 +3250,7 @@
         "configDesc": "Inserisci i dettagli esattamente come mostrato di seguito:",
         "auth": "Autenticazione Opzionale",
         "authDesc": "Se vuoi usare una chiave API per sicurezza, usa questo formato URL:",
-        "authInfo": "Genera una chiave API nelle impostazioni WebUI di Posterizarr."
+        "authInfo": "Genera una chiave API nelle impostazioni WebUI di Posterizarr. Puoi passarla tramite ?api_key=YOUR_API_KEY nell'URL oppure tramite header HTTP (Authorization: Bearer YOUR_API_KEY o X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3309,7 +3312,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Genera una chiave API nelle impostazioni WebUI di Posterizarr.)"
+            "info": "Genera una chiave API nelle impostazioni WebUI di Posterizarr. Puoi passarla tramite ?api_key=YOUR_API_KEY nell'URL oppure tramite header HTTP (Authorization: Bearer YOUR_API_KEY o X-API-Key: YOUR_API_KEY)."
           },
           {
             "title": "Imposta i trigger",

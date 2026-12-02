@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import WorkspaceHeader from "./WorkspaceHeader";
 import { Loader2, Palette, Image, Layers, CheckCircle2, AlertCircle, Type, Square, Languages, Sparkles, Download, Upload, Info, Sliders, LayoutTemplate, ChevronDown, ChevronRight, Settings, ImagePlus, RotateCcw, Wand2, MousePointerClick, Trash2, Save, X, Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../context/ToastContext";
 import CommunityGallery from "./CommunityGallery";
+import {
+  WorkspaceActionButton,
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 const API_URL = "/api";
 
@@ -295,16 +300,16 @@ const TextInput = ({ label, value, onChange, placeholder = "" }) => (
 const LayerItem = ({ id, label, icon: Icon, active, onSelect, enabled, onToggle, showToggle = true }) => (
   <div
     onClick={() => onSelect(id)}
-    className={`flex items-center justify-between p-3 rounded-lg cursor-pointer border transition-all duration-200 ${
-      active ? 'bg-theme-primary/10 border-theme-primary shadow-sm' : 'bg-theme-bg/50 border-theme hover:bg-theme-card'
+    className={`flex items-center justify-between p-2.5 rounded-lg cursor-pointer border transition-colors ${
+      active ? 'bg-theme-hover border-theme-primary' : 'bg-theme-bg border-theme hover:bg-theme-card'
     }`}
   >
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2.5">
       <Icon className={`w-4 h-4 ${active ? 'text-theme-primary' : 'text-theme-muted'}`} />
-      <span className={`text-sm font-medium ${active ? 'text-theme-text' : 'text-theme-muted'}`}>{label}</span>
+      <span className={`text-xs font-medium ${active ? 'text-theme-text' : 'text-theme-muted'}`}>{label}</span>
     </div>
     {showToggle && (
-      <button onClick={(e) => { e.stopPropagation(); onToggle(!enabled); }} className={`p-1.5 rounded-md transition-colors ${enabled ? 'text-theme-primary hover:bg-theme-primary/20' : 'text-theme-muted hover:bg-theme-hover'}`}>
+      <button onClick={(e) => { e.stopPropagation(); onToggle(!enabled); }} className={`p-1 rounded transition-colors ${enabled ? 'text-theme-primary hover:bg-theme-bg' : 'text-theme-muted hover:bg-theme-hover'}`}>
         {enabled ? <CheckCircle2 className="w-4 h-4" /> : <Square className="w-4 h-4 opacity-50" />}
       </button>
     )}
@@ -1811,46 +1816,64 @@ export default function Blueprints() {
           src: url('${API_URL}/fonts/download/${config?.PrerequisitePart?.titlecardfont || 'Impact.ttf'}');
         }
       `}</style>
-      <div className="space-y-6">
-        <WorkspaceHeader icon={LayoutTemplate} title={t("blueprints.pageTitle")}>
-          <div className="flex gap-3">
-            <button onClick={handleExportBlueprint} disabled={isExporting} className="flex items-center gap-2 px-4 py-2 bg-theme-bg border border-theme hover:border-theme-primary/50 text-theme-text rounded-lg transition-colors disabled:opacity-50">
-              {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              <span>{isExporting ? t("blueprints.exporting", "Exporting...") : t("blueprints.export")}</span>
-            </button>
-            <div className="relative">
-              <input type="file" accept=".json,.zip" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
-              <button onClick={() => fileInputRef.current?.click()} disabled={isImporting} className="flex items-center gap-2 px-4 py-2 bg-theme-primary/10 hover:bg-theme-primary/20 text-theme-primary border border-theme-primary/30 rounded-lg transition-colors disabled:opacity-50">
-                {isImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                <span>{isImporting ? t("blueprints.importing") : t("blueprints.import")}</span>
+      <WorkspaceShell>
+        <WorkspaceControlBar
+          icon={LayoutTemplate}
+          title={t("blueprints.pageTitle")}
+          meta={
+            <div className="inline-flex items-center rounded-md border border-theme bg-theme-bg p-0.5 gap-0.5">
+              <button
+                type="button"
+                onClick={() => setActiveTab("presets")}
+                className={`px-2.5 py-1 rounded flex items-center gap-1.5 text-xs font-medium transition-colors ${
+                  activeTab === "presets"
+                    ? "bg-theme-primary text-white shadow-sm"
+                    : "text-theme-muted hover:text-theme-text"
+                }`}
+              >
+                <LayoutTemplate className="w-3.5 h-3.5" />
+                {t("blueprints.builder.tabPresets", "Presets")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("builder")}
+                className={`px-2.5 py-1 rounded flex items-center gap-1.5 text-xs font-medium transition-colors ${
+                  activeTab === "builder"
+                    ? "bg-theme-primary text-white shadow-sm"
+                    : "text-theme-muted hover:text-theme-text"
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                {t("blueprints.builder.tabBuilder", "Builder")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("community")}
+                className={`px-2.5 py-1 rounded flex items-center gap-1.5 text-xs font-medium transition-colors ${
+                  activeTab === "community"
+                    ? "bg-theme-primary text-white shadow-sm"
+                    : "text-theme-muted hover:text-theme-text"
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                {t("blueprints.builder.tabCommunity", "Community Gallery")}
               </button>
             </div>
-          </div>
-        </WorkspaceHeader>
-
-        <div className="flex border-b border-theme mb-6">
-          <button
-            onClick={() => setActiveTab("presets")}
-            className={`px-6 py-3 flex items-center gap-2 border-b-2 transition-colors ${activeTab === 'presets' ? 'border-theme-primary text-theme-primary font-medium' : 'border-transparent text-theme-muted hover:text-theme-text'}`}
-          >
-            <LayoutTemplate className="w-4 h-4" />
-            {t("blueprints.builder.tabPresets", "Presets")}
-          </button>
-          <button
-            onClick={() => setActiveTab("builder")}
-            className={`px-6 py-3 flex items-center gap-2 border-b-2 transition-colors ${activeTab === 'builder' ? 'border-theme-primary text-theme-primary font-medium' : 'border-transparent text-theme-muted hover:text-theme-text'}`}
-          >
-            <Sliders className="w-4 h-4" />
-            {t("blueprints.builder.tabBuilder", "Builder")}
-          </button>
-          <button
-            onClick={() => setActiveTab("community")}
-            className={`px-6 py-3 flex items-center gap-2 border-b-2 transition-colors ${activeTab === 'community' ? 'border-theme-primary text-theme-primary font-medium' : 'border-transparent text-theme-muted hover:text-theme-text'}`}
-          >
-            <Globe className="w-4 h-4" />
-            {t("blueprints.builder.tabCommunity", "Community Gallery")}
-          </button>
-        </div>
+          }
+          actions={
+            <>
+              <WorkspaceActionButton onClick={handleExportBlueprint} disabled={isExporting}>
+                {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-theme-primary" /> : <Download className="w-3.5 h-3.5 text-theme-primary" />}
+                <span>{isExporting ? t("blueprints.exporting", "Exporting...") : t("blueprints.export")}</span>
+              </WorkspaceActionButton>
+              <input type="file" accept=".json,.zip" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
+              <WorkspaceActionButton onClick={() => fileInputRef.current?.click()} disabled={isImporting} variant="primary">
+                {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{isImporting ? t("blueprints.importing") : t("blueprints.import")}</span>
+              </WorkspaceActionButton>
+            </>
+          }
+        />
 
         {activeTab === "community" && (
           <CommunityGallery
@@ -1861,36 +1884,36 @@ export default function Blueprints() {
         )}
 
         {activeTab === "presets" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
             {[...BLUEPRINTS, ...customBlueprints].map((blueprint) => {
               const Icon = typeof blueprint.icon === "string" ? Layers : blueprint.icon;
               const isApplying = applyingId === blueprint.id;
               return (
-                <div key={blueprint.id} className="bg-theme-bg/50 border border-theme rounded-xl p-5 hover:border-theme-primary/50 transition-all flex flex-col h-full group shadow-md hover:shadow-lg">
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className="p-3 bg-theme-primary/10 rounded-xl text-theme-primary group-hover:scale-110 transition-transform">
-                      <Icon className="w-6 h-6" />
+                <div key={blueprint.id} className="bg-theme-card border border-theme rounded-lg p-3.5 hover:border-theme-primary transition-colors flex flex-col h-full group">
+                  <div className="flex items-start gap-3 mb-3">
+                    <div className="p-2 bg-theme-bg border border-theme rounded-lg text-theme-primary shrink-0">
+                      <Icon className="w-4 h-4" />
                     </div>
-                    <div className="flex-grow">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-lg font-semibold text-theme-text">{blueprint.customTitle || t(blueprint.titleKey)}</h3>
+                    <div className="flex-grow min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-theme-text truncate">{blueprint.customTitle || t(blueprint.titleKey)}</h3>
+                        {blueprint.id.startsWith("custom_") && (
+                          <button onClick={(e) => { e.stopPropagation(); deleteCustomPreset(blueprint.id); }} className="text-theme-muted hover:text-red-500 p-1 rounded hover:bg-red-500/10 transition-colors shrink-0" title="Delete Preset">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
+                      <p className="text-xs text-theme-muted mt-0.5">{blueprint.customDescription || (blueprint.descriptionKey ? t(blueprint.descriptionKey) : "")}</p>
                     </div>
                   </div>
                   {blueprint.images && blueprint.images.length > 0 && (
-                    <div className="flex gap-2 mb-4 overflow-x-auto pb-2 custom-scrollbar items-center">
+                    <div className="flex gap-2 mb-3 overflow-x-auto pb-1.5 custom-scrollbar items-center">
                       {blueprint.images.map((img, idx) => (
-                        <img key={idx} src={img} alt={`${blueprint.customTitle || t(blueprint.titleKey)} preview ${idx + 1}`} className="h-32 object-contain rounded-md bg-black/20 shrink-0 shadow-sm" />
+                        <img key={idx} src={img} alt={`${blueprint.customTitle || t(blueprint.titleKey)} preview ${idx + 1}`} className="h-28 object-contain rounded bg-black/30 shrink-0" />
                       ))}
                     </div>
                   )}
-                  <p className="text-sm text-theme-muted flex-grow mb-4">{blueprint.customDescription || (blueprint.descriptionKey ? t(blueprint.descriptionKey) : "")}</p>
-
-                  {blueprint.id.startsWith("custom_") && (
-                    <button onClick={(e) => { e.stopPropagation(); deleteCustomPreset(blueprint.id); }} className="text-theme-muted hover:text-red-500 p-1.5 rounded-lg bg-theme-bg/50 hover:bg-red-500/10 transition-colors w-min mb-4 self-end" title="Delete Preset">
-                      <Trash2 className="w-5 h-5" />
-                    </button>
-                  )}
+                  <div className="flex-grow" />
                   <Accordion title={t("blueprints.settingsChanged", "Settings Changed")} icon={Info}>
                     <ul className="space-y-1 text-xs">
                       {(blueprint.updates.flat
@@ -1906,13 +1929,13 @@ export default function Blueprints() {
                       ))}
                     </ul>
                   </Accordion>
-                  <div className="flex gap-2 mt-2">
-                    <button onClick={() => handleLoadBlueprintInBuilder(blueprint)} className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-theme-bg hover:bg-theme-hover border border-theme rounded-lg font-medium transition-all text-theme-text">
-                      <Sliders className="w-4 h-4" />
+                  <div className="flex gap-2 mt-2.5">
+                    <button onClick={() => handleLoadBlueprintInBuilder(blueprint)} className="flex-1 flex items-center justify-center gap-1.5 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium transition-colors text-theme-text">
+                      <Sliders className="w-3.5 h-3.5" />
                       <span>{t("blueprints.loadInBuilder", "Load in Builder")}</span>
                     </button>
-                    <button onClick={() => handleApplyBlueprint(blueprint)} disabled={applyingId !== null} className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-theme-primary/10 hover:bg-theme-primary/20 text-theme-primary border border-theme-primary/30 rounded-lg font-medium transition-all disabled:opacity-50">
-                      {isApplying ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
+                    <button onClick={() => handleApplyBlueprint(blueprint)} disabled={applyingId !== null} className="flex-1 flex items-center justify-center gap-1.5 py-1.5 bg-theme-primary hover:opacity-90 text-white rounded-md text-xs font-medium transition-opacity disabled:opacity-50">
+                      {isApplying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                       <span>{isApplying ? t("blueprints.applying") : t("blueprints.apply")}</span>
                     </button>
                   </div>
@@ -1923,23 +1946,23 @@ export default function Blueprints() {
         )}
 
         {activeTab === "builder" && (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
 
             {/* Left Column: Layers */}
-            <div className="xl:col-span-3 space-y-4">
-              <div className="bg-theme-bg/50 border border-theme rounded-xl p-4 shadow-sm h-full max-h-[800px] overflow-y-auto custom-scrollbar">
-                <h3 className="font-bold text-theme-text border-b border-theme pb-3 mb-4 flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-theme-primary" /> Layers
+            <div className="xl:col-span-3 space-y-3">
+              <WorkspaceCard padding="sm" className="h-full max-h-[800px] overflow-y-auto custom-scrollbar">
+                <h3 className="text-sm font-semibold text-theme-text border-b border-theme pb-2 mb-3 flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-theme-primary" /> Layers
                 </h3>
 
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-semibold text-theme-muted uppercase tracking-wider mb-2">Global</h4>
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <h4 className="text-[11px] font-semibold text-theme-muted uppercase tracking-wider mb-1.5">Global</h4>
                     <LayerItem id="Global" label="Global Settings" icon={Settings} active={selectedLayer === "Global"} onSelect={setSelectedLayer} showToggle={false} />
                   </div>
 
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-semibold text-theme-muted uppercase tracking-wider mb-2">{previewType} Overlays</h4>
+                  <div className="space-y-1.5">
+                    <h4 className="text-[11px] font-semibold text-theme-muted uppercase tracking-wider mb-1.5">{previewType} Overlays</h4>
 
                     {previewType === "Poster" && (
                       <>
@@ -1988,7 +2011,7 @@ export default function Blueprints() {
                     )}
                   </div>
                 </div>
-              </div>
+              </WorkspaceCard>
             </div>
 
             {/* Center Column: Canvas */}
@@ -1999,16 +2022,16 @@ export default function Blueprints() {
                 <div className="flex justify-between items-center mb-4 z-10">
                   <div className="flex gap-1 bg-black/60 backdrop-blur-md p-1 rounded-lg border border-theme/50 shadow-lg">
                     {["Poster", "Season", "Background", "TitleCard"].map((t) => (
-                       <button key={t} onClick={() => { setPreviewType(t); setSelectedLayer(null); }} className={`px-4 py-1.5 text-xs lg:text-sm font-medium rounded-md transition-colors ${previewType === t ? 'bg-theme-primary text-white shadow-sm' : 'text-theme-muted hover:text-theme-text hover:bg-white/5'}`}>{t}</button>
+                       <button key={t} onClick={() => { setPreviewType(t); setSelectedLayer(null); }} className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${previewType === t ? 'bg-theme-primary text-white shadow-sm' : 'text-theme-muted hover:text-theme-text hover:bg-white/5'}`}>{t}</button>
                     ))}
                   </div>
                   <div className="flex gap-2 z-10">
                     {customPreviewImage ? (
-                      <button onClick={resetCustomPreview} className="p-2 text-theme-muted hover:text-white bg-black/60 backdrop-blur-md border border-theme/50 rounded-lg transition-colors shadow-lg" title="Reset Sample Image">
+                      <button onClick={resetCustomPreview} className="p-2 text-theme-muted hover:text-white bg-black/60 backdrop-blur-md border border-theme rounded-lg transition-colors shadow-lg" title="Reset Sample Image">
                           <RotateCcw className="w-4 h-4" />
                       </button>
                     ) : (
-                      <label className="p-2 text-theme-primary hover:text-theme-primary/80 bg-theme-primary/10 hover:bg-theme-primary/20 backdrop-blur-md border border-theme-primary/30 rounded-lg cursor-pointer transition-colors shadow-lg" title="Upload Sample Image">
+                      <label className="p-2 text-theme-primary hover:opacity-80 bg-theme-bg backdrop-blur-md border border-theme-primary rounded-lg cursor-pointer transition-opacity shadow-lg" title="Upload Sample Image">
                           <ImagePlus className="w-4 h-4" />
                           <input type="file" accept="image/*" onChange={handleCustomPreview} className="hidden" />
                       </label>
@@ -2334,12 +2357,12 @@ export default function Blueprints() {
                 </div>
 
                 {/* Generate Button Fixed at Bottom of Panel */}
-                <div className="mt-8 pt-4 border-t border-theme">
+                <div className="mt-6 pt-3 border-t border-theme">
                   <button
                     onClick={handleSavePresetClick}
-                    className="w-full flex justify-center items-center gap-2 bg-theme-primary text-white px-6 py-3 rounded-lg font-medium shadow-lg hover:bg-theme-primary/90 hover:shadow-theme-primary/30 transition-all disabled:opacity-50"
+                    className="w-full flex justify-center items-center gap-2 bg-theme-primary text-white px-4 py-2 rounded-md text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
                   >
-                    <Wand2 className="w-5 h-5" />
+                    <Wand2 className="w-4 h-4" />
                     {t("blueprints.builder.savePreset", "Save as Preset")}
                   </button>
                 </div>
@@ -2348,7 +2371,7 @@ export default function Blueprints() {
 
           </div>
         )}
-      </div>
+      </WorkspaceShell>
 
       {/* Save Preset Modal */}
       {savePresetModalState && (
@@ -2409,7 +2432,7 @@ export default function Blueprints() {
                     return (
                     <li key={section} className="flex flex-col border-b border-theme/10 pb-2 last:border-0 last:pb-0">
                       <span className="text-theme-primary font-semibold mb-1">{section}</span>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 pl-2 border-l-2 border-theme-primary/30">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 pl-2 border-l-2 border-theme-primary">
                         {fieldsToRender.map(([key, val]) => {
                           const isChanged = String(val) !== String(defaultUpdates[section]?.[key]);
                           return (
@@ -2440,7 +2463,7 @@ export default function Blueprints() {
                   const desc = document.getElementById('presetDescInput').value;
                   if (title) saveCustomPreset(title, desc);
                 }}
-                className="px-6 py-2.5 rounded-lg font-medium text-white bg-theme-primary hover:bg-theme-primary/90 transition-colors shadow-lg flex items-center gap-2"
+                className="px-4 py-2 rounded-md text-xs font-medium text-white bg-theme-primary hover:opacity-90 transition-opacity flex items-center gap-1.5"
               >
                 <Save className="w-5 h-5" /> Save Preset
               </button>
@@ -2481,7 +2504,7 @@ export default function Blueprints() {
                   {Object.entries(importBlueprintState.updates?.flat || {}).map(([key, val]) => (
                     <li key={key} className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-theme/10 pb-2 last:border-0 last:pb-0">
                       <span className="text-theme-muted truncate mr-4" title={displayNames[key] || key}>{displayNames[key] || key}</span>
-                      <span className="text-theme-primary font-mono bg-theme-primary/10 px-2 py-0.5 rounded shrink-0">{String(val)}</span>
+                      <span className="text-theme-primary font-mono bg-theme-bg border border-theme px-2 py-0.5 rounded shrink-0">{String(val)}</span>
                     </li>
                   ))}
                 </ul>
@@ -2499,7 +2522,7 @@ export default function Blueprints() {
               <button
                 onClick={confirmImport}
                 disabled={isImporting}
-                className="flex items-center gap-2 bg-theme-primary text-white px-6 py-2.5 rounded-lg font-medium shadow-lg hover:bg-theme-primary/90 transition-colors disabled:opacity-50"
+                className="flex items-center gap-1.5 bg-theme-primary text-white px-4 py-2 rounded-md text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
               >
                 {isImporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
                 {isImporting ? t("blueprints.importing", "Importing...") : t("blueprints.importConfirmBtn", "Confirm Import")}

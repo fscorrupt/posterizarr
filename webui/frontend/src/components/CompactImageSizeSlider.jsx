@@ -1,5 +1,5 @@
 import React from "react";
-import { useTranslation } from "react-i18next";
+import { LayoutGrid } from "lucide-react";
 
 /**
  * CompactImageSizeSlider - A minimal slider for controlling image grid size
@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
  * @param {string} props.storageKey - localStorage key for persistence (optional)
  * @param {number} props.min - Minimum value (default: 2)
  * @param {number} props.max - Maximum value (default: 20)
+ * @param {boolean} props.compact - Single-row inline compact mode (default: false)
  */
 function CompactImageSizeSlider({
   value,
@@ -18,6 +19,7 @@ function CompactImageSizeSlider({
   storageKey,
   min = 2,
   max = 20,
+  compact = false,
 }) {
   const handleChange = (e) => {
     const newValue = parseInt(e.target.value);
@@ -35,6 +37,64 @@ function CompactImageSizeSlider({
   // Calculate percentage for gradient
   const range = max - min;
   const percentage = ((value - min) / range) * 100;
+
+  if (compact) {
+    return (
+      <div
+        className="hidden md:inline-flex items-center gap-2 h-7 px-2.5 bg-theme-bg border border-theme rounded-lg"
+        title={`Grid columns: ${value}`}
+      >
+        <LayoutGrid className="w-3.5 h-3.5 text-theme-muted shrink-0" />
+        <input
+          type="range"
+          min={min}
+          max={max}
+          value={value}
+          onChange={handleChange}
+          className="w-20 h-1.5 rounded-lg appearance-none cursor-pointer slider-thumb-compact"
+          style={{
+            background: `linear-gradient(to right, var(--theme-primary) 0%, var(--theme-primary) ${percentage}%, var(--theme-border) ${percentage}%, var(--theme-border) 100%)`,
+          }}
+        />
+        <span className="text-[11px] font-mono font-semibold text-theme-text min-w-[16px] text-right tabular-nums">
+          {value}
+        </span>
+
+        <style>{`
+          .slider-thumb-compact::-webkit-slider-thumb {
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--theme-primary);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+            transition: transform 0.15s;
+          }
+
+          .slider-thumb-compact::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+          }
+
+          .slider-thumb-compact::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--theme-primary);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+            transition: transform 0.15s;
+          }
+
+          .slider-thumb-compact::-moz-range-thumb:hover {
+            transform: scale(1.15);
+          }
+        `}</style>
+      </div>
+    );
+  }
 
   return (
     <div className="hidden md:flex items-center px-3 py-2 bg-theme-card border border-theme rounded-lg shadow-sm">

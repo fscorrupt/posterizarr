@@ -13,8 +13,8 @@ import {
   Check,
   CheckSquare,
   Square,
-  Eye,
   ArrowUpDown,
+  AlertCircle,
   X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +25,7 @@ import ImagePreviewModal from "./ImagePreviewModal";
 import ScrollToButtons from "./ScrollToButtons";
 import AssetReplacer from "./AssetReplacer";
 import { buildResponsiveGridClass } from "../utils/gridClass";
+import { WorkspaceCard } from "./workspace";
 
 const API_URL = "/api";
 
@@ -37,6 +38,13 @@ function FolderView() {
   // Navigation and data state
   const [currentPath, setCurrentPath] = useState(""); // e.g., "Collections/Movies"
   const [items, setItems] = useState([]);
+  const [folderStats, setFolderStats] = useState({
+    total: 0,
+    posters: 0,
+    backgrounds: 0,
+    seasons: 0,
+    titlecards: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -146,6 +154,15 @@ function FolderView() {
       if (data.success) {
         setItems(data.items || []);
         setCurrentPath(data.path || "");
+        setFolderStats(
+          data.stats || {
+            total: 0,
+            posters: 0,
+            backgrounds: 0,
+            seasons: 0,
+            titlecards: 0,
+          }
+        );
         if (showToast) {
           showSuccess(`Loaded content for ${data.path || "root"}`);
         }
@@ -367,110 +384,241 @@ function FolderView() {
     filteredItems.filter((item) => item.type === "asset")
   );
 
+  const portraitAssets = assetItems.filter(
+    (asset) => asset.asset_type !== "background" && asset.asset_type !== "titlecard"
+  );
+  const landscapeAssets = assetItems.filter(
+    (asset) => asset.asset_type === "background" || asset.asset_type === "titlecard"
+  );
+  const hasMixedOrientations =
+    portraitAssets.length > 0 && landscapeAssets.length > 0;
+
+  const renderAssetCard = (asset) => {
+    const isSelected = selectMode && selectedAssets.has(asset.path);
+    const typeLabel =
+      asset.asset_type.charAt(0).toUpperCase() + asset.asset_type.slice(1);
+
+    return (
+      <div
+        key={asset.path}
+        className={`relative group bg-theme-bg border rounded-lg overflow-hidden transition-colors ${
+          isSelected
+            ? "ring-2 ring-theme-primary border-theme-primary"
+            : "border-theme hover:border-theme-primary"
+        }`}
+      >
+        {/* Artwork (full-bleed) */}
+        <div
+          className={`${getAssetAspectRatio(
+            asset.asset_type
+          )} bg-theme-bg-dark relative cursor-pointer overflow-hidden`}
+          onClick={() => {
+            if (selectMode) {
+              toggleAssetSelection(asset.path);
+            } else {
+              setSelectedImage(asset);
+            }
+          }}
+        >
+          <img
+            src={`/api/thumbnail?path=${encodeURIComponent(
+              asset.url
+            )}&t=${cacheBuster}`}
+            alt={asset.name}
+            className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+            loading="lazy"
+            onError={(e) => {
+              e.target.style.display = "none";
+              e.target.nextSibling.style.display = "flex";
+            }}
+          />
+          <div
+            className="w-full h-full items-center justify-center bg-theme-bg-dark text-theme-muted"
+            style={{ display: "none" }}
+          >
+            <ImageIcon className="w-8 h-8 opacity-40" />
+          </div>
+
+          {selectMode ? (
+            <div
+              className="absolute top-1.5 left-1.5 z-10 cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleAssetSelection(asset.path);
+              }}
+            >
+              <div
+                className={`w-6 h-6 rounded flex items-center justify-center transition-colors ${
+                  isSelected
+                    ? "bg-theme-primary text-white"
+                    : "bg-black/60 text-white border border-white/40 hover:bg-black/80"
+                }`}
+              >
+                {isSelected ? (
+                  <Check className="w-4 h-4 text-white" />
+                ) : (
+                  <Square className="w-4 h-4 text-white" />
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAssetToReplace(asset);
+                  setReplacerOpen(true);
+                }}
+                className="absolute top-1.5 left-1.5 z-10 p-1.5 rounded-md bg-black/70 hover:bg-theme-primary text-white opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
+                title={t("gallery.replaceAsset", "Replace asset")}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteAsset(asset);
+                }}
+                className="absolute top-1.5 right-1.5 z-10 p-1.5 rounded-md bg-black/70 hover:bg-red-600 text-white opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
+                title={t("common.delete", "Delete")}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Compact Info Footer */}
+        <div className="px-2 py-1.5 border-t border-theme/70 bg-theme-card">
+          <p
+            className="text-[11px] font-medium text-theme-text truncate"
+            title={asset.name}
+          >
+            {asset.name}
+          </p>
+          <div className="flex items-center justify-between gap-1.5 mt-0.5">
+            <span className="text-[10px] font-mono text-theme-muted">
+              {(asset.size / 1024).toFixed(0)} KB
+            </span>
+            <span
+              className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-semibold uppercase tracking-wide ${getAssetTypeBadgeColor(
+                asset.asset_type
+              )}`}
+            >
+              {typeLabel}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const pathParts = currentPath ? currentPath.split("/").filter(Boolean) : [];
+
   return (
-    <div className="space-y-6">
+    <>
       <ScrollToButtons />
 
-      {/* Navigation and Controls */}
-      <div className="bg-theme-card border border-theme rounded-lg p-4 space-y-4">
-        {/* Breadcrumbs */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => navigateToBreadcrumb(-1)}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all text-sm font-medium ${
-              currentPath === ""
-                ? "bg-theme-primary text-white scale-105"
-                : "bg-theme-hover hover:bg-theme-primary/70 border border-theme text-theme-text"
-            }`}
-          >
-            <Home className="w-4 h-4" />
-            <span>{t("galleryHub.assetsRoot")}</span>
-          </button>
-          {currentPath.split("/").map(
-            (part, index) =>
-              part && (
-                <React.Fragment key={index}>
-                  <ChevronRight className="w-4 h-4 text-theme-muted" />
+      <WorkspaceCard padding="none">
+        {/* Row 1: Compact Path Breadcrumb Strip */}
+        <div className="px-3.5 py-2 border-b border-theme/70 bg-theme-bg/35 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1 flex-wrap min-w-0">
+            <button
+              type="button"
+              onClick={() => navigateToBreadcrumb(-1)}
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium transition-colors ${
+                currentPath === ""
+                  ? "bg-theme-primary text-white shadow-sm"
+                  : "bg-theme-bg border border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+              }`}
+            >
+              <Home className="w-3.5 h-3.5 shrink-0" />
+              <span>{t("galleryHub.assetsRoot")}</span>
+            </button>
+            {pathParts.map((part, index) => {
+              const isLast = index === pathParts.length - 1;
+              return (
+                <React.Fragment key={`${part}-${index}`}>
+                  <ChevronRight className="w-3.5 h-3.5 text-theme-muted shrink-0" />
                   <button
+                    type="button"
                     onClick={() => navigateToBreadcrumb(index)}
-                    className={`px-3 py-2 rounded-lg transition-all text-sm font-medium ${
-                      index === currentPath.split("/").length - 1
-                        ? "bg-theme-primary text-white scale-105"
-                        : "bg-theme-hover hover:bg-theme-primary/70 border border-theme text-theme-text"
+                    className={`px-2 py-0.5 rounded-md text-xs font-medium transition-colors truncate max-w-[200px] ${
+                      isLast
+                        ? "bg-theme-primary text-white shadow-sm"
+                        : "bg-theme-bg border border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
                     }`}
+                    title={part}
                   >
                     {part}
                   </button>
                 </React.Fragment>
-              )
+              );
+            })}
+          </div>
+
+          {!loading && !error && (
+            <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono tabular-nums">
+              <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-theme-text font-semibold">
+                Total: {folderStats.total}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-blue-400">
+                Posters: {folderStats.posters}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-pink-400">
+                Backgrounds: {folderStats.backgrounds}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-indigo-400">
+                Seasons: {folderStats.seasons}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-cyan-400">
+                Episodes: {folderStats.titlecards}
+              </span>
+            </div>
           )}
         </div>
 
-        {/* Search and Actions */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          <div className="relative flex-1 w-full min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted" />
+        {/* Row 2: Dense Action & Filter Toolbar */}
+        <div className="px-3.5 py-2 border-b border-theme/70 bg-theme-bg/20 flex flex-wrap items-center justify-between gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-theme-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder={t("galleryHub.searchCurrentFolder")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-10 py-2 bg-theme-bg border border-theme rounded-lg focus:outline-none focus:ring-2 focus:ring-theme-primary text-sm text-theme-text"
+              className="h-7 w-full pl-8 pr-7 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary"
             />
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => setSearchTerm("")}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-theme-muted hover:text-theme-text"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3 h-3" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex flex-col items-center mr-2 relative group">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-bold text-theme-muted uppercase tracking-tighter">
-                  {t("imageSizeSlider.imageSize")}
-                </span>
-                <span className="flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-theme-primary text-white text-[10px] font-black shadow-sm shadow-theme-primary/20">
-                  {imageSize}
-                </span>
-              </div>
-              <CompactImageSizeSlider
-                value={imageSize}
-                onChange={setImageSize}
-                storageKey="gallery-folder-size"
-              />
-            </div>
-            {assetItems.length > 0 && (
-              <button
-                onClick={toggleSelectMode}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all shadow-sm ${
-                  selectMode
-                    ? "bg-orange-600 hover:bg-orange-700 text-white"
-                    : "bg-theme-primary hover:bg-theme-primary/90 text-white"
-                }`}
-              >
-                {selectMode ? (
-                  <Square className="w-4 h-4" />
-                ) : (
-                  <CheckSquare className="w-4 h-4" />
-                )}
-                <span>
-                  {selectMode ? t("folderView.cancelSelect") : t("folderView.select")}
-                </span>
-              </button>
-            )}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <CompactImageSizeSlider
+              compact
+              value={imageSize}
+              onChange={setImageSize}
+              storageKey="gallery-folder-size"
+            />
 
             {/* Sorting Dropdown */}
             <div className="relative" ref={sortDropdownRef}>
               <button
+                type="button"
                 onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
-                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text text-sm font-medium transition-all shadow-sm"
+                className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-theme-bg border border-theme hover:border-theme-primary text-theme-text transition-colors"
                 title={t("common.sorting.title")}
               >
-                <ArrowUpDown className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 text-theme-primary" />
+                <ArrowUpDown className="w-3.5 h-3.5 text-theme-primary shrink-0" />
                 <span className="hidden sm:inline">
                   {sortOrder.includes("date")
                     ? t("common.date")
@@ -479,73 +627,70 @@ function FolderView() {
               </button>
 
               {sortDropdownOpen && (
-                <div className="absolute z-50 right-0 top-full mt-2 w-48 bg-theme-card border border-theme-primary/50 rounded-lg shadow-xl overflow-hidden">
-                  <div className="py-1">
-                    <button
-                      onClick={() => {
-                        setSortOrder("name_asc");
-                        setSortDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 text-sm ${
-                        sortOrder === "name_asc"
-                          ? "bg-theme-primary/20 text-theme-primary"
-                          : "text-theme-text hover:bg-theme-hover"
-                      }`}
-                    >
-                      {t("common.sorting.nameAsc")}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setSortOrder("name_desc");
-                        setSortDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 text-sm ${
-                        sortOrder === "name_desc"
-                          ? "bg-theme-primary/20 text-theme-primary"
-                          : "text-theme-text hover:bg-theme-hover"
-                      }`}
-                    >
-                      {t("common.sorting.nameDesc")}
-                    </button>
-                    <div className="border-t border-theme-border my-1"></div>
-                    <button
-                      onClick={() => {
-                        setSortOrder("date_newest");
-                        setSortDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 text-sm ${
-                        sortOrder === "date_newest"
-                          ? "bg-theme-primary/20 text-theme-primary"
-                          : "text-theme-text hover:bg-theme-hover"
-                      }`}
-                    >
-                      {t("common.sorting.dateNewest")}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setSortOrder("date_oldest");
-                        setSortDropdownOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 text-sm ${
-                        sortOrder === "date_oldest"
-                          ? "bg-theme-primary/20 text-theme-primary"
-                          : "text-theme-text hover:bg-theme-hover"
-                      }`}
-                    >
-                      {t("common.sorting.dateOldest")}
-                    </button>
-                  </div>
+                <div className="absolute z-50 right-0 top-full mt-1.5 w-44 bg-theme-card border border-theme rounded-lg shadow-xl overflow-hidden py-1">
+                  {[
+                    { id: "name_asc", label: t("common.sorting.nameAsc") },
+                    { id: "name_desc", label: t("common.sorting.nameDesc") },
+                    { divider: true },
+                    { id: "date_newest", label: t("common.sorting.dateNewest") },
+                    { id: "date_oldest", label: t("common.sorting.dateOldest") },
+                  ].map((opt, idx) =>
+                    opt.divider ? (
+                      <div key={`div-${idx}`} className="border-t border-theme my-1" />
+                    ) : (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setSortOrder(opt.id);
+                          setSortDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${
+                          sortOrder === opt.id
+                            ? "bg-theme-primary text-white font-medium"
+                            : "text-theme-text hover:bg-theme-hover"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    )
+                  )}
                 </div>
               )}
             </div>
 
+            {assetItems.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleSelectMode}
+                className={`h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium border transition-colors ${
+                  selectMode
+                    ? "bg-orange-600 hover:bg-orange-700 border-orange-600 text-white"
+                    : "bg-theme-bg border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover"
+                }`}
+              >
+                {selectMode ? (
+                  <Square className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <CheckSquare className="w-3.5 h-3.5 text-theme-primary shrink-0" />
+                )}
+                <span>
+                  {selectMode
+                    ? t("folderView.cancelSelect")
+                    : t("folderView.select")}
+                </span>
+              </button>
+            )}
+
             <button
+              type="button"
               onClick={() => fetchData(currentPath, true)}
               disabled={loading}
-              className="flex items-center gap-2 px-3 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm"
+              className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-theme-bg border border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              title={t("gallery.refresh", "Refresh")}
             >
               <RefreshCw
-                className={`w-4 h-4 text-theme-primary ${
+                className={`w-3.5 h-3.5 text-theme-primary shrink-0 ${
                   loading ? "animate-spin" : ""
                 }`}
               />
@@ -553,18 +698,19 @@ function FolderView() {
           </div>
         </div>
 
-        {/* Bulk Actions Bar */}
+        {/* Row 3: Bulk Actions Bar */}
         {selectMode && (
-          <div className="pt-4 border-t border-theme flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+          <div className="px-3.5 py-1.5 border-b border-theme bg-theme-bg/60 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
               <button
+                type="button"
                 onClick={toggleSelectAll}
-                className="flex items-center gap-2 px-3 py-2 bg-theme-hover hover:bg-theme-primary/20 border border-theme rounded-lg transition-all font-medium text-sm"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-theme-card border border-theme hover:border-theme-primary text-theme-text transition-colors"
               >
                 {selectedAssets.size === assetItems.length ? (
-                  <Square className="w-4 h-4" />
+                  <Square className="w-3.5 h-3.5 text-theme-primary" />
                 ) : (
-                  <CheckSquare className="w-4 h-4" />
+                  <CheckSquare className="w-3.5 h-3.5 text-theme-primary" />
                 )}
                 <span>
                   {selectedAssets.size === assetItems.length
@@ -572,182 +718,126 @@ function FolderView() {
                     : t("gallery.selectAll")}
                 </span>
               </button>
-              <span className="text-sm text-theme-text">
+              <span className="text-xs font-mono text-theme-muted">
                 {t("gallery.selected", { count: selectedAssets.size })}
               </span>
             </div>
             <button
+              type="button"
               onClick={bulkDeleteAssets}
               disabled={selectedAssets.size === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all font-medium shadow-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors"
             >
-              <Trash2 className="w-4 h-4" />
-              {t("gallery.deleteSelected", { count: selectedAssets.size })}
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>
+                {t("gallery.deleteSelected", { count: selectedAssets.size })}
+              </span>
             </button>
           </div>
         )}
-      </div>
 
-      {/* Content Area */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-12 h-12 animate-spin text-theme-primary" />
-        </div>
-      ) : error ? (
-        <div className="text-center py-20 bg-theme-card border border-red-500/30 rounded-lg">
-          <div className="flex justify-center mb-4">
-            {/* Using standard lucide icon here if AlertCircle isn't imported, but assuming standard imports */}
-            <Trash2 className="w-12 h-12 text-red-400" />
-          </div>
-          <p className="text-red-400">{error}</p>
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div className="text-center py-20 bg-theme-card border border-theme rounded-lg">
-          <Search className="w-12 h-12 text-theme-muted mx-auto mb-4" />
-          <p className="text-theme-muted">{t("galleryHub.noItemsFound")}</p>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {/* Folders */}
-          {folderItems.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-theme-text px-1">
-                {t("galleryHub.folders")} ({folderItems.length})
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {folderItems.map((item) => (
-                  <button
-                    key={item.path}
-                    onClick={() => navigateTo(item.path)}
-                    className="group relative bg-theme-card border border-theme rounded-lg p-4 transition-all text-left shadow-sm hover:shadow-md hover:border-theme-primary"
-                  >
-                    <div className="flex items-start gap-4">
-                      <div className="p-3 rounded-lg border border-theme group-hover:bg-theme-primary group-hover:border-theme-primary transition-colors">
-                        <Folder className="w-6 h-6 text-theme-muted group-hover:text-white transition-colors" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-medium text-theme-text truncate mb-1">
-                          {item.name}
-                        </h3>
-                        <span className="text-xs text-theme-muted">
-                          {item.item_count} {t("galleryHub.items")}
-                        </span>
-                      </div>
-                      <ChevronRight className="w-5 h-5 text-theme-muted flex-shrink-0" />
-                    </div>
-                  </button>
-                ))}
-              </div>
+        {/* Content Area */}
+        <div className="p-3.5">
+          {loading ? (
+            <div className="flex items-center justify-center py-14">
+              <Loader2 className="w-7 h-7 animate-spin text-theme-primary" />
             </div>
-          )}
-
-          {/* Assets */}
-          {assetItems.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-theme-text px-1">
-                {t("galleryHub.assets")} ({assetItems.length})
-              </h3>
-              <div className={`grid ${getGridClass(imageSize)} gap-4`}>
-                {assetItems.map((asset) => (
-                  <div
-                    key={asset.path}
-                    className={`relative group bg-theme-card border rounded-lg overflow-hidden transition-all shadow-sm ${
-                      selectMode && selectedAssets.has(asset.path)
-                        ? "ring-2 ring-theme-primary border-theme-primary"
-                        : "border-theme hover:border-theme-primary/50"
-                    }`}
-                  >
-                    {/* Select Checkbox */}
-                    {selectMode && (
-                      <div
-                        className="absolute top-2 left-2 z-10 cursor-pointer"
-                        onClick={() => toggleAssetSelection(asset.path)}
-                      >
-                        <div
-                          className={`w-6 h-6 rounded flex items-center justify-center border-2 transition-all ${
-                            selectedAssets.has(asset.path)
-                              ? "bg-theme-primary border-theme-primary"
-                              : "bg-white/90 border-gray-300"
-                          }`}
+          ) : error ? (
+            <div className="text-center py-12 px-4 rounded-lg border border-red-500/30 bg-red-950/20">
+              <AlertCircle className="w-7 h-7 text-red-400 mx-auto mb-2" />
+              <p className="text-xs text-red-300">{error}</p>
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="text-center py-14">
+              <Search className="w-8 h-8 text-theme-muted/50 mx-auto mb-2" />
+              <p className="text-xs text-theme-muted">
+                {t("galleryHub.noItemsFound")}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Compact Folders Grid */}
+              {folderItems.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-theme-muted">
+                    {t("galleryHub.folders")} ({folderItems.length})
+                  </h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2">
+                    {folderItems.map((item) => {
+                      const stats = item.stats;
+                      const hasStats = stats && stats.total > 0;
+                      const breakdownTitle = hasStats
+                        ? `${item.name} — Total: ${stats.total} | Posters: ${stats.posters} | Backgrounds: ${stats.backgrounds} | Seasons: ${stats.seasons} | Episodes: ${stats.titlecards}`
+                        : item.name;
+                      return (
+                        <button
+                          key={item.path}
+                          type="button"
+                          onClick={() => navigateTo(item.path)}
+                          className="group px-2.5 py-2 rounded-lg bg-theme-bg border border-theme hover:border-theme-primary hover:bg-theme-hover transition-colors flex items-center gap-2.5 text-left"
+                          title={breakdownTitle}
                         >
-                          {selectedAssets.has(asset.path) && (
-                            <Check className="w-4 h-4 text-white" />
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Image */}
-                    <div
-                      className={`${getAssetAspectRatio(
-                        asset.asset_type
-                      )} bg-theme-bg-dark relative cursor-pointer overflow-hidden`}
-                      onClick={() => {
-                        if (selectMode) {
-                          toggleAssetSelection(asset.path);
-                        } else {
-                          setSelectedImage(asset);
-                        }
-                      }}
-                    >
-                      <img
-                        src={`/api/thumbnail?path=${encodeURIComponent(asset.url)}&t=${cacheBuster}`}
-                        alt={asset.name}
-                        className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                        loading="lazy"
-                      />
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <Eye className="w-6 h-6 text-white drop-shadow-lg" />
-                      </div>
-                    </div>
-
-                    {/* Info */}
-                    <div className="p-2.5">
-                      <p
-                        className="text-xs text-theme-text font-semibold truncate mb-1"
-                        title={asset.name}
-                      >
-                        {asset.name}
-                      </p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-theme-muted">
-                          {(asset.size / 1024).toFixed(0)} KB
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-xs font-medium ${getAssetTypeBadgeColor(
-                            asset.asset_type
-                          )}`}
-                        >
-                          {asset.asset_type.charAt(0).toUpperCase() +
-                            asset.asset_type.slice(1)}
-                        </span>
-                      </div>
-                      {!selectMode && (
-                        <div className="flex gap-1.5 mt-2">
-                          <button
-                            onClick={() => setSelectedImage(asset)}
-                            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme rounded text-xs transition-all"
-                          >
-                            <Eye className="w-3 h-3" />
-                            {t("common.view")}
-                          </button>
-                          <button
-                            onClick={() => deleteAsset(asset)}
-                            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 rounded text-xs transition-all"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            {t("common.delete")}
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                          <div className="p-1.5 rounded-md bg-theme-card border border-theme group-hover:bg-theme-primary group-hover:border-theme-primary transition-colors shrink-0">
+                            <Folder className="w-4 h-4 text-theme-muted group-hover:text-white transition-colors" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs font-medium text-theme-text truncate">
+                              {item.name}
+                            </div>
+                            <div className="text-[10px] font-mono text-theme-muted">
+                              {item.item_count} {t("galleryHub.items")}
+                            </div>
+                          </div>
+                          <ChevronRight className="w-3.5 h-3.5 text-theme-muted shrink-0" />
+                        </button>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
+
+              {/* Assets Grid(s) */}
+              {assetItems.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-theme-muted">
+                    {t("galleryHub.assets")} ({assetItems.length})
+                  </h3>
+
+                  {hasMixedOrientations ? (
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-theme-muted">
+                          Posters &amp; Seasons ({portraitAssets.length})
+                        </div>
+                        <div
+                          className={`grid ${getGridClass(imageSize)} gap-2.5`}
+                        >
+                          {portraitAssets.map(renderAssetCard)}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-theme-muted">
+                          Backgrounds &amp; Titlecards ({landscapeAssets.length})
+                        </div>
+                        <div
+                          className={`grid ${getGridClass(imageSize)} gap-2.5`}
+                        >
+                          {landscapeAssets.map(renderAssetCard)}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className={`grid ${getGridClass(imageSize)} gap-2.5`}>
+                      {assetItems.map(renderAssetCard)}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
-      )}
+      </WorkspaceCard>
 
       {/* Confirmation Dialog and Modals (unchanged) */}
       {deleteConfirm && (
@@ -815,7 +905,7 @@ function FolderView() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 

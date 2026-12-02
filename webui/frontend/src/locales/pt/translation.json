@@ -1463,7 +1463,10 @@
       },
       "schedulerWarning": "Um agendamento automático já está ativo. Execute o Testing Mode ou verifique seu estilo antes da próxima execução.",
       "manageScheduler": "Gerenciar agendador"
-    }
+    },
+    "openOverview": "Visão geral",
+    "openHistory": "Histórico",
+    "openPlanner": "Planejador"
   },
   "config": {
     "title": "Configuração",
@@ -3247,7 +3250,7 @@
         "configDesc": "Preencha os detalhes exatamente como mostrado abaixo:",
         "auth": "Autenticação Opcional",
         "authDesc": "Se desejar usar uma chave API por segurança, use este formato de URL:",
-        "authInfo": "Gere uma chave API nas configurações da WebUI do Posterizarr."
+        "authInfo": "Gere uma chave API nas configurações da WebUI do Posterizarr. Envie via ?api_key=YOUR_API_KEY na URL ou via cabeçalho HTTP (Authorization: Bearer YOUR_API_KEY ou X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3309,7 +3312,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Gere uma chave de API nas configurações da WebUI do Posterizarr.)"
+            "info": "Gere uma chave de API nas configurações da WebUI do Posterizarr. Envie via ?api_key=YOUR_API_KEY na URL ou via cabeçalho HTTP (Authorization: Bearer YOUR_API_KEY ou X-API-Key: YOUR_API_KEY)."
           },
           {
             "title": "Definir gatilhos",

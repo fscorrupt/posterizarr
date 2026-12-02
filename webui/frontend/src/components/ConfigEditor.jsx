@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import SiloSupportNotice from "./SiloSupportNotice";
 import MediaServerLogo from "./MediaServerLogo";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -45,6 +44,11 @@ import LibraryExclusionSelector from "./LibraryExclusionSelector";
 import { useToast } from "../context/ToastContext";
 import ConfirmDialog from "./ConfirmDialog";
 import PlexOAuthButton from "./PlexOAuthButton";
+import {
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 const API_URL = "/api";
 
@@ -556,11 +560,11 @@ function ConfigEditor() {
             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
             // Add high-visibility classes
-            element.classList.add('!border-theme-primary', '!ring-2', '!ring-theme-primary', 'bg-theme-primary/10', 'transition-all', 'duration-500');
+            element.classList.add('!border-theme-primary', '!ring-2', '!ring-theme-primary', 'bg-theme-hover', 'transition-all', 'duration-500');
 
             // Remove highlight after delay
             setTimeout(() => {
-                element.classList.remove('!border-theme-primary', '!ring-2', '!ring-theme-primary', 'bg-theme-primary/10');
+                element.classList.remove('!border-theme-primary', '!ring-2', '!ring-theme-primary', 'bg-theme-hover');
             }, 2500);
           }
         }, 300);
@@ -692,84 +696,103 @@ function ConfigEditor() {
   const displayedGroups = getVisibleGroups();
 
   return (
-        <div className="workspace-page space-y-6">
-            <WorkspaceHeader title="Configuration" subtitle={activeTab} />
-            <SiloSupportNotice enabled={String(config?.UseSilo ?? config?.SiloPart?.UseSilo).toLowerCase() === "true"} />
-      {/* Header */}
-            <div className="workspace-toolbar sticky top-16 z-30 bg-theme-card flex-col md:flex-row items-start md:items-center justify-between">
-        <div className="relative w-full md:w-96">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted" />
-          <input
-            type="text"
-            placeholder={t("configEditor.searchPlaceholder") || "Search settings..."}
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-theme-bg border border-theme rounded-lg pl-10 py-2 text-sm text-theme-text focus:border-theme-primary focus:outline-none focus:ring-1 focus:ring-theme-primary transition-all"
-          />
-          {searchQuery && <button onClick={() => setSearchQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-theme-hover rounded-full"><X className="w-4 h-4 text-theme-muted" /></button>}
-        </div>
-        <div className="flex items-center gap-4 w-full md:w-auto">
-          {Object.keys(validationErrors).length > 0 && <span className="text-red-500 text-sm font-medium flex items-center gap-2"><AlertCircle className="w-4 h-4"/> Errors</span>}
-
-          <button
-            onClick={() => saveConfig()}
-            disabled={saving || Object.keys(validationErrors).length > 0}
-            className={`flex items-center justify-center gap-2 px-6 py-2 rounded-lg font-medium transition-all shadow-sm flex-1 md:flex-none
-              ${hasUnsavedChanges
-                ? "bg-yellow-500 hover:bg-yellow-600 text-black animate-pulse"
-                : "bg-theme-bg border border-theme text-theme-muted hover:bg-theme-hover"
-              } disabled:opacity-50 disabled:cursor-not-allowed disabled:animate-none`}
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>{hasUnsavedChanges ? "Save Changes (Unsaved)" : t("configEditor.saveChanges")}</span>
-          </button>
-        </div>
+    <WorkspaceShell>
+      <div className="sticky top-0 z-30">
+        <WorkspaceControlBar
+          icon={Settings}
+          title="Configuration"
+          meta={
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-theme-bg border border-theme text-theme-text">
+                {activeTab}
+              </span>
+              <div className="relative w-52 sm:w-64">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-theme-muted" />
+                <input
+                  type="text"
+                  placeholder={t("configEditor.searchPlaceholder") || "Search settings..."}
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="w-full bg-theme-bg border border-theme rounded-md pl-8 pr-7 py-1 text-xs text-theme-text focus:border-theme-primary focus:outline-none transition-colors"
+                />
+                {searchQuery && (
+                  <button onClick={() => setSearchQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {Object.keys(validationErrors).length > 0 && (
+                <span className="text-red-400 text-xs font-medium flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5"/> Errors
+                </span>
+              )}
+            </div>
+          }
+          actions={
+            <button
+              onClick={() => saveConfig()}
+              disabled={saving || Object.keys(validationErrors).length > 0}
+              className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors
+                ${hasUnsavedChanges
+                  ? "bg-yellow-500 hover:bg-yellow-600 text-black animate-pulse"
+                  : "bg-theme-bg border border-theme text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+                } disabled:opacity-50 disabled:cursor-not-allowed disabled:animate-none`}
+            >
+              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              <span>{hasUnsavedChanges ? "Save Changes (Unsaved)" : t("configEditor.saveChanges")}</span>
+            </button>
+          }
+        />
       </div>
 
-      <div className="flex gap-6">
+      <SiloSupportNotice enabled={String(config?.UseSilo ?? config?.SiloPart?.UseSilo).toLowerCase() === "true"} />
+
+      <div className="flex flex-col lg:flex-row gap-4 items-start">
          {!searchQuery && (
-            <div className="w-56 flex-shrink-0 p-2 overflow-y-auto hidden lg:block h-fit sticky top-36 border-r border-theme">
-                <div className="mb-2 px-3 py-2 text-xs font-semibold text-theme-muted uppercase tracking-wider">Config Groups</div>
-                {Object.entries(tabs).map(([tabName, tabData]) => (
-                    <button key={tabName} onClick={() => navigate(tabData.path)} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-all text-left ${activeTab === tabName ? "bg-theme-primary/10 text-theme-primary border border-theme-primary/30" : "text-theme-text hover:bg-theme-hover"}`}>
-                        <DynamicIcon name={tabData.icon} className={`w-5 h-5 ${activeTab === tabName ? "text-theme-primary" : "text-theme-muted"}`} />
-                        <span className="font-medium text-sm">{tabName}</span>
-                    </button>
-                ))}
-            </div>
+            <WorkspaceCard padding="sm" className="w-52 flex-shrink-0 hidden lg:block h-fit sticky top-20">
+                <div className="mb-1.5 px-2 py-1 text-[10px] font-semibold text-theme-muted uppercase tracking-wider">Config Groups</div>
+                <div className="space-y-0.5">
+                  {Object.entries(tabs).map(([tabName, tabData]) => (
+                      <button key={tabName} onClick={() => navigate(tabData.path)} className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md transition-colors text-left text-xs font-medium ${activeTab === tabName ? "bg-theme-primary text-white shadow-sm" : "text-theme-text hover:bg-theme-hover"}`}>
+                          <DynamicIcon name={tabData.icon} className={`w-4 h-4 shrink-0 ${activeTab === tabName ? "text-white" : "text-theme-muted"}`} />
+                          <span className="truncate">{tabName}</span>
+                      </button>
+                  ))}
+                </div>
+            </WorkspaceCard>
          )}
 
-         <div className="flex-1 flex flex-col gap-6">
+         <div className="flex-1 min-w-0 w-full flex flex-col gap-3">
             {!searchQuery && (
                 <div className="lg:hidden relative">
-                    <select value={tabs[activeTab]?.path || ""} onChange={(e) => navigate(e.target.value)} className="w-full bg-theme-card border border-theme rounded-lg p-3 text-theme-text font-medium shadow-sm appearance-none pr-10">
+                    <select value={tabs[activeTab]?.path || ""} onChange={(e) => navigate(e.target.value)} className="w-full bg-theme-card border border-theme rounded-md px-3 py-2 text-xs text-theme-text font-medium appearance-none pr-8">
                         {Object.entries(tabs).map(([name, data]) => (
                             <option key={name} value={data.path}>{name}</option>
                         ))}
                     </select>
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-theme-muted pointer-events-none" />
+                    <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted pointer-events-none" />
                 </div>
             )}
 
-            <div className="bg-theme-card border border-theme rounded-xl p-6 shadow-sm min-h-[600px]">
+            <WorkspaceCard padding="sm" className="min-h-[560px]">
                 {!searchQuery && (
-                   <div className="flex items-center justify-between mb-6 pb-4 border-b border-theme">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-theme-primary/10 rounded-lg"><DynamicIcon name={tabs[activeTab]?.icon} className="w-6 h-6 text-theme-primary" /></div>
-                            <h2 className="text-xl font-bold text-theme-text">{activeTab}</h2>
+                   <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-theme">
+                        <div className="flex items-center gap-2">
+                            <div className="p-1.5 bg-theme-bg border border-theme rounded-md"><DynamicIcon name={tabs[activeTab]?.icon} className="w-4 h-4 text-theme-primary" /></div>
+                            <h2 className="text-sm font-bold text-theme-text">{activeTab}</h2>
                         </div>
                    </div>
                 )}
                 {searchQuery && (
-                   <div className="flex items-center justify-between mb-6 pb-4 border-b border-theme">
-                        <div className="flex items-center gap-3">
-                            <Search className="w-6 h-6 text-theme-primary" />
-                            <h2 className="text-xl font-bold text-theme-text">Search Results for "{searchQuery}"</h2>
+                   <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-theme">
+                        <div className="flex items-center gap-2">
+                            <Search className="w-4 h-4 text-theme-primary" />
+                            <h2 className="text-sm font-bold text-theme-text">Search Results for "{searchQuery}"</h2>
                         </div>
                    </div>
                 )}
 
-                <div className="space-y-4">
+                <div className="space-y-3">
                     {displayedGroups.map(groupName => {
                         const isExpanded = searchQuery ? true : expandedGroups[groupName];
                         const readmeLink = README_LINKS[groupName];
@@ -777,7 +800,6 @@ function ConfigEditor() {
 
                         // Group fields by visual category
                         const categorizedFields = groupFieldsByCategory(fields);
-                        // Sort categories - put "Settings" last, "Paths" first usually looks good
                         const categories = Object.keys(categorizedFields).sort((a,b) => {
                              if(a === "Paths & Storage") return -1;
                              if(b === "Paths & Storage") return 1;
@@ -788,44 +810,43 @@ function ConfigEditor() {
 
                         if (fields.length === 0) return null;
 
-                        // Tab Name for Search Context
                         const parentTab = getTabNameForGroup(groupName);
 
                         return (
-                            <div key={groupName} className="border border-theme rounded-lg bg-theme-bg/10">
-                                <button onClick={() => toggleGroup(groupName)} className="w-full flex items-center justify-between p-4 bg-theme-card hover:bg-theme-hover transition-colors rounded-t-lg">
-                                    <div className="flex items-center gap-3">
-                                        <span className={`p-1.5 rounded-md ${isExpanded ? 'bg-theme-primary/20 text-theme-primary' : 'bg-theme-bg text-theme-muted'}`}>
-                                            {isExpanded ? <ChevronDown className="w-4 h-4"/> : <ChevronRight className="w-4 h-4"/>}
+                            <div key={groupName} className="border border-theme rounded-lg bg-theme-bg/30">
+                                <button onClick={() => toggleGroup(groupName)} className="w-full flex items-center justify-between px-3 py-2.5 bg-theme-card hover:bg-theme-hover transition-colors rounded-t-lg">
+                                    <div className="flex items-center gap-2.5">
+                                        <span className={`p-1 rounded ${isExpanded ? 'bg-theme-primary text-white' : 'bg-theme-bg text-theme-muted border border-theme'}`}>
+                                            {isExpanded ? <ChevronDown className="w-3.5 h-3.5"/> : <ChevronRight className="w-3.5 h-3.5"/>}
                                         </span>
                                         <div>
-                                            <span className="font-semibold text-theme-text flex items-center gap-2">
+                                            <span className="text-sm font-semibold text-theme-text flex items-center gap-2">
                                                 {formatGroupName(groupName)}
-                                                {searchQuery && <span className="text-[10px] bg-theme-primary/20 text-theme-primary px-2 py-0.5 rounded-full">{parentTab}</span>}
+                                                {searchQuery && <span className="text-[10px] bg-theme-bg border border-theme text-theme-primary px-2 py-0.5 rounded-full">{parentTab}</span>}
                                             </span>
                                         </div>
-                                        {searchQuery && <span className="text-xs text-theme-muted ml-2">({fields.length} matches)</span>}
+                                        {searchQuery && <span className="text-xs text-theme-muted ml-1">({fields.length} matches)</span>}
                                     </div>
                                     {readmeLink && !searchQuery && (
-                                        <a href={readmeLink} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-xs text-theme-primary hover:underline flex items-center gap-1">SETTINGS WIKI <ExternalLink className="w-3 h-3" /></a>
+                                        <a href={readmeLink} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-[11px] text-theme-primary hover:underline flex items-center gap-1">SETTINGS WIKI <ExternalLink className="w-3 h-3" /></a>
                                     )}
                                 </button>
 
                                 {isExpanded && (
-                                    <div className="p-4 border-t border-theme bg-theme-bg/20 rounded-b-lg">
+                                    <div className="p-3.5 border-t border-theme bg-theme-bg/20 rounded-b-lg">
                                         {groupName === "Provider Settings" && !hideProviderBanner && !searchQuery && (
-                                            <div className="mb-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-lg flex gap-4">
-                                                <AlertCircle className="w-6 h-6 text-blue-400 shrink-0" />
+                                            <div className="mb-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg flex gap-3">
+                                                <AlertCircle className="w-5 h-5 text-blue-400 shrink-0" />
                                                 <div className="flex-1">
-                                                    <h3 className="text-sm font-semibold text-blue-400 mb-1">Provider Settings Overhauled</h3>
-                                                    <p className="text-sm text-theme-muted mb-2">Legacy provider override switches have been removed in favor of a single unified Priority Strategy. If you previously used overrides, they have been reset and you must select your preferred mode below.</p>
+                                                    <h3 className="text-xs font-semibold text-blue-400 mb-0.5">Provider Settings Overhauled</h3>
+                                                    <p className="text-xs text-theme-muted mb-1.5">Legacy provider override switches have been removed in favor of a single unified Priority Strategy. If you previously used overrides, they have been reset and you must select your preferred mode below.</p>
                                                     <button onClick={() => { setHideProviderBanner(true); localStorage.setItem('hideProviderBanner', 'true'); }} className="text-xs font-semibold text-blue-400 hover:text-blue-300">Dismiss</button>
                                                 </div>
                                             </div>
                                         )}
                                         {/* If Searching: Flat List */}
                                         {searchQuery ? (
-                                            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                                            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                                                 {fields.map(key => <SettingCard key={key} settingKey={key} groupName={groupName} config={config} usingFlatStructure={usingFlatStructure} webuiLogLevel={webuiLogLevel} updateWebuiLogLevel={updateWebuiLogLevel} useJellySync={useJellySync} setUseJellySync={setUseJellySync} useEmbySync={useEmbySync} setUseEmbySync={setUseEmbySync} updateValue={updateValue} getDisplayName={getDisplayName} tooltips={tooltips} commonInputClass={commonInputClass} handleJumpToSetting={handleJumpToSetting} searchQuery={searchQuery} isFieldDisabled={isFieldDisabled} overlayFiles={overlayFiles} fontFiles={fontFiles} uploadingOverlay={uploadingOverlay} uploadingFont={uploadingFont} handleOverlayFileUpload={handleOverlayFileUpload} handleFontFileUpload={handleFontFileUpload} setPreviewOverlay={setPreviewOverlay} setPreviewFont={setPreviewFont} showSuccess={showSuccess} showError={showError} setConfig={setConfig} setHasUnsavedChanges={setHasUnsavedChanges} setValidationErrors={setValidationErrors} autoChanged={autoChanged} markAutoChanged={markAutoChanged} />)}
 
                                                 {/* API Key Manager (In Search) */}
@@ -837,17 +858,17 @@ function ConfigEditor() {
                                             </div>
                                         ) : (
                                             /* If Not Searching: Visual Groups */
-                                            <div className="space-y-6">
+                                            <div className="space-y-4">
                                                 {categories.map(category => (
                                                     <div key={category} className="relative">
                                                         {category !== "Settings" && (
-                                                            <div className="flex items-center gap-2 mb-3">
-                                                                <div className="h-px bg-theme-primary/20 flex-1"></div>
-                                                                <span className="text-xs font-bold text-theme-primary uppercase tracking-widest">{category}</span>
-                                                                <div className="h-px bg-theme-primary/20 flex-1"></div>
+                                                            <div className="flex items-center gap-2 mb-2.5">
+                                                                <div className="h-px bg-theme flex-1"></div>
+                                                                <span className="text-[11px] font-bold text-theme-primary uppercase tracking-widest">{category}</span>
+                                                                <div className="h-px bg-theme flex-1"></div>
                                                             </div>
                                                         )}
-                                                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                                                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                                                             {categorizedFields[category].map(key => <SettingCard key={key} settingKey={key} groupName={groupName} config={config} usingFlatStructure={usingFlatStructure} webuiLogLevel={webuiLogLevel} updateWebuiLogLevel={updateWebuiLogLevel} useJellySync={useJellySync} setUseJellySync={setUseJellySync} useEmbySync={useEmbySync} setUseEmbySync={setUseEmbySync} updateValue={updateValue} getDisplayName={getDisplayName} tooltips={tooltips} commonInputClass={commonInputClass} handleJumpToSetting={handleJumpToSetting} searchQuery={searchQuery} isFieldDisabled={isFieldDisabled} overlayFiles={overlayFiles} fontFiles={fontFiles} uploadingOverlay={uploadingOverlay} uploadingFont={uploadingFont} handleOverlayFileUpload={handleOverlayFileUpload} handleFontFileUpload={handleFontFileUpload} setPreviewOverlay={setPreviewOverlay} setPreviewFont={setPreviewFont} showSuccess={showSuccess} showError={showError} setConfig={setConfig} setHasUnsavedChanges={setHasUnsavedChanges} setValidationErrors={setValidationErrors} autoChanged={autoChanged} markAutoChanged={markAutoChanged} />)}
                                                         </div>
                                                     </div>
@@ -866,14 +887,14 @@ function ConfigEditor() {
                     })}
 
                     {displayedGroups.length === 0 && (
-                        <div className="text-center py-12 text-theme-muted">
-                            <Search className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                        <div className="text-center py-12 text-theme-muted text-xs">
+                            <Search className="w-10 h-10 mx-auto mb-2 opacity-20" />
                             <p>No settings found matching "{searchQuery}".</p>
                             <button onClick={() => setSearchQuery("")} className="mt-2 text-theme-primary hover:underline">Clear Search</button>
                         </div>
                     )}
                 </div>
-            </div>
+            </WorkspaceCard>
          </div>
       </div>
 
@@ -905,7 +926,7 @@ function ConfigEditor() {
           </div>
         </div>
       )}
-    </div>
+    </WorkspaceShell>
   );
 }
 
@@ -1128,7 +1149,7 @@ const LibraryOverridesEditor = ({ value, onChange, disabled, setValidationErrors
                                                 checked={isChecked}
                                                 onChange={(e) => handleUpdateData(item.id, { [`ApplyTo${type}`]: e.target.checked })}
                                                 disabled={disabled}
-                                                className="w-4 h-4 rounded border-theme text-theme-primary focus:ring-theme-primary/50 bg-theme-bg/50 cursor-pointer"
+                                                className="w-4 h-4 rounded border-theme text-theme-primary focus:ring-theme-primary bg-theme-bg/50 cursor-pointer"
                                             />
                                             {type}
                                         </label>
@@ -1145,7 +1166,7 @@ const LibraryOverridesEditor = ({ value, onChange, disabled, setValidationErrors
                                             checked={item.data?.EnableBackgroundLanguageOrderOverride ?? false}
                                             onChange={(e) => handleUpdateData(item.id, { EnableBackgroundLanguageOrderOverride: e.target.checked })}
                                             disabled={disabled}
-                                            className="w-4 h-4 rounded border-theme text-theme-primary focus:ring-theme-primary/50 bg-theme-bg/50 cursor-pointer"
+                                            className="w-4 h-4 rounded border-theme text-theme-primary focus:ring-theme-primary bg-theme-bg/50 cursor-pointer"
                                         />
                                         Separate Background Language Order (Optional)
                                     </label>
@@ -1170,7 +1191,7 @@ const LibraryOverridesEditor = ({ value, onChange, disabled, setValidationErrors
                                         checked={item.data?.EnableProviderOrderOverride ?? false}
                                         onChange={(e) => handleUpdateData(item.id, { EnableProviderOrderOverride: e.target.checked })}
                                         disabled={disabled}
-                                        className="w-4 h-4 rounded border-theme text-theme-primary focus:ring-theme-primary/50 bg-theme-bg/50 cursor-pointer"
+                                        className="w-4 h-4 rounded border-theme text-theme-primary focus:ring-theme-primary bg-theme-bg/50 cursor-pointer"
                                     />
                                     Enable Provider Order Override
                                 </label>
@@ -1320,7 +1341,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
                 <div className="space-y-3">
                     <div className={`flex flex-wrap gap-2 p-3 bg-theme-bg/50 rounded-lg border border-theme min-h-[52px] ${disabled ? "opacity-50" : ""}`}>
                         {symbols.map((symbol, idx) => (
-                            <div key={idx} className="flex min-w-0 max-w-full items-center gap-1 bg-theme-card border border-theme-primary/30 rounded px-2 py-1 group focus-within:border-theme-primary transition-all">
+                            <div key={idx} className="flex min-w-0 max-w-full items-center gap-1 bg-theme-card border border-theme rounded px-2 py-1 group focus-within:border-theme-primary transition-all">
                                 <input
                                     type="text"
                                     value={symbol}
@@ -1346,7 +1367,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
                     {!disabled && (
                         <button
                             onClick={handleAddSymbol}
-                            className="flex items-center gap-2 px-3 py-1.5 text-xs bg-theme-primary/10 text-theme-primary border border-theme-primary/20 rounded-lg hover:bg-theme-primary/20 transition-all"
+                            className="flex items-center gap-2 px-3 py-1.5 text-xs bg-theme-bg text-theme-primary border border-theme-primary rounded-lg hover:bg-theme-hover transition-colors"
                         >
                             <Plus className="w-3 h-3" /> {isSkipWord ? "Add Word" : "Add Symbol"}
                         </button>
@@ -1588,7 +1609,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
             return (
                 <div className="space-y-3">
                     <input defaultValue={value.join(", ")} onBlur={(e) => updateValue(fieldKey, e.target.value.split(",").filter(i => i !== ""))} disabled={disabled} className={commonInputClass} placeholder="Enter comma-separated values" />
-                    {value.length > 0 && <div className="flex flex-wrap gap-2 p-3 bg-theme-bg rounded-lg border border-theme">{value.map((item, idx) => <span key={idx} className="px-3 py-1 bg-theme-primary/20 text-theme-primary rounded-full text-sm border border-theme-primary/30 font-mono">{item}</span>)}</div>}
+                    {value.length > 0 && <div className="flex flex-wrap gap-2 p-2.5 bg-theme-bg rounded-lg border border-theme">{value.map((item, idx) => <span key={idx} className="px-2.5 py-0.5 bg-theme-card text-theme-primary rounded-full text-xs border border-theme font-mono">{item}</span>)}</div>}
                 </div>
             );
         }
@@ -1817,7 +1838,7 @@ const ApiKeyManager = () => {
                         <button
                             onClick={handleCreate}
                             disabled={!newKeyName || loading}
-                            className="bg-theme-primary hover:bg-theme-primary/90 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="bg-theme-primary hover:opacity-90 text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {loading ? <Loader2 className="animate-spin w-4 h-4"/> : <Plus className="w-4 h-4"/>} {t("apiKeys.generateButton")}
                         </button>
@@ -1877,7 +1898,7 @@ const ApiKeyManager = () => {
                     <h4 className="text-sm font-medium text-theme-text mb-3">{t("apiKeys.activeKeys")}</h4>
                     <div className="space-y-2 flex-1 overflow-y-auto max-h-[200px] pr-1 custom-scrollbar">
                         {keys.map(k => (
-                            <div key={k.id} className="flex items-center justify-between bg-theme-card p-3 rounded-lg border border-theme/50 hover:border-theme-primary/30 transition-colors group">
+                            <div key={k.id} className="flex items-center justify-between bg-theme-card p-3 rounded-lg border border-theme/50 hover:border-theme-primary transition-colors group">
                                 <div className="min-w-0">
                                     <div className="font-medium text-theme-text text-sm truncate flex items-center gap-2">
                                         {k.name}

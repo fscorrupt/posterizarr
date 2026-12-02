@@ -1470,7 +1470,7 @@ export default function RuntimeHistory() {
                               <button
                                 type="button"
                                 onClick={() => handleBrowseDatabase(database.filename, database.tables[0].name)}
-                                className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium text-theme-text hover:border-theme-primary/50 hover:text-theme-primary transition-colors shrink-0"
+                                className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium text-theme-text hover:border-theme-primary hover:text-theme-primary transition-colors shrink-0"
                               >
                                 <Eye size={11} /> {t('runtime_history.ui.browseTable')}
                               </button>

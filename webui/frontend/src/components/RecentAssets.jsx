@@ -7,17 +7,18 @@ import {
   ImageOff,
   ChevronLeft,
   ChevronRight,
-  X,
-  Calendar,
-  Folder,
-  HardDrive,
+  ArrowRight,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDashboardLoading } from "../context/DashboardLoadingContext";
 import { useToast } from "../context/ToastContext";
-import CompactImageSizeSlider from "./CompactImageSizeSlider";
 import ImagePreviewModal from "./ImagePreviewModal";
 import AssetReplacer from "./AssetReplacer";
+import {
+  WorkspaceCard,
+  WorkspaceTabs,
+  WorkspaceActionButton,
+} from "./workspace";
 
 const API_URL = "/api";
 
@@ -309,275 +310,268 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
     { id: "TitleCards", label: "TitleCards" },
   ];
 
-  const tabs = allTabs.filter((tab) => tab.id === activeTab || (tabCounts[tab.id] || 0) > 0);
+  const tabs = allTabs
+    .filter((tab) => tab.id === activeTab || (tabCounts[tab.id] || 0) > 0)
+    .map((tab) => ({
+      ...tab,
+      count: tabCounts[tab.id] ?? (tab.id === "All" ? totalCount : 0),
+    }));
+
+  const COUNT_PRESETS = [5, 10, 15, 20].includes(assetCount)
+    ? [5, 10, 15, 20]
+    : [5, 10, 15, 20, assetCount].sort((a, b) => a - b);
 
   if (!loading && !error && totalCount === 0 && !tabCounts.All) {
     return null;
   }
 
-  return (
-    <div className="bg-theme-card rounded-3xl p-6 border border-theme hover:border-theme-primary/30 transition-all shadow-lg">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-bold text-theme-text flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-theme-primary/10">
-            <FileImage className="w-5 h-5 text-theme-primary" />
-          </div>
-          {t("dashboard.recentAssets")}
-        </h2>
+  const headerBadge =
+    (tabCounts.All ?? totalCount) > 0 ? (
+      <span className="px-1.5 py-0.5 rounded bg-theme-hover border border-theme text-[10px] font-mono tabular-nums text-theme-muted">
+        {tabCounts.All ?? totalCount}
+      </span>
+    ) : null;
 
-        <div className="flex items-center gap-3">
-          {/* Enhanced Slider with Badge */}
-          <div className="flex flex-col items-center mr-2 relative group">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-bold text-theme-muted uppercase tracking-tighter">
-                {t("dashboard.assets")}
-              </span>
-              {/* Dynamic Badge */}
-              <span className="flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-theme-primary text-white text-[10px] font-black shadow-sm shadow-theme-primary/20">
-                {assetCount}
-              </span>
-            </div>
+  const headerActions = (
+    <>
+      {tabs.length > 0 && (
+        <WorkspaceTabs
+          tabs={tabs}
+          activeId={activeTab}
+          onChange={handleTabChange}
+        />
+      )}
 
-            <CompactImageSizeSlider
-              value={assetCount}
-              onChange={handleAssetCountChange}
-              storageKey="recent-assets-count"
-              min={5}
-              max={20}
-            />
-          </div>
-
-          <button
-            onClick={() => fetchRecentAssets(false, { forceRefresh: true })}
-            disabled={refreshing}
-            className="flex items-center gap-2 px-3 py-1.5 bg-theme-hover border border-theme rounded-lg text-xs font-medium transition-all hover:bg-theme-hover/80"
-            title={t("recentAssets.refreshTooltip")}
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-theme-primary ${
-                refreshing ? "animate-spin" : ""
-              }`}
-            />
-            <span>{t("common.refresh")}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Modern Tabs */}
-      <div className="flex gap-2 mb-6 overflow-x-auto pb-2 scrollbar-none mask-fade-right">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-
+      <div
+        className="hidden sm:inline-flex items-center p-0.5 rounded-lg bg-theme-bg border border-theme gap-0.5"
+        title={t("dashboard.assets")}
+      >
+        {COUNT_PRESETS.map((preset) => {
+          const selected = assetCount === preset;
           return (
             <button
-              key={tab.id}
-              onClick={() => handleTabChange(tab.id)}
-              className={`
-                flex items-center gap-2 px-4 py-2 rounded-full font-medium text-xs transition-all whitespace-nowrap
-                ${
-                  isActive
-                    ? "bg-theme-primary text-white shadow-md shadow-theme-primary/20"
-                    : "bg-theme-hover/50 text-theme-muted hover:text-theme-text hover:bg-theme-hover border border-theme/50"
-                }
-              `}
+              key={preset}
+              type="button"
+              onClick={() => handleAssetCountChange(preset)}
+              className={`px-2 py-0.5 rounded text-[11px] font-mono tabular-nums transition-colors ${
+                selected
+                  ? "bg-theme-primary text-white font-semibold"
+                  : "text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+              }`}
             >
-              <span>{tab.label}</span>
-              {isActive && (
-                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">
-                  {tabCounts[tab.id] || 0}
-                </span>
-              )}
+              {preset}
             </button>
           );
         })}
       </div>
 
+      <WorkspaceActionButton
+        onClick={() => fetchRecentAssets(false, { forceRefresh: true })}
+        disabled={refreshing}
+        iconOnly
+        title={t("recentAssets.refreshTooltip")}
+        aria-label={t("common.refresh")}
+      >
+        <RefreshCw
+          className={`w-3.5 h-3.5 text-theme-primary ${
+            refreshing ? "animate-spin" : ""
+          }`}
+        />
+      </WorkspaceActionButton>
+
+      <WorkspaceActionButton to="/asset-overview" variant="ghost">
+        <span>{t("dashboard.openOverview", "Overview")}</span>
+        <ArrowRight className="w-3 h-3" />
+      </WorkspaceActionButton>
+    </>
+  );
+
+  const footerContent =
+    !loading && !(error && assets.length === 0) && displayedAssets.length > 0 ? (
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[11px] text-theme-muted font-medium">
+          Showing{" "}
+          <span className="text-theme-text font-mono tabular-nums">
+            {pageOffset + 1}-{Math.min(pageOffset + assetCount, totalCount)}
+          </span>{" "}
+          of{" "}
+          <span className="text-theme-text font-mono tabular-nums">
+            {totalCount}
+          </span>{" "}
+          {activeTab !== "All" && `${activeTab.toLowerCase()} `}
+          {totalCount === 1 ? "asset" : "assets"}
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handlePageChange("prev")}
+              disabled={!hasPrevPage}
+              className="p-1 rounded-md hover:bg-theme-hover disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              title="Previous"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 text-theme-text" />
+            </button>
+
+            <span className="text-[11px] text-theme-muted font-mono tabular-nums px-1.5">
+              {currentPage} / {totalPages}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => handlePageChange("next")}
+              disabled={!hasNextPage}
+              className="p-1 rounded-md hover:bg-theme-hover disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              title="Next"
+            >
+              <ChevronRight className="w-3.5 h-3.5 text-theme-text" />
+            </button>
+          </div>
+        )}
+      </div>
+    ) : null;
+
+  return (
+    <WorkspaceCard
+      icon={FileImage}
+      title={t("dashboard.recentAssets")}
+      badge={headerBadge}
+      actions={headerActions}
+      footer={footerContent}
+    >
       {/* Content */}
       {loading && assets.length === 0 ? (
-        <div className="flex justify-center items-center py-12">
-          <Loader2 className="w-8 h-8 animate-spin text-theme-primary" />
+        <div className="flex justify-center items-center py-6">
+          <Loader2 className="w-6 h-6 animate-spin text-theme-primary" />
         </div>
       ) : error && assets.length === 0 ? (
-        <div className="text-center py-8 text-red-400 bg-red-500/5 rounded-xl border border-red-500/10">
-          <p className="text-sm font-medium">Error: {error}</p>
+        <div className="text-center py-5 text-red-400 bg-red-500/5 rounded-lg border border-red-500/20">
+          <p className="text-xs font-medium">Error: {error}</p>
           <button
+            type="button"
             onClick={() => fetchRecentAssets(false, { forceRefresh: true })}
-            className="mt-3 px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg text-xs transition-colors"
+            className="mt-2.5 px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg text-xs transition-colors"
           >
             Retry
           </button>
         </div>
       ) : displayedAssets.length === 0 ? (
-        <div className="text-center py-12 text-theme-muted bg-theme-hover/30 rounded-2xl border border-theme border-dashed">
-          <FileImage className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">{t("recentAssets.noAssets")}</p>
+        <div className="text-center py-6 text-theme-muted bg-theme-bg rounded-lg border border-theme border-dashed">
+          <FileImage className="w-7 h-7 mx-auto mb-1.5 opacity-30" />
+          <p className="text-xs">{t("recentAssets.noAssets")}</p>
         </div>
       ) : (
-        <>
-          {/* Asset Grid */}
-          <div className="w-full overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-theme-border scrollbar-track-transparent">
-            <div
-              className="poster-grid"
-              style={{
-                "--poster-count": assetCount,
-              }}
-            >
-              {displayedAssets.map((asset, index) => {
-                const imgSrc = buildAssetImageUrl(asset, cacheBuster);
-                const hasImageError = !imgSrc || failedImageUrls.has(imgSrc);
-                const assetKey = asset.path || `${asset.library || ""}-${asset.rootfolder || ""}-${asset.type || ""}-${index}`;
-                return (
-                <div
-                  key={assetKey}
-                  onClick={() => setSelectedAsset(asset)}
-                  // REMOVED "h-full" from className to allow bottom alignment to work naturally
-                  className="bg-theme-card rounded-xl overflow-hidden border border-theme hover:border-theme-primary/50 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group flex flex-col cursor-pointer"
-                >
-                  {/* Poster/Background Image */}
-                  <div
-                    className={`relative bg-black/40 flex-shrink-0 overflow-hidden ${
-                      isLandscapeAsset(asset.type)
-                        ? "aspect-[16/9]"
-                        : "aspect-[2/3]"
-                    }`}
-                  >
-                    {asset.has_poster && !hasImageError ? (
-                      <img
-                        src={imgSrc}
-                        alt={asset.title}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        onError={() => {
-                          setFailedImageUrls((prev) => {
-                            if (prev.has(imgSrc)) return prev;
-                            const next = new Set(prev);
-                            next.add(imgSrc);
-                            return next;
-                          });
-                        }}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-theme-hover">
-                        <ImageOff className="w-8 h-8 text-theme-muted opacity-30" />
-                      </div>
-                    )}
+        <div className="flex gap-2.5 overflow-x-auto pb-1.5 scrollbar-thin scrollbar-thumb-theme-border scrollbar-track-transparent">
+          {displayedAssets.map((asset, index) => {
+            const imgSrc = buildAssetImageUrl(asset, cacheBuster);
+            const hasImageError = !imgSrc || failedImageUrls.has(imgSrc);
+            const assetKey =
+              asset.path ||
+              `${asset.library || ""}-${asset.rootfolder || ""}-${asset.type || ""}-${index}`;
+            const isLandscape = isLandscapeAsset(asset.type);
+            return (
+              <div
+                key={assetKey}
+                onClick={() => setSelectedAsset(asset)}
+                className={`shrink-0 ${
+                  isLandscape ? "w-[268px]" : "w-[114px]"
+                } bg-theme-bg rounded-lg overflow-hidden border border-theme hover:border-theme-primary transition-all duration-200 group flex flex-col cursor-pointer`}
+              >
+                {/* Equal-height Poster / Background thumbnail */}
+                <div className="relative bg-black/40 h-[168px] w-full shrink-0 overflow-hidden">
+                  {asset.has_poster && !hasImageError ? (
+                    <img
+                      src={imgSrc}
+                      alt={asset.title}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      onError={() => {
+                        setFailedImageUrls((prev) => {
+                          if (prev.has(imgSrc)) return prev;
+                          const next = new Set(prev);
+                          next.add(imgSrc);
+                          return next;
+                        });
+                      }}
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-theme-hover">
+                      <ImageOff className="w-6 h-6 text-theme-muted opacity-30" />
+                    </div>
+                  )}
 
-                    {/* Hover Overlay Gradient */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                  {/* Hover Overlay Gradient */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
 
-                    {asset.provider_link && (
-                      <a
-                        href={asset.provider_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/60 backdrop-blur-md hover:bg-theme-primary text-white transition-all opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100"
-                        title="View on provider"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                  </div>
-
-                  {/* Asset Info */}
-                  <div className="p-3 flex-1 flex flex-col justify-between bg-theme-hover/10">
-                    <h3
-                      className="font-medium text-theme-text text-xs truncate mb-2 group-hover:text-theme-primary transition-colors"
-                      title={asset.title}
+                  {asset.provider_link && (
+                    <a
+                      href={asset.provider_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute top-1.5 right-1.5 p-1 rounded-md bg-black/65 backdrop-blur-md hover:bg-theme-primary text-white transition-all opacity-0 group-hover:opacity-100"
+                      title="View on provider"
                     >
-                      {asset.title}
-                    </h3>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
 
-                    <div className="flex flex-wrap gap-1 mt-auto">
-                      {asset.type && (
+                {/* Compact Asset Info */}
+                <div className="p-2 flex-1 flex flex-col justify-between gap-1.5">
+                  <h3
+                    className="font-medium text-theme-text text-[11px] leading-snug truncate group-hover:text-theme-primary transition-colors"
+                    title={asset.title}
+                  >
+                    {asset.title}
+                  </h3>
+
+                  <div className="flex flex-wrap gap-1 mt-auto">
+                    {asset.type && (
+                      <span
+                        className={`px-1 py-0.5 rounded text-[9px] font-bold uppercase border ${getTypeColor(
+                          asset.type
+                        )}`}
+                      >
+                        {getTypeLabel(asset.type)}
+                      </span>
+                    )}
+
+                    {asset.library && (
+                      <span className="px-1 py-0.5 rounded text-[9px] font-medium bg-gray-500/10 text-gray-400 border border-gray-500/20 truncate max-w-[90px]">
+                        {asset.library}
+                      </span>
+                    )}
+
+                    {asset.is_manually_created && (
+                      <span className="px-1 py-0.5 rounded text-[9px] font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                        Manual
+                      </span>
+                    )}
+
+                    {!asset.is_manually_created &&
+                      asset.language &&
+                      asset.language !== "N/A" && (
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border ${getTypeColor(
-                            asset.type
+                          className={`px-1 py-0.5 rounded text-[9px] font-medium border ${getLanguageColor(
+                            asset.language
                           )}`}
                         >
-                          {getTypeLabel(asset.type)}
+                          {asset.language}
                         </span>
                       )}
 
-                      {asset.library && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-500/10 text-gray-400 border border-gray-500/20">
-                          {asset.library}
-                        </span>
-                      )}
-
-                      {asset.is_manually_created && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                          Manual
-                        </span>
-                      )}
-
-                      {!asset.is_manually_created &&
-                        asset.language &&
-                        asset.language !== "N/A" && (
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${getLanguageColor(
-                              asset.language
-                            )}`}
-                          >
-                            {asset.language}
-                          </span>
-                        )}
-
-                      {asset.fallback && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-orange-500/10 text-orange-400 border border-orange-500/20">
-                          FB
-                        </span>
-                      )}
-                    </div>
+                    {asset.fallback && (
+                      <span className="px-1 py-0.5 rounded text-[9px] font-medium bg-orange-500/10 text-orange-400 border border-orange-500/20">
+                        FB
+                      </span>
+                    )}
                   </div>
                 </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Modern Footer */}
-          <div className="mt-2 pt-4 border-t border-theme/50 flex items-center justify-between">
-            <div className="text-xs text-theme-muted font-medium">
-              Showing{" "}
-              <span className="text-theme-text">
-                {pageOffset + 1}-
-                {Math.min(pageOffset + assetCount, totalCount)}
-              </span>{" "}
-              of{" "}
-              <span className="text-theme-text">{totalCount}</span>{" "}
-              {activeTab !== "All" && `${activeTab.toLowerCase()} `}
-              {totalCount === 1 ? "asset" : "assets"}
-            </div>
-
-            {totalPages > 1 && (
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => handlePageChange("prev")}
-                  disabled={!hasPrevPage}
-                  className="p-1.5 rounded-lg hover:bg-theme-hover disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                  title="Previous"
-                >
-                  <ChevronLeft className="w-4 h-4 text-theme-text" />
-                </button>
-
-                <span className="text-xs text-theme-muted font-medium px-2">
-                  Page <span className="text-theme-text">{currentPage}</span> /{" "}
-                  {totalPages}
-                </span>
-
-                <button
-                  onClick={() => handlePageChange("next")}
-                  disabled={!hasNextPage}
-                  className="p-1.5 rounded-lg hover:bg-theme-hover disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                  title="Next"
-                >
-                  <ChevronRight className="w-4 h-4 text-theme-text" />
-                </button>
               </div>
-            )}
-          </div>
-        </>
+            );
+          })}
+        </div>
       )}
 
       {/* Asset Details Modal */}
@@ -628,41 +622,7 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
           }}
         />
       )}
-
-      {/* Grid CSS */}
-      <style jsx>{`
-        .poster-grid {
-          display: flex;
-          gap: 1rem;
-          align-items: flex-end; /* Changed from stretch to flex-end */
-        }
-
-        .poster-grid > div {
-          display: flex;
-          flex-direction: column;
-          flex: 0 0
-            calc(
-              (100% - (var(--poster-count) - 1) * 1rem) / var(--poster-count)
-            );
-          min-width: 0;
-        }
-
-        /* Responsive Breakpoints */
-        @media (max-width: 1024px) {
-          .poster-grid > div {
-            flex: 0 0 calc((100% - 3rem) / 4);
-            min-width: 160px;
-          }
-        }
-
-        @media (max-width: 640px) {
-          .poster-grid > div {
-            flex: 0 0 calc((100% - 1rem) / 2);
-            min-width: 130px;
-          }
-        }
-      `}</style>
-    </div>
+    </WorkspaceCard>
   );
 }
 

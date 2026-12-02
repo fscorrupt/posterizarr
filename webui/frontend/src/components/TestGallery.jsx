@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
+import {
+  WorkspaceShell,
+  WorkspaceControlBar,
+  WorkspaceCard,
+  WorkspaceActionButton,
+} from "./workspace";
 import { useTranslation } from "react-i18next";
 import {
   RefreshCw,
@@ -14,7 +19,6 @@ import {
   Expand,
   Minimize,
 } from "lucide-react";
-import Notification from "./Notification";
 import { useToast } from "../context/ToastContext";
 import ScrollToButtons from "./ScrollToButtons";
 
@@ -22,20 +26,20 @@ const API_URL = "/api";
 
 function TestGallery() {
   const { t } = useTranslation();
-  const { showSuccess, showError, showInfo } = useToast();
+  const { showSuccess, showError } = useToast();
   const [images, setImages] = useState([]);
   const wasRunningRef = useRef(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null); // Local error state for loading display
+  const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedImage, setSelectedImage] = useState(null);
 
   const [scriptLoading, setScriptLoading] = useState(false);
   const [expandedCategories, setExpandedCategories] = useState({
-    posters: false,
-    backgrounds: false,
-    seasonPosters: false,
-    titleCards: false,
+    posters: true,
+    backgrounds: true,
+    seasonPosters: true,
+    titleCards: true,
   });
   const [status, setStatus] = useState({
     running: false,
@@ -81,7 +85,7 @@ function TestGallery() {
 
   const fetchImages = async (showToast = false) => {
     setLoading(true);
-    showError(null);
+    setError(null);
     try {
       const response = await fetch(`${API_URL}/test-gallery`);
       if (!response.ok) {
@@ -187,61 +191,62 @@ function TestGallery() {
       categoryKey === "posters" || categoryKey === "seasonPosters";
     const aspectRatio = isPortrait ? "aspect-[2/3]" : "aspect-[16/9]";
     const gridCols = isPortrait
-      ? "grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8"
-      : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6";
+      ? "grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
+      : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
 
     return (
-      <div className="mb-6">
+      <div className="rounded-lg border border-theme bg-theme-bg overflow-hidden">
         <button
+          type="button"
           onClick={(e) => toggleCategory(categoryKey, e)}
-          className="w-full flex items-center justify-between p-5 bg-theme-card border border-theme rounded-xl hover:bg-theme-hover hover:border-theme-primary/50 transition-all group shadow-sm"
+          className="w-full flex items-center justify-between px-3 py-2 bg-theme-bg hover:bg-theme-hover transition-colors text-left"
         >
-          <div className="flex items-center gap-4">
-            <div className="flex items-center justify-center w-10 h-10 bg-theme-primary/10 group-hover:bg-theme-primary/20 rounded-lg text-sm font-bold text-theme-primary transition-all group-hover:scale-110">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center justify-center min-w-[26px] px-1.5 py-0.5 rounded bg-theme-card border border-theme text-[11px] font-mono font-bold text-theme-primary tabular-nums shrink-0">
               {images.length}
-            </div>
-            <div className="text-left">
-              <h3 className="text-lg font-semibold text-theme-primary">
-                {title}
-              </h3>
-              {description && (
-                <p className="text-xs text-theme-muted mt-1">{description}</p>
-              )}
-            </div>
+            </span>
+            <span className="text-xs font-semibold text-theme-text truncate">
+              {title}
+            </span>
+            {description && (
+              <span className="hidden md:inline text-[11px] text-theme-muted truncate">
+                — {description}
+              </span>
+            )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 shrink-0">
             <span
-              className={`px-3 py-1 rounded-full text-xs font-medium ${
+              className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
                 isExpanded
-                  ? "bg-theme-primary/20 text-theme-primary border border-theme-primary/30"
-                  : "bg-theme-bg text-theme-muted border border-theme"
+                  ? "bg-theme-primary text-white border-theme-primary"
+                  : "bg-theme-card text-theme-muted border-theme"
               }`}
             >
               {isExpanded ? t("testGallery.open") : t("testGallery.closed")}
             </span>
             {isExpanded ? (
-              <ChevronUp className="w-6 h-6 text-theme-primary transition-transform" />
+              <ChevronUp className="w-4 h-4 text-theme-primary" />
             ) : (
-              <ChevronDown className="w-6 h-6 text-theme-muted transition-transform" />
+              <ChevronDown className="w-4 h-4 text-theme-muted" />
             )}
           </div>
         </button>
 
         {isExpanded && (
-          <div className={`mt-4 grid ${gridCols} gap-4`}>
+          <div className={`p-3 border-t border-theme/70 grid ${gridCols} gap-2.5 bg-theme-card/40`}>
             {images.map((image, index) => (
               <div
-                key={index}
-                className="group relative bg-theme-card rounded-xl overflow-hidden border border-theme hover:border-theme-primary hover:shadow-lg transition-all cursor-pointer"
+                key={image.path || index}
+                className="group relative bg-theme-bg rounded-lg overflow-hidden border border-theme hover:border-theme-primary transition-colors cursor-pointer"
                 onClick={() => setSelectedImage(image)}
               >
                 <div
-                  className={`${aspectRatio} bg-theme-bg flex items-center justify-center overflow-hidden`}
+                  className={`${aspectRatio} bg-theme-bg-dark flex items-center justify-center overflow-hidden`}
                 >
                   <img
                     src={`/api/thumbnail?path=${encodeURIComponent(image.url)}`}
                     alt={image.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
                     loading="lazy"
                     onError={(e) => {
                       e.target.style.display = "none";
@@ -249,24 +254,24 @@ function TestGallery() {
                     }}
                   />
                   <div
-                    className="hidden flex-col items-center justify-center text-theme-muted p-4"
+                    className="hidden flex-col items-center justify-center text-theme-muted p-3"
                     style={{ display: "none" }}
                   >
-                    <ImageIcon className="w-12 h-12 mb-2" />
-                    <span className="text-xs text-center">
+                    <ImageIcon className="w-7 h-7 mb-1 opacity-40" />
+                    <span className="text-[10px] text-center">
                       {t("testGallery.previewUnavailable")}
                     </span>
                   </div>
                 </div>
 
-                <div className="p-3 border-t border-theme">
+                <div className="px-2 py-1.5 border-t border-theme/70 bg-theme-card">
                   <p
-                    className="text-xs text-theme-text truncate font-medium"
+                    className="text-[11px] text-theme-text truncate font-medium"
                     title={image.name}
                   >
                     {image.name}
                   </p>
-                  <p className="text-[10px] text-theme-muted mt-1">
+                  <p className="text-[10px] font-mono text-theme-muted mt-0.5">
                     {(image.size / 1024).toFixed(1)} KB
                   </p>
                 </div>
@@ -278,130 +283,108 @@ function TestGallery() {
     );
   };
 
+  const allCategorized = categorizeImages(images);
+
   return (
-    <div className="workspace-page space-y-6">
+    <WorkspaceShell>
       <ScrollToButtons />
-      {/* Header - Modernized to match RunModes & ConfigEditor */}
-      <WorkspaceHeader icon={Play} title={t("testGallery.title", "Test Gallery")}>
-        <div className="flex gap-3">
-          <button
-            onClick={() => fetchImages(true)}
-            disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-sm font-medium transition-all shadow-sm"
-          >
-            <RefreshCw
-              className={`w-4 h-4 text-theme-primary ${
-                loading ? "animate-spin" : ""
-              }`}
-            />
-            <span className="text-theme-text">{t("testGallery.refresh")}</span>
-          </button>
 
-          <button
-            onClick={runTestMode}
-            disabled={scriptLoading || status.running}
-            className="flex items-center gap-2 px-3 py-2 bg-yellow-600 hover:bg-yellow-500 border border-yellow-700 hover:border-yellow-600 disabled:bg-gray-600 disabled:border-gray-700 disabled:cursor-not-allowed disabled:opacity-50 rounded-lg text-sm font-medium transition-all shadow-sm"
-          >
-            {scriptLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Play className="w-4 h-4" />
-            )}
-            <span>{t("testGallery.startTestMode")}</span>
-          </button>
-        </div>
-      </WorkspaceHeader>
-
-      {/* Running Status */}
-      {status.running && (
-        <div className="bg-orange-950/40 rounded-xl p-4 border border-orange-600/50 shadow-sm">
-          <div className="flex items-center gap-3">
-            <Loader2 className="w-5 h-5 text-orange-400 animate-spin" />
-            <div>
-              <p className="font-medium text-orange-200">
-                {t("testGallery.scriptRunning")}
-              </p>
-              <p className="text-sm text-orange-300/80">
-                {t("testGallery.mode")}:{" "}
-                {status.current_mode || t("testGallery.unknown")}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Search bar */}
-      {images.length > 0 && (
-        <div className="bg-theme-card rounded-xl p-4 border border-theme shadow-sm">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-theme-muted" />
-            <input
-              type="text"
-              placeholder={t("testGallery.searchPlaceholder")}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-10 py-3 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-theme-muted focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary transition-all"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm("")}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-theme-muted hover:text-theme-text"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <WorkspaceControlBar
+        icon={TestTube}
+        title={t("testGallery.title", "Test Gallery")}
+        meta={
+          <div className="flex flex-wrap items-center gap-1 text-[10px] font-mono tabular-nums">
+            <span className="px-1.5 py-0.5 rounded bg-theme-bg border border-theme text-theme-text font-semibold">
+              Total: {images.length}
+            </span>
+            {status.running && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-950/60 border border-orange-500/40 text-orange-300">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>{status.current_mode || "Running"}</span>
+              </span>
             )}
           </div>
-        </div>
-      )}
+        }
+        actions={
+          <>
+            <WorkspaceActionButton
+              onClick={() => fetchImages(true)}
+              disabled={loading}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-theme-primary ${
+                  loading ? "animate-spin" : ""
+                }`}
+              />
+              <span>{t("testGallery.refresh")}</span>
+            </WorkspaceActionButton>
 
-      {loading ? (
-        <div className="flex items-center justify-center py-32">
-          <div className="text-center">
-            <Loader2 className="w-12 h-12 animate-spin text-theme-primary mx-auto mb-4" />
-            <p className="text-theme-muted">{t("testGallery.loading")}</p>
+            <WorkspaceActionButton
+              onClick={runTestMode}
+              disabled={scriptLoading || status.running}
+              variant="primary"
+            >
+              {scriptLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Play className="w-3.5 h-3.5" />
+              )}
+              <span>{t("testGallery.startTestMode")}</span>
+            </WorkspaceActionButton>
+          </>
+        }
+      />
+
+      <WorkspaceCard padding="none">
+        {/* Running Status Strip */}
+        {status.running && (
+          <div className="px-3.5 py-2 border-b border-orange-500/30 bg-orange-950/30 flex items-center gap-2.5 text-xs">
+            <Loader2 className="w-4 h-4 text-orange-400 animate-spin shrink-0" />
+            <span className="font-medium text-orange-200">
+              {t("testGallery.scriptRunning")}
+            </span>
+            <span className="text-orange-300/80 font-mono text-[11px]">
+              ({t("testGallery.mode")}:{" "}
+              {status.current_mode || t("testGallery.unknown")})
+            </span>
           </div>
-        </div>
-      ) : error ? (
-        <div className="bg-red-950/40 rounded-xl p-6 border-2 border-red-600/50 text-center shadow-sm">
-          <ImageIcon className="w-16 h-16 text-red-400 mx-auto mb-4" />
-          <h3 className="text-xl font-semibold text-red-300 mb-2">
-            {t("testGallery.errorLoadingTitle")}
-          </h3>
-          <p className="text-red-200">{error}</p>
-        </div>
-      ) : filteredImages.length === 0 ? (
-        <div className="bg-theme-card border border-theme rounded-xl p-12 text-center shadow-sm">
-          <ImageIcon className="w-16 h-16 text-theme-muted mx-auto mb-4" />
-          <h3 className="text-xl font-semibold text-theme-text mb-2">
-            {t("testGallery.noFilesTitle")}
-          </h3>
-          <p className="text-theme-muted text-sm">
-            {searchTerm
-              ? t("testGallery.noFilesSearchHint")
-              : t("testGallery.noFilesHint")}
-          </p>
-        </div>
-      ) : (
-        <>
-          {/* Gesamtanzahl & Controls */}
-          <div className="bg-theme-card border border-theme rounded-xl p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-theme-text">
-                  {t("testGallery.total")}:{" "}
-                  <span className="font-bold text-theme-primary text-lg">
-                    {filteredImages.length}
-                  </span>{" "}
-                  {t("testGallery.testFiles")}
-                </span>
-                {images.length !== filteredImages.length && (
-                  <span className="ml-2 text-theme-muted text-sm bg-theme-bg px-2 py-1 rounded">
-                    {t("testGallery.filteredFrom", { total: images.length })}
-                  </span>
+        )}
+
+        {/* Toolbar */}
+        {images.length > 0 && (
+          <div className="px-3.5 py-2 border-b border-theme/70 bg-theme-bg/35 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="w-3.5 h-3.5 text-theme-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder={t("testGallery.searchPlaceholder")}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="h-7 w-full pl-8 pr-7 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary"
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTerm("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 )}
               </div>
-              <div className="flex gap-2">
+
+              <span className="text-[11px] font-mono text-theme-muted whitespace-nowrap tabular-nums">
+                {images.length !== filteredImages.length
+                  ? `${filteredImages.length} / ${images.length}`
+                  : `${filteredImages.length}`}
+              </span>
+            </div>
+
+            {filteredImages.length > 0 && (
+              <div className="flex items-center gap-1.5">
                 <button
+                  type="button"
                   onClick={() =>
                     setExpandedCategories({
                       posters: true,
@@ -410,12 +393,13 @@ function TestGallery() {
                       titleCards: true,
                     })
                   }
-                  className="flex items-center gap-1 px-3 py-2 text-sm bg-theme-hover hover:bg-theme-primary/20 border border-theme hover:border-theme-primary rounded-lg transition-all font-medium"
+                  className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-theme-bg border border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover transition-colors"
                 >
-                  <Expand className="w-4 h-4" />
-                  {t("testGallery.expandAll")}
+                  <Expand className="w-3.5 h-3.5 text-theme-primary" />
+                  <span>{t("testGallery.expandAll")}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() =>
                     setExpandedCategories({
                       posters: false,
@@ -424,45 +408,76 @@ function TestGallery() {
                       titleCards: false,
                     })
                   }
-                  className="flex items-center gap-1 px-3 py-2 text-sm bg-theme-hover hover:bg-theme-primary/20 border border-theme hover:border-theme-primary rounded-lg transition-all font-medium"
+                  className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-theme-bg border border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover transition-colors"
                 >
-                  <Minimize className="w-4 h-4" />
-                  {t("testGallery.collapseAll")}
+                  <Minimize className="w-3.5 h-3.5 text-theme-muted" />
+                  <span>{t("testGallery.collapseAll")}</span>
                 </button>
               </div>
-            </div>
+            )}
           </div>
+        )}
 
-          {/* Kategorien */}
-          <CategorySection
-            title={t("testGallery.categories.posters")}
-            images={categorizedImages.posters}
-            categoryKey="posters"
-            description={t("testGallery.categories.postersDesc")}
-          />
+        {/* Content */}
+        <div className="p-3.5 space-y-3">
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-14 text-center">
+              <Loader2 className="w-7 h-7 animate-spin text-theme-primary mb-2" />
+              <p className="text-xs text-theme-muted">{t("testGallery.loading")}</p>
+            </div>
+          ) : error ? (
+            <div className="py-12 px-4 text-center rounded-lg border border-red-500/30 bg-red-950/20">
+              <ImageIcon className="w-7 h-7 text-red-400 mx-auto mb-2" />
+              <h3 className="text-sm font-semibold text-red-300 mb-1">
+                {t("testGallery.errorLoadingTitle")}
+              </h3>
+              <p className="text-xs text-red-200/80">{error}</p>
+            </div>
+          ) : filteredImages.length === 0 ? (
+            <div className="py-14 text-center">
+              <ImageIcon className="w-8 h-8 text-theme-muted/50 mx-auto mb-2" />
+              <h3 className="text-sm font-semibold text-theme-text mb-1">
+                {t("testGallery.noFilesTitle")}
+              </h3>
+              <p className="text-xs text-theme-muted max-w-md mx-auto">
+                {searchTerm
+                  ? t("testGallery.noFilesSearchHint")
+                  : t("testGallery.noFilesHint")}
+              </p>
+            </div>
+          ) : (
+            <>
+              <CategorySection
+                title={t("testGallery.categories.posters")}
+                images={categorizedImages.posters}
+                categoryKey="posters"
+                description={t("testGallery.categories.postersDesc")}
+              />
 
-          <CategorySection
-            title={t("testGallery.categories.backgrounds")}
-            images={categorizedImages.backgrounds}
-            categoryKey="backgrounds"
-            description={t("testGallery.categories.backgroundsDesc")}
-          />
+              <CategorySection
+                title={t("testGallery.categories.backgrounds")}
+                images={categorizedImages.backgrounds}
+                categoryKey="backgrounds"
+                description={t("testGallery.categories.backgroundsDesc")}
+              />
 
-          <CategorySection
-            title={t("testGallery.categories.seasonPosters")}
-            images={categorizedImages.seasonPosters}
-            categoryKey="seasonPosters"
-            description={t("testGallery.categories.seasonPostersDesc")}
-          />
+              <CategorySection
+                title={t("testGallery.categories.seasonPosters")}
+                images={categorizedImages.seasonPosters}
+                categoryKey="seasonPosters"
+                description={t("testGallery.categories.seasonPostersDesc")}
+              />
 
-          <CategorySection
-            title={t("testGallery.categories.titleCards")}
-            images={categorizedImages.titleCards}
-            categoryKey="titleCards"
-            description={t("testGallery.categories.titleCardsDesc")}
-          />
-        </>
-      )}
+              <CategorySection
+                title={t("testGallery.categories.titleCards")}
+                images={categorizedImages.titleCards}
+                categoryKey="titleCards"
+                description={t("testGallery.categories.titleCardsDesc")}
+              />
+            </>
+          )}
+        </div>
+      </WorkspaceCard>
 
       {/* Image Modal - Enhanced */}
       {selectedImage && (
@@ -494,7 +509,7 @@ function TestGallery() {
                   }}
                 />
                 <div className="text-center" style={{ display: "none" }}>
-                  <div className="p-4 rounded-full bg-theme-primary/20 inline-block mb-4">
+                  <div className="p-4 rounded-full bg-theme-bg border border-theme inline-block mb-4">
                     <ImageIcon className="w-16 h-16 text-theme-primary" />
                   </div>
                   <p className="text-white text-lg font-semibold mb-2">
@@ -532,7 +547,7 @@ function TestGallery() {
           </div>
         </div>
       )}
-    </div>
+    </WorkspaceShell>
   );
 }
 

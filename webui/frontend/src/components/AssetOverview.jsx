@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import SiloSupportNotice from "./SiloSupportNotice";
 import {
   AlertTriangle,
@@ -25,12 +24,19 @@ import {
   Trash2,
   Tag,
   Info,
+  Layers,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../context/ToastContext";
 import AssetReplacer from "./AssetReplacer";
 import ScrollToButtons from "./ScrollToButtons";
 import ImagePreviewModal from "./ImagePreviewModal";
+import {
+  WorkspaceActionButton,
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 // Helper function to detect provider from URL and return badge styling
 const getProviderBadge = (url) => {
@@ -152,13 +158,13 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
   }
 
   return (
-    <div className="flex items-center justify-center gap-2 mt-8">
+    <div className="flex items-center justify-center gap-1.5 mt-4">
       <button
         onClick={() => handlePageChange(currentPage - 1)}
         disabled={currentPage === 1}
-        className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+        className="px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
       >
-        <ChevronLeft className="w-4 h-4" />
+        <ChevronLeft className="w-3.5 h-3.5" />
         {t("pagination.previous")}
       </button>
 
@@ -167,10 +173,10 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
           <button
             key={index}
             onClick={() => handlePageChange(page)}
-            className={`w-10 h-10 flex items-center justify-center rounded-lg text-sm font-semibold transition-all shadow-sm ${
+            className={`w-8 h-8 flex items-center justify-center rounded-md text-xs font-semibold transition-colors ${
               currentPage === page
                 ? "bg-theme-primary text-white"
-                : "bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 text-theme-text"
+                : "bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary text-theme-text"
             }`}
           >
             {page}
@@ -178,7 +184,7 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
         ) : (
           <span
             key={`ellipsis-${index}`}
-            className="w-10 h-10 flex items-center justify-center text-theme-muted"
+            className="w-8 h-8 flex items-center justify-center text-xs text-theme-muted"
           >
             ...
           </span>
@@ -188,10 +194,10 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
       <button
         onClick={() => handlePageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
-        className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+        className="px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
       >
         {t("pagination.next")}
-        <ChevronRight className="w-4 h-4" />
+        <ChevronRight className="w-3.5 h-3.5" />
       </button>
     </div>
   );
@@ -251,8 +257,8 @@ const AssetRow = React.memo(
       asset.Manual === true;
 
     return (
-      <div className="bg-theme-bg border border-theme rounded-lg p-4 hover:border-theme-primary/50 transition-colors">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div className="bg-theme-bg border border-theme rounded-lg p-3 hover:border-theme-primary transition-colors">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           {/* Checkbox Column */}
           <div className="flex items-start gap-3 flex-1 min-w-0">
             {showCheckbox && (
@@ -275,7 +281,7 @@ const AssetRow = React.memo(
                 aria-label={`Preview ${asset.Title}`}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.currentTarget.click(); } }}
                 className={`shrink-0 rounded overflow-hidden bg-theme-card border border-theme relative flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity ${
-                  asset.Type?.toLowerCase() === 'episode' || asset.Type?.toLowerCase() === 'background' ? 'w-20 h-12 sm:w-32 sm:h-20' : 'w-12 h-[72px] sm:w-20 sm:h-28'
+                  asset.Type?.toLowerCase() === 'episode' || asset.Type?.toLowerCase() === 'background' ? 'w-20 h-12 sm:w-28 sm:h-16' : 'w-12 h-[72px] sm:w-16 sm:h-24'
                 }`}
                 onClick={() => {
                   if (onPreviewImage) {
@@ -308,7 +314,7 @@ const AssetRow = React.memo(
                 aria-label={`Preview ${asset.Title}`}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.currentTarget.click(); } }}
                 className={`shrink-0 rounded overflow-hidden bg-theme-card border border-theme relative flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity ${
-                  asset.Type?.toLowerCase() === 'episode' || asset.Type?.toLowerCase() === 'background' ? 'w-20 h-12 sm:w-32 sm:h-20' : 'w-12 h-[72px] sm:w-20 sm:h-28'
+                  asset.Type?.toLowerCase() === 'episode' || asset.Type?.toLowerCase() === 'background' ? 'w-20 h-12 sm:w-28 sm:h-16' : 'w-12 h-[72px] sm:w-16 sm:h-24'
                 }`}
                 onClick={() => {
                   if (onPreviewImage) {
@@ -334,8 +340,8 @@ const AssetRow = React.memo(
             )}
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-start justify-between gap-4">
-                <h3 className="text-lg font-semibold text-theme-text break-words">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-sm sm:text-base font-semibold text-theme-text break-words">
                   {showName ? (
                     <>
                       <span className="text-theme-primary">{showName}</span>
@@ -351,22 +357,22 @@ const AssetRow = React.memo(
                     href={asset.media_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 p-1.5 text-theme-muted hover:text-theme-primary hover:bg-theme-primary/10 rounded transition-colors"
+                    className="shrink-0 p-1 text-theme-muted hover:text-theme-primary hover:bg-theme-hover rounded transition-colors"
                     title={t("assetOverview.viewInMediaServer", { defaultValue: "View in Media Server" })}
                   >
-                    <ExternalLink className="w-4 h-4" />
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-sm text-theme-muted">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-theme-muted">
                 {/* Type */}
                 <span className="font-medium">{t("assetOverview.type")}:</span>
-                <span className="bg-theme-card px-2 py-0.5 rounded">
+                <span className="bg-theme-card px-1.5 py-0.5 rounded border border-theme">
                   {asset.Type || "Unknown"}
                 </span>
                 <span className="hidden sm:inline">•</span>
                 <span className="font-medium">{t("assetOverview.library", { defaultValue: "Library" })}:</span>
-                <span className="bg-theme-card px-2 py-0.5 rounded">
+                <span className="bg-theme-card px-1.5 py-0.5 rounded border border-theme">
                   {asset.LibraryName || "Unknown"}
                 </span>
                 {/* Language, Source, Fav Provider */}
@@ -379,7 +385,7 @@ const AssetRow = React.memo(
                         <span className="font-medium">
                           {t("assetOverview.language")}:
                         </span>
-                        <span className="bg-theme-card px-2 py-0.5 rounded">
+                        <span className="bg-theme-card px-1.5 py-0.5 rounded border border-theme">
                           {asset.Language &&
                           asset.Language !== "false" &&
                           asset.Language !== false
@@ -407,12 +413,12 @@ const AssetRow = React.memo(
                           <img
                             src={downloadBadge.logo}
                             alt={downloadBadge.name}
-                            className="h-[35px] object-contain"
+                            className="h-[28px] object-contain"
                             onError={() => setLogoError(true)}
                           />
                         ) : (
                           <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${downloadBadge.color}`}
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${downloadBadge.color}`}
                           >
                             {downloadBadge.name}
                           </span>
@@ -421,7 +427,7 @@ const AssetRow = React.memo(
                       </a>
                     ) : (
                       <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${downloadBadge.color}`}
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${downloadBadge.color}`}
                       >
                         {downloadBadge.name}
                       </span>
@@ -433,7 +439,7 @@ const AssetRow = React.memo(
                     </span>
                     {favProviderBadge.name === "Missing" ? (
                       <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${favProviderBadge.color}`}
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${favProviderBadge.color}`}
                       >
                         {favProviderBadge.name}
                       </span>
@@ -451,12 +457,12 @@ const AssetRow = React.memo(
                           <img
                             src={favProviderBadge.logo}
                             alt={favProviderBadge.name}
-                            className="h-[35px] object-contain"
+                            className="h-[28px] object-contain"
                             onError={() => setFavLogoError(true)}
                           />
                         ) : (
                           <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${favProviderBadge.color}`}
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${favProviderBadge.color}`}
                           >
                             {favProviderBadge.name}
                           </span>
@@ -472,12 +478,12 @@ const AssetRow = React.memo(
                           <img
                             src={favProviderBadge.logo}
                             alt={favProviderBadge.name}
-                            className="h-[35px] object-contain opacity-90"
+                            className="h-[28px] object-contain opacity-90"
                             onError={() => setFavLogoError(true)}
                           />
                         ) : (
                           <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${favProviderBadge.color}`}
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${favProviderBadge.color}`}
                           >
                             {favProviderBadge.name}
                           </span>
@@ -494,7 +500,7 @@ const AssetRow = React.memo(
                       {t("assetOverview.addedOn")}:
                     </span>
                     <span
-                      className="bg-theme-card px-2 py-0.5 rounded"
+                      className="bg-theme-card px-1.5 py-0.5 rounded border border-theme font-mono text-[11px]"
                       title={asset.created_at}
                     >
                       {new Date(asset.created_at)
@@ -506,18 +512,18 @@ const AssetRow = React.memo(
               </div>
               {/* Description for Skipped View */}
               {isSkippedView && asset.overview && (
-                <p className="mt-3 text-sm text-theme-text/80 line-clamp-2">
+                <p className="mt-2 text-xs text-theme-text/80 line-clamp-2">
                   {asset.overview}
                 </p>
               )}
               {/* Tags */}
               {!isSkippedView && (
-                <div className="flex flex-wrap gap-2 mt-3">
+                <div className="flex flex-wrap gap-1.5 mt-2">
                   {tags.map((tag, index) => (
                     <span
                       key={index}
                       title={tag.hint || undefined}
-                      className={`px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap ${tag.color}${tag.hint ? " cursor-help" : ""}`}
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap ${tag.color}${tag.hint ? " cursor-help" : ""}`}
                     >
                       {tag.label}
                     </span>
@@ -528,23 +534,23 @@ const AssetRow = React.memo(
           </div>
 
           {/* Action Buttons */}
-          <div className="flex min-w-0 flex-wrap items-start gap-2">
+          <div className="flex min-w-0 flex-wrap items-start gap-1.5 shrink-0">
             {isSkippedView ? (
               <>
                 <button
                   onClick={() => onRefreshMetadata(asset.id)}
-                  className="flex items-center gap-2 px-4 py-2 bg-theme-primary/10 hover:bg-theme-primary/20 border border-theme-primary hover:border-theme-primary/50 rounded-lg text-theme-text transition-all whitespace-nowrap shadow-sm"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme-primary rounded-md text-xs font-medium text-theme-text transition-colors whitespace-nowrap"
                   title={t("assetOverview.refreshMetadataTooltip", { defaultValue: "Refresh Metadata" })}
                 >
-                  <RefreshCw className="w-4 h-4 text-theme-primary" />
+                  <RefreshCw className="w-3.5 h-3.5 text-theme-primary" />
                   {t("assetOverview.refreshMetadata", { defaultValue: "Refresh Metadata" })}
                 </button>
                 <button
                   onClick={() => onUnskip(asset)}
-                  className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text transition-all whitespace-nowrap shadow-sm"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium text-theme-text transition-colors whitespace-nowrap"
                   title={t("assetOverview.unskipTooltip", { defaultValue: "Remove skip label from media server and restore item" })}
                 >
-                  <RefreshCw className="w-4 h-4 text-theme-primary" />
+                  <RefreshCw className="w-3.5 h-3.5 text-theme-primary" />
                   {t("assetOverview.unskipConfirm", { defaultValue: "Unskip" })}
                 </button>
               </>
@@ -553,28 +559,27 @@ const AssetRow = React.memo(
               <>
                 <button
                   onClick={() => onUnresolve(asset)}
-                  className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text transition-all whitespace-nowrap shadow-sm"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium text-theme-text transition-colors whitespace-nowrap"
                   title={t("assetOverview.unresolveTooltip")}
                 >
-                  <Edit className="w-4 h-4 text-theme-primary" />
+                  <Edit className="w-3.5 h-3.5 text-theme-primary" />
                   {t("assetOverview.unresolve")}
                 </button>
                 {(usePlex || useJellyfin || useEmby) && (
                   <button
                     onClick={() => onSkipMediaServer(asset)}
-                    className="flex items-center justify-center p-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text transition-all whitespace-nowrap shadow-sm"
+                    className="flex items-center justify-center p-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-theme-text transition-colors whitespace-nowrap"
                     title={t("assetOverview.skipMediaServerTooltip")}
                   >
-                    <Tag className="w-4 h-4 text-theme-primary" />
+                    <Tag className="w-3.5 h-3.5 text-theme-primary" />
                   </button>
                 )}
-                {/* <-- UPDATED: Delete button for resolved assets --> */}
                 <button
                   onClick={() => onDelete(asset)}
-                  className="flex items-center justify-center p-2 bg-red-900/50 hover:bg-red-900/80 border border-red-500/30 hover:border-red-500/50 rounded-lg text-red-400 transition-all whitespace-nowrap shadow-sm"
+                  className="flex items-center justify-center p-1.5 bg-red-900/50 hover:bg-red-900/80 border border-red-500/30 hover:border-red-500/50 rounded-md text-red-400 transition-colors whitespace-nowrap"
                   title={t("assetOverview.deleteAssetTooltip")}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </>
             ) : (
@@ -582,36 +587,35 @@ const AssetRow = React.memo(
               <>
                 <button
                   onClick={() => onNoEditsNeeded(asset)}
-                  className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text transition-all whitespace-nowrap shadow-sm"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium text-theme-text transition-colors whitespace-nowrap"
                   title={t("assetOverview.noEditsNeededTooltip")}
                 >
-                  <CheckIcon className="w-4 h-4 text-theme-primary" />
+                  <CheckIcon className="w-3.5 h-3.5 text-theme-primary" />
                   {t("assetOverview.noEditsNeeded")}
                 </button>
                 <button
                   onClick={() => onReplace(asset)}
-                  className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text transition-all whitespace-nowrap shadow-sm"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium text-theme-text transition-colors whitespace-nowrap"
                   title={t("assetOverview.replaceTooltip")}
                 >
-                  <Replace className="w-4 h-4 text-theme-primary" />
+                  <Replace className="w-3.5 h-3.5 text-theme-primary" />
                   {t("assetOverview.replace")}
                 </button>
                 {(usePlex || useJellyfin || useEmby) && (
                   <button
                     onClick={() => onSkipMediaServer(asset)}
-                    className="flex items-center justify-center p-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text transition-all whitespace-nowrap shadow-sm"
+                    className="flex items-center justify-center p-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-theme-text transition-colors whitespace-nowrap"
                     title={t("assetOverview.skipMediaServerTooltip")}
                   >
-                    <Tag className="w-4 h-4 text-theme-primary" />
+                    <Tag className="w-3.5 h-3.5 text-theme-primary" />
                   </button>
                 )}
-                {/* <-- UPDATED: Delete button for unresolved assets --> */}
                 <button
                   onClick={() => onDelete(asset)}
-                  className="flex items-center justify-center p-2 bg-red-900/50 hover:bg-red-900/80 border border-red-500/30 hover:border-red-500/50 rounded-lg text-red-400 transition-all whitespace-nowrap shadow-sm"
+                  className="flex items-center justify-center p-1.5 bg-red-900/50 hover:bg-red-900/80 border border-red-500/30 hover:border-red-500/50 rounded-md text-red-400 transition-colors whitespace-nowrap"
                   title={t("assetOverview.deleteAssetTooltip")}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </>
             )}
@@ -1904,42 +1908,68 @@ const AssetOverview = () => {
 
   // Main Render
   return (
-    <div className="workspace-page space-y-6" aria-busy={loading}>
-      <WorkspaceHeader title={t("assetOverview.title")} />
+    <WorkspaceShell aria-busy={loading}>
+      <WorkspaceControlBar
+        icon={Layers}
+        title={t("assetOverview.title")}
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-md border border-theme bg-theme-bg p-0.5 gap-0.5">
+              <button
+                type="button"
+                onClick={() => handleTabChange("active")}
+                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                  activeTab === "active"
+                    ? "bg-theme-primary text-white shadow-sm"
+                    : "text-theme-muted hover:text-theme-text"
+                }`}
+              >
+                {t("assetOverview.tabActive", { defaultValue: "Active Actions" })}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange("skipped")}
+                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                  activeTab === "skipped"
+                    ? "bg-theme-primary text-white shadow-sm"
+                    : "text-theme-muted hover:text-theme-text"
+                }`}
+              >
+                {t("assetOverview.tabSkipped", { defaultValue: "Skipped Items" })}
+              </button>
+            </div>
+            <span className="text-[11px] font-mono tabular-nums text-theme-muted px-2 py-0.5 rounded bg-theme-bg border border-theme">
+              {totalCount} items
+            </span>
+          </div>
+        }
+        actions={
+          <>
+            <WorkspaceActionButton
+              onClick={handlePruneDeleted}
+              disabled={isPruningDeleted || isBulkProcessing || loading}
+              title={t("assetOverview.pruneDeletedTooltip")}
+            >
+              {isPruningDeleted ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-theme-primary" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5 text-theme-primary" />
+              )}
+              <span>{t("assetOverview.pruneDeleted")}</span>
+            </WorkspaceActionButton>
+            <WorkspaceActionButton onClick={fetchData} disabled={loading}>
+              <RefreshCw className={`w-3.5 h-3.5 text-theme-primary ${loading ? "animate-spin" : ""}`} />
+              <span>{t("common.refresh")}</span>
+            </WorkspaceActionButton>
+          </>
+        }
+      />
+
       <SiloSupportNotice scope="skipTags" />
-      {/* Tabs */}
-      <div className="flex border-b border-theme-muted/30">
-        <button
-          onClick={() => handleTabChange("active")}
-          className={`px-6 py-3 font-semibold text-sm transition-colors relative ${
-            activeTab === "active"
-              ? "text-theme-primary"
-              : "text-theme-muted hover:text-theme-text"
-          }`}
-        >
-          {t("assetOverview.tabActive", { defaultValue: "Active Actions" })}
-          {activeTab === "active" && (
-            <div className="absolute bottom-0 left-0 w-full h-0.5 bg-theme-primary shadow-[0_0_8px_rgba(var(--theme-primary-rgb),0.5)]"></div>
-          )}
-        </button>
-        <button
-          onClick={() => handleTabChange("skipped")}
-          className={`px-6 py-3 font-semibold text-sm transition-colors relative ${
-            activeTab === "skipped"
-              ? "text-theme-primary"
-              : "text-theme-muted hover:text-theme-text"
-          }`}
-        >
-          {t("assetOverview.tabSkipped", { defaultValue: "Skipped Items" })}
-          {activeTab === "skipped" && (
-            <div className="absolute bottom-0 left-0 w-full h-0.5 bg-theme-primary shadow-[0_0_8px_rgba(var(--theme-primary-rgb),0.5)]"></div>
-          )}
-        </button>
-      </div>
 
       {/* Category Cards */}
       {activeTab === "active" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
           {categoryCards.map((card) => {
             const Icon = card.icon;
             const isSelected = selectedCategory === card.label;
@@ -1950,26 +1980,21 @@ const AssetOverview = () => {
                 onClick={() =>
                   setSelectedCategory(isSelected ? "All Categories" : card.label)
                 }
-                className={`relative p-5 rounded-xl border-2 transition-all duration-200 bg-black/60 ${
-                  card.borderColor
-                } ${card.hoverBorderColor} ${
+                className={`relative p-3 rounded-lg border transition-colors text-left bg-theme-card hover:bg-theme-hover ${
                   isSelected
-                    ? "ring-2 ring-theme-primary/50 scale-105 shadow-lg"
-                    : "hover:scale-102 shadow-md"
+                    ? "border-theme-primary ring-1 ring-theme-primary bg-theme-hover"
+                    : card.borderColor
                 }`}
               >
-                <div className="flex items-start justify-between mb-3">
-                  <Icon className={`w-6 h-6 ${card.color}`} />
-                  <span className={`text-3xl font-bold ${card.color}`}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Icon className={`w-4 h-4 ${card.color}`} />
+                  <span className={`text-xl font-bold font-mono tabular-nums ${card.color}`}>
                     {card.count}
                   </span>
                 </div>
-                <div className="text-sm font-semibold text-gray-300 text-left">
+                <div className="text-xs font-medium text-theme-text truncate">
                   {card.label}
                 </div>
-                {isSelected && (
-                  <div className="absolute inset-0 bg-theme-primary/5 rounded-xl pointer-events-none" />
-                )}
               </button>
             );
           })}
@@ -1977,9 +2002,8 @@ const AssetOverview = () => {
       )}
 
       {/* Filters */}
-      {/* backdrop-filter makes each card a stacking context; this layer keeps filter menus above the list. */}
-      <div className="relative z-20 bg-theme-card border border-theme rounded-lg p-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+      <WorkspaceCard padding="sm" className="relative z-20 space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {activeTab === "active" && (
             <>
               {/* Status Filter */}
@@ -1991,7 +2015,7 @@ const AssetOverview = () => {
                     setStatusDropdownUp(shouldOpenUp);
                     setStatusDropdownOpen(!statusDropdownOpen);
                   }}
-                  className="w-full px-4 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text text-sm flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary/50 transition-all shadow-sm"
+                  className="w-full px-3 py-1.5 bg-theme-bg border border-theme rounded-md text-theme-text text-xs flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary transition-colors"
                 >
                   <span className="font-medium">
                     {selectedStatus === "All"
@@ -2001,7 +2025,7 @@ const AssetOverview = () => {
                       : t("assetOverview.unresolved")}
                   </span>
                   <ChevronDown
-                    className={`w-4 h-4 transition-transform ${
+                    className={`w-3.5 h-3.5 transition-transform ${
                       statusDropdownOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -2009,8 +2033,8 @@ const AssetOverview = () => {
                 {statusDropdownOpen && (
                   <div
                     className={`absolute z-50 w-full ${
-                      statusDropdownUp ? "bottom-full mb-2" : "top-full mt-2"
-                    } bg-theme-card border border-theme-primary rounded-lg shadow-xl`}
+                      statusDropdownUp ? "bottom-full mb-1" : "top-full mt-1"
+                    } bg-theme-card border border-theme-primary rounded-md shadow-xl`}
                   >
                     {["All", "Resolved", "Unresolved"].map((status) => (
                       <button
@@ -2019,7 +2043,7 @@ const AssetOverview = () => {
                           setSelectedStatus(status);
                           setStatusDropdownOpen(false);
                         }}
-                        className={`w-full px-4 py-3 text-left text-sm transition-all ${
+                        className={`w-full px-3 py-2 text-left text-xs transition-colors ${
                           selectedStatus === status
                             ? "bg-theme-primary text-white"
                             : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
@@ -2045,7 +2069,7 @@ const AssetOverview = () => {
                     setCategoryDropdownUp(shouldOpenUp);
                     setCategoryDropdownOpen(!categoryDropdownOpen);
                   }}
-                  className="w-full px-4 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text text-sm flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary/50 transition-all shadow-sm"
+                  className="w-full px-3 py-1.5 bg-theme-bg border border-theme rounded-md text-theme-text text-xs flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary transition-colors"
                 >
                   <span className="font-medium truncate pr-2">
                     {selectedCategory === "All Categories"
@@ -2053,7 +2077,7 @@ const AssetOverview = () => {
                       : selectedCategory}
                   </span>
                   <ChevronDown
-                    className={`w-4 h-4 shrink-0 transition-transform ${
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform ${
                       categoryDropdownOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -2061,8 +2085,8 @@ const AssetOverview = () => {
                 {categoryDropdownOpen && (
                   <div
                     className={`absolute z-50 w-full ${
-                      categoryDropdownUp ? "bottom-full mb-2" : "top-full mt-2"
-                    } bg-theme-card border border-theme-primary rounded-lg shadow-xl max-h-[300px] overflow-y-auto custom-scrollbar`}
+                      categoryDropdownUp ? "bottom-full mb-1" : "top-full mt-1"
+                    } bg-theme-card border border-theme-primary rounded-md shadow-xl max-h-[300px] overflow-y-auto custom-scrollbar`}
                   >
                     {["All Categories", ...categoryCards.map((c) => c.label)].map(
                       (category) => (
@@ -2072,7 +2096,7 @@ const AssetOverview = () => {
                             setSelectedCategory(category);
                             setCategoryDropdownOpen(false);
                           }}
-                          className={`w-full px-4 py-3 text-left text-sm transition-all truncate ${
+                          className={`w-full px-3 py-2 text-left text-xs transition-colors truncate ${
                             selectedCategory === category
                               ? "bg-theme-primary text-white"
                               : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
@@ -2097,7 +2121,7 @@ const AssetOverview = () => {
                 setTypeDropdownUp(shouldOpenUp);
                 setTypeDropdownOpen(!typeDropdownOpen);
               }}
-              className="w-full px-4 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text text-sm flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary/50 transition-all shadow-sm"
+              className="w-full px-3 py-1.5 bg-theme-bg border border-theme rounded-md text-theme-text text-xs flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary transition-colors"
             >
               <span className="font-medium">
                 {selectedType === "All Types"
@@ -2105,7 +2129,7 @@ const AssetOverview = () => {
                   : selectedType}
               </span>
               <ChevronDown
-                className={`w-4 h-4 transition-transform ${
+                className={`w-3.5 h-3.5 transition-transform ${
                   typeDropdownOpen ? "rotate-180" : ""
                 }`}
               />
@@ -2113,8 +2137,8 @@ const AssetOverview = () => {
             {typeDropdownOpen && (
               <div
                 className={`absolute z-50 w-full ${
-                  typeDropdownUp ? "bottom-full mb-2" : "top-full mt-2"
-                } bg-theme-card border border-theme-primary rounded-lg shadow-xl max-h-60 overflow-y-auto`}
+                  typeDropdownUp ? "bottom-full mb-1" : "top-full mt-1"
+                } bg-theme-card border border-theme-primary rounded-md shadow-xl max-h-60 overflow-y-auto`}
               >
                 {types.map((type) => (
                   <button
@@ -2123,7 +2147,7 @@ const AssetOverview = () => {
                       setSelectedType(type);
                       setTypeDropdownOpen(false);
                     }}
-                    className={`w-full px-4 py-3 text-left text-sm transition-all ${
+                    className={`w-full px-3 py-2 text-left text-xs transition-colors ${
                       selectedType === type
                         ? "bg-theme-primary text-white"
                         : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
@@ -2144,7 +2168,7 @@ const AssetOverview = () => {
                 setLibraryDropdownUp(shouldOpenUp);
                 setLibraryDropdownOpen(!libraryDropdownOpen);
               }}
-              className="w-full px-4 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text text-sm flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary/50 transition-all shadow-sm"
+              className="w-full px-3 py-1.5 bg-theme-bg border border-theme rounded-md text-theme-text text-xs flex items-center justify-between hover:bg-theme-hover hover:border-theme-primary transition-colors"
             >
               <span className="font-medium">
                 {selectedLibrary === "All Libraries"
@@ -2152,7 +2176,7 @@ const AssetOverview = () => {
                   : selectedLibrary}
               </span>
               <ChevronDown
-                className={`w-4 h-4 transition-transform ${
+                className={`w-3.5 h-3.5 transition-transform ${
                   libraryDropdownOpen ? "rotate-180" : ""
                 }`}
               />
@@ -2160,8 +2184,8 @@ const AssetOverview = () => {
             {libraryDropdownOpen && (
               <div
                 className={`absolute z-50 w-full ${
-                  libraryDropdownUp ? "bottom-full mb-2" : "top-full mt-2"
-                } bg-theme-card border border-theme-primary rounded-lg shadow-xl max-h-60 overflow-y-auto`}
+                  libraryDropdownUp ? "bottom-full mb-1" : "top-full mt-1"
+                } bg-theme-card border border-theme-primary rounded-md shadow-xl max-h-60 overflow-y-auto`}
               >
                 {libraries.map((lib) => (
                   <button
@@ -2170,7 +2194,7 @@ const AssetOverview = () => {
                       setSelectedLibrary(lib);
                       setLibraryDropdownOpen(false);
                     }}
-                    className={`w-full px-4 py-3 text-left text-sm transition-all ${
+                    className={`w-full px-3 py-2 text-left text-xs transition-colors ${
                       selectedLibrary === lib
                         ? "bg-theme-primary text-white"
                         : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
@@ -2187,77 +2211,77 @@ const AssetOverview = () => {
         </div>
         {/* Search Bar */}
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-theme-muted" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-theme-muted" />
           <input
             type="text"
             placeholder={t("assetOverview.searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-10 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-theme-muted focus:outline-none focus:ring-2 focus:ring-theme-primary"
+            className="w-full pl-8 pr-8 py-1.5 bg-theme-bg border border-theme rounded-md text-xs text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-theme-muted hover:text-theme-text"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
-      </div>
+      </WorkspaceCard>
 
       {/* Assets Grid */}
       {activeTab === "skipped" && (
-        <div className="mb-4 bg-theme-card border-l-4 border-l-theme-primary border-t border-r border-b border-theme rounded-r-lg p-4 shadow-sm">
-          <div className="flex items-start gap-3">
-            <Info className="w-5 h-5 text-theme-primary shrink-0 mt-0.5" />
+        <WorkspaceCard padding="sm" className="border-l-4 border-l-theme-primary">
+          <div className="flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-theme-primary shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-theme-text mb-1">
+              <p className="text-xs font-semibold text-theme-text mb-0.5">
                 {t("assetOverview.skippedInfoTitle")}
               </p>
-              <p className="text-theme-muted text-sm leading-relaxed">
+              <p className="text-theme-muted text-xs leading-relaxed">
                 {t("assetOverview.skippedInfoDesc")}
               </p>
             </div>
           </div>
-        </div>
+        </WorkspaceCard>
       )}
-      <div className="relative z-0 bg-theme-card border border-theme rounded-lg p-6">
+      <WorkspaceCard padding="sm" className="relative z-0 space-y-3">
         {/* Bulk Action Toolbar */}
         {selectedAssetIds.size > 0 && (
-          <div className="mb-4 p-4 bg-theme-primary/10 border border-theme-primary rounded-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <CheckIcon className="w-5 h-5 text-theme-primary" />
-              <span className="text-theme-text font-medium">
+          <div className="p-2.5 bg-theme-bg border border-theme-primary rounded-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2">
+              <CheckIcon className="w-4 h-4 text-theme-primary" />
+              <span className="text-xs text-theme-text font-medium">
                 {t("assetOverview.selectedCount", {
                   count: selectedAssetIds.size,
                 })}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {activeTab !== "skipped" && (
                 <>
                   <button
                     onClick={handleBulkMarkAsResolved}
                     disabled={isBulkProcessing}
-                    className="flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 disabled:bg-theme-primary/50 rounded-lg text-white font-medium transition-all shadow-sm disabled:cursor-not-allowed"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-theme-primary hover:opacity-90 disabled:opacity-50 rounded-md text-white text-xs font-medium transition-opacity disabled:cursor-not-allowed"
                   >
                     {isBulkProcessing ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <CheckIcon className="w-4 h-4" />
+                      <CheckIcon className="w-3.5 h-3.5" />
                     )}
                     {t("assetOverview.markSelectedAsResolved")}
                   </button>
                   <button
                     onClick={handleBulkDelete}
                     disabled={isBulkProcessing}
-                    className="flex items-center gap-2 px-4 py-2 bg-red-700 hover:bg-red-800 disabled:bg-red-700/50 rounded-lg text-white font-medium transition-all shadow-sm disabled:cursor-not-allowed"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-red-700 hover:bg-red-800 disabled:opacity-50 rounded-md text-white text-xs font-medium transition-colors disabled:cursor-not-allowed"
                   >
                     {isBulkProcessing ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     )}
                     {t("assetOverview.deleteSelected")}
                   </button>
@@ -2267,12 +2291,12 @@ const AssetOverview = () => {
                 <button
                   onClick={() => handleBulkRefreshMetadata()}
                   disabled={isBulkProcessing}
-                  className="flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 disabled:bg-theme-primary/50 rounded-lg text-white font-medium transition-all shadow-sm disabled:cursor-not-allowed"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-theme-primary hover:opacity-90 disabled:opacity-50 rounded-md text-white text-xs font-medium transition-opacity disabled:cursor-not-allowed"
                 >
                   {isBulkProcessing ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <RefreshCw className="w-4 h-4" />
+                    <RefreshCw className="w-3.5 h-3.5" />
                   )}
                   {t("assetOverview.refreshMetadata", { defaultValue: "Refresh Metadata" })}
                 </button>
@@ -2280,7 +2304,7 @@ const AssetOverview = () => {
               <button
                 onClick={() => setSelectedAssetIds(new Set())}
                 disabled={isBulkProcessing}
-                className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-3 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs text-theme-text transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {t("assetOverview.clearSelection")}
               </button>
@@ -2289,23 +2313,22 @@ const AssetOverview = () => {
         )}
 
         {/* Grid Header */}
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between mb-4">
-          <h2 className="text-xl font-bold text-theme-text">
+        <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between pb-2 border-b border-theme">
+          <h2 className="text-sm font-semibold text-theme-text">
             {selectedCategory === "All Categories"
               ? t("assetOverview.allAssets")
               : selectedCategory}
-            <span className="text-theme-muted ml-2">
+            <span className="text-theme-muted ml-1.5 font-mono text-xs">
               ({totalCount})
             </span>
           </h2>
 
-          <div className="flex min-w-0 items-center gap-2 flex-wrap">
-            {/* Select All Button */}
+          <div className="flex min-w-0 items-center gap-1.5 flex-wrap">
             {displayedAssets.length > 0 && (
               <button
                 onClick={handleSelectAll}
                 disabled={loading}
-                className="flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 rounded-lg text-sm font-medium transition-all shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-theme-primary hover:opacity-90 rounded-md text-xs font-medium transition-opacity text-white"
                 title={t(
                   allDisplayedSelected
                     ? "gallery.deselectPage"
@@ -2313,11 +2336,11 @@ const AssetOverview = () => {
                 )}
               >
                 {allDisplayedSelected ? (
-                  <Square className="w-4 h-4 text-white" />
+                  <Square className="w-3.5 h-3.5" />
                 ) : (
-                  <CheckSquare className="w-4 h-4 text-white" />
+                  <CheckSquare className="w-3.5 h-3.5" />
                 )}
-                <span className="text-white">
+                <span>
                   {allDisplayedSelected
                     ? t("gallery.deselectPage")
                     : t("gallery.selectPage")}
@@ -2325,20 +2348,19 @@ const AssetOverview = () => {
               </button>
             )}
 
-            {/* Mark All Filtered as Resolved (Refactored) */}
             {totalCount > 0 && selectedStatus !== "Resolved" && activeTab !== "skipped" && (
               <button
                 onClick={handleBulkMarkAllFilteredAsResolved}
                 disabled={isBulkProcessing || loading}
-                className="flex items-center gap-2 px-4 py-2 bg-theme-primary/80 hover:bg-theme-primary disabled:bg-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm text-white"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-theme-primary hover:opacity-90 disabled:opacity-50 rounded-md text-xs font-medium transition-opacity text-white"
                 title={t("assetOverview.markAllFilteredTooltip")}
               >
                 {isBulkProcessing ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <CheckCheck className="w-4 h-4 text-white" />
+                  <CheckCheck className="w-3.5 h-3.5" />
                 )}
-                <span className="text-white">
+                <span>
                   {t("assetOverview.markAllFiltered", {
                     count: totalCount,
                   })}
@@ -2346,20 +2368,19 @@ const AssetOverview = () => {
               </button>
             )}
 
-            {/* <-- ADDED: Bulk Delete All Filtered Button --> */}
             {totalCount > 0 && activeTab !== "skipped" && (
               <button
                 onClick={handleBulkDeleteAllFiltered}
                 disabled={isBulkProcessing || loading}
-                className="flex items-center gap-2 px-4 py-2 bg-red-700 hover:bg-red-800 disabled:bg-red-700/50 rounded-lg text-sm font-medium transition-all shadow-sm text-white"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-red-700 hover:bg-red-800 disabled:opacity-50 rounded-md text-xs font-medium transition-colors text-white"
                 title={t("assetOverview.deleteAllFilteredTooltip")}
               >
                 {isBulkProcessing ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <Trash2 className="w-4 h-4 text-white" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 )}
-                <span className="text-white">
+                <span>
                   {t("assetOverview.deleteAllFiltered", {
                     count: totalCount,
                   })}
@@ -2367,44 +2388,20 @@ const AssetOverview = () => {
               </button>
             )}
 
-
-
             {activeTab === "skipped" && (
               <button
                 onClick={handleRefreshAllMetadata}
                 disabled={isBulkProcessing}
-                className="flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 disabled:bg-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm text-white"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-theme-primary hover:opacity-90 disabled:opacity-50 rounded-md text-xs font-medium transition-opacity text-white"
               >
                 {isBulkProcessing ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <RefreshCw className="w-4 h-4 text-white" />
+                  <RefreshCw className="w-3.5 h-3.5" />
                 )}
-                <span className="text-white">{t("assetOverview.refreshAllMetadata", { defaultValue: "Refresh All Metadata" })}</span>
+                <span>{t("assetOverview.refreshAllMetadata", { defaultValue: "Refresh All Metadata" })}</span>
               </button>
             )}
-
-            <button
-              onClick={handlePruneDeleted}
-              disabled={isPruningDeleted || isBulkProcessing || loading}
-              className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 disabled:opacity-50 rounded-lg text-sm font-medium transition-all shadow-sm"
-              title={t("assetOverview.pruneDeletedTooltip")}
-            >
-              {isPruningDeleted ? (
-                <Loader2 className="w-4 h-4 animate-spin text-theme-primary" />
-              ) : (
-                <Trash2 className="w-4 h-4 text-theme-primary" />
-              )}
-              <span className="text-theme-text">{t("assetOverview.pruneDeleted")}</span>
-            </button>
-
-            <button
-              onClick={fetchData}
-              className="flex items-center gap-2 px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm"
-            >
-              <RefreshCw className="w-4 h-4 text-theme-primary" />
-              <span className="text-theme-text">{t("common.refresh")}</span>
-            </button>
           </div>
         </div>
 
@@ -2415,13 +2412,13 @@ const AssetOverview = () => {
           </div>
         ) : totalCount === 0 ? (
           <div className="text-center py-12">
-            <FileQuestion className="w-16 h-16 text-theme-muted mx-auto mb-4" />
-            <p className="text-theme-muted">
+            <FileQuestion className="w-12 h-12 text-theme-muted mx-auto mb-3 opacity-50" />
+            <p className="text-xs text-theme-muted">
               {activeTab === "skipped" ? t("assetOverview.noSkippedItems", { defaultValue: "No skipped items found." }) : t("assetOverview.noAssetsFound")}
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {displayedAssets.map((asset) => {
               const tags = getAssetTags(asset);
               const assetType = (asset.Type || "").toLowerCase();
@@ -2465,57 +2462,55 @@ const AssetOverview = () => {
 
         {/* Pagination */}
         {(totalPages > 1 || totalCount > itemsPerPage) && (
-          <div className="mt-8 space-y-6">
-            <div className="flex justify-center">
-              <div className="inline-flex items-center gap-3 px-6 py-3 bg-theme-bg border border-theme-border rounded-xl shadow-md">
-                <label className="text-sm font-medium text-theme-text">
-                  {t("gallery.itemsPerPage")}:
-                </label>
-                <div className="relative" ref={itemsPerPageDropdownRef}>
-                  <button
-                    onClick={() => {
-                      const shouldOpenUp = calculateDropdownPosition(
-                        itemsPerPageDropdownRef
-                      );
-                      setItemsPerPageDropdownUp(shouldOpenUp);
-                      setItemsPerPageDropdownOpen(!itemsPerPageDropdownOpen);
-                    }}
-                    className="px-4 py-2 bg-theme-card text-theme-text border border-theme rounded-lg text-sm font-semibold hover:bg-theme-hover hover:border-theme-primary/50 focus:outline-none focus:ring-2 focus:ring-theme-primary transition-all cursor-pointer shadow-sm flex items-center gap-2"
+          <div className="pt-3 border-t border-theme flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-theme-bg border border-theme rounded-md">
+              <label className="text-xs font-medium text-theme-muted">
+                {t("gallery.itemsPerPage")}:
+              </label>
+              <div className="relative" ref={itemsPerPageDropdownRef}>
+                <button
+                  onClick={() => {
+                    const shouldOpenUp = calculateDropdownPosition(
+                      itemsPerPageDropdownRef
+                    );
+                    setItemsPerPageDropdownUp(shouldOpenUp);
+                    setItemsPerPageDropdownOpen(!itemsPerPageDropdownOpen);
+                  }}
+                  className="px-2 py-0.5 bg-theme-card text-theme-text border border-theme rounded text-xs font-semibold hover:bg-theme-hover hover:border-theme-primary focus:outline-none transition-colors cursor-pointer flex items-center gap-1"
+                >
+                  <span>{itemsPerPage}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      itemsPerPageDropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {itemsPerPageDropdownOpen && (
+                  <div
+                    className={`absolute z-50 right-0 ${
+                      itemsPerPageDropdownUp
+                        ? "bottom-full mb-1"
+                        : "top-full mt-1"
+                    } bg-theme-card border border-theme-primary rounded-md shadow-xl overflow-hidden min-w-[72px] max-h-60 overflow-y-auto`}
                   >
-                    <span>{itemsPerPage}</span>
-                    <ChevronDown
-                      className={`w-4 h-4 transition-transform ${
-                        itemsPerPageDropdownOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                  {itemsPerPageDropdownOpen && (
-                    <div
-                      className={`absolute z-50 right-0 ${
-                        itemsPerPageDropdownUp
-                          ? "bottom-full mb-2"
-                          : "top-full mt-2"
-                      } bg-theme-card border border-theme-primary rounded-lg shadow-xl overflow-hidden min-w-[80px] max-h-60 overflow-y-auto`}
-                    >
-                      {[25, 50, 100, 200, 500].map((value) => (
-                        <button
-                          key={value}
-                          onClick={() => {
-                            handleItemsPerPageChange(value);
-                            setItemsPerPageDropdownOpen(false);
-                          }}
-                          className={`w-full px-4 py-2 text-sm transition-all text-center ${
-                            itemsPerPage === value
-                              ? "bg-theme-primary text-white"
-                              : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
-                          }`}
-                        >
-                          {value}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                    {[25, 50, 100, 200, 500].map((value) => (
+                      <button
+                        key={value}
+                        onClick={() => {
+                          handleItemsPerPageChange(value);
+                          setItemsPerPageDropdownOpen(false);
+                        }}
+                        className={`w-full px-3 py-1.5 text-xs transition-colors text-center ${
+                          itemsPerPage === value
+                            ? "bg-theme-primary text-white"
+                            : "text-theme-text hover:bg-theme-hover hover:text-theme-primary"
+                        }`}
+                      >
+                        {value}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
             <PaginationControls
@@ -2525,32 +2520,27 @@ const AssetOverview = () => {
             />
           </div>
         )}
-      </div>
+      </WorkspaceCard>
 
-      {/*
-        +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-        ++ UPDATED: Generic Confirmation Modal
-        +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-      */}
       {confirmModalState.isOpen && (
         <div
           className="app-dialog-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-black/80"
           onClick={() => !isBulkProcessing && setConfirmModalState({ isOpen: false })}
         >
           <div
-            className="app-dialog-panel relative w-full max-w-lg p-6 bg-theme-card border border-theme rounded-lg shadow-xl"
+            className="app-dialog-panel relative w-full max-w-lg p-5 bg-theme-card border border-theme rounded-lg shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start gap-4">
+            <div className="flex items-start gap-3">
               <div
-                className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-full ${
+                className={`flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full ${
                   confirmModalState.confirmColor === "danger"
                     ? "bg-red-500/10 border border-red-500/20"
-                    : "bg-theme-primary/10 border border-theme-primary/20"
+                    : "bg-theme-bg border border-theme-primary"
                 }`}
               >
                 <AlertTriangle
-                  className={`w-6 h-6 ${
+                  className={`w-5 h-5 ${
                     confirmModalState.confirmColor === "danger"
                       ? "text-red-400"
                       : "text-theme-primary"
@@ -2558,50 +2548,50 @@ const AssetOverview = () => {
                 />
               </div>
               <div className="flex-1">
-                <h3 className="text-xl font-semibold text-theme-text">
+                <h3 className="text-base font-semibold text-theme-text">
                   {confirmModalState.title}
                 </h3>
-                <p className="mt-2 text-theme-muted whitespace-pre-wrap">
+                <p className="mt-1.5 text-xs text-theme-muted whitespace-pre-wrap">
                   {confirmModalState.message}
                 </p>
               </div>
               <button
                 onClick={() => !isBulkProcessing && setConfirmModalState({ isOpen: false })}
-                className="absolute top-4 right-4 text-theme-muted hover:text-theme-text transition-colors"
+                className="absolute top-3.5 right-3.5 text-theme-muted hover:text-theme-text transition-colors"
                 disabled={isBulkProcessing}
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex justify-end gap-3 mt-6">
+            <div className="flex justify-end gap-2 mt-5">
               <button
                 onClick={() => setConfirmModalState({ isOpen: false })}
                 disabled={isBulkProcessing}
-                className="px-4 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text text-sm font-medium hover:bg-theme-hover hover:border-theme-primary/50 transition-all shadow-sm disabled:opacity-50"
+                className="px-3 py-1.5 bg-theme-bg border border-theme rounded-md text-theme-text text-xs font-medium hover:bg-theme-hover hover:border-theme-primary transition-colors disabled:opacity-50"
               >
                 {t("assetOverview.cancel")}
               </button>
               <button
                 onClick={confirmModalState.onConfirm}
                 disabled={isBulkProcessing}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium transition-all shadow-sm disabled:cursor-not-allowed ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-white text-xs font-medium transition-opacity disabled:cursor-not-allowed disabled:opacity-50 ${
                   confirmModalState.confirmColor === "danger"
-                    ? "bg-red-700 hover:bg-red-800 disabled:bg-red-700/50"
-                    : "bg-theme-primary hover:bg-theme-primary/80 disabled:bg-theme-primary/50"
+                    ? "bg-red-700 hover:bg-red-800"
+                    : "bg-theme-primary hover:opacity-90"
                 }`}
               >
                 {isBulkProcessing ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     {t("assetOverview.processing")}
                   </>
                 ) : (
                   <>
                     {confirmModalState.confirmColor === "danger" ? (
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     ) : (
-                      <CheckCheck className="w-4 h-4" />
+                      <CheckCheck className="w-3.5 h-3.5" />
                     )}
                     {confirmModalState.confirmText}
                   </>
@@ -2611,11 +2601,6 @@ const AssetOverview = () => {
           </div>
         </div>
       )}
-      {/*
-        +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-        ++ END: Generic Confirmation Modal
-        +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-      */}
 
       {/* Image Preview Modal */}
       <ImagePreviewModal
@@ -2634,7 +2619,7 @@ const AssetOverview = () => {
 
       {/* Scroll To Buttons */}
       <ScrollToButtons />
-    </div>
+    </WorkspaceShell>
   );
 };
 

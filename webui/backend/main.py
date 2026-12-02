@@ -283,6 +283,19 @@ def get_safe_path(base_dir: Path, user_path: str) -> Path:
         raise HTTPException(status_code=403, detail="Path traversal attempt detected")
 
 
+def _relative_to_assets(path: Path, assets_root: Optional[Path] = None) -> Path:
+    """Compute path relative to ASSETS_DIR safely even on Windows mapped drives that resolve to UNC paths."""
+    if assets_root is not None:
+        try:
+            return path.relative_to(assets_root)
+        except ValueError:
+            pass
+    try:
+        return path.relative_to(ASSETS_DIR)
+    except ValueError:
+        return path.resolve(strict=False).relative_to(ASSETS_DIR.resolve(strict=False))
+
+
 
 # ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 # ++ END OF SECURITY UTILITY FUNCTIONS
@@ -1026,7 +1039,7 @@ _last_cache_scan_duration: Optional[float] = None
 def process_image_path(image_path: Path):
     """Helper function to process a Path object into a dictionary."""
     try:
-        relative_path = image_path.relative_to(ASSETS_DIR)
+        relative_path = _relative_to_assets(image_path)
         url_path = str(relative_path).replace("\\", "/")
         # URL encode the path to handle special characters like #
         encoded_url_path = quote(url_path, safe="/")
@@ -5549,8 +5562,9 @@ async def get_assets_folders(library_name: Optional[str] = None):
 
         if library_name:
             # Get items from specific library folder - Path Traversal protection
+            assets_root = ASSETS_DIR.resolve(strict=False)
             try:
-                library_path = get_safe_path(ASSETS_DIR, library_name)
+                library_path = get_safe_path(assets_root, library_name)
             except HTTPException as e:
                 return {"success": False, "error": e.detail}
 
@@ -5585,7 +5599,7 @@ async def get_assets_folders(library_name: Optional[str] = None):
                                 "folderName": folder_name,
                                 "title": title,
                                 "year": year,
-                                "path": str(item_path.relative_to(ASSETS_DIR)),
+                                "path": str(_relative_to_assets(item_path, assets_root)),
                             }
                         )
 
@@ -5594,7 +5608,7 @@ async def get_assets_folders(library_name: Optional[str] = None):
                     "success": True,
                     "folders": folders,
                     "library": library_name,
-                    "path": str(library_path.relative_to(ASSETS_DIR)),
+                    "path": str(_relative_to_assets(library_path, assets_root)),
                 }
             except Exception as e:
                 logger.error(f"Error scanning library folder: {e}")
@@ -11046,6 +11060,58 @@ async def get_assets_folder_images_filtered(image_type: str, folder_path: str):
 # ============================================================================
 # FOLDER VIEW (RECURSIVE)
 # ============================================================================
+def _empty_folder_stats() -> Dict[str, int]:
+    return {"total": 0, "posters": 0, "backgrounds": 0, "seasons": 0, "titlecards": 0}
+
+
+def _compute_folder_view_stats(
+    relative_path_str: str, items: Optional[List[Dict[str, Any]]] = None
+) -> tuple[Dict[str, int], Dict[str, Dict[str, int]]]:
+    """
+    Aggregate recursive asset counts (total, posters, backgrounds, seasons, titlecards)
+    for the current path and its immediate subfolders using the in-memory asset cache.
+    Falls back to counting direct items when cache is not yet populated.
+    """
+    current_stats = _empty_folder_stats()
+    child_folder_stats: Dict[str, Dict[str, int]] = {}
+    cache = get_fresh_assets()
+
+    if cache and cache.get("last_scanned", 0) > 0:
+        prefix = f"{relative_path_str.strip('/')}/" if relative_path_str else ""
+        for bucket in ("posters", "backgrounds", "seasons", "titlecards"):
+            for img in cache.get(bucket, []) or []:
+                norm = str(img.get("path", "")).replace("\\", "/").lstrip("/")
+                if prefix and not norm.startswith(prefix):
+                    continue
+                current_stats[bucket] += 1
+                current_stats["total"] += 1
+                rest = norm[len(prefix):]
+                if "/" in rest:
+                    child_name = rest.split("/", 1)[0]
+                    if child_name:
+                        child_entry = child_folder_stats.setdefault(
+                            child_name, _empty_folder_stats()
+                        )
+                        child_entry[bucket] += 1
+                        child_entry["total"] += 1
+        return current_stats, child_folder_stats
+
+    if items:
+        type_map = {
+            "poster": "posters",
+            "background": "backgrounds",
+            "season": "seasons",
+            "titlecard": "titlecards",
+        }
+        for entry in items:
+            if entry.get("type") == "asset":
+                bucket = type_map.get(entry.get("asset_type"), "posters")
+                current_stats[bucket] += 1
+                current_stats["total"] += 1
+
+    return current_stats, child_folder_stats
+
+
 # This new endpoint REPLACES get_folder_view_items and get_folder_view_assets
 @app.get("/api/folder-view/browse")
 async def get_folder_view_browse(path: Optional[str] = Query(None)):
@@ -11054,17 +11120,18 @@ async def get_folder_view_browse(path: Optional[str] = Query(None)):
     Returns a list of folders and assets at the specified path.
     """
     try:
-        current_dir = ASSETS_DIR
+        assets_root = ASSETS_DIR.resolve(strict=False)
+        current_dir = assets_root
         relative_path_str = ""
 
         if path:
             # Safely resolve path within ASSETS_DIR
-            current_dir = get_safe_path(ASSETS_DIR, path)
+            current_dir = get_safe_path(assets_root, path)
 
             if not current_dir.is_dir():
                 raise HTTPException(status_code=400, detail="Path is not a directory")
 
-            relative_path_str = str(current_dir.relative_to(ASSETS_DIR)).replace("\\", "/")
+            relative_path_str = str(_relative_to_assets(current_dir, assets_root)).replace("\\", "/")
 
 
         logger.info(f"Browsing folder view: {current_dir}")
@@ -11090,7 +11157,7 @@ async def get_folder_view_browse(path: Optional[str] = Query(None)):
                     # Count items inside this subfolder
                     item_count = sum(1 for sub_item in item.iterdir() if sub_item.name != "@eaDir")
 
-                    folder_path = item.relative_to(ASSETS_DIR)
+                    folder_path = _relative_to_assets(item, assets_root)
                     items.append({
                         "type": "folder",
                         "name": item.name,
@@ -11107,7 +11174,7 @@ async def get_folder_view_browse(path: Optional[str] = Query(None)):
                 file_ext = item.suffix.lower()
                 if file_ext in {".jpg", ".jpeg", ".png", ".webp"}:
                     # This is an asset
-                    file_path = item.relative_to(ASSETS_DIR)
+                    file_path = _relative_to_assets(item, assets_root)
                     url_path = str(file_path).replace("\\", "/")
                     encoded_url_path = quote(url_path, safe="/")
 
@@ -11135,6 +11202,15 @@ async def get_folder_view_browse(path: Optional[str] = Query(None)):
                         "modified": modified,
                     })
 
+        current_stats, child_folder_stats = _compute_folder_view_stats(
+            relative_path_str, items
+        )
+        for entry in items:
+            if entry.get("type") == "folder":
+                entry["stats"] = child_folder_stats.get(
+                    entry["name"], _empty_folder_stats()
+                )
+
         # Sort: folders first, then assets
         items.sort(key=lambda x: (x["type"] != "folder", x["name"]))
 
@@ -11142,6 +11218,7 @@ async def get_folder_view_browse(path: Optional[str] = Query(None)):
             "success": True,
             "path": relative_path_str,
             "items": items,
+            "stats": current_stats,
         }
 
     except HTTPException:
@@ -11149,7 +11226,7 @@ async def get_folder_view_browse(path: Optional[str] = Query(None)):
     except Exception as e:
         logger.error(f"[ERROR] Error browsing folder view at path '{path}': {str(e)}")
         logger.exception("Full traceback:")
-        return {"success": False, "error": str(e), "items": []}
+        return {"success": False, "error": str(e), "items": [], "stats": _empty_folder_stats()}
 
 _last_recent_assets_csv_sig: Optional[tuple] = None
 _RECENT_ASSET_EXTENSIONS = (".jpg", ".png", ".webp", ".jpeg", ".tbn")
@@ -18801,6 +18878,30 @@ def invalidate_media_server_thumb_cache(rating_key: Optional[str] = None):
     except Exception as e:
         logger.warning(f"Error invalidating thumb cache: {e}")
 
+def _is_allowed_media_server_image_path(server_type: str, target_path: str, base_path: str = "") -> bool:
+    """Validate that target_path hits a permitted image endpoint for server_type, respecting configured base paths (e.g. /emby, /jellyfin)."""
+    normalized_base = (base_path or "").rstrip("/")
+    if server_type == "silo":
+        return target_path.startswith(f"{normalized_base}/api/v2/artwork/")
+
+    base_prefixes = {
+        "plex": ("/library/metadata/", "/photo/", "/thumb/"),
+        "jellyfin": ("/Items/", "/Images/"),
+        "emby": ("/Items/", "/Images/", "/emby/Items/", "/emby/Images/"),
+    }.get(server_type, ())
+
+    if not base_prefixes:
+        return False
+
+    candidates = list(base_prefixes)
+    if normalized_base and normalized_base.startswith("/"):
+        for prefix in base_prefixes:
+            if not prefix.startswith(f"{normalized_base}/"):
+                candidates.append(f"{normalized_base}{prefix}")
+
+    return any(target_path.startswith(prefix) for prefix in candidates)
+
+
 @app.get("/api/media-server/image")
 async def proxy_media_server_image(
     server_type: str,
@@ -18852,15 +18953,7 @@ async def proxy_media_server_image(
     if ".." in target_path or "\\" in target_path:
         raise HTTPException(status_code=400, detail="Path traversal in image URL not permitted")
 
-    # Allowed endpoint prefixes per server type
-    allowed_prefixes = {
-        "plex": ("/library/metadata/", "/photo/", "/thumb/"),
-        "jellyfin": ("/Items/", "/Images/"),
-        "emby": ("/Items/", "/Images/"),
-        "silo": (parsed_base.path.rstrip("/") + "/api/v2/artwork/",)
-    }
-    valid_prefixes = allowed_prefixes.get(server_type, ())
-    if not any(target_path.startswith(prefix) for prefix in valid_prefixes):
+    if not _is_allowed_media_server_image_path(server_type, target_path, parsed_base.path):
         raise HTTPException(status_code=403, detail="Requested image endpoint not permitted for media server")
 
     # Reconstruct destination URL strictly using configured base server scheme & host
@@ -23368,9 +23461,13 @@ async def spa_fallback(request: Request, exc: HTTPException):
     Returns index.html for any 404 that doesn't match an API endpoint,
     allowing React Router to handle client-side routing.
     """
+    status_code = getattr(exc, "status_code", 404)
+    detail = getattr(exc, "detail", "Not Found")
+    headers = getattr(exc, "headers", None)
+
     # Don't intercept API calls or WebSocket connections
     if request.url.path.startswith(("/api/", "/ws/")):
-        raise exc
+        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=headers)
 
     # Return index.html for all other 404s (client-side routes)
     index_path = FRONTEND_DIR / "index.html"
@@ -23378,7 +23475,7 @@ async def spa_fallback(request: Request, exc: HTTPException):
         return FileResponse(index_path)
 
     # If index.html doesn't exist, return the original 404
-    raise exc
+    return JSONResponse(status_code=status_code, content={"detail": detail}, headers=headers)
 
 if __name__ == "__main__":
     import uvicorn

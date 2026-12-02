@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import { useTranslation } from "react-i18next";
 import {
   RefreshCw,
@@ -33,6 +32,11 @@ import {
 } from "lucide-react";
 import { useToast } from "../context/ToastContext";
 import ScrollToButtons from "./ScrollToButtons";
+import {
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 // HELPER: Color Input
 const ColorInput = ({ value, onChange, label }) => (
@@ -583,79 +587,99 @@ function AssetsManager() {
   const currentActivePreview = customPreviews[options.overlay_type];
 
   return (
-    <div className="workspace-page space-y-6" onClick={() => setSelectedLayerId(null)}>
-      <ScrollToButtons />
+    <WorkspaceShell>
+      <div className="space-y-3" onClick={() => setSelectedLayerId(null)}>
+        <ScrollToButtons />
 
-      {/* Header */}
-            <WorkspaceHeader icon={FileImage} title={t("overlayAssets.title")}>
-        <div className="flex bg-theme-hover p-1 rounded-lg border border-theme self-end sm:self-auto">
-            <button onClick={() => setViewMode("list")} className={`px-3 py-1.5 rounded-md flex items-center gap-2 transition-colors text-sm font-medium ${viewMode === "list" ? "bg-theme-primary text-white shadow-sm" : "text-theme-muted hover:text-white"}`}>
-                <FileImage className="w-4 h-4" /> {t("overlayAssets.list")}
-            </button>
-            <button onClick={() => { setViewMode("create"); fetchCreatorPreview(); }} className={`px-3 py-1.5 rounded-md flex items-center gap-2 transition-colors text-sm font-medium ${viewMode === "create" ? "bg-theme-primary text-white shadow-sm" : "text-theme-muted hover:text-white"}`}>
-                <LayoutTemplate className="w-4 h-4" /> {t("overlayAssets.create")}
-            </button>
-        </div>
-    </WorkspaceHeader>
+        <WorkspaceControlBar
+          icon={FileImage}
+          title={t("overlayAssets.title")}
+          meta={
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-mono tabular-nums text-theme-muted px-2 py-0.5 rounded bg-theme-bg border border-theme">
+                {imageCount} img · {fontCount} fonts
+              </span>
+              <div className="inline-flex items-center rounded-md border border-theme bg-theme-bg p-0.5 gap-0.5">
+                <button
+                  onClick={() => setViewMode("list")}
+                  className={`px-2.5 py-1 rounded flex items-center gap-1.5 transition-colors text-xs font-medium ${
+                    viewMode === "list" ? "bg-theme-primary text-white shadow-sm" : "text-theme-muted hover:text-theme-text"
+                  }`}
+                >
+                  <FileImage className="w-3.5 h-3.5" /> {t("overlayAssets.list")}
+                </button>
+                <button
+                  onClick={() => { setViewMode("create"); fetchCreatorPreview(); }}
+                  className={`px-2.5 py-1 rounded flex items-center gap-1.5 transition-colors text-xs font-medium ${
+                    viewMode === "create" ? "bg-theme-primary text-white shadow-sm" : "text-theme-muted hover:text-theme-text"
+                  }`}
+                >
+                  <LayoutTemplate className="w-3.5 h-3.5" /> {t("overlayAssets.create")}
+                </button>
+              </div>
+            </div>
+          }
+          actions={<BackgroundToggle current={previewBg} onChange={setPreviewBg} />}
+        />
 
       {/* ================= CREATOR MODE ================= */}
       {viewMode === "create" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in duration-300">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 animate-in fade-in duration-300">
             {/* Editor Controls */}
-            <div className="lg:col-span-1 bg-theme-card border border-theme rounded-lg overflow-hidden h-fit max-h-[85vh] flex flex-col">
+            <WorkspaceCard padding="none" className="lg:col-span-1 overflow-hidden h-fit max-h-[85vh] flex flex-col">
                 <div className="flex border-b border-theme">
-                    <button onClick={() => setActiveTab("design")} className={`flex-1 py-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors ${activeTab === "design" ? "bg-theme-hover text-theme-primary border-b-2 border-theme-primary" : "text-theme-muted hover:text-white"}`}>
-                        <Palette className="w-4 h-4" /> {t("overlayAssets.tabs.design")}
+                    <button onClick={() => setActiveTab("design")} className={`flex-1 py-2.5 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${activeTab === "design" ? "bg-theme-hover text-theme-primary border-b-2 border-theme-primary" : "text-theme-muted hover:text-theme-text"}`}>
+                        <Palette className="w-3.5 h-3.5" /> {t("overlayAssets.tabs.design")}
                     </button>
-                    <button onClick={() => setActiveTab("layers")} className={`flex-1 py-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors ${activeTab === "layers" ? "bg-theme-hover text-theme-primary border-b-2 border-theme-primary" : "text-theme-muted hover:text-white"}`}>
-                        <Layers className="w-4 h-4" /> {t("overlayAssets.tabs.layers")} <span className="text-xs bg-theme-primary/20 px-1.5 rounded-full ml-1">{layers.length}</span>
+                    <button onClick={() => setActiveTab("layers")} className={`flex-1 py-2.5 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${activeTab === "layers" ? "bg-theme-hover text-theme-primary border-b-2 border-theme-primary" : "text-theme-muted hover:text-theme-text"}`}>
+                        <Layers className="w-3.5 h-3.5" /> {t("overlayAssets.tabs.layers")} <span className="text-[10px] bg-theme-bg border border-theme text-theme-primary px-1.5 rounded-full ml-1 font-mono">{layers.length}</span>
                     </button>
                 </div>
 
-                <div className="p-6 overflow-y-auto space-y-6 custom-scrollbar">
+                <div className="p-4 overflow-y-auto space-y-4 custom-scrollbar">
                     {activeTab === "design" && (
                     <>
-                        <div className="grid grid-cols-2 gap-2 bg-theme-input p-1 rounded-lg">
-                            <button onClick={() => setOptions({...options, overlay_type: "poster"})} className={`py-2 px-3 rounded flex items-center justify-center gap-2 text-sm transition-all ${options.overlay_type === "poster" ? "bg-theme-primary text-white shadow" : "text-theme-muted hover:text-theme-text"}`}>
-                                <Smartphone className="w-4 h-4" /> {t("overlayAssets.posterRatio")}
+                        <div className="grid grid-cols-2 gap-1.5 bg-theme-input p-1 rounded-md border border-theme">
+                            <button onClick={() => setOptions({...options, overlay_type: "poster"})} className={`py-1.5 px-2.5 rounded flex items-center justify-center gap-1.5 text-xs font-medium transition-colors ${options.overlay_type === "poster" ? "bg-theme-primary text-white shadow" : "text-theme-muted hover:text-theme-text"}`}>
+                                <Smartphone className="w-3.5 h-3.5" /> {t("overlayAssets.posterRatio")}
                             </button>
-                            <button onClick={() => setOptions({...options, overlay_type: "background"})} className={`py-2 px-3 rounded flex items-center justify-center gap-2 text-sm transition-all ${options.overlay_type === "background" ? "bg-theme-primary text-white shadow" : "text-theme-muted hover:text-theme-text"}`}>
-                                <Monitor className="w-4 h-4" /> {t("overlayAssets.backgroundRatio")}
+                            <button onClick={() => setOptions({...options, overlay_type: "background"})} className={`py-1.5 px-2.5 rounded flex items-center justify-center gap-1.5 text-xs font-medium transition-colors ${options.overlay_type === "background" ? "bg-theme-primary text-white shadow" : "text-theme-muted hover:text-theme-text"}`}>
+                                <Monitor className="w-3.5 h-3.5" /> {t("overlayAssets.backgroundRatio")}
                             </button>
                         </div>
-                        <div className="space-y-4">
+                        <div className="space-y-3">
                             <label className="relative inline-flex items-center cursor-pointer group">
                                 <input type="checkbox" checked={options.border_enabled} onChange={e => setOptions({...options, border_enabled: e.target.checked})} className="sr-only peer" />
-                                <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-theme-primary/50 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-theme-primary"></div>
-                                <span className="ml-3 text-sm font-medium text-theme-text group-hover:text-theme-primary transition-colors">{t("overlayAssets.enableBorder")}</span>
+                                <div className="w-10 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-theme-primary"></div>
+                                <span className="ml-2.5 text-xs font-medium text-theme-text group-hover:text-theme-primary transition-colors">{t("overlayAssets.enableBorder")}</span>
                             </label>
 
                             {options.border_enabled && (
-                                <div className="pl-4 space-y-4 border-l-2 border-theme-border ml-1.5 animate-in fade-in slide-in-from-top-2 duration-200">
+                                <div className="pl-3 space-y-3 border-l-2 border-theme-border ml-1.5 animate-in fade-in slide-in-from-top-2 duration-200">
                                     <div>
-                                        <div className="flex justify-between text-sm mb-2"><span className="text-theme-muted">{t("overlayAssets.thickness")}</span><span className="text-theme-text font-mono">{options.border_px}px</span></div>
-                                        <input type="range" min="0" max="200" value={options.border_px} onChange={e => setOptions({...options, border_px: parseInt(e.target.value)})} className="w-full h-2 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
+                                        <div className="flex justify-between text-xs mb-1.5"><span className="text-theme-muted">{t("overlayAssets.thickness")}</span><span className="text-theme-text font-mono">{options.border_px}px</span></div>
+                                        <input type="range" min="0" max="200" value={options.border_px} onChange={e => setOptions({...options, border_px: parseInt(e.target.value)})} className="w-full h-1.5 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
                                     </div>
                                     <div>
-                                        <div className="flex justify-between text-sm mb-2"><span className="text-theme-muted">{t("overlayAssets.roundedCorners")}</span><span className="text-theme-text font-mono">{Math.round(options.corner_radius * 100)}%</span></div>
-                                        <input type="range" min="0" max="50" value={options.corner_radius * 100} onChange={e => setOptions({...options, corner_radius: e.target.value / 100})} className="w-full h-2 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
+                                        <div className="flex justify-between text-xs mb-1.5"><span className="text-theme-muted">{t("overlayAssets.roundedCorners")}</span><span className="text-theme-text font-mono">{Math.round(options.corner_radius * 100)}%</span></div>
+                                        <input type="range" min="0" max="50" value={options.corner_radius * 100} onChange={e => setOptions({...options, corner_radius: e.target.value / 100})} className="w-full h-1.5 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
                                     </div>
                                     <div>
-                                        <label className="text-sm text-theme-muted block mb-2">{t("overlayAssets.color")}</label>
+                                        <label className="text-xs text-theme-muted block mb-1.5">{t("overlayAssets.color")}</label>
                                         <div className="flex gap-2">
-                                            <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-theme shadow-sm"><input type="color" value={options.border_color} onChange={e => setOptions({...options, border_color: e.target.value})} className="absolute -top-2 -left-2 w-16 h-16 cursor-pointer p-0 border-0" /></div>
-                                            <input type="text" value={options.border_color} onChange={e => setOptions({...options, border_color: e.target.value})} className="flex-1 bg-transparent border border-theme rounded-lg px-3 text-sm text-white font-mono uppercase focus:border-theme-primary focus:outline-none" />
+                                            <div className="relative w-8 h-8 rounded-md overflow-hidden border border-theme shadow-sm"><input type="color" value={options.border_color} onChange={e => setOptions({...options, border_color: e.target.value})} className="absolute -top-2 -left-2 w-12 h-12 cursor-pointer p-0 border-0" /></div>
+                                            <input type="text" value={options.border_color} onChange={e => setOptions({...options, border_color: e.target.value})} className="flex-1 bg-transparent border border-theme rounded-md px-2.5 text-xs text-white font-mono uppercase focus:border-theme-primary focus:outline-none" />
                                         </div>
                                     </div>
                                 </div>
                             )}
                         </div>
                         <div className="h-px bg-theme-border" />
-                        <div className="space-y-6">
-                            <h3 className="text-sm font-medium text-theme-text">{t("overlayAssets.effects")}</h3>
+                        <div className="space-y-4">
+                            <h3 className="text-xs font-semibold uppercase tracking-wider text-theme-muted">{t("overlayAssets.effects")}</h3>
                             {/* BLUR SLIDER START */}
                             <div>
-                                <div className="flex justify-between text-sm mb-2">
+                                <div className="flex justify-between text-xs mb-1.5">
                                     <span className="text-theme-muted">{t("overlayAssets.blurStrength")}</span>
                                     <span className="text-theme-text font-mono">{options.blur_amount}px</span>
                                 </div>
@@ -666,34 +690,34 @@ function AssetsManager() {
                                     step="1"
                                     value={options.blur_amount}
                                     onChange={e => setOptions({...options, blur_amount: parseFloat(e.target.value)})}
-                                    className="w-full h-2 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary"
+                                    className="w-full h-1.5 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary"
                                 />
                             </div>
                             <div>
-                                <div className="flex justify-between text-sm mb-2"><span className="text-theme-muted">{t("overlayAssets.vignette")}</span><span className="text-theme-text font-mono">{Math.round(options.vignette_strength * 100)}%</span></div>
-                                <input type="range" min="0" max="100" value={options.vignette_strength * 100} onChange={e => setOptions({...options, vignette_strength: e.target.value / 100})} className="w-full h-2 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
+                                <div className="flex justify-between text-xs mb-1.5"><span className="text-theme-muted">{t("overlayAssets.vignette")}</span><span className="text-theme-text font-mono">{Math.round(options.vignette_strength * 100)}%</span></div>
+                                <input type="range" min="0" max="100" value={options.vignette_strength * 100} onChange={e => setOptions({...options, vignette_strength: e.target.value / 100})} className="w-full h-1.5 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
                                 {options.vignette_strength > 0 && (<ColorInput value={options.vignette_color} onChange={val => setOptions({...options, vignette_color: val})} label={t("overlayAssets.color")} />)}
                             </div>
                             <div>
-                                <div className="flex justify-between text-sm mb-2"><span className="text-theme-muted">{t("overlayAssets.innerGlow")}</span><span className="text-theme-text font-mono">{Math.round(options.inner_glow_strength * 100)}%</span></div>
-                                <input type="range" min="0" max="100" value={options.inner_glow_strength * 100} onChange={e => setOptions({...options, inner_glow_strength: e.target.value / 100})} className="w-full h-2 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
+                                <div className="flex justify-between text-xs mb-1.5"><span className="text-theme-muted">{t("overlayAssets.innerGlow")}</span><span className="text-theme-text font-mono">{Math.round(options.inner_glow_strength * 100)}%</span></div>
+                                <input type="range" min="0" max="100" value={options.inner_glow_strength * 100} onChange={e => setOptions({...options, inner_glow_strength: e.target.value / 100})} className="w-full h-1.5 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
                                 {options.inner_glow_strength > 0 && (<ColorInput value={options.inner_glow_color} onChange={val => setOptions({...options, inner_glow_color: val})} label={t("overlayAssets.color")} />)}
                             </div>
                             <div>
-                                <div className="flex justify-between text-sm mb-2"><span className="text-theme-muted">{t("overlayAssets.filmGrainIntensity")}</span><span className="text-theme-text font-mono">{Math.round(options.grain_amount * 100)}%</span></div>
-                                <input type="range" min="0" max="100" value={options.grain_amount * 100} onChange={e => setOptions({...options, grain_amount: e.target.value / 100})} className="w-full h-2 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
+                                <div className="flex justify-between text-xs mb-1.5"><span className="text-theme-muted">{t("overlayAssets.filmGrainIntensity")}</span><span className="text-theme-text font-mono">{Math.round(options.grain_amount * 100)}%</span></div>
+                                <input type="range" min="0" max="100" value={options.grain_amount * 100} onChange={e => setOptions({...options, grain_amount: e.target.value / 100})} className="w-full h-1.5 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
                             </div>
                         </div>
                         <div className="h-px bg-theme-border" />
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between"><h3 className="text-sm font-medium text-theme-text">{t("overlayAssets.bottomGradient")}</h3></div>
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between"><h3 className="text-xs font-semibold uppercase tracking-wider text-theme-muted">{t("overlayAssets.bottomGradient")}</h3></div>
                             <div>
-                                <div className="flex justify-between text-sm mb-2"><span className="text-theme-muted">{t("overlayAssets.matteHeight")}</span><span className="text-theme-text font-mono">{Math.round(options.matte_height_ratio * 100)}%</span></div>
-                                <input type="range" min="0" max="50" value={options.matte_height_ratio * 100} onChange={e => setOptions({...options, matte_height_ratio: e.target.value / 100})} className="w-full h-2 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
+                                <div className="flex justify-between text-xs mb-1.5"><span className="text-theme-muted">{t("overlayAssets.matteHeight")}</span><span className="text-theme-text font-mono">{Math.round(options.matte_height_ratio * 100)}%</span></div>
+                                <input type="range" min="0" max="50" value={options.matte_height_ratio * 100} onChange={e => setOptions({...options, matte_height_ratio: e.target.value / 100})} className="w-full h-1.5 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
                             </div>
                             <div>
-                                <div className="flex justify-between text-sm mb-2"><span className="text-theme-muted">{t("overlayAssets.fadeHeight")}</span><span className="text-theme-text font-mono">{Math.round(options.fade_height_ratio * 100)}%</span></div>
-                                <input type="range" min="0" max="50" value={options.fade_height_ratio * 100} onChange={e => setOptions({...options, fade_height_ratio: e.target.value / 100})} className="w-full h-2 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
+                                <div className="flex justify-between text-xs mb-1.5"><span className="text-theme-muted">{t("overlayAssets.fadeHeight")}</span><span className="text-theme-text font-mono">{Math.round(options.fade_height_ratio * 100)}%</span></div>
+                                <input type="range" min="0" max="50" value={options.fade_height_ratio * 100} onChange={e => setOptions({...options, fade_height_ratio: e.target.value / 100})} className="w-full h-1.5 bg-theme-input rounded-lg appearance-none cursor-pointer accent-theme-primary" />
                             </div>
                             {(options.matte_height_ratio > 0 || options.fade_height_ratio > 0) && (<ColorInput value={options.gradient_color} onChange={val => setOptions({...options, gradient_color: val})} label={t("overlayAssets.color")} />)}
                         </div>
@@ -701,24 +725,24 @@ function AssetsManager() {
                     )}
 
                     {activeTab === "layers" && (
-                    <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
-                        <div className="bg-theme-input p-4 rounded-lg border border-theme border-dashed text-center">
+                    <div className="space-y-3 animate-in fade-in slide-in-from-right-4 duration-300">
+                        <div className="bg-theme-input p-3 rounded-lg border border-theme border-dashed text-center">
                             <label className="cursor-pointer block">
-                                <Upload className="w-8 h-8 text-theme-primary mx-auto mb-2" />
-                                <span className="text-sm text-theme-text font-medium block">{t("overlayAssets.layers.uploadTitle")}</span>
-                                <span className="text-xs text-theme-muted">{t("overlayAssets.layers.uploadDesc")}</span>
+                                <Upload className="w-6 h-6 text-theme-primary mx-auto mb-1.5" />
+                                <span className="text-xs text-theme-text font-medium block">{t("overlayAssets.layers.uploadTitle")}</span>
+                                <span className="text-[11px] text-theme-muted">{t("overlayAssets.layers.uploadDesc")}</span>
                                 <input type="file" accept="image/*" onChange={handleAddLayer} className="hidden" />
                             </label>
                         </div>
-                        <div className="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar">
-                            {layers.length === 0 && (<p className="text-center text-theme-muted text-sm py-4">{t("overlayAssets.layers.empty")}</p>)}
+                        <div className="space-y-2 max-h-[380px] overflow-y-auto custom-scrollbar">
+                            {layers.length === 0 && (<p className="text-center text-theme-muted text-xs py-4">{t("overlayAssets.layers.empty")}</p>)}
                             {[...layers].reverse().map((layer) => {
                                 const originalIndex = layers.findIndex(l => l.id === layer.id);
                                 return (
-                                    <div key={layer.id} onClick={(e) => { e.stopPropagation(); setSelectedLayerId(layer.id); }} className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer border transition-all ${selectedLayerId === layer.id ? 'bg-theme-hover border-theme-primary' : 'bg-theme-card border-theme hover:border-gray-500'}`}>
-                                        <div className="w-10 h-10 bg-black/50 rounded flex items-center justify-center overflow-hidden shrink-0"><img src={layer.src} alt="thumbnail" className="max-w-full max-h-full" /></div>
+                                    <div key={layer.id} onClick={(e) => { e.stopPropagation(); setSelectedLayerId(layer.id); }} className={`flex items-center gap-2.5 p-2 rounded-lg cursor-pointer border transition-colors ${selectedLayerId === layer.id ? 'bg-theme-hover border-theme-primary' : 'bg-theme-card border-theme hover:border-gray-500'}`}>
+                                        <div className="w-9 h-9 bg-black/50 rounded flex items-center justify-center overflow-hidden shrink-0"><img src={layer.src} alt="thumbnail" className="max-w-full max-h-full" /></div>
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-sm text-theme-text font-medium truncate">{t("overlayAssets.layers.name", { index: originalIndex + 1 })}</p>
+                                            <p className="text-xs text-theme-text font-medium truncate">{t("overlayAssets.layers.name", { index: originalIndex + 1 })}</p>
                                             <div className="flex gap-2 items-center">
                                                 <span className={`text-[10px] uppercase px-1.5 rounded-sm ${layer.position === 'back' ? 'bg-purple-900/50 text-purple-200 border border-purple-500/30' : 'bg-blue-900/50 text-blue-200 border border-blue-500/30'}`}>
                                                     {layer.position === 'back' ? t("overlayAssets.layers.behind") : t("overlayAssets.layers.front")}
@@ -728,7 +752,7 @@ function AssetsManager() {
                                         <div className="flex items-center gap-1">
                                             {/* OPACITY SLIDER */}
                                             {layer.position === 'back' && (
-                                                <div className="flex flex-col items-end justify-center w-16 mr-2 group" onClick={(e) => e.stopPropagation()} title={t("overlayAssets.controls.adjustOpacity")}>
+                                                <div className="flex flex-col items-end justify-center w-14 mr-1 group" onClick={(e) => e.stopPropagation()} title={t("overlayAssets.controls.adjustOpacity")}>
                                                     <span className="text-[9px] text-theme-muted leading-none mb-0.5">{Math.round(layer.opacity * 100)}%</span>
                                                     <input
                                                         type="range"
@@ -741,18 +765,18 @@ function AssetsManager() {
                                             )}
 
                                             <button onClick={(e) => { e.stopPropagation(); toggleLayerPosition(layer.id) }} className="p-1 hover:bg-white/10 rounded" title={layer.position === 'back' ? t("overlayAssets.controls.bringFront") : t("overlayAssets.controls.sendBack")}>
-                                                {layer.position === 'back' ? <BringToFront className="w-4 h-4 text-theme-primary" /> : <SendToBack className="w-4 h-4 text-theme-text" />}
+                                                {layer.position === 'back' ? <BringToFront className="w-3.5 h-3.5 text-theme-primary" /> : <SendToBack className="w-3.5 h-3.5 text-theme-text" />}
                                             </button>
-                                            <button onClick={(e) => { e.stopPropagation(); moveLayerOrder(layer.id, 'up')}} className="p-1 hover:bg-white/10 rounded" title={t("overlayAssets.controls.moveUp")}><ArrowUp className="w-4 h-4 text-theme-text" /></button>
-                                            <button onClick={(e) => { e.stopPropagation(); moveLayerOrder(layer.id, 'down')}} className="p-1 hover:bg-white/10 rounded" title={t("overlayAssets.controls.moveDown")}><ArrowDown className="w-4 h-4 text-theme-text" /></button>
-                                            <button onClick={(e) => { e.stopPropagation(); deleteLayer(layer.id)}} className="p-1 hover:bg-red-500/20 rounded group" title={t("overlayAssets.controls.delete")}><Trash2 className="w-4 h-4 text-theme-muted group-hover:text-red-500" /></button>
+                                            <button onClick={(e) => { e.stopPropagation(); moveLayerOrder(layer.id, 'up')}} className="p-1 hover:bg-white/10 rounded" title={t("overlayAssets.controls.moveUp")}><ArrowUp className="w-3.5 h-3.5 text-theme-text" /></button>
+                                            <button onClick={(e) => { e.stopPropagation(); moveLayerOrder(layer.id, 'down')}} className="p-1 hover:bg-white/10 rounded" title={t("overlayAssets.controls.moveDown")}><ArrowDown className="w-3.5 h-3.5 text-theme-text" /></button>
+                                            <button onClick={(e) => { e.stopPropagation(); deleteLayer(layer.id)}} className="p-1 hover:bg-red-500/20 rounded group" title={t("overlayAssets.controls.delete")}><Trash2 className="w-3.5 h-3.5 text-theme-muted group-hover:text-red-500" /></button>
                                         </div>
                                     </div>
                                 );
                             })}
                         </div>
-                        <div className="p-3 bg-blue-900/20 border border-blue-500/30 rounded text-xs text-blue-200">
-                            <p className="flex items-center gap-2 mb-1 font-semibold"><Move className="w-3 h-3"/> {t("overlayAssets.help.title")}</p>
+                        <div className="p-2.5 bg-blue-900/20 border border-blue-500/30 rounded text-xs text-blue-200">
+                            <p className="flex items-center gap-1.5 mb-0.5 font-semibold"><Move className="w-3 h-3"/> {t("overlayAssets.help.title")}</p>
                             <p>{t("overlayAssets.help.text")}</p>
                             <p>{t("overlayAssets.help.text2")}</p>
                         </div>
@@ -760,50 +784,49 @@ function AssetsManager() {
                     )}
                 </div>
 
-                <div className="p-6 border-t border-theme bg-theme-card mt-auto">
+                <div className="p-4 border-t border-theme bg-theme-card mt-auto">
                     <div>
-                        <label className="text-sm font-medium text-theme-text block mb-2">{t("overlayAssets.saveAs")}</label>
-                        <div className="flex items-center gap-2 bg-theme-input border border-theme rounded-lg px-3 py-2 focus-within:ring-2 focus-within:ring-theme-primary/30 transition-all mb-4">
-                            <input type="text" value={options.filename} onChange={e => setOptions({...options, filename: e.target.value})} placeholder={t("overlayAssets.filenamePlaceholder")} className="flex-1 bg-transparent text-theme-text border-none focus:outline-none placeholder-theme-muted" />
-                            <span className="text-theme-muted text-sm font-mono border-l border-theme pl-2">.png</span>
+                        <label className="text-xs font-medium text-theme-text block mb-1.5">{t("overlayAssets.saveAs")}</label>
+                        <div className="flex items-center gap-2 bg-theme-input border border-theme rounded-md px-2.5 py-1.5 focus-within:border-theme-primary transition-colors mb-3">
+                            <input type="text" value={options.filename} onChange={e => setOptions({...options, filename: e.target.value})} placeholder={t("overlayAssets.filenamePlaceholder")} className="flex-1 bg-transparent text-xs text-theme-text border-none focus:outline-none placeholder-theme-muted" />
+                            <span className="text-theme-muted text-xs font-mono border-l border-theme pl-2">.png</span>
                         </div>
                     </div>
-                    <button onClick={() => handleSaveOverlay(false)} disabled={creatorLoading} className="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium flex items-center justify-center gap-2 transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed shadow-md">
-                        {creatorLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+                    <button onClick={() => handleSaveOverlay(false)} disabled={creatorLoading} className="w-full py-2 bg-green-600 hover:bg-green-700 text-white rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                        {creatorLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                         {t("overlayAssets.generateAndSave")}
                     </button>
                 </div>
-            </div>
+            </WorkspaceCard>
 
             {/* Preview Panel */}
-            <div className="lg:col-span-2 bg-theme-card border border-theme rounded-lg p-6 flex flex-col min-h-[600px]">
-                <div className="flex flex-wrap items-center justify-between mb-4 gap-4">
-                    <h3 className="text-theme-muted text-sm font-medium uppercase tracking-wide flex items-center gap-2">
+            <WorkspaceCard padding="sm" className="lg:col-span-2 flex flex-col min-h-[540px]">
+                <div className="flex flex-wrap items-center justify-between mb-3 gap-2 pb-2 border-b border-theme">
+                    <h3 className="text-theme-muted text-xs font-semibold uppercase tracking-wide flex items-center gap-2">
                         {t("overlayAssets.livePreview")}
-                        <span className="bg-theme-hover px-2 py-0.5 rounded text-xs normal-case">
+                        <span className="bg-theme-bg border border-theme px-2 py-0.5 rounded text-[11px] font-mono normal-case">
                             {options.overlay_type === "background" ? "16:9" : "2:3"}
                         </span>
                     </h3>
 
                     {/* Background Controls & Upload Actions */}
-                    <div className="flex items-center gap-3">
-                        <BackgroundToggle current={previewBg} onChange={setPreviewBg} className="mr-2" />
+                    <div className="flex items-center gap-2">
+                        <BackgroundToggle current={previewBg} onChange={setPreviewBg} />
 
-                        {/* Existing Loading/Reset logic */}
                         {creatorLoading && (
                             <span className="text-xs text-theme-primary flex items-center gap-1 animate-pulse">
                                 <RefreshCw className="w-3 h-3 animate-spin"/> {t("overlayAssets.updating")}
                             </span>
                         )}
 
-                        <div className="h-4 w-px bg-theme-border mx-1"></div>
+                        <div className="h-4 w-px bg-theme-border mx-0.5"></div>
 
                         {currentActivePreview ? (
-                            <button onClick={resetCustomPreview} className="px-3 py-1.5 text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 rounded-md flex items-center gap-2 transition-all hover:shadow-sm" title={t("overlayAssets.resetSample")}>
+                            <button onClick={resetCustomPreview} className="px-2.5 py-1 text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 rounded-md flex items-center gap-1.5 transition-colors" title={t("overlayAssets.resetSample")}>
                                 <RotateCcw className="w-3 h-3" /> {t("overlayAssets.resetSample")}
                             </button>
                         ) : (
-                            <label className="px-3 py-1.5 text-xs font-medium bg-theme-primary/10 hover:bg-theme-primary/20 text-theme-primary border border-theme-primary/20 rounded-md flex items-center gap-2 cursor-pointer transition-all hover:shadow-sm" title={t("overlayAssets.uploadSample")}>
+                            <label className="px-2.5 py-1 text-xs font-medium bg-theme-bg hover:bg-theme-hover text-theme-primary border border-theme-primary rounded-md flex items-center gap-1.5 cursor-pointer transition-colors" title={t("overlayAssets.uploadSample")}>
                                 <ImagePlus className="w-3 h-3" /> {t("overlayAssets.uploadSample")}
                                 <input type="file" accept="image/*" onChange={handleCustomPreview} className="hidden" />
                             </label>
@@ -812,11 +835,11 @@ function AssetsManager() {
                 </div>
 
                 {/* Dynamic Background Container */}
-                <div className={`flex-1 rounded-lg border border-theme/50 relative overflow-hidden flex items-center justify-center p-8 transition-colors duration-300 ${getBackgroundClass(previewBg)}`}>
+                <div className={`flex-1 rounded-lg border border-theme relative overflow-hidden flex items-center justify-center p-6 transition-colors duration-300 ${getBackgroundClass(previewBg)}`}>
                     <div ref={canvasRef} className={`relative shadow-2xl bg-gray-800 rounded-sm ring-1 ring-white/10 group w-full ${options.overlay_type === 'background' ? 'aspect-video max-w-4xl' : 'aspect-[2/3] max-w-sm'}`}>
                         {/* 1. Base Content (Sample Image) */}
                         <div className="absolute inset-0 flex items-center justify-center text-gray-700 bg-gray-800 z-0 pointer-events-none">
-                            {currentActivePreview ? (<img src={currentActivePreview} alt="Custom Sample" className="w-full h-full object-cover" />) : sampleImage ? (<img src={sampleImage} alt="Sample" className="w-full h-full object-cover" />) : (<div className="text-center"><ImageIcon className="w-16 h-16 mx-auto mb-2 opacity-20" /></div>)}
+                            {currentActivePreview ? (<img src={currentActivePreview} alt="Custom Sample" className="w-full h-full object-cover" />) : sampleImage ? (<img src={sampleImage} alt="Sample" className="w-full h-full object-cover" />) : (<div className="text-center"><ImageIcon className="w-14 h-14 mx-auto mb-2 opacity-20" /></div>)}
                         </div>
 
                         {/* 2. Generated Overlay Effect (Z-Index 50) */}
@@ -828,47 +851,58 @@ function AssetsManager() {
                         ))}
                     </div>
                 </div>
-                <p className="text-center text-xs text-theme-muted mt-4">
+                <p className="text-center text-xs text-theme-muted mt-3">
                     {activeTab === 'layers' ? t("overlayAssets.help.text") : (currentActivePreview ? t("overlayAssets.customBackground") : t("overlayAssets.previewHint"))}
                 </p>
-            </div>
+            </WorkspaceCard>
         </div>
       )}
 
-      {/* List Mode, Modals, etc. */}
+      {/* List Mode */}
       {viewMode === "list" && (
-        <div className="animate-in fade-in duration-300">
-            <div className="bg-theme-card border border-theme rounded-lg p-6 mb-6">
-                <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-                    <div className="flex items-center gap-3">
-                        <Upload className="w-5 h-5 text-theme-primary" />
-                        <h2 className="text-xl font-semibold text-theme-text">{t("overlayAssets.uploadTitle")}</h2>
+        <div className="space-y-3 animate-in fade-in duration-300">
+            <WorkspaceCard padding="sm">
+                <input type="file" id="file-upload" accept="image/png,image/jpeg,image/jpg,.ttf,.otf,.woff,.woff2" onChange={handleFileUpload} disabled={uploading} className="hidden" />
+                <label
+                  htmlFor="file-upload"
+                  className={`flex flex-wrap items-center justify-between gap-3 border border-dashed border-theme hover:border-theme-primary rounded-lg px-4 py-3 cursor-pointer bg-theme-bg hover:bg-theme-hover transition-colors ${uploading ? "opacity-50" : ""}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 bg-theme-card border border-theme rounded-md flex items-center justify-center shrink-0">
+                      {uploading ? (
+                        <Loader2 className="w-4 h-4 text-theme-primary animate-spin" />
+                      ) : (
+                        <Upload className="w-4 h-4 text-theme-primary" />
+                      )}
                     </div>
-                </div>
-                <div className="border-2 border-dashed border-theme rounded-lg p-8 text-center">
-                    <input type="file" id="file-upload" accept="image/png,image/jpeg,image/jpg,.ttf,.otf,.woff,.woff2" onChange={handleFileUpload} disabled={uploading} className="hidden" />
-                    <label htmlFor="file-upload" className={`cursor-pointer ${uploading ? "opacity-50" : ""}`}>
-                        <div className="flex flex-col items-center gap-3">
-                            <div className="w-16 h-16 bg-theme-primary/10 rounded-full flex items-center justify-center">{uploading ? (<Loader2 className="w-8 h-8 text-theme-primary animate-spin" />) : (<Upload className="w-8 h-8 text-theme-primary" />)}</div>
-                            <div><p className="text-theme-text font-medium mb-1">{uploading ? t("overlayAssets.uploading") : t("overlayAssets.clickToUpload")}</p></div>
-                        </div>
-                    </label>
-                </div>
-            </div>
-            <div className="bg-theme-card border border-theme rounded-lg p-6">
-                <div className="flex flex-wrap items-center justify-between mb-4 gap-4">
-                    <h3 className="font-semibold text-theme-text">{t("overlayAssets.yourAssets")}</h3>
+                    <div>
+                      <p className="text-xs font-semibold text-theme-text">{t("overlayAssets.uploadTitle")}</p>
+                      <p className="text-[11px] text-theme-muted">{uploading ? t("overlayAssets.uploading") : t("overlayAssets.clickToUpload")}</p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-md bg-theme-primary text-white text-xs font-medium">
+                    Upload
+                  </span>
+                </label>
+            </WorkspaceCard>
+
+            <WorkspaceCard padding="sm" className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-theme">
+                    <h3 className="text-sm font-semibold text-theme-text">{t("overlayAssets.yourAssets")}</h3>
                     <div className="flex items-center gap-2">
-                        <span className="text-xs text-theme-muted mr-2">{t("overlayAssets.previewBackgroundLabel")}</span>
-                         <BackgroundToggle current={previewBg} onChange={setPreviewBg} />
+                        <span className="text-[11px] text-theme-muted">{t("overlayAssets.previewBackgroundLabel")}</span>
+                        <BackgroundToggle current={previewBg} onChange={setPreviewBg} />
                     </div>
                 </div>
 
-                 {loading ? (<div className="flex items-center justify-center py-12"><Loader2 className="w-8 h-8 text-theme-primary animate-spin" /></div>) : filteredFiles.length === 0 ? (<div className="text-center py-12"><ImageIcon className="w-16 h-16 text-theme-muted mx-auto mb-4 opacity-50" /><p className="text-theme-muted text-lg mb-2">{t("overlayAssets.noFiles")}</p></div>) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                 {loading ? (
+                   <div className="flex items-center justify-center py-12"><Loader2 className="w-7 h-7 text-theme-primary animate-spin" /></div>
+                 ) : filteredFiles.length === 0 ? (
+                   <div className="text-center py-12"><ImageIcon className="w-10 h-10 text-theme-muted mx-auto mb-2 opacity-40" /><p className="text-theme-muted text-xs">{t("overlayAssets.noFiles")}</p></div>
+                 ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                         {filteredFiles.map((file) => (
-                            <div key={file.name} className="bg-theme-card border-2 border-theme rounded-lg overflow-hidden group hover:border-theme-primary hover:shadow-lg hover:shadow-theme-primary/20 transition-all duration-300">
-                                {/* DYNAMIC BACKGROUND APPLIED HERE */}
+                            <div key={file.name} className="bg-theme-bg border border-theme rounded-lg overflow-hidden group hover:border-theme-primary transition-colors">
                                 <div className={`aspect-square relative overflow-hidden flex items-center justify-center transition-colors duration-300 ${getBackgroundClass(previewBg)}`}>
                                     {file.type === "image" ? (
                                         <img
@@ -883,19 +917,22 @@ function AssetsManager() {
                                             className="max-w-full max-h-full object-contain bg-white/90 p-2 rounded-md"
                                         />
                                     ) : (
-                                        <Type className="w-12 h-12 text-theme-muted" />
+                                        <Type className="w-10 h-10 text-theme-muted" />
                                     )}
                                     <div className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                                        <button onClick={() => setPreviewFile(file)} className="p-2 bg-theme-primary rounded text-white"><Eye size={20} /></button>
-                                        <button onClick={() => setDeleteConfirm(file)} className="p-2 bg-red-500 rounded text-white"><Trash2 size={20} /></button>
+                                        <button onClick={() => setPreviewFile(file)} className="p-1.5 bg-theme-primary hover:opacity-90 rounded-md text-white"><Eye size={16} /></button>
+                                        <button onClick={() => setDeleteConfirm(file)} className="p-1.5 bg-red-500 hover:bg-red-600 rounded-md text-white"><Trash2 size={16} /></button>
                                     </div>
                                 </div>
-                                <div className="p-3 bg-theme-card"><p className="text-sm font-medium text-theme-text truncate">{file.name}</p><p className="text-xs text-theme-muted">{formatFileSize(file.size)}</p></div>
+                                <div className="px-2.5 py-2 bg-theme-card border-t border-theme">
+                                  <p className="text-xs font-medium text-theme-text truncate" title={file.name}>{file.name}</p>
+                                  <p className="text-[10px] text-theme-muted font-mono">{formatFileSize(file.size)}</p>
+                                </div>
                             </div>
                         ))}
                     </div>
                 )}
-            </div>
+            </WorkspaceCard>
         </div>
       )}
 
@@ -903,7 +940,7 @@ function AssetsManager() {
       {previewFile && (
         <div className="app-dialog-backdrop fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={() => setPreviewFile(null)}>
           <div className="app-dialog-panel relative max-w-7xl max-h-[90vh] bg-theme-card rounded-lg overflow-hidden flex flex-col w-full h-full" onClick={(e) => e.stopPropagation()}>
-            <button onClick={() => setPreviewFile(null)} className="absolute top-4 right-4 z-10 p-2 bg-black/50 hover:bg-black/70 text-white rounded-lg transition-colors"><X className="w-6 h-6" /></button>
+            <button onClick={() => setPreviewFile(null)} className="absolute top-4 right-4 z-10 p-2 bg-black/50 hover:bg-black/70 text-white rounded-lg transition-colors"><X className="w-5 h-5" /></button>
 
             <div className="flex flex-col md:flex-row h-full">
               {/* Modal Image Area */}
@@ -911,7 +948,7 @@ function AssetsManager() {
 
                 {/* Floating Toggles inside Modal */}
                 <div className="absolute top-4 left-4 z-10">
-                    <BackgroundToggle current={previewBg} onChange={setPreviewBg} className="bg-theme-card/90 shadow-xl border-theme-primary/30" />
+                    <BackgroundToggle current={previewBg} onChange={setPreviewBg} className="bg-theme-card/90 shadow-xl border-theme-primary" />
                 </div>
 
                 {previewFile.type === "image" ? (
@@ -923,9 +960,9 @@ function AssetsManager() {
                 )}
               </div>
 
-              <div className="md:w-80 p-6 bg-theme-card overflow-y-auto border-l border-theme shrink-0">
-                <h3 className="text-xl font-bold text-theme-text mb-4">{t("overlayAssets.details")}</h3>
-                <div className="space-y-4"><div><label className="text-sm text-theme-muted">{t("overlayAssets.filename")}</label><p className="text-theme-text break-all font-mono text-sm mt-1">{previewFile.name}</p></div></div>
+              <div className="md:w-80 p-5 bg-theme-card overflow-y-auto border-l border-theme shrink-0">
+                <h3 className="text-base font-bold text-theme-text mb-3">{t("overlayAssets.details")}</h3>
+                <div className="space-y-3"><div><label className="text-xs text-theme-muted">{t("overlayAssets.filename")}</label><p className="text-theme-text break-all font-mono text-xs mt-1">{previewFile.name}</p></div></div>
               </div>
             </div>
           </div>
@@ -935,9 +972,9 @@ function AssetsManager() {
       {/* Delete Modal */}
       {deleteConfirm && (
         <div className="app-dialog-backdrop fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4" onClick={() => setDeleteConfirm(null)}>
-          <div className="app-dialog-panel bg-theme-card border border-theme rounded-lg max-w-md w-full p-6" onClick={(e) => e.stopPropagation()}>
-             <h3 className="text-lg font-semibold text-theme-text mb-2">{t("overlayAssets.deleteTitle")}</h3>
-             <div className="flex gap-3 justify-end mt-4"><button onClick={() => setDeleteConfirm(null)} className="px-4 py-2 bg-theme-hover text-theme-text rounded">{t("overlayAssets.cancel")}</button><button onClick={() => handleDelete(deleteConfirm.name)} className="px-4 py-2 bg-red-500 text-white rounded">{t("overlayAssets.delete")}</button></div>
+          <div className="app-dialog-panel bg-theme-card border border-theme rounded-lg max-w-md w-full p-5" onClick={(e) => e.stopPropagation()}>
+             <h3 className="text-base font-semibold text-theme-text mb-2">{t("overlayAssets.deleteTitle")}</h3>
+             <div className="flex gap-2 justify-end mt-4"><button onClick={() => setDeleteConfirm(null)} className="px-3 py-1.5 text-xs bg-theme-hover text-theme-text rounded-md">{t("overlayAssets.cancel")}</button><button onClick={() => handleDelete(deleteConfirm.name)} className="px-3 py-1.5 text-xs bg-red-500 text-white rounded-md">{t("overlayAssets.delete")}</button></div>
           </div>
         </div>
       )}
@@ -945,13 +982,14 @@ function AssetsManager() {
       {/* Overwrite Modal */}
       {overwriteConfirm && (
         <div className="app-dialog-backdrop fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4" onClick={() => setOverwriteConfirm(null)}>
-          <div className="app-dialog-panel bg-theme-card border border-theme rounded-lg max-w-md w-full p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-theme-text mb-2">{t("overlayAssets.fileExistsTitle")}</h3>
-            <div className="flex gap-3 justify-end mt-4"><button onClick={() => setOverwriteConfirm(null)} className="px-4 py-2 bg-theme-hover text-theme-text rounded">{t("overlayAssets.cancel")}</button><button onClick={() => handleSaveOverlay(true)} className="px-4 py-2 bg-theme-primary text-white rounded">{t("overlayAssets.overwrite")}</button></div>
+          <div className="app-dialog-panel bg-theme-card border border-theme rounded-lg max-w-md w-full p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-semibold text-theme-text mb-2">{t("overlayAssets.fileExistsTitle")}</h3>
+            <div className="flex gap-2 justify-end mt-4"><button onClick={() => setOverwriteConfirm(null)} className="px-3 py-1.5 text-xs bg-theme-hover text-theme-text rounded-md">{t("overlayAssets.cancel")}</button><button onClick={() => handleSaveOverlay(true)} className="px-3 py-1.5 text-xs bg-theme-primary text-white rounded-md">{t("overlayAssets.overwrite")}</button></div>
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </WorkspaceShell>
   );
 }
 

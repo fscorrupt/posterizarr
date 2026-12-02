@@ -1463,7 +1463,10 @@
       },
       "schedulerWarning": "Es ist bereits ein automatischer Zeitplan aktiv. Teste dein Design am besten per Testing Mode, bevor der nächste geplante Lauf startet.",
       "manageScheduler": "Zeitplan verwalten"
-    }
+    },
+    "openOverview": "Übersicht",
+    "openHistory": "Verlauf",
+    "openPlanner": "Planer"
   },
   "config": {
     "title": "Konfiguration",
@@ -3287,7 +3290,7 @@
         "configDesc": "Geben Sie die Details wie unten gezeigt ein:",
         "auth": "Optionale Authentifizierung",
         "authDesc": "Wenn Sie einen API-Key zur Sicherheit verwenden möchten, nutzen Sie dieses URL-Format:",
-        "authInfo": "Erstellen Sie einen API-Key in den Posterizarr-WebUI-Einstellungen."
+        "authInfo": "Erstellen Sie einen API-Key in den Posterizarr-WebUI-Einstellungen. Übergeben Sie ihn entweder per ?api_key=YOUR_API_KEY in der URL oder als HTTP-Header (Authorization: Bearer YOUR_API_KEY bzw. X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3349,7 +3352,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Erstelle einen API-Schlüssel in den Posterizarr-WebUI-Einstellungen.)"
+            "info": "Erstellen Sie einen API-Schlüssel in den Posterizarr-WebUI-Einstellungen. Übergabe per ?api_key=YOUR_API_KEY in der URL oder alternativ per HTTP-Header (Authorization: Bearer YOUR_API_KEY bzw. X-API-Key: YOUR_API_KEY in den Tautulli-JSON-Headern)."
           },
           {
             "title": "Trigger festlegen",

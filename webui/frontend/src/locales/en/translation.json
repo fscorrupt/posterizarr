@@ -1463,7 +1463,10 @@
       },
       "schedulerWarning": "An automated schedule is already active. Run Testing Mode or verify your style before the next scheduled job runs.",
       "manageScheduler": "Manage Scheduler"
-    }
+    },
+    "openOverview": "Overview",
+    "openHistory": "History",
+    "openPlanner": "Planner"
   },
   "config": {
     "title": "Configuration",
@@ -3241,7 +3244,7 @@
         "configDesc": "Fill in the details exactly as shown below:",
         "auth": "Optional Authentication",
         "authDesc": "If you want to use an API Key for security, use this URL format:",
-        "authInfo": "Generate an API Key in Posterizarr settings under WebUI."
+        "authInfo": "Generate an API Key in Posterizarr settings under WebUI. Pass it via ?api_key=YOUR_API_KEY in the URL or via HTTP header (Authorization: Bearer YOUR_API_KEY or X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3303,7 +3306,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Generate an API Key in Posterizarr settings under WebUI)"
+            "info": "Generate an API Key in Posterizarr settings under WebUI. You can pass it via ?api_key=YOUR_API_KEY in the URL or via HTTP header (Authorization: Bearer YOUR_API_KEY or X-API-Key: YOUR_API_KEY in Tautulli JSON Headers)."
           },
           {
             "title": "Set Triggers",
