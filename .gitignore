@@ -102,3 +102,4 @@ webui/backend/test_scheduler_monitors.py
 webui/backend/test_folder_view_browse.py
 webui/backend/test_media_server_image_and_404.py
 webui/frontend/src/utils/imageCropMath.test.js
+webui/backend/test_silo_client.py

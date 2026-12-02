@@ -5315,6 +5315,14 @@ async def get_plex_libraries(request: PlexValidationRequest):
         logger.error(f"[ERROR] Error fetching Plex libraries: {str(e)}")
         return {"success": False, "error": str(e)}
 
+def _silo_error_i18n(error):
+    if error.status == 429:
+        return "silo.rateLimited", {"status": 429}
+    if error.status:
+        return "silo.httpError", {"status": error.status}
+    return "silo.validationFailed", {}
+
+
 @app.post("/api/validate/silo")
 async def validate_silo(request: SiloValidationRequest):
     from silo_client import SiloClient, SiloError
@@ -5326,12 +5334,13 @@ async def validate_silo(request: SiloValidationRequest):
             info = await silo.info()
             libraries = await silo.libraries()
             await silo.profile_headers()
-            await silo.catalog()
+            await silo.verify_catalog_access()
         return {"valid": True, "server_version": info.get("server_version", ""), "library_count": len(libraries),
-            "message": f"Silo {info.get('server_version', '')}: {len(libraries)} libraries; catalog access verified. Experimental support; no episode artwork uploads."}
+            "message": f"Silo {info.get('server_version', '')}: {len(libraries)} libraries; catalog access verified. Experimental support."}
     except SiloError as error:
-        return {"valid": False, "message": str(error), "message_key": "silo.httpError" if error.status else "silo.validationFailed",
-            "message_params": {"status": error.status} if error.status else {}}
+        message_key, message_params = _silo_error_i18n(error)
+        return {"valid": False, "message": str(error), "message_key": message_key,
+            "message_params": message_params}
 
 
 @app.post("/api/libraries/silo")
@@ -5346,8 +5355,9 @@ async def get_silo_libraries(request: SiloValidationRequest):
             server_libraries_db.save_media_server_libraries("silo", libraries, None)
         return {"success": True, "libraries": libraries, "excluded": []}
     except SiloError as error:
-        return {"success": False, "libraries": [], "error": str(error), "message_key": "silo.httpError" if error.status else "silo.validationFailed",
-            "message_params": {"status": error.status} if error.status else {}}
+        message_key, message_params = _silo_error_i18n(error)
+        return {"success": False, "libraries": [], "error": str(error), "message_key": message_key,
+            "message_params": message_params}
 
 
 @app.post("/api/libraries/jellyfin")

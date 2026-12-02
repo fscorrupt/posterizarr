@@ -149,6 +149,7 @@ const runModes = [
   const [jellyfinLibsValid, setJellyfinLibsValid] = useState(false);
   const [embyLibsValid, setEmbyLibsValid] = useState(false);
   const [siloLibsValid, setSiloLibsValid] = useState(false);
+  const [validationErrors, setValidationErrors] = useState({});
 
   const [config, setConfig] = useState({
     // Server URLs and Tokens
@@ -266,6 +267,14 @@ const runModes = [
 
   const handleChange = (key, value) => {
     setConfig(prev => ({ ...prev, [key]: value }));
+    const serverKey = ["silo", "plex", "jellyfin", "emby"].find((prefix) =>
+      key.toLowerCase().startsWith(prefix)
+    );
+    if (serverKey) {
+      setValidationErrors((prev) =>
+        prev[serverKey] ? { ...prev, [serverKey]: "" } : prev
+      );
+    }
   };
 
   const handleNext = () => {
@@ -520,8 +529,26 @@ const runModes = [
             <ClearableInput value={config.SiloAPIKey} onChange={value => { handleChange("SiloAPIKey", value); setSiloValidated(false); setSiloLibsValid(false); }} isPassword />
           </label>
           <div className="flex justify-end">
-            <ValidateButton type="silo" config={config} label={t("onboarding.testConnection")} disabled={!config.SiloUrl || !config.SiloAPIKey} onSuccess={() => setSiloValidated(true)} />
+            <ValidateButton
+              type="silo"
+              config={config}
+              label={t("onboarding.testConnection")}
+              disabled={!config.SiloUrl || !config.SiloAPIKey}
+              onSuccess={() => {
+                setSiloValidated(true);
+                setValidationErrors((prev) => ({ ...prev, silo: "" }));
+              }}
+              onError={(msg) => {
+                setSiloValidated(false);
+                setValidationErrors((prev) => ({ ...prev, silo: msg }));
+              }}
+            />
           </div>
+          {validationErrors.silo && (
+            <p role="alert" className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2">
+              {validationErrors.silo}
+            </p>
+          )}
           <LibraryExclusionSelector value={config.SiloLibstoExclude || []} onChange={value => handleChange("SiloLibstoExclude", value)} mediaServerType="silo" config={config}
             disabled={!siloValidated} inlineMode={true} autoFetchTrigger={siloValidated} onValidStateChange={setSiloLibsValid} />
         </div>
@@ -552,8 +579,26 @@ const runModes = [
                 </div>
               </div>
               <div className="flex justify-end pt-1 shrink-0">
-                <ValidateButton type="plex" config={config} label={t("onboarding.testConnection")} disabled={!config.PlexUrl || !config.PlexToken} onSuccess={() => setPlexValidated(true)} />
+                <ValidateButton
+                  type="plex"
+                  config={config}
+                  label={t("onboarding.testConnection")}
+                  disabled={!config.PlexUrl || !config.PlexToken}
+                  onSuccess={() => {
+                    setPlexValidated(true);
+                    setValidationErrors((prev) => ({ ...prev, plex: "" }));
+                  }}
+                  onError={(msg) => {
+                    setPlexValidated(false);
+                    setValidationErrors((prev) => ({ ...prev, plex: msg }));
+                  }}
+                />
               </div>
+              {validationErrors.plex && (
+                <p role="alert" className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2">
+                  {validationErrors.plex}
+                </p>
+              )}
             </div>
             <div className="pl-4 h-full min-h-[160px] max-h-full border-l border-white/5">
               <LibraryExclusionSelector
@@ -592,8 +637,26 @@ const runModes = [
                 <ClearableInput value={config.JellyfinAPIKey} onChange={val => handleChange("JellyfinAPIKey", val)} placeholder={t("onboarding.jellyfinApiKey")} isPassword />
               </div>
               <div className="flex justify-end pt-1 shrink-0">
-                <ValidateButton type="jellyfin" config={config} label={t("onboarding.testConnection")} disabled={!config.JellyfinUrl || !config.JellyfinAPIKey} onSuccess={() => setJellyfinValidated(true)} />
+                <ValidateButton
+                  type="jellyfin"
+                  config={config}
+                  label={t("onboarding.testConnection")}
+                  disabled={!config.JellyfinUrl || !config.JellyfinAPIKey}
+                  onSuccess={() => {
+                    setJellyfinValidated(true);
+                    setValidationErrors((prev) => ({ ...prev, jellyfin: "" }));
+                  }}
+                  onError={(msg) => {
+                    setJellyfinValidated(false);
+                    setValidationErrors((prev) => ({ ...prev, jellyfin: msg }));
+                  }}
+                />
               </div>
+              {validationErrors.jellyfin && (
+                <p role="alert" className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2">
+                  {validationErrors.jellyfin}
+                </p>
+              )}
             </div>
             <div className="pl-4 h-full min-h-[160px] max-h-full border-l border-white/5">
               <LibraryExclusionSelector
@@ -632,8 +695,26 @@ const runModes = [
                 <ClearableInput value={config.EmbyAPIKey} onChange={val => handleChange("EmbyAPIKey", val)} placeholder={t("onboarding.embyApiKey")} isPassword />
               </div>
               <div className="flex justify-end pt-1 shrink-0">
-                <ValidateButton type="emby" config={config} label={t("onboarding.testConnection")} disabled={!config.EmbyUrl || !config.EmbyAPIKey} onSuccess={() => setEmbyValidated(true)} />
+                <ValidateButton
+                  type="emby"
+                  config={config}
+                  label={t("onboarding.testConnection")}
+                  disabled={!config.EmbyUrl || !config.EmbyAPIKey}
+                  onSuccess={() => {
+                    setEmbyValidated(true);
+                    setValidationErrors((prev) => ({ ...prev, emby: "" }));
+                  }}
+                  onError={(msg) => {
+                    setEmbyValidated(false);
+                    setValidationErrors((prev) => ({ ...prev, emby: msg }));
+                  }}
+                />
               </div>
+              {validationErrors.emby && (
+                <p role="alert" className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-md px-3 py-2">
+                  {validationErrors.emby}
+                </p>
+              )}
             </div>
             <div className="pl-4 h-full min-h-[160px] max-h-full border-l border-white/5">
               <LibraryExclusionSelector

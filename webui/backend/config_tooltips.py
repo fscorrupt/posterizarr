@@ -17,7 +17,7 @@ CONFIG_TOOLTIPS = {
     "PlexToken": "Your Plex token (Leave empty if not applicable).",
     "JellyfinAPIKey": "Your Jellyfin API key. You can create an API key from inside Jellyfin at Settings > Advanced > Api Keys.",
     "EmbyAPIKey": "Your Emby API key. You can create an API key from inside Emby at Settings > Advanced > Api Keys.",
-    "UseSilo": "Use Silo's native API v2 as the primary server (experimental). Movie, show and season artwork only; episode uploads are unsupported.",
+    "UseSilo": "Use Silo's native API v2 as the primary server (experimental). Supports movie, show, season and episode still artwork.",
     "SiloUrl": "Silo's native server address, including any reverse-proxy path prefix. Use the internal Docker address to bypass interactive authentication middleware.",
     "SiloAPIKey": "A Silo API key whose owner can read the catalog, file metadata and edit artwork. Stored with the existing API credentials; never put the key in the URL.",
     "SiloProfileId": "Optional primary household profile ID. Leave blank to discover the primary profile automatically.",

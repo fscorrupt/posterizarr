@@ -110,7 +110,7 @@ function Initialize-SiloCatalog {
                 Id = [string]$row.content_id; Name = $row.title; OriginalTitle = $detail.original_title
                 Type = $type; ProductionYear = $row.year; Path = $path; Overview = $detail.overview
                 ProviderIds = @{ Imdb = $row.imdb_id; Tmdb = $row.tmdb_id; Tvdb = $row.tvdb_id }
-                ImageTags = @{ Primary = (Resolve-SiloArtworkUrl $detail.poster_url); Logo = (Resolve-SiloArtworkUrl $detail.logo_url) }
+                ImageTags = @{ Primary = (Resolve-SiloArtworkUrl $(if ($detail.still_url) { $detail.still_url } else { $detail.poster_url })); Logo = (Resolve-SiloArtworkUrl $detail.logo_url) }
                 BackdropImageTags = @((Resolve-SiloArtworkUrl $detail.backdrop_url))
                 Width = if ($height) { [int]($height * 16 / 9) } else { 0 }; Height = $height
                 MediaStreams = @([pscustomobject]@{ Type = 'Video'; VideoRangeType = $range; Width = 0; Height = $height })
@@ -128,7 +128,7 @@ function Initialize-SiloCatalog {
         })
     }
     $global:SiloLibraries = $libraries.ToArray()
-    Write-Entry -Message "Silo $($info.server_version): $($libraries.Count) test libraries available. Episode artwork uploads are unsupported." -Path $global:configLogging -Color Cyan -log Info
+    Write-Entry -Message "Silo $($info.server_version): $($libraries.Count) libraries available." -Path $global:configLogging -Color Cyan -log Info
 }
 
 function Get-SiloArrEntries {
@@ -205,6 +205,16 @@ function Get-SiloArtworkEntries {
                 [pscustomobject]@{ Id = $season.content_id; MediaType = 'Season'; Type = 'season'; ImageType = 'Primary'
                     Url = (Resolve-SiloArtworkUrl $season.poster_url); Path = (Join-Path $directory $filename) }
             }
+            foreach ($episode in ($global:SiloItems.Values | Where-Object {
+                $_.Type -eq 'Episode' -and $_.SeriesId -eq $item.Id -and $_.SiloLibraryId -eq $item.SiloLibraryId -and
+                $null -ne $_.ParentIndexNumber -and $null -ne $_.IndexNumber
+            })) {
+                $snum = '{0:D2}' -f [int]$episode.ParentIndexNumber
+                $epnum = '{0:D2}' -f [int]$episode.IndexNumber
+                $filename = if ($LibraryFolders -eq 'true') { "S${snum}E${epnum}.jpg" } else { "$($folder)_S${snum}E${epnum}.jpg" }
+                [pscustomobject]@{ Id = $episode.Id; MediaType = 'Episode'; Type = 'titlecard'; ImageType = 'Still'
+                    Url = $episode.ImageTags.Primary; Path = (Join-Path $directory $filename) }
+            }
         }
     }
     foreach ($collection in (Get-SiloCollection -Path '/admin/collections' -Query @{ limit = 200 })) {
@@ -261,10 +271,12 @@ function Invoke-SiloArtworkRestore {
 }
 
 function Reset-SiloArtwork {
-    param([string]$ItemId, [ValidateSet('poster', 'backdrop', 'logo')][string]$Type = 'poster')
+    param([string]$ItemId, [ValidateSet('poster', 'backdrop', 'logo', 'still')][string]$Type = 'poster')
     $item = $global:SiloItems.Values | Where-Object Id -eq $ItemId | Select-Object -First 1
     $knownSeason = $global:SiloSeasons.Values | Where-Object { [string]$_.content_id -eq $ItemId } | Select-Object -First 1
-    if ($item.Type -notin @('Movie', 'Series') -and -not $knownSeason) { throw 'Silo reset requires a known movie, show or season; episodes are excluded.' }
+    if ($item.Type -notin @('Movie', 'Series', 'Episode') -and -not $knownSeason) { throw 'Silo reset requires a known movie, show, season or episode.' }
+    if ($item.Type -eq 'Episode' -and $Type -ne 'still') { throw 'Silo episode reset requires type still.' }
+    if ($item.Type -ne 'Episode' -and $Type -eq 'still') { throw 'Silo still reset is only valid for episodes.' }
     $encodedId = [uri]::EscapeDataString($ItemId)
     $candidates = @(Get-SiloCollection -Path "/admin/items/$encodedId/images" -Query @{ limit = 200 })
     $candidate = $candidates | Where-Object {
@@ -318,10 +330,25 @@ function Invoke-SiloPlexMirror {
                 if ($nativeSeason) {
                     $targets.Add(@{ Id = $nativeSeason.content_id; Source = $season; Current = @{ Primary = (Resolve-SiloArtworkUrl $nativeSeason.poster_url); Backdrop = (Resolve-SiloArtworkUrl $nativeSeason.backdrop_url) } })
                 }
+                [xml]$epChildren = (Invoke-PlexWebRequest -Uri "$PlexUrl/library/metadata/$($season.ratingKey)/children" -Headers @{ 'X-Plex-Token' = $PlexToken }).Content
+                foreach ($ep in $epChildren.MediaContainer.Video) {
+                    $nativeEpisode = $global:SiloItems.Values | Where-Object {
+                        $_.Type -eq 'Episode' -and $_.SeriesId -eq $item.Id -and $_.SiloLibraryId -eq $item.SiloLibraryId -and
+                        [int]$_.ParentIndexNumber -eq [int]$season.index -and [int]$_.IndexNumber -eq [int]$ep.index
+                    } | Select-Object -First 1
+                    if ($nativeEpisode) {
+                        $targets.Add(@{ Id = $nativeEpisode.Id; Source = $ep; Current = @{ Still = $nativeEpisode.ImageTags.Primary } })
+                    }
+                }
             }
         }
         foreach ($target in $targets) {
-            foreach ($slot in @(@{ Type = 'Primary'; Field = 'thumb' }, @{ Type = 'Backdrop'; Field = 'art' }, @{ Type = 'Logo'; Field = 'clearLogo' })) {
+            $slots = if ($target.Source.type -eq 'episode') {
+                @(@{ Type = 'Still'; Field = 'thumb' })
+            } else {
+                @(@{ Type = 'Primary'; Field = 'thumb' }, @{ Type = 'Backdrop'; Field = 'art' }, @{ Type = 'Logo'; Field = 'clearLogo' })
+            }
+            foreach ($slot in $slots) {
                 if ($slot.Type -eq 'Logo' -and $target.Source.type -eq 'season') { continue }
                 $sourcePath = [string]$target.Source.($slot.Field)
                 if (-not $sourcePath.StartsWith('/') -or $sourcePath.Contains('..') -or $sourcePath.StartsWith('//')) { continue }
@@ -357,14 +384,20 @@ function Complete-SiloRun {
 function Send-SiloArtwork {
     param([string]$ItemId, [string]$ImageType, [string]$ImagePath)
     $item = $global:SiloItems.Values | Where-Object Id -eq $ItemId | Select-Object -First 1
-    if ($item.Type -eq 'Episode' -or $ItemId -match '^episode[-:]') {
-        Write-Entry -Message 'Silo episode artwork uploads are unsupported; keeping the local titlecard only.' -Path $global:configLogging -Color Yellow -log Warning
-        return
-    }
+    $isEpisode = ($item.Type -eq 'Episode' -or $ItemId -match '^episode[-:]')
     $knownSeason = $global:SiloSeasons.Values | Where-Object { [string]$_.content_id -eq $ItemId } | Select-Object -First 1
-    if ($item.Type -notin @('Movie', 'Series') -and -not $knownSeason) { throw 'Silo artwork target is not a known movie, show or season.' }
-    if ($knownSeason -and $ImageType -notin @('Primary', 'Backdrop')) { throw 'Silo seasons support poster and backdrop only.' }
-    $slot = switch ($ImageType) { 'Primary' { 'poster' } 'Backdrop' { 'backdrop' } 'Logo' { 'logo' } default { throw 'Unsupported Silo artwork slot.' } }
+    if ($item.Type -notin @('Movie', 'Series', 'Episode') -and -not $knownSeason -and -not $isEpisode) { throw 'Silo artwork target is not a known movie, show, season or episode.' }
+    if ($isEpisode) {
+        if ($ImageType -notin @('Primary', 'Still', 'TitleCard')) { throw 'Silo episodes support still artwork only.' }
+        $slot = 'still'
+    }
+    elseif ($knownSeason) {
+        if ($ImageType -notin @('Primary', 'Backdrop')) { throw 'Silo seasons support poster and backdrop only.' }
+        $slot = if ($ImageType -eq 'Backdrop') { 'backdrop' } else { 'poster' }
+    }
+    else {
+        $slot = switch ($ImageType) { 'Primary' { 'poster' } 'Backdrop' { 'backdrop' } 'Logo' { 'logo' } default { throw 'Unsupported Silo artwork slot.' } }
+    }
     $image = Get-Item -LiteralPath $ImagePath -ErrorAction Stop
     if ($image.Length -le 0 -or $image.Length -gt 10MB) { throw 'Silo artwork must contain between 1 byte and 10 MiB.' }
     $encodedId = [uri]::EscapeDataString($ItemId)
