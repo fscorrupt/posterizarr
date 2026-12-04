@@ -1828,8 +1828,28 @@
 </tr>
 <tr>
 <td>Enabled feature flags</td>
-<td><code>logo+overlay+resoverlay+dynoverlay+autoupdate</code> or <code>none</code></td>
-<td>Measures adoption of core features without sending settings values or templates.</td>
+<td><code>logo+overlay+resoverlay+dynoverlay+dynbackdrop+animetafill+uischeduler+plexcleanup+liboverrides+webuiauth+rawonly+origtitle+autoupdate</code> or <code>none</code></td>
+<td>Measures adoption of core features, modules, and UI Basic Auth without sending settings values, library names, or templates.</td>
+</tr>
+<tr>
+<td>Delivery workflow</td>
+<td><code>upload+folders</code>, <code>upload</code>, <code>folders</code>, or <code>flat</code></td>
+<td>Shows whether Posterizarr uploads directly to media servers, prepares asset folders (e.g. for Kometa), or both.</td>
+</tr>
+<tr>
+<td>Primary poster language</td>
+<td><code>xx</code> (textless), <code>en</code>, <code>de</code>, <code>fr</code>, …, or <code>other</code></td>
+<td>Only the first entry of <code>PreferredLanguageOrder</code>, guiding textless/font and i18n priorities.</td>
+</tr>
+<tr>
+<td>Dynamic overlay rating sources</td>
+<td><code>imdb+tmdb+tomatoes</code> or <code>none</code></td>
+<td>Sent only when Dynamic Overlays is enabled; shows which rating sources are used (never API keys).</td>
+</tr>
+<tr>
+<td>Parallel jobs bucket</td>
+<td><code>1</code>, <code>2-4</code>, <code>5-8</code>, or <code>9+</code></td>
+<td>Coarse concurrency bucket to help optimize CPU/RAM behavior across NAS vs. server hardware.</td>
 </tr>
 <tr>
 <td>Provider mode &amp; favorite</td>
