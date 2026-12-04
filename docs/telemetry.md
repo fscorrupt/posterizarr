@@ -21,7 +21,11 @@ When telemetry is enabled, Posterizarr sends a small JSON request containing str
 | Run mode | `webui`, `headless`, or `cli` | Shows whether Posterizarr runs with the Web UI enabled or headless/CLI. |
 | PowerShell version | `7.6` | Helps ensure runtime compatibility before bumping minimum PowerShell requirements. |
 | Enabled asset types | `posters+seasons+backgrounds+titlecards` or `none` | Shows which artwork pipelines are actively used. |
-| Enabled feature flags | `logo+overlay+resoverlay+dynoverlay+autoupdate` or `none` | Measures adoption of core features without sending settings values or templates. |
+| Enabled feature flags | `logo+overlay+resoverlay+dynoverlay+dynbackdrop+animetafill+uischeduler+plexcleanup+liboverrides+webuiauth+rawonly+origtitle+autoupdate` or `none` | Measures adoption of core features, modules, and UI Basic Auth without sending settings values, library names, or templates. |
+| Delivery workflow | `upload+folders`, `upload`, `folders`, or `flat` | Shows whether Posterizarr uploads directly to media servers, prepares asset folders (e.g. for Kometa), or both. |
+| Primary poster language | `xx` (textless), `en`, `de`, `fr`, …, or `other` | Only the first entry of `PreferredLanguageOrder`, guiding textless/font and i18n priorities. |
+| Dynamic overlay rating sources | `imdb+tmdb+tomatoes` or `none` | Sent only when Dynamic Overlays is enabled; shows which rating sources are used (never API keys). |
+| Parallel jobs bucket | `1`, `2-4`, `5-8`, or `9+` | Coarse concurrency bucket to help optimize CPU/RAM behavior across NAS vs. server hardware. |
 | Provider mode & favorite | `Simple` / `Advanced`, `tmdb` / `tvdb` / `fanart` / `plex` | Guides provider priority improvements. |
 | Integrations (boolean flags) | `discord+apprise+uptimekuma+agregarr` or `none` | Shows which notification/trigger integrations are enabled (never URLs, webhooks, or API keys). |
 | First-seen month | `2026-04` | Year-month when the local state file was created, helping distinguish new vs. long-term installations. |

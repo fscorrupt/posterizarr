@@ -333,6 +333,7 @@ function Send-PosterizarrTelemetry {
     $assets = if ($enabledAssets.Count -gt 0) { $enabledAssets -join '+' } else { 'none' }
 
     $enabledFeatures = @()
+    $ratingSources = ''
     if ((& $isTruthy $config.PrerequisitePart.UseLogo) -or (& $isTruthy $config.PrerequisitePart.UseBGLogo) -or (& $isTruthy $config.PrerequisitePart.UseClearlogo)) {
         $enabledFeatures += 'logo'
     }
@@ -348,14 +349,124 @@ function Send-PosterizarrTelemetry {
             $dynOverlayCfg = Get-Content -LiteralPath $dynOverlayPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
             if ($dynOverlayCfg -and ($dynOverlayCfg.enabled -eq $true -or (& $isTruthy $dynOverlayCfg.enabled))) {
                 $enabledFeatures += 'dynoverlay'
+                if ($dynOverlayCfg.backdrop_overlays_enabled -eq $true -or (& $isTruthy $dynOverlayCfg.backdrop_overlays_enabled)) {
+                    $enabledFeatures += 'dynbackdrop'
+                }
+                $canonicalRatingOrder = @('imdb', 'tmdb', 'tomatoes', 'tomatoesaudience', 'mdblist', 'omdb', 'trakt', 'mal')
+                $rawSources = @($dynOverlayCfg.rating_sources | ForEach-Object { "$_".Trim().ToLowerInvariant() } | Where-Object { $_ })
+                $selectedSources = @($canonicalRatingOrder | Where-Object { $_ -in $rawSources })
+                $ratingSources = if ($selectedSources.Count -gt 0) { $selectedSources -join '+' } else { 'none' }
             }
         }
     }
     catch {}
+    try {
+        $animetaPath = Join-Path $global:ScriptRoot 'dynamic_overlays' 'animetafill_config.json'
+        if (-not (Test-Path -LiteralPath $animetaPath)) {
+            $animetaPath = Join-Path $global:ScriptRoot 'animetafill_config.json'
+        }
+        if (Test-Path -LiteralPath $animetaPath) {
+            $animetaCfg = Get-Content -LiteralPath $animetaPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ($animetaCfg -and ($animetaCfg.enabled -eq $true -or (& $isTruthy $animetaCfg.enabled))) {
+                $enabledFeatures += 'animetafill'
+            }
+        }
+    }
+    catch {}
+    try {
+        $schedPath = Join-Path $global:ScriptRoot 'scheduler.json'
+        if (Test-Path -LiteralPath $schedPath) {
+            $schedCfg = Get-Content -LiteralPath $schedPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ($schedCfg) {
+                $schedules = @($schedCfg.schedules | Where-Object { $_ })
+                if (($schedCfg.enabled -eq $true -or (& $isTruthy $schedCfg.enabled)) -and $schedules.Count -gt 0) {
+                    $enabledFeatures += 'uischeduler'
+                }
+                $hasCleanup = $schedules | Where-Object { ("$($_.mode)" -match 'pleximagecleanup') -and ($_.enabled -ne $false) } | Select-Object -First 1
+                if ($hasCleanup) {
+                    $enabledFeatures += 'plexcleanup'
+                }
+            }
+        }
+    }
+    catch {}
+    try {
+        $overrideObj = $config.ApiPart.LibraryLanguageOverrides
+        if ($overrideObj -and $overrideObj.PSObject) {
+            $realOverrides = @($overrideObj.PSObject.Properties | Where-Object { $_.Name -and $_.Name -ne 'Beispiel-Bibliothek' })
+            if ($realOverrides.Count -gt 0) {
+                $enabledFeatures += 'liboverrides'
+            }
+        }
+    }
+    catch {}
+    if ($config.WebUI -and (& $isTruthy $config.WebUI.basicAuthEnabled)) {
+        $enabledFeatures += 'webuiauth'
+    }
+    if ("$($config.OverlayPart.ImageProcessing)".Trim().ToLowerInvariant() -eq 'false') {
+        $enabledFeatures += 'rawonly'
+    }
+    if (& $isTruthy $config.PrerequisitePart.UseOriginalTitle) {
+        $enabledFeatures += 'origtitle'
+    }
     if (& $isTruthy $config.PrerequisitePart.AutoUpdatePosterizarr) {
         $enabledFeatures += 'autoupdate'
     }
     $features = if ($enabledFeatures.Count -gt 0) { $enabledFeatures -join '+' } else { 'none' }
+
+    $hasDirectUpload = (& $isTruthy $config.PrerequisitePart.PlexUpload) -or
+        (& $isTruthy $config.PlexPart.UploadExistingAssets) -or
+        (& $isTruthy $config.JellyfinPart.UploadExistingAssets) -or
+        (& $isTruthy $config.EmbyPart.UploadExistingAssets)
+    $hasLibraryFolders = & $isTruthy $config.PrerequisitePart.LibraryFolders
+    $deliveryMode = if ($hasDirectUpload -and $hasLibraryFolders) {
+        'upload+folders'
+    }
+    elseif ($hasDirectUpload) {
+        'upload'
+    }
+    elseif ($hasLibraryFolders) {
+        'folders'
+    }
+    else {
+        'flat'
+    }
+
+    $allowedLangs = @('xx', 'en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'ja', 'ko', 'zh', 'pl', 'ru', 'sv', 'da', 'no', 'fi')
+    $rawFirstLang = ''
+    try {
+        $langOrder = @($config.ApiPart.PreferredLanguageOrder)
+        if ($langOrder.Count -gt 0) {
+            $rawFirstLang = "$($langOrder[0])".Trim().ToLowerInvariant()
+        }
+    }
+    catch {}
+    $primaryLang = if ([string]::IsNullOrWhiteSpace($rawFirstLang) -or $rawFirstLang -eq 'pleasefillme') {
+        'unknown'
+    }
+    elseif ($rawFirstLang -in $allowedLangs) {
+        $rawFirstLang
+    }
+    else {
+        'other'
+    }
+
+    $parallelInt = 5
+    if (-not [int]::TryParse("$($config.PrerequisitePart.ParallelJobs)".Trim(), [ref]$parallelInt)) {
+        $parallelInt = 5
+    }
+    $parallelBucket = if ($parallelInt -le 1) {
+        '1'
+    }
+    elseif ($parallelInt -le 4) {
+        '2-4'
+    }
+    elseif ($parallelInt -le 8) {
+        '5-8'
+    }
+    else {
+        '9+'
+    }
 
     $providerMode = if ("$($config.ApiPart.ProviderPriorityMode)".Trim().ToLowerInvariant() -eq 'advanced') { 'Advanced' } else { 'Simple' }
     $rawFavProvider = "$($config.ApiPart.FavProvider)".Trim().ToLowerInvariant()
@@ -376,7 +487,7 @@ function Send-PosterizarrTelemetry {
     if (& $isTruthy $config.Notification.AgregarrTriggerEnabled) { $enabledIntegrations += 'agregarr' }
     $integrations = if ($enabledIntegrations.Count -gt 0) { $enabledIntegrations -join '+' } else { 'none' }
 
-    $payloadFingerprint = "$CurrentScriptVersion|$osName|$distribution|$architecture|$target|$runMode|$psVersion|$assets|$features|$providerMode|$favProvider|$integrations|$firstSeenMonth"
+    $payloadFingerprint = "$CurrentScriptVersion|$osName|$distribution|$architecture|$target|$runMode|$psVersion|$assets|$features|$providerMode|$favProvider|$integrations|$deliveryMode|$primaryLang|$ratingSources|$parallelBucket|$firstSeenMonth"
     $cachedFingerprint = if ($cache -and $cache.PayloadHash) { [string]$cache.PayloadHash } else { '' }
 
     $withinHeartbeatWindow = $false
@@ -414,7 +525,13 @@ function Send-PosterizarrTelemetry {
         providerMode   = $providerMode
         favProvider    = $favProvider
         integrations   = $integrations
+        deliveryMode   = $deliveryMode
+        primaryLang    = $primaryLang
+        parallelBucket = $parallelBucket
         firstSeenMonth = $firstSeenMonth
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ratingSources)) {
+        $payload.ratingSources = $ratingSources
     }
 
     try {
@@ -437,6 +554,10 @@ function Send-PosterizarrTelemetry {
             ProviderMode   = $providerMode
             FavProvider    = $favProvider
             Integrations   = $integrations
+            DeliveryMode   = $deliveryMode
+            PrimaryLang    = $primaryLang
+            RatingSources  = $ratingSources
+            ParallelBucket = $parallelBucket
         }
         $newState | ConvertTo-Json -Compress | Set-Content -LiteralPath $stateFile -Force -ErrorAction Stop
     }

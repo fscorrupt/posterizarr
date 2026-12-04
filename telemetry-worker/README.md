@@ -11,7 +11,7 @@ This directory contains the self-contained Cloudflare Worker script (`worker.js`
 - **Signed cookie authentication**: Protects `GET /` and `GET /api/stats` with `DASHBOARD_PASSWORD`, HMAC-SHA256 `HttpOnly` session cookies (`POST /login`, `POST /logout`), constant-time password checks, and `Referrer-Policy: no-referrer`.
 
 ## API & Routes
-- `POST /` — Accepts telemetry JSON (`InstanceId`, `appVersion`, `os`, `distribution`, `architecture`, `target`, plus optional anonymous product signals `runMode`, `psVersion`, `assets`, `features`, `providerMode`, `favProvider`, `integrations`, `firstSeenMonth`).
+- `POST /` — Accepts telemetry JSON (`InstanceId`, `appVersion`, `os`, `distribution`, `architecture`, `target`, plus optional anonymous product signals `runMode`, `psVersion`, `assets`, `features`, `providerMode`, `favProvider`, `integrations`, `deliveryMode`, `primaryLang`, `ratingSources`, `parallelBucket`, `firstSeenMonth`).
 - `GET /` — Renders the login page when unauthenticated, or the interactive telemetry dashboard when authenticated. Visiting `/?pass=YOUR_PASSWORD` exchanges the secret for a session cookie and redirects to `/` to keep the password out of browser history.
 - `POST /login` / `POST /logout` — Creates or clears the signed session cookie.
 - `GET /api/stats` — Authenticated JSON endpoint returning aggregated stats (`?refresh=1` bypasses the 5-minute cache).
@@ -19,7 +19,7 @@ This directory contains the self-contained Cloudflare Worker script (`worker.js`
 ## KV Metadata Schema
 Each key `inst:<InstanceId>` stores an empty value and compact JSON metadata (well under Cloudflare KV's 1024-byte limit):
 - Core: `v` (version), `o` (OS), `d` (distro), `a` (arch), `t` (target(s)), `c` (country), `lastSeen`, `firstSeen`, `pings`
-- Optional extended signals: `rm` (runMode), `ps` (PowerShell version), `as` (assets), `ft` (features), `pm` (providerMode), `fp` (favProvider), `ig` (integrations), `fs` (firstSeenMonth)
+- Optional extended signals: `rm` (runMode), `ps` (PowerShell version), `as` (assets), `ft` (features), `pm` (providerMode), `fp` (favProvider), `ig` (integrations), `dm` (deliveryMode), `lg` (primaryLang), `rs` (ratingSources), `pb` (parallelBucket), `fs` (firstSeenMonth)
 
 ## Prerequisites
 - A free [Cloudflare](https://dash.cloudflare.com/) account.

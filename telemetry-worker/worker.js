@@ -26,10 +26,28 @@ const burstTracker = new Map();
 
 const CANONICAL_TARGETS = ["Plex", "Jellyfin", "Emby", "Silo"];
 const ALLOWED_ASSETS = ["posters", "seasons", "backgrounds", "titlecards"];
-const ALLOWED_FEATURES = ["logo", "overlay", "resoverlay", "dynoverlay", "autoupdate"];
+const ALLOWED_FEATURES = [
+  "logo",
+  "overlay",
+  "resoverlay",
+  "dynoverlay",
+  "dynbackdrop",
+  "animetafill",
+  "uischeduler",
+  "plexcleanup",
+  "liboverrides",
+  "webuiauth",
+  "rawonly",
+  "origtitle",
+  "autoupdate"
+];
 const ALLOWED_INTEGRATIONS = ["discord", "apprise", "uptimekuma", "agregarr"];
 const ALLOWED_FAV_PROVIDERS = new Set(["tmdb", "tvdb", "fanart", "plex"]);
 const ALLOWED_RUN_MODES = new Set(["webui", "headless", "cli"]);
+const ALLOWED_DELIVERY_MODES = new Set(["upload+folders", "upload", "folders", "flat"]);
+const ALLOWED_PRIMARY_LANGS = new Set(["xx", "en", "de", "fr", "es", "it", "pt", "nl", "ja", "ko", "zh", "pl", "ru", "sv", "da", "no", "fi", "other"]);
+const ALLOWED_RATING_SOURCES = ["imdb", "tmdb", "tomatoes", "tomatoesaudience", "mdblist", "omdb", "trakt", "mal"];
+const ALLOWED_PARALLEL_BUCKETS = new Set(["1", "2-4", "5-8", "9+"]);
 
 const SECURITY_HEADERS = {
   "Referrer-Policy": "no-referrer",
@@ -256,6 +274,26 @@ function normalizeOptionalSignals(data) {
     if (ig) signals.ig = ig;
   }
 
+  if (data.deliveryMode !== undefined) {
+    const dm = String(data.deliveryMode || "").trim().toLowerCase();
+    if (ALLOWED_DELIVERY_MODES.has(dm)) signals.dm = dm;
+  }
+
+  if (data.primaryLang !== undefined) {
+    const lg = String(data.primaryLang || "").trim().toLowerCase();
+    if (ALLOWED_PRIMARY_LANGS.has(lg)) signals.lg = lg;
+  }
+
+  if (data.ratingSources !== undefined) {
+    const rs = normalizeTokenList(data.ratingSources, ALLOWED_RATING_SOURCES);
+    if (rs) signals.rs = rs;
+  }
+
+  if (data.parallelBucket !== undefined) {
+    const pb = String(data.parallelBucket || "").trim();
+    if (ALLOWED_PARALLEL_BUCKETS.has(pb)) signals.pb = pb;
+  }
+
   if (data.firstSeenMonth !== undefined) {
     const fs = String(data.firstSeenMonth || "").trim();
     if (/^\d{4}-\d{2}$/.test(fs)) signals.fs = fs;
@@ -379,7 +417,11 @@ export async function buildStatsPayload(env, { bypassCache = false, nowMs = Date
     features: { reported: 0, counts: {} },
     providerMode: { reported: 0, counts: {} },
     favProvider: { reported: 0, counts: {} },
-    integrations: { reported: 0, counts: {} }
+    integrations: { reported: 0, counts: {} },
+    deliveryMode: { reported: 0, counts: {} },
+    primaryLang: { reported: 0, counts: {} },
+    ratingSources: { reported: 0, counts: {} },
+    parallelBucket: { reported: 0, counts: {} }
   };
 
   let cursor = null;
@@ -485,6 +527,29 @@ export async function buildStatsPayload(env, { bypassCache = false, nowMs = Date
           for (const tok of normIg.split("+")) incrementCounter(featureDims.integrations.counts, tok);
         }
       }
+      if (m.dm && ALLOWED_DELIVERY_MODES.has(String(m.dm).toLowerCase())) {
+        hasAnyFeatureSignal = true;
+        featureDims.deliveryMode.reported += 1;
+        incrementCounter(featureDims.deliveryMode.counts, String(m.dm).toLowerCase());
+      }
+      if (m.lg && ALLOWED_PRIMARY_LANGS.has(String(m.lg).toLowerCase())) {
+        hasAnyFeatureSignal = true;
+        featureDims.primaryLang.reported += 1;
+        incrementCounter(featureDims.primaryLang.counts, String(m.lg).toLowerCase());
+      }
+      if (m.rs) {
+        const normRs = normalizeTokenList(m.rs, ALLOWED_RATING_SOURCES);
+        if (normRs) {
+          hasAnyFeatureSignal = true;
+          featureDims.ratingSources.reported += 1;
+          for (const tok of normRs.split("+")) incrementCounter(featureDims.ratingSources.counts, tok);
+        }
+      }
+      if (m.pb && ALLOWED_PARALLEL_BUCKETS.has(String(m.pb))) {
+        hasAnyFeatureSignal = true;
+        featureDims.parallelBucket.reported += 1;
+        incrementCounter(featureDims.parallelBucket.counts, String(m.pb));
+      }
       if (hasAnyFeatureSignal) featureReportedCount += 1;
     }
 
@@ -501,7 +566,11 @@ export async function buildStatsPayload(env, { bypassCache = false, nowMs = Date
     features: { reported: featureDims.features.reported, counts: sortedCountObj(featureDims.features.counts) },
     providerMode: { reported: featureDims.providerMode.reported, counts: sortedCountObj(featureDims.providerMode.counts) },
     favProvider: { reported: featureDims.favProvider.reported, counts: sortedCountObj(featureDims.favProvider.counts) },
-    integrations: { reported: featureDims.integrations.reported, counts: sortedCountObj(featureDims.integrations.counts) }
+    integrations: { reported: featureDims.integrations.reported, counts: sortedCountObj(featureDims.integrations.counts) },
+    deliveryMode: { reported: featureDims.deliveryMode.reported, counts: sortedCountObj(featureDims.deliveryMode.counts) },
+    primaryLang: { reported: featureDims.primaryLang.reported, counts: sortedCountObj(featureDims.primaryLang.counts) },
+    ratingSources: { reported: featureDims.ratingSources.reported, counts: sortedCountObj(featureDims.ratingSources.counts) },
+    parallelBucket: { reported: featureDims.parallelBucket.reported, counts: sortedCountObj(featureDims.parallelBucket.counts) }
   };
 
   const payload = {
@@ -552,7 +621,7 @@ function safeJsonForInlineScript(obj) {
 }
 
 function metadataFieldsEqual(existing, next) {
-  const keys = ["v", "o", "d", "a", "t", "c", "rm", "ps", "as", "ft", "pm", "fp", "ig", "fs"];
+  const keys = ["v", "o", "d", "a", "t", "c", "rm", "ps", "as", "ft", "pm", "fp", "ig", "dm", "lg", "rs", "pb", "fs"];
   for (const key of keys) {
     if ((existing?.[key] || "") !== (next?.[key] || "")) {
       return false;
@@ -1081,24 +1150,36 @@ function renderDashboard(stats) {
       <div class="feature-note" id="featureEmptyNote" hidden>Waiting for clients supporting extended anonymous product signals (run mode, PowerShell version, asset pipelines, overlays, providers).</div>
       <div class="feature-grid" id="featureGrid">
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">HOW IT RUNS</p><h2>Run mode</h2><p class="panel-sub">Web UI vs. Headless &amp; CLI</p></div></div>
-          <div class="meter-list" id="metersRunMode"></div>
+          <div class="panel-heading"><div><p class="eyebrow">HOW IT RUNS</p><h2>Runtime</h2><p class="panel-sub">Launch mode &amp; PowerShell version</p></div></div>
+          <div class="meter-list" id="metersRuntime"></div>
         </article>
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">RUNTIME</p><h2>PowerShell version</h2><p class="panel-sub">Installed pwsh release</p></div></div>
-          <div class="meter-list" id="metersPsVersion"></div>
+          <div class="panel-heading"><div><p class="eyebrow">DELIVERY &amp; PERFORMANCE</p><h2>Workflow &amp; scale</h2><p class="panel-sub">Upload vs. Kometa folders &amp; job concurrency</p></div></div>
+          <div class="meter-list" id="metersWorkflow"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">LOCALIZATION</p><h2>Artwork language</h2><p class="panel-sub">Primary poster language &amp; title preference</p></div></div>
+          <div class="meter-list" id="metersLanguage"></div>
         </article>
         <article class="panel">
           <div class="panel-heading"><div><p class="eyebrow">ARTWORK PIPELINES</p><h2>Enabled asset types</h2><p class="panel-sub">Multi-select per installation</p></div></div>
           <div class="meter-list" id="metersAssets"></div>
         </article>
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">FEATURES</p><h2>Overlays &amp; automation</h2><p class="panel-sub">Active visual &amp; update features</p></div></div>
-          <div class="meter-list" id="metersFeatures"></div>
+          <div class="panel-heading"><div><p class="eyebrow">RENDERING &amp; OVERLAYS</p><h2>Visuals &amp; overlays</h2><p class="panel-sub">Active visual &amp; processing options</p></div></div>
+          <div class="meter-list" id="metersVisuals"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">ECOSYSTEM MODULES</p><h2>Modules &amp; automation</h2><p class="panel-sub">Schedulers, cleanup, anime &amp; security</p></div></div>
+          <div class="meter-list" id="metersModules"></div>
         </article>
         <article class="panel">
           <div class="panel-heading"><div><p class="eyebrow">PROVIDERS</p><h2>Metadata providers</h2><p class="panel-sub">Primary source &amp; priority mode</p></div></div>
           <div class="meter-list" id="metersProviders"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">RATING SOURCES</p><h2>Dynamic overlay ratings</h2><p class="panel-sub">Among installations using Dynamic Overlays</p></div></div>
+          <div class="meter-list" id="metersRatings"></div>
         </article>
         <article class="panel">
           <div class="panel-heading"><div><p class="eyebrow">INTEGRATIONS</p><h2>Notifications &amp; triggers</h2><p class="panel-sub">Enabled external webhooks</p></div></div>
@@ -1486,19 +1567,76 @@ function renderDashboard(stats) {
       emptyEl.hidden = true;
       gridEl.hidden = false;
 
+      // 1. Runtime: Launch mode + PowerShell version
       const runModeItems = buildChecklistItems(fa.runMode, [
         ['webui', 'Web UI'],
         ['headless', 'Docker (Headless / DISABLE_UI)'],
         ['cli', 'CLI / Script only']
       ]);
-      document.getElementById('metersRunMode').innerHTML = renderMeterRows(runModeItems, fa.runMode?.reported || fa.reportedCount);
-
       const psItems = Object.entries(fa.psVersion?.counts || {}).map(([ver, count]) => ({
         label: 'PowerShell ' + ver,
         count: Number(count || 0)
       }));
-      document.getElementById('metersPsVersion').innerHTML = renderMeterRows(psItems, fa.psVersion?.reported || fa.reportedCount);
+      document.getElementById('metersRuntime').innerHTML =
+        '<p class="meter-subhead">Launch mode</p>' +
+        renderMeterRows(runModeItems, fa.runMode?.reported || fa.reportedCount) +
+        '<p class="meter-subhead">PowerShell version</p>' +
+        renderMeterRows(psItems, fa.psVersion?.reported || fa.reportedCount);
 
+      // 2. Workflow & scale: Artwork delivery + ParallelJobs
+      const deliveryItems = buildChecklistItems(fa.deliveryMode, [
+        ['upload+folders', 'Direct Upload + Asset Folders'],
+        ['upload', 'Direct Upload only'],
+        ['folders', 'Asset Folders / Kometa'],
+        ['flat', 'Flat folder']
+      ]);
+      const parallelItems = buildChecklistItems(fa.parallelBucket, [
+        ['1', '1 job'],
+        ['2-4', '2–4 jobs'],
+        ['5-8', '5–8 jobs'],
+        ['9+', '9+ jobs']
+      ]);
+      document.getElementById('metersWorkflow').innerHTML =
+        '<p class="meter-subhead">Artwork delivery</p>' +
+        renderMeterRows(deliveryItems, fa.deliveryMode?.reported || fa.reportedCount) +
+        '<p class="meter-subhead">ParallelJobs</p>' +
+        renderMeterRows(parallelItems, fa.parallelBucket?.reported || fa.reportedCount);
+
+      // 3. Artwork language: Primary poster language + Use Original Title
+      const langLabels = {
+        xx: 'Textless (xx)',
+        en: 'English (en)',
+        de: 'German (de)',
+        fr: 'French (fr)',
+        es: 'Spanish (es)',
+        it: 'Italian (it)',
+        pt: 'Portuguese (pt)',
+        nl: 'Dutch (nl)',
+        ja: 'Japanese (ja)',
+        ko: 'Korean (ko)',
+        zh: 'Chinese (zh)',
+        pl: 'Polish (pl)',
+        ru: 'Russian (ru)',
+        sv: 'Swedish (sv)',
+        da: 'Danish (da)',
+        no: 'Norwegian (no)',
+        fi: 'Finnish (fi)',
+        other: 'Other'
+      };
+      const langItems = Object.entries(fa.primaryLang?.counts || {}).map(([code, count]) => ({
+        label: langLabels[code] || code,
+        count: Number(count || 0)
+      })).slice(0, 6);
+      const origTitleItems = buildChecklistItems(fa.features, [
+        ['origtitle', 'Use Original Title']
+      ]);
+      document.getElementById('metersLanguage').innerHTML =
+        '<p class="meter-subhead">Primary poster language</p>' +
+        renderMeterRows(langItems, fa.primaryLang?.reported || fa.reportedCount) +
+        '<p class="meter-subhead">Title preference</p>' +
+        renderMeterRows(origTitleItems, fa.features?.reported || fa.reportedCount);
+
+      // 4. Enabled asset types
       const assetItems = buildChecklistItems(fa.assets, [
         ['posters', 'Movie & Show Posters'],
         ['seasons', 'Season Posters'],
@@ -1507,15 +1645,29 @@ function renderDashboard(stats) {
       ]);
       document.getElementById('metersAssets').innerHTML = renderMeterRows(assetItems, fa.assets?.reported || fa.reportedCount);
 
-      const featureItems = buildChecklistItems(fa.features, [
+      // 5. Visuals & overlays
+      const visualItems = buildChecklistItems(fa.features, [
         ['overlay', 'Static Overlays'],
-        ['dynoverlay', 'Dynamic Overlays (Ratings & Badges)'],
+        ['dynoverlay', 'Dynamic Overlays'],
+        ['dynbackdrop', 'Dynamic Backdrops'],
         ['logo', 'Logos (Clearlogo / Clearart)'],
         ['resoverlay', 'Resolution / HDR Overlays'],
+        ['rawonly', 'Raw Download Only (ImageProcessing off)']
+      ]);
+      document.getElementById('metersVisuals').innerHTML = renderMeterRows(visualItems, fa.features?.reported || fa.reportedCount);
+
+      // 6. Modules & automation
+      const moduleItems = buildChecklistItems(fa.features, [
+        ['uischeduler', 'UI Scheduler'],
+        ['plexcleanup', 'Plex Image Cleanup'],
+        ['animetafill', 'AniMetaFill'],
+        ['liboverrides', 'Per-Library Language Overrides'],
+        ['webuiauth', 'Web UI Basic Auth'],
         ['autoupdate', 'Auto-Update']
       ]);
-      document.getElementById('metersFeatures').innerHTML = renderMeterRows(featureItems, fa.features?.reported || fa.reportedCount);
+      document.getElementById('metersModules').innerHTML = renderMeterRows(moduleItems, fa.features?.reported || fa.reportedCount);
 
+      // 7. Metadata providers
       const favProviderItems = buildChecklistItems(fa.favProvider, [
         ['tmdb', 'TMDB'],
         ['tvdb', 'TVDB'],
@@ -1532,6 +1684,25 @@ function renderDashboard(stats) {
         '<p class="meter-subhead">Priority mode</p>' +
         renderMeterRows(providerModeItems, fa.providerMode?.reported || fa.reportedCount);
 
+      // 8. Dynamic overlay ratings
+      const ratingReported = fa.ratingSources?.reported || 0;
+      if (!ratingReported) {
+        document.getElementById('metersRatings').innerHTML = '<p class="panel-sub">No Dynamic Overlays users reporting yet.</p>';
+      } else {
+        const ratingItems = buildChecklistItems(fa.ratingSources, [
+          ['imdb', 'IMDb'],
+          ['tmdb', 'TMDB'],
+          ['tomatoes', 'Rotten Tomatoes (Critics)'],
+          ['tomatoesaudience', 'Rotten Tomatoes (Audience)'],
+          ['mdblist', 'MDBList'],
+          ['omdb', 'OMDb'],
+          ['trakt', 'Trakt'],
+          ['mal', 'MyAnimeList']
+        ]);
+        document.getElementById('metersRatings').innerHTML = renderMeterRows(ratingItems, ratingReported);
+      }
+
+      // 9. Notifications & triggers
       const integrationItems = buildChecklistItems(fa.integrations, [
         ['discord', 'Discord Webhook'],
         ['apprise', 'Apprise'],
