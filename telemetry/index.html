@@ -1771,7 +1771,7 @@
 </div>
 
 <h2 id="what-posterizarr-sends">What Posterizarr sends</h2>
-<p>When telemetry is enabled, Posterizarr sends a small JSON request containing:</p>
+<p>When telemetry is enabled, Posterizarr sends a small JSON request containing strictly anonymous environment and feature flags:</p>
 <table>
 <thead>
 <tr>
@@ -1784,11 +1784,11 @@
 <tr>
 <td>Installation ID</td>
 <td>Random UUID</td>
-<td>Counts one installation once and updates its latest record. Stored locally in <code>Cache/telemetry.cache.json</code>.</td>
+<td>Counts one installation once and updates its latest record. Stored locally in <code>database/telemetry.state.json</code> (automatically migrated from <code>Cache/telemetry.cache.json</code>).</td>
 </tr>
 <tr>
 <td>App version</td>
-<td><code>4.0.0</code></td>
+<td><code>4.0.7</code></td>
 <td>Shows which versions are in use.</td>
 </tr>
 <tr>
@@ -1798,7 +1798,7 @@
 </tr>
 <tr>
 <td>Linux distribution</td>
-<td><code>debian</code>, <code>ubuntu</code>, or <code>NotApplicable</code></td>
+<td><code>alpine</code>, <code>debian</code>, <code>ubuntu</code>, or <code>NotApplicable</code></td>
 <td>Helps prioritize Linux distribution support. In a container, this is the container image distribution.</td>
 </tr>
 <tr>
@@ -1808,33 +1808,94 @@
 </tr>
 <tr>
 <td>Media-server target</td>
-<td><code>Plex</code>, <code>Jellyfin</code>, <code>Emby</code>, or <code>Silo</code></td>
-<td>Shows which integration is enabled. If none is configured, the value is <code>NotConfigured</code>.</td>
+<td><code>Plex</code>, <code>Jellyfin</code>, <code>Emby</code>, <code>Silo</code>, <code>Plex+Jellyfin</code>, or <code>NotConfigured</code></td>
+<td>Shows which media-server integrations are enabled (including multi-server setups).</td>
+</tr>
+<tr>
+<td>Run mode</td>
+<td><code>webui</code>, <code>headless</code>, or <code>cli</code></td>
+<td>Shows whether Posterizarr runs with the Web UI enabled or headless/CLI.</td>
+</tr>
+<tr>
+<td>PowerShell version</td>
+<td><code>7.6</code></td>
+<td>Helps ensure runtime compatibility before bumping minimum PowerShell requirements.</td>
+</tr>
+<tr>
+<td>Enabled asset types</td>
+<td><code>posters+seasons+backgrounds+titlecards</code> or <code>none</code></td>
+<td>Shows which artwork pipelines are actively used.</td>
+</tr>
+<tr>
+<td>Enabled feature flags</td>
+<td><code>logo+overlay+resoverlay+dynoverlay+dynbackdrop+animetafill+uischeduler+plexcleanup+liboverrides+webuiauth+rawonly+origtitle+autoupdate</code> or <code>none</code></td>
+<td>Measures adoption of core features, modules, and UI Basic Auth without sending settings values, library names, or templates.</td>
+</tr>
+<tr>
+<td>Delivery workflow</td>
+<td><code>upload+folders</code>, <code>upload</code>, <code>folders</code>, or <code>flat</code></td>
+<td>Shows whether Posterizarr uploads directly to media servers, prepares asset folders (e.g. for Kometa), or both.</td>
+</tr>
+<tr>
+<td>Primary poster language</td>
+<td><code>xx</code> (textless), <code>en</code>, <code>de</code>, <code>fr</code>, …, or <code>other</code></td>
+<td>Only the first entry of <code>PreferredLanguageOrder</code>, guiding textless/font and i18n priorities.</td>
+</tr>
+<tr>
+<td>Dynamic overlay rating sources</td>
+<td><code>imdb+tmdb+tomatoes</code> or <code>none</code></td>
+<td>Sent only when Dynamic Overlays is enabled; shows which rating sources are used (never API keys).</td>
+</tr>
+<tr>
+<td>Parallel jobs bucket</td>
+<td><code>1</code>, <code>2-4</code>, <code>5-8</code>, or <code>9+</code></td>
+<td>Coarse concurrency bucket to help optimize CPU/RAM behavior across NAS vs. server hardware.</td>
+</tr>
+<tr>
+<td>Provider mode &amp; favorite</td>
+<td><code>Simple</code> / <code>Advanced</code>, <code>tmdb</code> / <code>tvdb</code> / <code>fanart</code> / <code>plex</code></td>
+<td>Guides provider priority improvements.</td>
+</tr>
+<tr>
+<td>Integrations (boolean flags)</td>
+<td><code>discord+apprise+uptimekuma+agregarr</code> or <code>none</code></td>
+<td>Shows which notification/trigger integrations are enabled (never URLs, webhooks, or API keys).</td>
+</tr>
+<tr>
+<td>First-seen month</td>
+<td><code>2026-04</code></td>
+<td>Year-month when the local state file was created, helping distinguish new vs. long-term installations.</td>
 </tr>
 </tbody>
 </table>
 <p>The Worker derives a two-letter country code from Cloudflare request metadata;
 the client does not send a country, IP address, or location. For each random
-installation ID, Cloudflare KV stores the latest version, OS, Linux
-distribution, architecture, target, country code, and a <code>lastSeen</code> timestamp.
-Repeated pings update that same record rather than adding another installation.</p>
+installation ID, Cloudflare KV stores the latest normalized fields, <code>firstSeen</code>,
+<code>lastSeen</code>, and a <code>pings</code> counter. Repeated pings update that same record rather
+than adding another installation.</p>
 <p>The installation ID is pseudonymous, not a credential: it does not encode your
 identity, but it does let the Worker recognize the same installation between
 updates.</p>
 <h2 id="what-is-not-stored-by-the-worker">What is not stored by the Worker</h2>
 <ul>
 <li>IP addresses, filenames, library names, titles, artwork, or playback history.</li>
-<li>Media-server URLs, hostnames, tokens, API keys, or notification settings.</li>
+<li>Media-server URLs, hostnames, tokens, API keys, webhook URLs, or notification targets.</li>
 <li>User accounts or personal profiles.</li>
 </ul>
 <p>Cloudflare processes the network request and provides the country code to the
-Worker. The Worker stores the country code, not the raw IP address.</p>
+Worker. The Worker stores the country code, not the raw IP address. In-memory
+burst protection against misconfigured crash-looping containers uses a salted
+hash only inside short-lived Worker isolate memory and never writes IPs or hashes
+to KV.</p>
 <h2 id="when-it-runs">When it runs</h2>
-<p>Telemetry is enabled by default. Posterizarr sends a ping when its version
-changes or when the locally cached OS, Linux distribution, architecture, or
-server target changes.
+<p>Telemetry is enabled by default. Posterizarr sends a ping when any of the
+reported fields changes, or once every <strong>14 days</strong> as a periodic heartbeat so
+active installations remain distinguishable from abandoned ones.
+If <code>database/telemetry.state.json</code> cannot be created or written (for example on
+a read-only or broken mount), Posterizarr skips sending telemetry so broken
+containers do not generate duplicate IDs.
 It does not send a ping for each artwork item or every scheduled run. Failed
-requests are ignored and do not stop artwork generation.</p>
+requests time out quickly and do not stop artwork generation.</p>
 <h2 id="turn-telemetry-off">Turn telemetry off</h2>
 <p>In the Web UI, open <strong>Configuration &gt; System &gt; System Settings</strong>, turn off
 <strong>Telemetry</strong>, and save. If editing <code>config.json</code> directly, set:</p>
@@ -1847,11 +1908,13 @@ requests are ignored and do not stop artwork generation.</p>
 <p>Disabling telemetry stops future pings. It does not automatically delete the
 installation's existing aggregate record from the Worker KV store.</p>
 <h2 id="private-analytics-dashboard">Private analytics dashboard</h2>
-<p>The Worker dashboard aggregates unique installations by version, operating
-system, platform profile, media server, and country. Configure a non-empty
-<code>DASHBOARD_PASSWORD</code> Worker secret before exposing the dashboard. The password
-is supplied as a <code>?pass=</code> query parameter, so do not share or bookmark a URL
-containing it. Deployment and KV setup are documented in the
+<p>The Worker dashboard aggregates unique installations with activity window filters
+(<code>All time</code>, <code>90d</code>, <code>30d</code>, <code>7d</code>), weekly activity &amp; adoption trends, feature
+adoption charts, interactive cross-filtering, and CSV export. Configure a
+non-empty <code>DASHBOARD_PASSWORD</code> Worker secret before exposing the dashboard.
+Signing in via the login form (or <code>?pass=</code> which immediately redirects to <code>/</code>)
+sets an <code>HttpOnly</code> signed session cookie so passwords do not remain in the URL.
+Deployment and KV setup are documented in the
 <a href="https://github.com/fscorrupt/posterizarr/blob/main/telemetry-worker/README.md">telemetry Worker README</a>.</p>
 
 
