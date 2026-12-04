@@ -68,9 +68,11 @@ export function WorkspaceControlBar({
 }) {
   return (
     <section
-      className={`bg-theme-card rounded-xl border border-theme shadow-sm overflow-hidden ${className}`}
+      className={`bg-theme-card rounded-xl border border-theme shadow-sm ${className}`}
     >
-      {topBanner}
+      {topBanner && (
+        <div className="rounded-t-xl overflow-hidden">{topBanner}</div>
+      )}
       <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -101,7 +103,7 @@ export function WorkspaceControlBar({
         )}
       </div>
       {footer && (
-        <div className="border-t border-theme bg-theme-bg/40 px-3.5 py-2">
+        <div className="border-t border-theme bg-theme-bg/40 px-3.5 py-2 rounded-b-xl">
           {footer}
         </div>
       )}
@@ -153,14 +155,20 @@ export function WorkspaceCard({
   children,
 }) {
   const hasHeader = Boolean(title || badge || actions || subtitle);
+  const bodyFlushCorners =
+    padding === "none"
+      ? `${!hasHeader ? "[&>*:first-child]:rounded-t-xl " : ""}${
+          !footer ? "[&>*:last-child]:rounded-b-xl" : ""
+        }`
+      : "";
 
   return (
     <section
       id={id}
-      className={`bg-theme-card rounded-xl border border-theme shadow-sm overflow-hidden flex flex-col ${className}`}
+      className={`bg-theme-card rounded-xl border border-theme shadow-sm flex flex-col ${className}`}
     >
       {hasHeader && (
-        <div className="px-3.5 py-2.5 border-b border-theme/70 bg-theme-bg/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-3.5 py-2.5 border-b border-theme/70 bg-theme-bg/35 rounded-t-xl flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 min-w-0">
               {Icon && <Icon className={`w-3.5 h-3.5 shrink-0 ${iconClassName}`} />}
@@ -184,9 +192,11 @@ export function WorkspaceCard({
           )}
         </div>
       )}
-      <div className={`flex-1 ${padding === "none" ? "" : "p-3.5"}`}>{children}</div>
+      <div className={`flex-1 ${padding === "none" ? bodyFlushCorners : "p-3.5"}`}>
+        {children}
+      </div>
       {footer && (
-        <div className="px-3.5 py-2 border-t border-theme/60 bg-theme-bg/25 text-[11px] text-theme-muted shrink-0">
+        <div className="px-3.5 py-2 border-t border-theme/60 bg-theme-bg/25 rounded-b-xl text-[11px] text-theme-muted shrink-0">
           {footer}
         </div>
       )}
