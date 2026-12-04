@@ -5338,8 +5338,9 @@ async def validate_silo(request: SiloValidationRequest):
         return {"valid": True, "server_version": info.get("server_version", ""), "library_count": len(libraries),
             "message": f"Silo {info.get('server_version', '')}: {len(libraries)} libraries; catalog access verified. Experimental support."}
     except SiloError as error:
+        logger.warning("Silo validation failed: %s", error)
         message_key, message_params = _silo_error_i18n(error)
-        return {"valid": False, "message": str(error), "message_key": message_key,
+        return {"valid": False, "message": "Silo validation failed", "message_key": message_key,
             "message_params": message_params}
 
 
@@ -5355,8 +5356,9 @@ async def get_silo_libraries(request: SiloValidationRequest):
             server_libraries_db.save_media_server_libraries("silo", libraries, None)
         return {"success": True, "libraries": libraries, "excluded": []}
     except SiloError as error:
+        logger.warning("Silo libraries fetch failed: %s", error)
         message_key, message_params = _silo_error_i18n(error)
-        return {"success": False, "libraries": [], "error": str(error), "message_key": message_key,
+        return {"success": False, "libraries": [], "error": "Failed to fetch Silo libraries", "message_key": message_key,
             "message_params": message_params}
 
 
@@ -11236,7 +11238,12 @@ async def get_folder_view_browse(path: Optional[str] = Query(None)):
     except Exception as e:
         logger.error(f"[ERROR] Error browsing folder view at path '{path}': {str(e)}")
         logger.exception("Full traceback:")
-        return {"success": False, "error": str(e), "items": [], "stats": _empty_folder_stats()}
+        return {
+            "success": False,
+            "error": "An internal error occurred while browsing the folder.",
+            "items": [],
+            "stats": _empty_folder_stats(),
+        }
 
 _last_recent_assets_csv_sig: Optional[tuple] = None
 _RECENT_ASSET_EXTENSIONS = (".jpg", ".png", ".webp", ".jpeg", ".tbn")
