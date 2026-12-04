@@ -937,8 +937,20 @@ function renderDashboard(stats) {
     .section-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
     .section-header h2 { margin: 0; font-size: 17px; font-weight: 600; }
     .section-sub { color: var(--muted); font-size: 12px; }
-    .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .feature-note { padding: 18px 20px; border: 1px dashed #3f3f3f; border-radius: 4px; background: var(--surface); color: var(--muted); font-size: 13px; }
+    .panel-sub { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .meter-list { display: flex; flex-direction: column; gap: 10px; }
+    .meter-row { display: flex; flex-direction: column; gap: 5px; }
+    .meter-row.is-zero { opacity: .55; }
+    .meter-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+    .meter-label { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .meter-val { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .meter-track { width: 100%; height: 7px; border-radius: 999px; background: #262626; overflow: hidden; }
+    .meter-fill { height: 100%; border-radius: 999px; background: var(--rust); }
+    .meter-fill.is-top { background: var(--orange); }
+    .meter-subhead { margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid #262626; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .meter-subhead:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 
     .map-panel { margin-top: 16px; }
     .map-container { height: 340px; }
@@ -957,6 +969,9 @@ function renderDashboard(stats) {
     .empty-state { margin: 18px 0 0; padding: 24px; border: 1px dashed #484848; color: var(--muted); text-align: center; }
     [hidden] { display: none !important; }
 
+    @media (max-width: 1020px) {
+      .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     @media (max-width: 960px) {
       .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -1066,20 +1081,28 @@ function renderDashboard(stats) {
       <div class="feature-note" id="featureEmptyNote" hidden>Waiting for clients supporting extended anonymous product signals (run mode, PowerShell version, asset pipelines, overlays, providers).</div>
       <div class="feature-grid" id="featureGrid">
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">RUNTIME</p><h2>Run mode &amp; PowerShell</h2></div></div>
-          <div class="chart-frame"><canvas id="chartRunMode"></canvas></div>
+          <div class="panel-heading"><div><p class="eyebrow">HOW IT RUNS</p><h2>Run mode</h2><p class="panel-sub">Web UI vs. Headless &amp; CLI</p></div></div>
+          <div class="meter-list" id="metersRunMode"></div>
         </article>
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">PIPELINES</p><h2>Asset types enabled</h2></div></div>
-          <div class="chart-frame"><canvas id="chartAssets"></canvas></div>
+          <div class="panel-heading"><div><p class="eyebrow">RUNTIME</p><h2>PowerShell version</h2><p class="panel-sub">Installed pwsh release</p></div></div>
+          <div class="meter-list" id="metersPsVersion"></div>
         </article>
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">FEATURES</p><h2>Overlays &amp; automation</h2></div></div>
-          <div class="chart-frame"><canvas id="chartFeatures"></canvas></div>
+          <div class="panel-heading"><div><p class="eyebrow">ARTWORK PIPELINES</p><h2>Enabled asset types</h2><p class="panel-sub">Multi-select per installation</p></div></div>
+          <div class="meter-list" id="metersAssets"></div>
         </article>
         <article class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">ECOSYSTEM</p><h2>Providers &amp; integrations</h2></div></div>
-          <div class="chart-frame"><canvas id="chartEcosystem"></canvas></div>
+          <div class="panel-heading"><div><p class="eyebrow">FEATURES</p><h2>Overlays &amp; automation</h2><p class="panel-sub">Active visual &amp; update features</p></div></div>
+          <div class="meter-list" id="metersFeatures"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">PROVIDERS</p><h2>Metadata providers</h2><p class="panel-sub">Primary source &amp; priority mode</p></div></div>
+          <div class="meter-list" id="metersProviders"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">INTEGRATIONS</p><h2>Notifications &amp; triggers</h2><p class="panel-sub">Enabled external webhooks</p></div></div>
+          <div class="meter-list" id="metersIntegrations"></div>
         </article>
       </div>
     </section>
@@ -1415,6 +1438,35 @@ function renderDashboard(stats) {
       });
     }
 
+    function renderMeterRows(items, denom) {
+      if (!items.length) {
+        return '<p class="panel-sub">No data reported yet.</p>';
+      }
+      const sorted = [...items].sort((a, b) => b.count - a.count);
+      const maxCount = sorted[0]?.count || 0;
+      return sorted.map((item) => {
+        const pct = denom > 0 ? (item.count / denom) * 100 : 0;
+        const barWidth = denom > 0 ? Math.min(100, Math.max(0, pct)) : 0;
+        const isZero = item.count === 0;
+        const isTop = !isZero && item.count === maxCount;
+        return '<div class="meter-row' + (isZero ? ' is-zero' : '') + '">' +
+          '<div class="meter-meta">' +
+            '<span class="meter-label">' + escapeHtml(item.label) + '</span>' +
+            '<span class="meter-val">' + fmtPct(item.count, denom) + ' · ' + item.count.toLocaleString() + ' / ' + denom.toLocaleString() + '</span>' +
+          '</div>' +
+          '<div class="meter-track"><div class="meter-fill' + (isTop ? ' is-top' : '') + '" style="width:' + barWidth.toFixed(1) + '%"></div></div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function buildChecklistItems(dim, definitions) {
+      const counts = dim?.counts || {};
+      return definitions.map(([key, label]) => ({
+        label,
+        count: Number(counts[key] || 0)
+      }));
+    }
+
     function renderFeatureAdoption() {
       const fa = STATS.featureAdoption || { reportedCount: 0 };
       const noteEl = document.getElementById('featureReportedNote');
@@ -1434,24 +1486,59 @@ function renderDashboard(stats) {
       emptyEl.hidden = true;
       gridEl.hidden = false;
 
-      const runEntries = [
-        ...Object.entries(fa.runMode?.counts || {}).map(([k, v]) => ['Mode: ' + k, v]),
-        ...Object.entries(fa.psVersion?.counts || {}).slice(0, 4).map(([k, v]) => ['PS ' + k, v])
-      ];
-      drawBarChart('chartRunMode', runEntries, fa.runMode?.reported || fa.reportedCount);
+      const runModeItems = buildChecklistItems(fa.runMode, [
+        ['webui', 'Web UI'],
+        ['headless', 'Docker (Headless / DISABLE_UI)'],
+        ['cli', 'CLI / Script only']
+      ]);
+      document.getElementById('metersRunMode').innerHTML = renderMeterRows(runModeItems, fa.runMode?.reported || fa.reportedCount);
 
-      const assetEntries = Object.entries(fa.assets?.counts || {});
-      drawBarChart('chartAssets', assetEntries, fa.assets?.reported || fa.reportedCount);
+      const psItems = Object.entries(fa.psVersion?.counts || {}).map(([ver, count]) => ({
+        label: 'PowerShell ' + ver,
+        count: Number(count || 0)
+      }));
+      document.getElementById('metersPsVersion').innerHTML = renderMeterRows(psItems, fa.psVersion?.reported || fa.reportedCount);
 
-      const featEntries = Object.entries(fa.features?.counts || {});
-      drawBarChart('chartFeatures', featEntries, fa.features?.reported || fa.reportedCount);
+      const assetItems = buildChecklistItems(fa.assets, [
+        ['posters', 'Movie & Show Posters'],
+        ['seasons', 'Season Posters'],
+        ['backgrounds', 'Backgrounds / Fanart'],
+        ['titlecards', 'Episode Title Cards']
+      ]);
+      document.getElementById('metersAssets').innerHTML = renderMeterRows(assetItems, fa.assets?.reported || fa.reportedCount);
 
-      const ecoEntries = [
-        ...Object.entries(fa.favProvider?.counts || {}).map(([k, v]) => ['Fav: ' + k, v]),
-        ...Object.entries(fa.providerMode?.counts || {}).map(([k, v]) => ['Order: ' + k, v]),
-        ...Object.entries(fa.integrations?.counts || {}).map(([k, v]) => ['Int: ' + k, v])
-      ];
-      drawBarChart('chartEcosystem', ecoEntries, fa.reportedCount);
+      const featureItems = buildChecklistItems(fa.features, [
+        ['overlay', 'Static Overlays'],
+        ['dynoverlay', 'Dynamic Overlays (Ratings & Badges)'],
+        ['logo', 'Logos (Clearlogo / Clearart)'],
+        ['resoverlay', 'Resolution / HDR Overlays'],
+        ['autoupdate', 'Auto-Update']
+      ]);
+      document.getElementById('metersFeatures').innerHTML = renderMeterRows(featureItems, fa.features?.reported || fa.reportedCount);
+
+      const favProviderItems = buildChecklistItems(fa.favProvider, [
+        ['tmdb', 'TMDB'],
+        ['tvdb', 'TVDB'],
+        ['fanart', 'Fanart.tv'],
+        ['plex', 'Plex']
+      ]);
+      const providerModeItems = buildChecklistItems(fa.providerMode, [
+        ['Simple', 'Simple (global order)'],
+        ['Advanced', 'Advanced (per media type)']
+      ]);
+      document.getElementById('metersProviders').innerHTML =
+        '<p class="meter-subhead">Favorite provider</p>' +
+        renderMeterRows(favProviderItems, fa.favProvider?.reported || fa.reportedCount) +
+        '<p class="meter-subhead">Priority mode</p>' +
+        renderMeterRows(providerModeItems, fa.providerMode?.reported || fa.reportedCount);
+
+      const integrationItems = buildChecklistItems(fa.integrations, [
+        ['discord', 'Discord Webhook'],
+        ['apprise', 'Apprise'],
+        ['uptimekuma', 'Uptime Kuma'],
+        ['agregarr', 'Agregarr Trigger']
+      ]);
+      document.getElementById('metersIntegrations').innerHTML = renderMeterRows(integrationItems, fa.integrations?.reported || fa.reportedCount);
     }
 
     function drawRegionsMap(countryEntries, filteredTotal) {
