@@ -77,7 +77,7 @@ for ($i = 0; $i -lt $ExtraArgs.Count; $i++) {
     }
 }
 
-$CurrentScriptVersion = "4.0.7"
+$CurrentScriptVersion = "4.0.8"
 $global:HeaderWritten = $false
 $ProgressPreference = 'SilentlyContinue'
 
