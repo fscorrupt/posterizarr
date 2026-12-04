@@ -5313,7 +5313,7 @@ async def get_plex_libraries(request: PlexValidationRequest):
                 }
     except Exception as e:
         logger.error(f"[ERROR] Error fetching Plex libraries: {str(e)}")
-        return {"success": False, "error": str(e)}
+        return {"success": False, "error": "Failed to fetch Plex libraries"}
 
 def _silo_error_i18n(error):
     if error.status == 429:
@@ -18769,15 +18769,16 @@ async def get_media_server_items(request: MediaServerItemsRequest):
 
                 config = json.loads(CONFIG_PATH.read_text(encoding="utf-8")) if CONFIG_PATH.exists() else {}
                 credentials = get_silo_credentials(config)
-                if url != credentials["url"].rstrip("/"):
+                configured_silo_url = credentials["url"].rstrip("/")
+                if url != configured_silo_url:
                     raise ValueError("Silo URL does not match configured server")
-                silo = SiloClient(client, url, credentials["api_key"], credentials["profile_id"])
+                silo = SiloClient(client, configured_silo_url, credentials["api_key"], credentials["profile_id"])
                 catalog = [row for row in await silo.catalog(request.library_id) if row.get("type") in ("movie", "series")]
                 total = len(catalog)
                 for row in catalog[max(0, request.start):max(0, request.start) + max(1, request.limit)]:
                     detail = await silo.item(row["content_id"])
                     reference = detail.get("logo_url")
-                    logo_url = url + reference if reference and reference.startswith("/api/v2/") else urllib.parse.urljoin(url + "/", reference or "")
+                    logo_url = configured_silo_url + reference if reference and reference.startswith("/api/v2/") else urllib.parse.urljoin(configured_silo_url + "/", reference or "")
                     items.append({"title": row.get("title", ""), "year": row.get("year"),
                                   "type": "show" if row["type"] == "series" else "movie", "ratingKey": str(row["content_id"]),
                                   "hasLogo": bool(reference), "logoUrl": f"/api/media-server/image?server_type=silo&url={urllib.parse.quote(logo_url)}" if reference else None})
@@ -19190,7 +19191,8 @@ async def upload_media_server_logo(request: UploadLogoRequest):
         if silo_credentials["url"]:
             valid_urls.append(silo_credentials["url"])
 
-        if request.server_type == "silo" and url != silo_credentials["url"].rstrip("/"):
+        configured_silo_url = silo_credentials["url"].rstrip("/")
+        if request.server_type == "silo" and url != configured_silo_url:
             return {"success": False, "error": "Target URL is not the configured Silo server."}
 
         if not any(url.startswith(v.rstrip('/')) for v in valid_urls):
@@ -19266,7 +19268,7 @@ async def upload_media_server_logo(request: UploadLogoRequest):
             safe_item_id = "".join(c for c in str(request.item_id) if c.isalnum() or c in "-_")
             if request.server_type == "silo":
                 from silo_client import SiloClient
-                silo = SiloClient(client, url, silo_credentials["api_key"], silo_credentials["profile_id"])
+                silo = SiloClient(client, configured_silo_url, silo_credentials["api_key"], silo_credentials["profile_id"])
                 catalog = await silo.catalog(item_id=request.item_id)
                 native_item = next((row for row in catalog if str(row.get("content_id")) == request.item_id), {})
                 if native_item.get("type") not in ("movie", "series"):
