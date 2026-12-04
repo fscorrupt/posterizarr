@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import {
   Info,
   ExternalLink,
@@ -26,6 +25,12 @@ import { useTranslation } from "react-i18next";
 import { useToast } from "../context/ToastContext";
 import ReleasesSection from "./ReleasesSection";
 import WhatsNewModal from "./WhatsNewModal";
+import {
+  WorkspaceActionButton,
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 const API_URL = "/api";
 const REPO_URL = "https://github.com/fscorrupt/posterizarr/releases/latest";
@@ -167,36 +172,72 @@ function About() {
   };
 
   return (
-    <div className="workspace-page space-y-6">
-      <WorkspaceHeader icon={Info} title={t("about.title")} subtitle={t("about.tagline")}>
-        {preferredReleaseForWhatsNew && (
-          <button
-            type="button"
-            onClick={() => setModalRelease(preferredReleaseForWhatsNew)}
-            className="workspace-command hover:text-theme-primary transition-colors"
-          >
-            <Sparkles className="w-4 h-4 text-theme-primary" />
-            <span>{t("about.whatsNew")}</span>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => fetchAboutData(true)}
-          disabled={refreshing}
-          className="workspace-command hover:text-theme-primary transition-colors"
-        >
-          <RefreshCw
-            className={`w-4 h-4 text-theme-primary ${refreshing ? "animate-spin" : ""}`}
-          />
-          <span>{t("common.refresh")}</span>
-        </button>
-      </WorkspaceHeader>
+    <WorkspaceShell>
+      <WorkspaceControlBar
+        icon={Info}
+        title={t("about.title")}
+        subtitle={t("about.tagline")}
+        meta={
+          !version.loading && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="px-2 py-0.5 rounded-full font-mono font-semibold bg-theme-bg text-theme-text border border-theme">
+                v{version.local || t("about.unknown")}
+              </span>
+              {isDevBuild && (
+                <span className="px-2 py-0.5 rounded-full font-medium bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                  {t("about.devBuild")}
+                </span>
+              )}
+              {!isDevBuild && outOfDate && version.remote && (
+                <a
+                  href={REPO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2 py-0.5 bg-orange-500/20 text-orange-400 rounded-full font-medium border border-orange-500/30 inline-flex items-center gap-1 hover:bg-orange-500/30 transition-colors"
+                >
+                  <AlertCircle className="w-3 h-3" />
+                  <span>
+                    {t("about.outOfDate")} · v{version.remote}
+                  </span>
+                </a>
+              )}
+              {!isDevBuild && !outOfDate && version.remote && (
+                <span className="px-2 py-0.5 bg-green-500/15 text-green-400 rounded-full font-medium border border-green-500/30 inline-flex items-center gap-1">
+                  <CheckCircle className="w-3 h-3" />
+                  <span>{t("about.upToDate")}</span>
+                </span>
+              )}
+            </div>
+          )
+        }
+        actions={
+          <>
+            {preferredReleaseForWhatsNew && (
+              <WorkspaceActionButton
+                onClick={() => setModalRelease(preferredReleaseForWhatsNew)}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-theme-primary" />
+                <span>{t("about.whatsNew")}</span>
+              </WorkspaceActionButton>
+            )}
+            <WorkspaceActionButton
+              onClick={() => fetchAboutData(true)}
+              disabled={refreshing}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-theme-primary ${refreshing ? "animate-spin" : ""}`}
+              />
+              <span>{t("common.refresh")}</span>
+            </WorkspaceActionButton>
+          </>
+        }
+      />
 
-      {/* Hero Identity Card (Kavita + Seerr style) */}
-      <section className="bg-theme-card border border-theme rounded-xl overflow-hidden">
-        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="flex items-start sm:items-center gap-4 min-w-0">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-black/30 border border-theme p-2.5 flex items-center justify-center shrink-0 shadow-sm">
+      {/* Hero Identity Card */}
+      <WorkspaceCard padding="sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 rounded-lg bg-theme-bg border border-theme p-2 flex items-center justify-center shrink-0">
               <img
                 src="/favicon.png"
                 alt="Posterizarr"
@@ -204,166 +245,122 @@ function About() {
               />
             </div>
 
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-xl sm:text-2xl font-bold text-theme-text tracking-tight">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-theme-text tracking-tight">
                   Posterizarr
                 </h2>
-
-                {version.loading ? (
-                  <Loader2 className="w-4 h-4 text-theme-muted animate-spin" />
-                ) : (
-                  <>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-theme-hover text-theme-text border border-theme">
-                      v{version.local || t("about.unknown")}
-                    </span>
-
-                    {isDevBuild && (
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-500/15 text-sky-400 border border-sky-500/30">
-                        {t("about.devBuild")}
-                      </span>
-                    )}
-
-                    {!isDevBuild && outOfDate && version.remote && (
-                      <a
-                        href={REPO_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-2.5 py-0.5 bg-orange-500/20 text-orange-400 rounded-full text-xs font-medium border border-orange-500/30 inline-flex items-center gap-1 hover:bg-orange-500/30 transition-colors"
-                      >
-                        <AlertCircle className="w-3 h-3" />
-                        <span>
-                          {t("about.outOfDate")} · v{version.remote}
-                        </span>
-                      </a>
-                    )}
-
-                    {!isDevBuild && !outOfDate && version.remote && (
-                      <span className="px-2.5 py-0.5 bg-green-500/15 text-green-400 rounded-full text-xs font-medium border border-green-500/30 inline-flex items-center gap-1">
-                        <CheckCircle className="w-3 h-3" />
-                        <span>{t("about.upToDate")}</span>
-                      </span>
-                    )}
-                  </>
-                )}
-
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-black/25 text-theme-muted border border-theme inline-flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-theme-bg text-theme-muted border border-theme inline-flex items-center gap-1">
                   <Shield className="w-3 h-3" />
                   GPL-3.0
                 </span>
               </div>
 
-              <p className="text-sm text-theme-muted">{t("about.description")}</p>
+              <p className="text-xs text-theme-muted">{t("about.description")}</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {outOfDate && version.remote && (
+          {outOfDate && version.remote && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <a
                 href={REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-button text-button hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-theme-primary text-white hover:opacity-90 transition-opacity"
               >
-                <ExternalLink className="w-4 h-4" />
+                <ExternalLink className="w-3.5 h-3.5" />
                 <span>
                   {t("about.latestAvailable")}: v{version.remote}
                 </span>
               </a>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-      </section>
+      </WorkspaceCard>
 
       {/* System & Runtime Environment Spec Table */}
-      <section className="bg-theme-card border border-theme rounded-xl p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="workspace-header-icon">
-              <Server size={18} />
-            </span>
-            <h2 className="text-lg font-bold text-theme-text">
+      <WorkspaceCard padding="sm" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-theme">
+          <div className="flex items-center gap-2">
+            <Server className="w-4 h-4 text-theme-primary" />
+            <h2 className="text-sm font-semibold text-theme-text">
               {t("about.systemInfo")}
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopySystemInfo}
-            className="workspace-command hover:text-theme-primary transition-colors"
-          >
+          <WorkspaceActionButton onClick={handleCopySystemInfo}>
             {copied ? (
-              <Check className="w-4 h-4 text-green-400" />
+              <Check className="w-3.5 h-3.5 text-green-400" />
             ) : (
-              <Copy className="w-4 h-4 text-theme-primary" />
+              <Copy className="w-3.5 h-3.5 text-theme-primary" />
             )}
             <span>{copied ? t("about.copied") : t("about.copySystemInfo")}</span>
-          </button>
+          </WorkspaceActionButton>
         </div>
 
-        <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
-          <div className="flex items-baseline justify-between gap-4 py-3 border-b border-theme">
+        <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-6 text-xs">
+          <div className="flex items-baseline justify-between gap-4 py-2 border-b border-theme">
             <dt className="text-xs font-medium text-theme-muted flex items-center gap-2 shrink-0">
               <Code2 className="w-3.5 h-3.5 text-theme-primary" />
               <span>{t("about.version")}</span>
             </dt>
-            <dd className="text-sm font-mono font-semibold text-theme-text text-right break-words">
+            <dd className="text-xs font-mono font-semibold text-theme-text text-right break-words">
               {version.loading ? t("common.loading") : `v${version.local || t("about.unknown")}`}
               {outOfDate && version.remote ? ` → v${version.remote}` : ""}
             </dd>
           </div>
 
-          <div className="flex items-baseline justify-between gap-4 py-3 border-b border-theme">
+          <div className="flex items-baseline justify-between gap-4 py-2 border-b border-theme">
             <dt className="text-xs font-medium text-theme-muted flex items-center gap-2 shrink-0">
               <Server className="w-3.5 h-3.5 text-theme-primary" />
               <span>{t("about.environment")}</span>
             </dt>
-            <dd className="text-sm font-medium text-theme-text text-right break-words">
+            <dd className="text-xs font-medium text-theme-text text-right break-words">
               {environmentLabel}
             </dd>
           </div>
 
-          <div className="flex items-baseline justify-between gap-4 py-3 border-b border-theme">
+          <div className="flex items-baseline justify-between gap-4 py-2 border-b border-theme">
             <dt className="text-xs font-medium text-theme-muted flex items-center gap-2 shrink-0">
               <FolderOpen className="w-3.5 h-3.5 text-theme-primary" />
               <span>{t("about.dataDirectory")}</span>
             </dt>
-            <dd className="text-sm font-mono text-theme-text text-right break-all">
+            <dd className="text-xs font-mono text-theme-text text-right break-all">
               {systemInfo?.data_directory || "/config"}
             </dd>
           </div>
 
-          <div className="flex items-baseline justify-between gap-4 py-3 border-b border-theme">
+          <div className="flex items-baseline justify-between gap-4 py-2 border-b border-theme">
             <dt className="text-xs font-medium text-theme-muted flex items-center gap-2 shrink-0">
               <Clock className="w-3.5 h-3.5 text-theme-primary" />
               <span>{t("about.timeZone")}</span>
             </dt>
-            <dd className="text-sm font-medium text-theme-text text-right break-words">
+            <dd className="text-xs font-medium text-theme-text text-right break-words">
               {resolvedTimezone}
             </dd>
           </div>
 
-          <div className="flex items-baseline justify-between gap-4 py-3 border-b border-theme md:border-b-0">
+          <div className="flex items-baseline justify-between gap-4 py-2 border-b border-theme md:border-b-0">
             <dt className="text-xs font-medium text-theme-muted flex items-center gap-2 shrink-0">
               <Terminal className="w-3.5 h-3.5 text-theme-primary" />
               <span>{t("about.runtimeStack")}</span>
             </dt>
-            <dd className="text-sm text-theme-text text-right break-words">
+            <dd className="text-xs text-theme-text text-right break-words">
               {runtimeParts.length ? runtimeParts.join(" · ") : t("about.unknown")}
             </dd>
           </div>
 
-          <div className="flex items-baseline justify-between gap-4 py-3 border-b-0">
+          <div className="flex items-baseline justify-between gap-4 py-2 border-b-0">
             <dt className="text-xs font-medium text-theme-muted flex items-center gap-2 shrink-0">
               <Cpu className="w-3.5 h-3.5 text-theme-primary" />
               <span>{t("about.hardware")}</span>
             </dt>
-            <dd className="text-sm text-theme-text text-right break-words">
+            <dd className="text-xs text-theme-text text-right break-words">
               {hardwareSummary}
             </dd>
           </div>
         </dl>
-      </section>
+      </WorkspaceCard>
 
       {/* Changelog & Release History */}
       <ReleasesSection
@@ -374,132 +371,130 @@ function About() {
       />
 
       {/* Resources, Community & Support */}
-      <section className="bg-theme-card border border-theme rounded-xl p-5 sm:p-6 space-y-4">
-        <div className="flex items-center gap-2.5">
-          <span className="workspace-header-icon">
-            <ExternalLink size={18} />
-          </span>
-          <h2 className="text-lg font-bold text-theme-text">
+      <WorkspaceCard padding="sm" className="space-y-3">
+        <div className="flex items-center gap-2 pb-2 border-b border-theme">
+          <ExternalLink className="w-4 h-4 text-theme-primary" />
+          <h2 className="text-sm font-semibold text-theme-text">
             {t("about.gettingSupport")}
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <a
             href="https://fscorrupt.github.io/posterizarr/"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between p-4 bg-black/20 hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-xl transition-all group"
+            className="flex items-center justify-between p-3 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-colors group"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <BookOpen className="w-5 h-5 text-theme-primary shrink-0" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <BookOpen className="w-4 h-4 text-theme-primary shrink-0" />
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-theme-text">
+                <div className="text-xs font-semibold text-theme-text">
                   {t("about.docsLink")}
                 </div>
-                <div className="text-xs text-theme-muted truncate">
+                <div className="text-[11px] text-theme-muted truncate">
                   {t("about.docsDesc")}
                 </div>
               </div>
             </div>
-            <ExternalLink className="w-4 h-4 text-theme-muted group-hover:text-theme-primary shrink-0 ml-2" />
+            <ExternalLink className="w-3.5 h-3.5 text-theme-muted group-hover:text-theme-primary shrink-0 ml-2" />
           </a>
 
           <a
             href="https://fscorrupt.github.io/posterizarr/dynamic_overlays/"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between p-4 bg-black/20 hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-xl transition-all group"
+            className="flex items-center justify-between p-3 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-colors group"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <Layers className="w-5 h-5 text-theme-primary shrink-0" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Layers className="w-4 h-4 text-theme-primary shrink-0" />
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-theme-text">
+                <div className="text-xs font-semibold text-theme-text">
                   {t("about.overlaysGuide")}
                 </div>
-                <div className="text-xs text-theme-muted truncate">
+                <div className="text-[11px] text-theme-muted truncate">
                   {t("about.overlaysGuideDesc")}
                 </div>
               </div>
             </div>
-            <ExternalLink className="w-4 h-4 text-theme-muted group-hover:text-theme-primary shrink-0 ml-2" />
+            <ExternalLink className="w-3.5 h-3.5 text-theme-muted group-hover:text-theme-primary shrink-0 ml-2" />
           </a>
 
           <a
             href="https://github.com/fscorrupt/posterizarr/issues"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between p-4 bg-black/20 hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-xl transition-all group"
+            className="flex items-center justify-between p-3 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-colors group"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <Github className="w-5 h-5 text-theme-primary shrink-0" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Github className="w-4 h-4 text-theme-primary shrink-0" />
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-theme-text">
+                <div className="text-xs font-semibold text-theme-text">
                   {t("about.githubIssues")}
                 </div>
-                <div className="text-xs text-theme-muted truncate">
+                <div className="text-[11px] text-theme-muted truncate">
                   {t("about.githubIssuesDesc")}
                 </div>
               </div>
             </div>
-            <ExternalLink className="w-4 h-4 text-theme-muted group-hover:text-theme-primary shrink-0 ml-2" />
+            <ExternalLink className="w-3.5 h-3.5 text-theme-muted group-hover:text-theme-primary shrink-0 ml-2" />
           </a>
 
           <a
             href="https://discord.gg/fYyJQSGt54"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between p-4 bg-black/20 hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-xl transition-all group"
+            className="flex items-center justify-between p-3 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-colors group"
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
               <svg
-                className="w-5 h-5 text-theme-primary shrink-0"
+                className="w-4 h-4 text-theme-primary shrink-0"
                 viewBox="0 0 24 24"
                 fill="currentColor"
               >
                 <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515a.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0a12.64 12.64 0 0 0-.617-1.25a.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057a19.9 19.9 0 0 0 5.993 3.03a.078.078 0 0 0 .084-.028a14.09 14.09 0 0 0 1.226-1.994a.076.076 0 0 0-.041-.106a13.107 13.107 0 0 1-1.872-.892a.077.077 0 0 1-.008-.128a10.2 10.2 0 0 0 .372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127a12.299 12.299 0 0 1-1.873.892a.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028a19.839 19.839 0 0 0 6.002-3.03a.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.956-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.955-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.946 2.418-2.157 2.418z" />
               </svg>
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-theme-text">
+                <div className="text-xs font-semibold text-theme-text">
                   {t("about.discordServer")}
                 </div>
-                <div className="text-xs text-theme-muted truncate">
+                <div className="text-[11px] text-theme-muted truncate">
                   {t("about.discordDesc")}
                 </div>
               </div>
             </div>
-            <ExternalLink className="w-4 h-4 text-theme-muted group-hover:text-theme-primary shrink-0 ml-2" />
+            <ExternalLink className="w-3.5 h-3.5 text-theme-muted group-hover:text-theme-primary shrink-0 ml-2" />
           </a>
 
           <a
             href="https://ko-fi.com/R6R81S6SC"
             target="_blank"
             rel="noopener noreferrer"
-            className="md:col-span-2 flex items-center justify-between p-4 bg-black/20 hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-xl transition-all group"
+            className="md:col-span-2 flex items-center justify-between p-3 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-colors group"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <Heart className="w-5 h-5 text-red-400 shrink-0" />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Heart className="w-4 h-4 text-red-400 shrink-0" />
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-theme-text">
+                <div className="text-xs font-semibold text-theme-text">
                   {t("about.helpPayForCoffee")}
                 </div>
-                <div className="text-xs text-theme-muted">
+                <div className="text-[11px] text-theme-muted">
                   {t("about.supportDevelopment")}
                 </div>
               </div>
             </div>
-            <div className="px-3 py-1 bg-red-500/10 text-red-400 border border-red-500/25 rounded-full text-xs font-medium shrink-0 ml-2">
+            <div className="px-2.5 py-0.5 bg-red-500/10 text-red-400 border border-red-500/25 rounded-full text-[11px] font-medium shrink-0 ml-2">
               {t("about.supportPosterizarr")}
             </div>
           </a>
         </div>
-      </section>
+      </WorkspaceCard>
 
       {/* Open Source & Credits Footer */}
-      <footer className="bg-theme-card border border-theme rounded-xl p-4 sm:p-5 text-center space-y-1.5">
-        <p className="text-theme-text text-sm flex flex-wrap items-center justify-center gap-1.5">
+      <WorkspaceCard padding="sm" className="text-center space-y-1">
+        <p className="text-theme-text text-xs flex flex-wrap items-center justify-center gap-1.5">
           <span>{t("about.webuiDevelopedWith")}</span>
-          <Heart className="w-4 h-4 text-red-400 inline" />
+          <Heart className="w-3.5 h-3.5 text-red-400 inline" />
           <span>{t("about.by")}</span>
           <a
             href="https://github.com/fscorrupt/posterizarr"
@@ -511,8 +506,8 @@ function About() {
           </a>
           <span>{t("about.forTheCommunity")}</span>
         </p>
-        <p className="text-xs text-theme-muted">{t("about.openSourceNote")}</p>
-      </footer>
+        <p className="text-[11px] text-theme-muted">{t("about.openSourceNote")}</p>
+      </WorkspaceCard>
 
       <WhatsNewModal
         isOpen={Boolean(modalRelease)}
@@ -521,7 +516,7 @@ function About() {
         isPreview={true}
         onClose={() => setModalRelease(null)}
       />
-    </div>
+    </WorkspaceShell>
   );
 }
 

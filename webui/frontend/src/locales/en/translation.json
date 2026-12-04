@@ -143,28 +143,29 @@
   "silo": {
     "support": {
       "heading": "Silo Support Limits",
-      "general": "Experimental native API v2 integration. Episode artwork uploads, episode ratings refresh, server-side skip tags and image deletion are unavailable. Artwork backups do not include Silo's database. Reset/revert selects provider artwork, not a previous image.",
-      "artwork": "Movie, show and season artwork only. Episode/titlecard uploads are unavailable; locally generated titlecards stay local. API changes in Silo may require an integration update.",
+      "general": "Experimental native API v2 integration. Episode ratings refresh, server-side skip tags and image deletion are unavailable. Artwork backups do not include Silo's database. Reset/revert selects provider artwork, not a previous image.",
+      "artwork": "Movie, show, season and episode still artwork supported. API changes in Silo may require an integration update.",
       "ratings": "Refresh supports movies, shows and opted-in anime seasons. Silo episode ratings refresh and episode IMDb mapping are unavailable.",
-      "anime": "Show discovery and episode-coordinate matching are read-only. Silo cannot receive episode/titlecard artwork. Anime matching does not enable episode uploads.",
+      "anime": "Show discovery and episode-coordinate matching are read-only on Silo. Episode titlecards can still be uploaded via episode still artwork.",
       "logos": "Movie/show logos only. Logo Revert selects the first provider logo returned by Silo; it cannot delete an uploaded logo or restore an unknown previous selection. Without a provider candidate, the current logo is retained.",
       "collections": "Artwork for existing collections in included libraries only. Uploading a poster does not create a collection or change its membership. Collection logos are unavailable.",
-      "backup": "Artwork backup/restore only: movie/show posters, backgrounds and logos, season posters, and collection posters/backgrounds. Episodes, Silo's database and server settings are excluded. This is not a full Silo server backup.",
-      "reset": "Reset selects the first matching provider image returned by Silo. It does not delete uploads or recover a previous image. If no provider candidate exists, the current image is kept. Episodes are excluded.",
-      "mirror": "Copies matched Plex movie/show/season artwork to Silo and may replace existing artwork. Requires Silo enabled and Plex URL/token configured. Episodes and ambiguous matches are skipped; no metadata or watch history is copied.",
+      "backup": "Artwork backup/restore only: movie/show posters, backgrounds and logos, season posters, episode stills, and collection posters/backgrounds. Silo's database and server settings are excluded. This is not a full Silo server backup.",
+      "reset": "Reset selects the first matching provider image returned by Silo. It does not delete uploads or recover a previous image. If no provider candidate exists, the current image is kept.",
+      "mirror": "Copies matched Plex movie/show/season/episode artwork to Silo and may replace existing artwork. Requires Silo enabled and Plex URL/token configured. Ambiguous matches are skipped; no metadata or watch history is copied.",
       "skipTags": "Silo's native API has no writable server-side skip tags. The server-tag action is unavailable; local Posterizarr decisions are separate."
     },
     "syncTitle": "Sync Silo",
     "syncDescription": "Copy Plex artwork to Silo",
-    "syncConfirm": "Copy matched movie, show and season artwork from Plex to Silo? Existing Silo artwork can be replaced. Episodes are excluded. Both servers must be configured; Silo must be enabled.",
+    "syncConfirm": "Copy matched movie, show, season and episode artwork from Plex to Silo? Existing Silo artwork can be replaced. Both servers must be configured; Silo must be enabled.",
     "name": "Silo (Experimental)",
     "serverUrl": "Silo server URL",
     "apiKeyPlaceholder": "Enter Silo API key",
     "validate": "Validate",
-    "validationSuccess": "Silo {{version}}: {{count}} libraries; catalog access verified. Experimental support; episode artwork uploads are unsupported.",
+    "validationSuccess": "Silo {{version}}: {{count}} libraries; catalog access verified. Experimental support.",
     "validationFailed": "Silo validation failed. Check the server address, API key and permissions.",
     "requestFailed": "Could not reach Silo. Check the connection and server address.",
     "httpError": "Silo returned HTTP {{status}}. Check the API key and account permissions.",
+    "rateLimited": "Silo rate-limited the request (HTTP 429). Please wait a moment and try again.",
     "fields": {
       "UseSilo": "Use Silo (Experimental)",
       "SiloUrl": "Silo URL",
@@ -173,7 +174,7 @@
       "SiloLibstoExclude": "Excluded Silo libraries"
     },
     "tooltips": {
-      "UseSilo": "Use Silo's native API v2 as the primary server (experimental). Movie, show and season artwork only; episode uploads are unsupported.",
+      "UseSilo": "Use Silo's native API v2 as the primary server (experimental). Supports movie, show, season and episode still artwork.",
       "SiloUrl": "Silo's native server address, including any reverse-proxy path prefix. An internal Docker address avoids interactive authentication middleware.",
       "SiloAPIKey": "A Silo API key whose owner can read the catalog and file metadata and edit artwork. Never put this key in the URL.",
       "SiloProfileId": "Optional primary household profile ID. Leave blank to discover the primary profile automatically.",
@@ -1334,7 +1335,11 @@
       "retrying": "Retrying",
       "ofDay": "of Day",
       "start": "Start",
-      "end": "End"
+      "end": "End",
+      "backgroundTasks": "Background Tasks",
+      "activeMonitors": "{{count}} active",
+      "noUserMonitorsActive": "No user monitors active",
+      "systemTasksActive": "+{{count}} system tasks active"
     },
     "banners": {
       "executionInProgress": "Script Execution in Progress",
@@ -1459,7 +1464,10 @@
       },
       "schedulerWarning": "An automated schedule is already active. Run Testing Mode or verify your style before the next scheduled job runs.",
       "manageScheduler": "Manage Scheduler"
-    }
+    },
+    "openOverview": "Overview",
+    "openHistory": "History",
+    "openPlanner": "Planner"
   },
   "config": {
     "title": "Configuration",
@@ -2141,6 +2149,132 @@
       "updateConfig": "Failed to update configuration",
       "triggerRun": "Failed to trigger run",
       "restartScheduler": "Failed to restart scheduler"
+    },
+    "controlBar": {
+      "summaryCounts": "{{jobs}} jobs · {{monitors}} monitors active",
+      "skipOverlap": "Skip if running"
+    },
+    "modal": {
+      "addButton": "Add Schedule",
+      "addTitle": "Add Schedule",
+      "frequencyLabel": "Frequency",
+      "timeLabel": "Execution Time",
+      "startTimeLabel": "Anchor / Start Time",
+      "dayOfWeekLabel": "Day of Week",
+      "monthLabel": "Month",
+      "descriptionLabel": "Description",
+      "quickTimes": "Quick"
+    },
+    "timeline": {
+      "title": "Execution Timeline",
+      "views": {
+        "day24h": "24h",
+        "week": "Week",
+        "month": "Month"
+      },
+      "today": "Today",
+      "schedulerPaused": "Scheduler paused (preview)",
+      "overlapHint": "Two or more scheduled runs overlap based on average duration",
+      "overlapsCount": "{{count}} overlap(s)",
+      "showMonitors": "Monitors",
+      "runs": "runs",
+      "avgTotal": "Ø total",
+      "noRunsOnDay": "No scheduled runs on this day",
+      "now": "Now",
+      "highFreqMonitorsOnly": "Continuous / sub-30m system loops shown above",
+      "noActiveIntervalMonitors": "No active interval monitors",
+      "lastDuration": "Last",
+      "avgDuration": "Ø",
+      "estimated": "est.",
+      "overlapDetected": "Overlaps another job",
+      "every": "Every",
+      "day": "Day",
+      "summaryDayEmpty": "No scheduled runs on this day.",
+      "summaryDayClean": "{{count}} scheduled runs (~{{duration}} total) — no overlaps.",
+      "summaryDayOverlap": "Overlap at {{time}}: {{first}} & {{second}} ({{count}} runs · ~{{duration}} total)",
+      "summaryWeekClean": "{{count}} scheduled runs this week (~{{duration}} total) — no overlaps.",
+      "summaryWeekOverlap": "{{overlaps}} overlap(s) this week ({{count}} runs · ~{{duration}} total)",
+      "summaryMonthClean": "{{count}} scheduled runs this month (~{{duration}} total) — no overlaps.",
+      "summaryMonthOverlap": "{{overlaps}} overlap(s) this month ({{count}} runs · ~{{duration}} total)",
+      "hourlyLoadHint": "Activity by hour (bar height = runtime)",
+      "showAllDay": "Show full day",
+      "quietPeriod": "Quiet",
+      "noRunsInPeriod": "No scheduled tasks",
+      "moreRuns": "+{{count}} more",
+      "openDayView": "Open 24h view",
+      "runsShort": "{{count}} runs",
+      "periods": {
+        "night": "Night",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening"
+      }
+    },
+    "backgroundMonitors": {
+      "title": "Background Monitors",
+      "readOnlyBadge": "Read-Only",
+      "subtitle": "Independent backend interval tasks. Configure them on their respective pages.",
+      "trackTitle": "Background Monitors (Read-Only · Est.)",
+      "configure": "Configure",
+      "showAll": "Show all ({{count}})",
+      "hideSystem": "Compact view",
+      "continuous": "Continuous",
+      "everyInterval": "Every {{interval}}",
+      "systemBadge": "System",
+      "lastShort": "Last",
+      "nextEstShort": "Next (~)",
+      "summary": {
+        "titleReview": "Detected {{detected}}, regenerated {{regenerated}}"
+      },
+      "items": {
+        "asset_title_review": {
+          "name": "Asset Title Review",
+          "shortName": "Title Review"
+        },
+        "overlay_change_detection": {
+          "name": "Overlay Change Detection",
+          "shortName": "Overlay Check"
+        },
+        "ratings_auto_refresh": {
+          "name": "Ratings Auto Refresh",
+          "shortName": "Ratings"
+        },
+        "imdb_dataset_update": {
+          "name": "IMDb Dataset Sync",
+          "shortName": "IMDb Sync"
+        },
+        "asset_cache_refresh": {
+          "name": "Asset Cache Refresh",
+          "shortName": "Asset Cache"
+        },
+        "episode_coordinate_backfill": {
+          "name": "Episode Coordinate Backfill",
+          "shortName": "Coord Backfill"
+        },
+        "logs_watcher": {
+          "name": "Logs Directory Watcher",
+          "shortName": "Logs Watcher"
+        }
+      },
+      "plainTitle": "Automatic background checks (run independently)",
+      "nextShortPrefix": "next ~{{time}}",
+      "openPage": "Open"
+    },
+    "planner": {
+      "tabs": {
+        "timeline": "Timeline",
+        "allRules": "All Rules",
+        "month": "Month"
+      },
+      "freeGap": "{{duration}} free",
+      "planHere": "Plan here",
+      "dayOverview": "Day Overview",
+      "workloadByMode": "Runtime by Mode",
+      "noOverlaps": "No overlaps",
+      "scheduledRuns": "Runs",
+      "estTotal": "Est. Total",
+      "viewAllRules": "View all rules",
+      "scheduleOnDay": "Add schedule"
     }
   },
   "testGallery": {
@@ -3111,7 +3245,7 @@
         "configDesc": "Fill in the details exactly as shown below:",
         "auth": "Optional Authentication",
         "authDesc": "If you want to use an API Key for security, use this URL format:",
-        "authInfo": "Generate an API Key in Posterizarr settings under WebUI."
+        "authInfo": "Generate an API Key in Posterizarr settings under WebUI. Pass it via ?api_key=YOUR_API_KEY in the URL or via HTTP header (Authorization: Bearer YOUR_API_KEY or X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3173,7 +3307,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Generate an API Key in Posterizarr settings under WebUI)"
+            "info": "Generate an API Key in Posterizarr settings under WebUI. You can pass it via ?api_key=YOUR_API_KEY in the URL or via HTTP header (Authorization: Bearer YOUR_API_KEY or X-API-Key: YOUR_API_KEY in Tautulli JSON Headers)."
           },
           {
             "title": "Set Triggers",

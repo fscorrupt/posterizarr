@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import SiloSupportNotice from "./SiloSupportNotice";
 import MediaServerLogo from "./MediaServerLogo";
 import { useTranslation } from "react-i18next";
 import {
   Folder,
   Film,
-  Tv,
   RefreshCw,
   Search,
   ChevronLeft,
@@ -15,14 +13,12 @@ import {
   ArrowUpDown,
   Square,
   CheckSquare,
-  Server,
   Loader2,
   X,
   Menu,
   UploadCloud,
   Layers,
   Eye,
-  CheckCircle2,
   Check
 } from "lucide-react";
 import { useToast } from "../context/ToastContext";
@@ -30,6 +26,12 @@ import CollectionLiveEditor from "./CollectionLiveEditor";
 import CompactImageSizeSlider from "./CompactImageSizeSlider";
 import ImagePreviewModal from "./ImagePreviewModal";
 import { buildResponsiveGridClass } from "../utils/gridClass";
+import {
+  WorkspaceActionButton,
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 
 const API_URL = "/api";
 
@@ -63,13 +65,13 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
   };
 
   return (
-    <div className="flex items-center justify-center gap-2 mt-8 pb-8">
+    <div className="flex items-center justify-center gap-1.5 mt-4 pb-2">
       <button
         onClick={() => handlePageChange(currentPage - 1)}
         disabled={currentPage === 1}
-        className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+        className="px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
       >
-        <ChevronLeft className="w-4 h-4" />
+        <ChevronLeft className="w-3.5 h-3.5" />
         {t("pagination.previous", "Previous")}
       </button>
 
@@ -78,16 +80,16 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
           <button
             key={index}
             onClick={() => handlePageChange(page)}
-            className={`w-10 h-10 flex items-center justify-center rounded-lg text-sm font-semibold transition-all shadow-sm ${
+            className={`w-8 h-8 flex items-center justify-center rounded-md text-xs font-semibold transition-colors ${
               currentPage === page
                 ? "bg-theme-primary text-white"
-                : "bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 text-theme-text"
+                : "bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary text-theme-text"
             }`}
           >
             {page}
           </button>
         ) : (
-          <span key={`ellipsis-${index}`} className="w-10 h-10 flex items-center justify-center text-theme-muted">
+          <span key={`ellipsis-${index}`} className="w-8 h-8 flex items-center justify-center text-xs text-theme-muted">
             ...
           </span>
         )
@@ -96,10 +98,10 @@ const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
       <button
         onClick={() => handlePageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
-        className="px-4 py-2 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-sm font-medium transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+        className="px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
       >
         {t("pagination.next", "Next")}
-        <ChevronRight className="w-4 h-4" />
+        <ChevronRight className="w-3.5 h-3.5" />
       </button>
     </div>
   );
@@ -593,514 +595,488 @@ const CollectionExplorer = () => {
   const displayedItems = sortedItems.slice(startIndex, startIndex + itemsPerPage);
 
   return (
-    <div className="workspace-page workspace-media-grid">
-      <WorkspaceHeader icon={Layers} title="Media Server Collections" />
-
-      {/* LEFT SIDEBAR (Mimicking Gallery Folders list) */}
-      <div className={`w-full bg-theme-bg border-b md:border-b-0 md:border-r border-theme flex-col flex-shrink-0 md:h-full max-h-[45vh] md:max-h-none overflow-y-auto z-20 ${isSidebarOpen ? 'flex' : 'hidden md:flex'}`}>
-
-        {/* Server Selector Top Block */}
-        <div className="p-4 border-b border-theme bg-theme-card">
-          <h2 className="text-lg font-bold flex items-center gap-2 text-theme-text mb-3">
-            <Server className="w-5 h-5 text-theme-primary" />
-            Media Servers
-          </h2>
-          {servers.length > 0 ? (
-            <div className="flex flex-col gap-2">
-              {servers.map((server) => (
-                <button
-                  key={server.id}
-                  onClick={() => setActiveServer(server)}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left flex items-center gap-2 ${
-                    activeServer?.id === server.id
-                      ? "bg-theme-primary text-white"
-                      : "bg-theme-bg text-theme-text hover:bg-theme-hover border border-theme"
-                  }`}
-                >
-                  <MediaServerLogo server={server.id} className="w-4 h-4" />
-                  {server.name}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-theme-muted">No servers configured.</p>
-          )}
-        </div>
-
-        {/* Libraries List */}
-        <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
-          <h3 className="text-xs font-bold text-theme-muted uppercase tracking-wider mb-2 ml-1">
-            Libraries
-          </h3>
-          <div className="flex flex-col gap-1">
-            {libraries.map((lib) => (
-              <button
-                key={lib.name}
-                onClick={() => setActiveLibrary(lib)}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-left shadow-sm ${
-                  activeLibrary?.name === lib.name
-                    ? "bg-theme-secondary text-white border border-theme-secondary"
-                    : "bg-theme-card text-theme-text hover:bg-theme-hover border border-transparent"
-                }`}
-              >
-                <Folder className="w-4 h-4 flex-shrink-0 opacity-70" />
-                <span className="truncate">{lib.name}</span>
-              </button>
-            ))}
-            {libraries.length === 0 && activeServer && (
-              <p className="text-sm text-theme-muted p-2">No libraries found.</p>
+    <WorkspaceShell>
+      <WorkspaceControlBar
+        icon={Layers}
+        title="Media Server Collections"
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
+            {servers.length > 0 && (
+              <div className="inline-flex items-center rounded-md border border-theme bg-theme-bg p-0.5 gap-0.5">
+                {servers.map((server) => (
+                  <button
+                    key={server.id}
+                    type="button"
+                    onClick={() => setActiveServer(server)}
+                    className={`px-2 py-0.5 rounded text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                      activeServer?.id === server.id
+                        ? "bg-theme-primary text-white shadow-sm"
+                        : "text-theme-muted hover:text-theme-text"
+                    }`}
+                  >
+                    <MediaServerLogo server={server.id} className="w-3.5 h-3.5" />
+                    <span>{server.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {activeLibrary && !loadingItems && (
+              <span className="text-[11px] font-mono tabular-nums text-theme-muted px-2 py-0.5 rounded bg-theme-bg border border-theme">
+                {activeLibrary.name} · {sortedItems.length} collections
+              </span>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* RIGHT MAIN PANEL */}
-      <div className="min-w-0 flex flex-col overflow-hidden bg-theme-bg">
-        {/* Top Controls Header */}
-        <div className="p-4 border-b border-theme bg-theme-card shadow-sm z-10 flex flex-col gap-3">
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+        }
+        actions={
+          <>
+            <WorkspaceActionButton
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+              className="md:hidden"
+              title="Toggle Sidebar"
+            >
+              <Menu className="w-3.5 h-3.5 text-theme-primary" />
+              <span>Libraries</span>
+            </WorkspaceActionButton>
+            {activeLibrary && isPlex && needsPushItems.length > 0 && (
               <button
-                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                className="md:hidden p-2 bg-theme-card hover:bg-theme-hover border border-theme rounded-lg text-theme-text transition-colors shadow-sm"
-                title="Toggle Sidebar"
+                onClick={handlePushBatch}
+                disabled={isBatchPushing}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-md text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Push all collections that have new or updated local artwork to Plex"
               >
-                <Menu className="w-5 h-5 text-theme-primary" />
-              </button>
-              <h2 className="text-base font-semibold text-theme-text flex flex-wrap items-center gap-2">
-                <Layers className="w-6 h-6 text-theme-primary" />
-                {activeLibrary ? activeLibrary.name : "Collection Explorer"}
-                {activeLibrary && !loadingItems && (
-                   <span className="text-sm text-theme-muted font-normal ml-2">
-                     ({sortedItems.length} collections)
-                   </span>
+                {isBatchPushing ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <UploadCloud className="w-3.5 h-3.5" />
                 )}
-              </h2>
-            </div>
-
-            {/* Actions / Sorting / Sizing */}
+                <span>Push Out-of-Sync ({needsPushItems.length})</span>
+              </button>
+            )}
             {activeLibrary && (
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Size Slider */}
-                <div className="flex flex-col items-center mr-2 relative group">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[10px] font-bold text-theme-muted uppercase tracking-tighter">
-                      Size
-                    </span>
-                    <span className="flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-theme-primary text-white text-[10px] font-black shadow-sm">
-                      {imageSize}
-                    </span>
+              <WorkspaceActionButton
+                onClick={handleForceRefresh}
+                disabled={loadingItems}
+                title="Reload collections and bypass cached images"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-theme-primary ${loadingItems ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </WorkspaceActionButton>
+            )}
+          </>
+        }
+      />
+
+      <WorkspaceCard padding="none" className="overflow-hidden">
+        <div className="flex flex-col md:flex-row min-h-[calc(100vh-11rem)]">
+          {/* LEFT SIDEBAR: Libraries */}
+          <aside className={`w-full md:w-52 bg-theme-bg border-b md:border-b-0 md:border-r border-theme flex-col shrink-0 max-h-[35vh] md:max-h-none overflow-y-auto p-2.5 custom-scrollbar ${isSidebarOpen ? 'flex' : 'hidden md:flex'}`}>
+            <div className="text-[10px] font-bold text-theme-muted uppercase tracking-wider mb-1.5 px-1.5">
+              Libraries
+            </div>
+            <div className="flex flex-col gap-1">
+              {libraries.map((lib) => (
+                <button
+                  key={lib.name}
+                  onClick={() => setActiveLibrary(lib)}
+                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-left ${
+                    activeLibrary?.name === lib.name
+                      ? "bg-theme-primary text-white"
+                      : "bg-theme-card text-theme-text hover:bg-theme-hover border border-transparent hover:border-theme"
+                  }`}
+                >
+                  <Folder className="w-3.5 h-3.5 flex-shrink-0 opacity-80" />
+                  <span className="truncate">{lib.name}</span>
+                </button>
+              ))}
+              {libraries.length === 0 && activeServer && (
+                <p className="text-xs text-theme-muted p-2">No libraries found.</p>
+              )}
+              {servers.length === 0 && (
+                <p className="text-xs text-theme-muted p-2">No servers configured.</p>
+              )}
+            </div>
+          </aside>
+
+          {/* RIGHT MAIN PANEL */}
+          <div className="flex-1 min-w-0 flex flex-col bg-theme-card">
+            {activeLibrary && (
+              <div className="px-3 py-2 border-b border-theme bg-theme-bg/40 flex flex-col gap-2 z-10">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-theme-muted" />
+                    <input
+                      type="text"
+                      placeholder="Search collections..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="w-full pl-8 pr-7 py-1.5 bg-theme-bg border border-theme rounded-md text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary transition-colors text-xs"
+                    />
+                    {searchTerm && (
+                      <button
+                        onClick={() => setSearchTerm("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
+
+                  <button
+                    onClick={() => setShowMissingOnly(!showMissingOnly)}
+                    className={`px-2.5 py-1.5 rounded-md text-xs font-medium border flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      showMissingOnly
+                        ? 'bg-theme-primary border-theme-primary text-white'
+                        : 'bg-theme-bg border-theme text-theme-text hover:bg-theme-hover'
+                    }`}
+                  >
+                    <Square className={`w-3.5 h-3.5 ${showMissingOnly ? 'hidden' : 'block'}`} />
+                    <CheckSquare className={`w-3.5 h-3.5 ${showMissingOnly ? 'block' : 'hidden'}`} />
+                    <span>Missing Poster</span>
+                  </button>
+
                   <CompactImageSizeSlider
+                    compact
                     value={imageSize}
                     onChange={setImageSize}
                     storageKey="logo-browser-image-size"
                   />
-                </div>
 
-                {/* Sorting */}
-                <div className="relative" ref={sortDropdownRef}>
-                  <button
-                    onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
-                    className="flex items-center gap-2 px-3 py-2 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary/50 rounded-lg text-theme-text text-sm font-medium transition-all shadow-sm"
-                  >
-                    <ArrowUpDown className="w-4 h-4 text-theme-primary" />
-                    <span>Sort</span>
-                  </button>
+                  {/* Sorting */}
+                  <div className="relative" ref={sortDropdownRef}>
+                    <button
+                      onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-md text-theme-text text-xs font-medium transition-colors"
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5 text-theme-primary" />
+                      <span>Sort</span>
+                    </button>
 
-                  {sortDropdownOpen && (
-                    <div className="absolute z-50 right-0 top-full mt-2 w-48 bg-theme-card border border-theme-primary/50 rounded-lg shadow-xl overflow-hidden">
-                      <div className="py-1">
+                    {sortDropdownOpen && (
+                      <div className="absolute z-50 right-0 top-full mt-1 w-44 bg-theme-card border border-theme-primary rounded-md shadow-xl overflow-hidden py-1">
                         <button
                           onClick={() => { setSortOrder("name_asc"); setSortDropdownOpen(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm ${sortOrder === "name_asc" ? "bg-theme-primary/20 text-theme-primary" : "text-theme-text hover:bg-theme-hover"}`}
+                          className={`w-full text-left px-3 py-1.5 text-xs ${sortOrder === "name_asc" ? "bg-theme-primary text-white" : "text-theme-text hover:bg-theme-hover"}`}
                         >
                           Name (A-Z)
                         </button>
                         <button
                           onClick={() => { setSortOrder("name_desc"); setSortDropdownOpen(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm ${sortOrder === "name_desc" ? "bg-theme-primary/20 text-theme-primary" : "text-theme-text hover:bg-theme-hover"}`}
+                          className={`w-full text-left px-3 py-1.5 text-xs ${sortOrder === "name_desc" ? "bg-theme-primary text-white" : "text-theme-text hover:bg-theme-hover"}`}
                         >
                           Name (Z-A)
                         </button>
-                        <div className="border-t border-theme-border my-1"></div>
+                        <div className="border-t border-theme my-1"></div>
                         <button
                           onClick={() => { setSortOrder("date_newest"); setSortDropdownOpen(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm ${sortOrder === "date_newest" ? "bg-theme-primary/20 text-theme-primary" : "text-theme-text hover:bg-theme-hover"}`}
+                          className={`w-full text-left px-3 py-1.5 text-xs ${sortOrder === "date_newest" ? "bg-theme-primary text-white" : "text-theme-text hover:bg-theme-hover"}`}
                         >
                           Newest Year
                         </button>
                         <button
                           onClick={() => { setSortOrder("date_oldest"); setSortDropdownOpen(false); }}
-                          className={`w-full text-left px-4 py-2 text-sm ${sortOrder === "date_oldest" ? "bg-theme-primary/20 text-theme-primary" : "text-theme-text hover:bg-theme-hover"}`}
+                          className={`w-full text-left px-3 py-1.5 text-xs ${sortOrder === "date_oldest" ? "bg-theme-primary text-white" : "text-theme-text hover:bg-theme-hover"}`}
                         >
                           Oldest Year
                         </button>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
-                {isPlex && needsPushItems.length > 0 && (
-                  <button
-                    onClick={handlePushBatch}
-                    disabled={isBatchPushing}
-                    className="flex items-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-semibold transition-all shadow-md hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="Push all collections that have new or updated local artwork to Plex"
-                  >
-                    {isBatchPushing ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <UploadCloud className="w-4 h-4" />
-                    )}
-                    Push All Out-of-Sync ({needsPushItems.length})
-                  </button>
+                {/* Plex Sync Filter Tabs */}
+                {isPlex && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-theme text-[11px]">
+                    <span className="text-theme-muted font-medium mr-1">Sync Filter:</span>
+                    <button
+                      type="button"
+                      onClick={() => setSyncFilter("all")}
+                      className={`px-2 py-0.5 rounded-full font-medium transition-colors ${
+                        syncFilter === "all"
+                          ? "bg-theme-primary text-white"
+                          : "bg-theme-bg text-theme-muted hover:text-theme-text border border-theme"
+                      }`}
+                    >
+                      All ({items.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSyncFilter("needs_push")}
+                      className={`px-2 py-0.5 rounded-full font-medium transition-colors flex items-center gap-1 ${
+                        syncFilter === "needs_push"
+                          ? "bg-amber-500 text-white"
+                          : "bg-theme-bg text-amber-400 hover:bg-amber-500/10 border border-amber-500/30"
+                      }`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                      Needs Push ({needsPushItems.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSyncFilter("synced")}
+                      className={`px-2 py-0.5 rounded-full font-medium transition-colors flex items-center gap-1 ${
+                        syncFilter === "synced"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-theme-bg text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/30"
+                      }`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                      In Sync ({syncedItems.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSyncFilter("missing_local")}
+                      className={`px-2 py-0.5 rounded-full font-medium transition-colors ${
+                        syncFilter === "missing_local"
+                          ? "bg-neutral-600 text-white"
+                          : "bg-theme-bg text-neutral-400 hover:text-theme-text border border-theme"
+                      }`}
+                    >
+                      No Local Asset ({missingLocalItems.length})
+                    </button>
+                  </div>
                 )}
-
-                <button
-                  onClick={handleForceRefresh}
-                  disabled={loadingItems}
-                  className="flex items-center gap-2 px-3 py-2 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary/50 disabled:opacity-50 rounded-lg text-theme-text text-sm font-medium transition-all shadow-sm"
-                  title="Reload collections and bypass cached images"
-                >
-                  <RefreshCw className={`w-4 h-4 text-theme-primary ${loadingItems ? "animate-spin" : ""}`} />
-                  Refresh
-                </button>
               </div>
             )}
-          </div>
 
-          {/* Search Bar & Filters */}
-          {activeLibrary && (
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-theme-muted" />
-                  <input
-                    type="text"
-                    placeholder="Search collections..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-theme-muted focus:outline-none focus:border-theme-primary transition-colors text-sm"
-                  />
-                  {searchTerm && (
-                    <button
-                      onClick={() => setSearchTerm("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
+            {/* Scrollable Grid Area */}
+            <div ref={gridContainerRef} className="flex-1 overflow-y-auto p-3 custom-scrollbar">
+              <SiloSupportNotice enabled={activeServer?.id === "silo"} scope="collections" />
+              {checkingPlexLogos ? (
+                <div className="flex flex-col items-center justify-center py-16 text-theme-muted">
+                  <Loader2 className="w-8 h-8 animate-spin mb-3 text-theme-primary" />
+                  <p className="text-sm font-medium text-theme-text">Scanning library for missing logos...</p>
+                  <p className="text-xs opacity-70 mt-1">This may take a few seconds.</p>
                 </div>
-                <button
-                    onClick={() => setShowMissingOnly(!showMissingOnly)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium border flex items-center justify-center gap-2 whitespace-nowrap transition-colors ${
-                        showMissingOnly
-                        ? 'bg-theme-primary border-theme-primary text-white'
-                        : 'bg-theme-bg border-theme text-theme-text hover:bg-theme-hover'
-                    }`}
-                >
-                    <Square className={`w-4 h-4 ${showMissingOnly ? 'hidden' : 'block'}`} />
-                    <CheckSquare className={`w-4 h-4 ${showMissingOnly ? 'block' : 'hidden'}`} />
-                    Missing Poster
-                </button>
-              </div>
-
-              {/* Plex Sync Filter Tabs */}
-              {isPlex && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-theme/40 text-xs">
-                  <span className="text-theme-muted font-medium mr-1 text-[11px]">Sync Filter:</span>
-                  <button
-                    type="button"
-                    onClick={() => setSyncFilter("all")}
-                    className={`px-2.5 py-1 rounded-full font-medium transition-all ${
-                      syncFilter === "all"
-                        ? "bg-theme-primary text-white shadow-sm"
-                        : "bg-theme-bg text-theme-muted hover:text-theme-text border border-theme"
-                    }`}
-                  >
-                    All ({items.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSyncFilter("needs_push")}
-                    className={`px-2.5 py-1 rounded-full font-medium transition-all flex items-center gap-1.5 ${
-                      syncFilter === "needs_push"
-                        ? "bg-amber-500 text-white shadow-sm"
-                        : "bg-theme-bg text-amber-400 hover:bg-amber-500/10 border border-amber-500/30"
-                    }`}
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                    Needs Push ({needsPushItems.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSyncFilter("synced")}
-                    className={`px-2.5 py-1 rounded-full font-medium transition-all flex items-center gap-1.5 ${
-                      syncFilter === "synced"
-                        ? "bg-emerald-600 text-white shadow-sm"
-                        : "bg-theme-bg text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/30"
-                    }`}
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    In Sync ({syncedItems.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSyncFilter("missing_local")}
-                    className={`px-2.5 py-1 rounded-full font-medium transition-all ${
-                      syncFilter === "missing_local"
-                        ? "bg-neutral-600 text-white shadow-sm"
-                        : "bg-theme-bg text-neutral-400 hover:text-theme-text border border-theme"
-                    }`}
-                  >
-                    No Local Asset ({missingLocalItems.length})
-                  </button>
+              ) : !activeServer || !activeLibrary ? (
+                <div className="flex flex-col items-center justify-center py-16 text-theme-muted text-xs">
+                  <ImageIcon className="w-10 h-10 opacity-20 mb-2" />
+                  <p>Select a server and library to view collections.</p>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
+              ) : loadingItems ? (
+                <div className="flex flex-col items-center justify-center py-16 text-theme-muted text-xs">
+                  <Loader2 className="w-8 h-8 animate-spin text-theme-primary mb-2" />
+                  <p>Loading collections from {activeLibrary.name}...</p>
+                </div>
+              ) : displayedItems.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-theme-muted text-xs">
+                  <Film className="w-10 h-10 opacity-20 mb-2" />
+                  <p>{searchTerm ? "No matching collections found." : "No collections found in this library."}</p>
+                </div>
+              ) : (
+                <>
+                  <div className={`grid gap-3 ${buildResponsiveGridClass(imageSize)}`}>
+                    {displayedItems.map((item) => {
+                      if (!item) return null;
+                      const isExplicitLocal = diffPreviewMode[item.ratingKey] === "local";
+                      const isExplicitServer = diffPreviewMode[item.ratingKey] === "server";
+                      const isPreviewingLocal = isExplicitLocal || (!isExplicitServer && item.syncStatus === "synced" && item.hasLocalAsset);
+                      const rawPosterUrl = isPreviewingLocal && item.localPosterUrl ? item.localPosterUrl : item.posterUrl;
+                      const buster = updatedPosters[item.ratingKey] || cacheBuster;
+                      const currentPosterUrl = rawPosterUrl
+                        ? (buster ? `${rawPosterUrl}${rawPosterUrl.includes("?") ? "&" : "?"}_cb=${buster}` : rawPosterUrl)
+                        : rawPosterUrl;
 
-        {/* Scrollable Grid Area */}
-        <div ref={gridContainerRef} className="flex-1 overflow-y-auto p-4 custom-scrollbar">
-          <SiloSupportNotice enabled={activeServer?.id === "silo"} scope="collections" />
-          {checkingPlexLogos ? (
-            <div className="flex flex-col items-center justify-center h-full text-theme-muted">
-              <Loader2 className="w-12 h-12 animate-spin mb-4 text-theme-primary" />
-              <p className="text-lg font-medium text-theme-text">Scanning library for missing logos...</p>
-              <p className="text-sm opacity-70 mt-1">This may take a few seconds.</p>
-            </div>
-          ) : !activeServer || !activeLibrary ? (
-            <div className="flex flex-col items-center justify-center h-full text-theme-muted">
-              <ImageIcon className="w-16 h-16 opacity-20 mb-4" />
-              <p>Select a server and library to view collections.</p>
-            </div>
-          ) : loadingItems ? (
-            <div className="flex flex-col items-center justify-center h-full text-theme-muted">
-              <Loader2 className="w-10 h-10 animate-spin text-theme-primary mb-4" />
-              <p>Loading collections from {activeLibrary.name}...</p>
-            </div>
-          ) : displayedItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-theme-muted">
-              <Film className="w-16 h-16 opacity-20 mb-4" />
-              <p>{searchTerm ? "No matching collections found." : "No collections found in this library."}</p>
-            </div>
-          ) : (
-            <>
-              <div className={`grid gap-4 ${buildResponsiveGridClass(imageSize)}`}>
-                {displayedItems.map((item) => {
-                  if (!item) return null;
-                  const isExplicitLocal = diffPreviewMode[item.ratingKey] === "local";
-                  const isExplicitServer = diffPreviewMode[item.ratingKey] === "server";
-                  // When synced, default to the local asset to completely bypass media server requests and load instantly
-                  const isPreviewingLocal = isExplicitLocal || (!isExplicitServer && item.syncStatus === "synced" && item.hasLocalAsset);
-                  const rawPosterUrl = isPreviewingLocal && item.localPosterUrl ? item.localPosterUrl : item.posterUrl;
-                  const buster = updatedPosters[item.ratingKey] || cacheBuster;
-                  const currentPosterUrl = rawPosterUrl
-                    ? (buster ? `${rawPosterUrl}${rawPosterUrl.includes("?") ? "&" : "?"}_cb=${buster}` : rawPosterUrl)
-                    : rawPosterUrl;
+                      return (
+                        <div
+                          key={item.ratingKey}
+                          className="group bg-theme-bg rounded-lg overflow-hidden border border-theme hover:border-theme-primary transition-colors flex flex-col relative"
+                        >
+                          <div className="aspect-[2/3] bg-black/40 relative flex items-center justify-center">
+                            {/* Sync Status Badge (Plex only) */}
+                            {isPlex && (
+                              <div className="absolute top-1.5 left-1.5 z-20 pointer-events-none">
+                                {item.syncStatus === "synced" && (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-green-950/90 text-green-300 border border-green-500/50 backdrop-blur-sm flex items-center gap-1 shadow">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-green-400"></span>
+                                    In Sync
+                                  </span>
+                                )}
+                                {item.syncStatus === "update_available" && (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-yellow-950/90 text-yellow-300 border border-yellow-500/50 backdrop-blur-sm flex items-center gap-1 shadow">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse"></span>
+                                    Update Ready
+                                  </span>
+                                )}
+                                {item.syncStatus === "missing_server" && (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-950/90 text-amber-300 border border-amber-500/50 backdrop-blur-sm flex items-center gap-1 shadow">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                                    Missing on Plex
+                                  </span>
+                                )}
+                                {(!item.hasLocalAsset || item.syncStatus === "missing_local") && (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-neutral-900/90 text-neutral-400 border border-neutral-700/50 backdrop-blur-sm shadow">
+                                    No Local Asset
+                                  </span>
+                                )}
+                              </div>
+                            )}
 
-                  return (
-                    <div
-                      key={item.ratingKey}
-                      className="group bg-theme-card rounded-xl overflow-hidden border border-theme hover:border-theme-primary/50 transition-all hover:shadow-lg hover:shadow-theme-primary/10 flex flex-col relative"
-                    >
-                      <div className="aspect-[2/3] bg-theme-bg/50 relative flex items-center justify-center p-2">
-                          {/* Sync Status Badge (Plex only) */}
-                          {isPlex && (
-                            <div className="absolute top-2 left-2 z-20 pointer-events-none">
-                              {item.syncStatus === "synced" && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-green-950/90 text-green-300 border border-green-500/50 backdrop-blur-sm flex items-center gap-1 shadow">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-green-400"></span>
-                                  In Sync
-                                </span>
-                              )}
-                              {item.syncStatus === "update_available" && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-yellow-950/90 text-yellow-300 border border-yellow-500/50 backdrop-blur-sm flex items-center gap-1 shadow">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse"></span>
-                                  Update Ready
-                                </span>
-                              )}
-                              {item.syncStatus === "missing_server" && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/90 text-amber-300 border border-amber-500/50 backdrop-blur-sm flex items-center gap-1 shadow">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                                  Missing on Plex
-                                </span>
-                              )}
-                              {(!item.hasLocalAsset || item.syncStatus === "missing_local") && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-900/90 text-neutral-400 border border-neutral-700/50 backdrop-blur-sm shadow">
-                                  No Local Asset
-                                </span>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Diff Preview Switcher in top-right */}
-                          {isPlex && item.hasLocalAsset && item.localPosterUrl && item.hasPoster && item.posterUrl && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleDiffPreview(item.ratingKey, isPreviewingLocal);
-                              }}
-                              className={`absolute top-2 right-2 z-20 px-1.5 py-0.5 rounded text-[9px] font-bold border backdrop-blur-md transition-all shadow ${
-                                isPreviewingLocal
-                                  ? "bg-theme-primary text-white border-theme-primary"
-                                  : "bg-black/70 text-theme-muted border-white/20 hover:text-white"
-                              }`}
-                              title={`Currently viewing ${isPreviewingLocal ? "Local Asset" : "Plex Server Artwork"}. Click to toggle.`}
-                            >
-                              {isPreviewingLocal ? "LOCAL" : "SERVER"}
-                            </button>
-                          )}
-
-                          {currentPosterUrl ? (
-                              <img
-                                  src={currentPosterUrl}
-                                  alt={item.title}
-                                  className="w-full h-full object-cover filter drop-shadow-md rounded"
-                                  loading="lazy"
-                                  onError={(e) => {
-                                      e.target.style.display = 'none';
-                                      if (e.target.nextSibling) {
-                                          e.target.nextSibling.style.display = 'block';
-                                      }
-                                  }}
-                              />
-                          ) : null}
-
-                          <div className="text-center text-theme-muted opacity-30" style={{ display: !currentPosterUrl ? 'block' : 'none' }}>
-                              <ImageIcon className="w-8 h-8 mx-auto mb-1" />
-                              <span className="text-[10px] uppercase font-bold tracking-wider">No Poster</span>
-                          </div>
-
-                          {/* Hover Overlay */}
-                          <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 z-10 p-3">
+                            {/* Diff Preview Switcher in top-right */}
+                            {isPlex && item.hasLocalAsset && item.localPosterUrl && item.hasPoster && item.posterUrl && (
                               <button
-                                  onClick={() => {
-                                      setSelectedCollection(item);
-                                      setShowLiveEditor(true);
-                                  }}
-                                  className="w-full py-1.5 bg-theme-primary hover:bg-theme-primary-hover text-white text-xs rounded-lg font-medium shadow-lg transition-transform transform scale-95 group-hover:scale-100 flex items-center justify-center gap-1.5"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleDiffPreview(item.ratingKey, isPreviewingLocal);
+                                }}
+                                className={`absolute top-1.5 right-1.5 z-20 px-1.5 py-0.5 rounded text-[9px] font-bold border backdrop-blur-md transition-colors shadow ${
+                                  isPreviewingLocal
+                                    ? "bg-theme-primary text-white border-theme-primary"
+                                    : "bg-black/70 text-theme-muted border-white/20 hover:text-white"
+                                }`}
+                                title={`Currently viewing ${isPreviewingLocal ? "Local Asset" : "Plex Server Artwork"}. Click to toggle.`}
                               >
-                                  <Search className="w-3.5 h-3.5" />
-                                  Edit Poster
+                                {isPreviewingLocal ? "LOCAL" : "SERVER"}
+                              </button>
+                            )}
+
+                            {currentPosterUrl ? (
+                              <img
+                                src={currentPosterUrl}
+                                alt={item.title}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                                onError={(e) => {
+                                  e.target.style.display = 'none';
+                                  if (e.target.nextSibling) {
+                                    e.target.nextSibling.style.display = 'block';
+                                  }
+                                }}
+                              />
+                            ) : null}
+
+                            <div className="text-center text-theme-muted opacity-30" style={{ display: !currentPosterUrl ? 'block' : 'none' }}>
+                              <ImageIcon className="w-7 h-7 mx-auto mb-1" />
+                              <span className="text-[10px] uppercase font-bold tracking-wider">No Poster</span>
+                            </div>
+
+                            {/* Hover Overlay */}
+                            <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1.5 z-10 p-2.5">
+                              <button
+                                onClick={() => {
+                                  setSelectedCollection(item);
+                                  setShowLiveEditor(true);
+                                }}
+                                className="w-full py-1.5 bg-theme-primary hover:opacity-90 text-white text-xs rounded-md font-medium shadow flex items-center justify-center gap-1.5"
+                              >
+                                <Search className="w-3.5 h-3.5" />
+                                Edit Poster
                               </button>
                               <button
-                                  onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleOpenPreview(item);
-                                  }}
-                                  className="w-full py-1.5 bg-theme-card/90 hover:bg-theme-card border border-theme text-theme-text text-xs rounded-lg font-medium shadow-lg transition-transform transform scale-95 group-hover:scale-100 flex items-center justify-center gap-1.5"
-                                  title="View full artwork preview and details"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenPreview(item);
+                                }}
+                                className="w-full py-1.5 bg-theme-card hover:bg-theme-hover border border-theme text-theme-text text-xs rounded-md font-medium shadow flex items-center justify-center gap-1.5"
+                                title="View full artwork preview and details"
                               >
-                                  <Eye className="w-3.5 h-3.5 text-theme-primary" />
-                                  Asset Details
+                                <Eye className="w-3.5 h-3.5 text-theme-primary" />
+                                Asset Details
                               </button>
                               {isPlex && item.hasLocalAsset && (item.syncStatus === "update_available" || item.syncStatus === "missing_server") && (
-                                  <div className="flex gap-1.5 w-full">
-                                    <button
-                                        onClick={(e) => handlePushSingle(item, e)}
-                                        disabled={pushingRatingKey === item.ratingKey}
-                                        className="flex-1 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs rounded-lg font-medium shadow-lg transition-transform transform scale-95 group-hover:scale-100 flex items-center justify-center gap-1.5 disabled:opacity-50"
-                                    >
-                                        {pushingRatingKey === item.ratingKey ? (
-                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                        ) : (
-                                            <UploadCloud className="w-3.5 h-3.5" />
-                                        )}
-                                        Push to Plex
-                                    </button>
-                                    <button
-                                        onClick={(e) => handleMarkSynced(item, e)}
-                                        className="px-2 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs rounded-lg font-medium shadow-lg transition-transform transform scale-95 group-hover:scale-100 flex items-center justify-center gap-1"
-                                        title="Already matches Plex? Mark as In-Sync without re-uploading"
-                                    >
-                                        <Check className="w-3.5 h-3.5" />
-                                        In-Sync
-                                    </button>
-                                  </div>
+                                <div className="flex gap-1 w-full">
+                                  <button
+                                    onClick={(e) => handlePushSingle(item, e)}
+                                    disabled={pushingRatingKey === item.ratingKey}
+                                    className="flex-1 py-1 bg-amber-500 hover:bg-amber-600 text-white text-[11px] rounded-md font-medium shadow flex items-center justify-center gap-1 disabled:opacity-50"
+                                  >
+                                    {pushingRatingKey === item.ratingKey ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <UploadCloud className="w-3 h-3" />
+                                    )}
+                                    Push
+                                  </button>
+                                  <button
+                                    onClick={(e) => handleMarkSynced(item, e)}
+                                    className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] rounded-md font-medium shadow flex items-center justify-center gap-1"
+                                    title="Already matches Plex? Mark as In-Sync without re-uploading"
+                                  >
+                                    <Check className="w-3 h-3" />
+                                    In-Sync
+                                  </button>
+                                </div>
                               )}
+                            </div>
                           </div>
-                      </div>
 
-                      <div className="p-2.5 bg-theme-card border-t border-theme flex flex-col justify-between flex-1">
-                        <div>
-                          <div className="flex items-center justify-between gap-1">
-                            <p className="font-semibold text-xs truncate text-theme-text flex-1" title={item.title}>
-                              {item.title}
-                            </p>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenPreview(item);
-                              }}
-                              className="text-theme-muted hover:text-theme-primary p-0.5 rounded hover:bg-theme-bg/60 transition-colors shrink-0"
-                              title="Asset Details"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          <div className="flex items-center justify-between mt-0.5">
-                            <span className="text-[10px] text-theme-muted opacity-80 truncate" title={item.summary || undefined}>
-                              {item.itemCount !== undefined && item.itemCount !== null ? `${item.itemCount} ${item.itemCount === 1 ? 'item' : 'items'}` : ""}
-                              {item.itemCount !== undefined && item.itemCount !== null && item.year ? " • " : ""}
-                              {item.year || (item.itemCount === undefined || item.itemCount === null ? "Collection" : "")}
-                            </span>
-                            {isPlex && item.hasLocalAsset && (
-                              <span className="text-[9px] text-theme-primary font-medium truncate max-w-[120px]" title={item.localAssetPath}>
-                                Local ready
-                              </span>
+                          <div className="px-2.5 py-2 bg-theme-card border-t border-theme flex flex-col justify-between flex-1">
+                            <div>
+                              <div className="flex items-center justify-between gap-1">
+                                <p className="font-semibold text-xs truncate text-theme-text flex-1" title={item.title}>
+                                  {item.title}
+                                </p>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenPreview(item);
+                                  }}
+                                  className="text-theme-muted hover:text-theme-primary p-0.5 rounded hover:bg-theme-bg transition-colors shrink-0"
+                                  title="Asset Details"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                              <div className="flex items-center justify-between mt-0.5">
+                                <span className="text-[10px] text-theme-muted truncate" title={item.summary || undefined}>
+                                  {item.itemCount !== undefined && item.itemCount !== null ? `${item.itemCount} ${item.itemCount === 1 ? 'item' : 'items'}` : ""}
+                                  {item.itemCount !== undefined && item.itemCount !== null && item.year ? " • " : ""}
+                                  {item.year || (item.itemCount === undefined || item.itemCount === null ? "Collection" : "")}
+                                </span>
+                                {isPlex && item.hasLocalAsset && (
+                                  <span className="text-[9px] text-theme-primary font-medium truncate max-w-[100px]" title={item.localAssetPath}>
+                                    Local ready
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {isPlex && item.hasLocalAsset && (item.syncStatus === "update_available" || item.syncStatus === "missing_server") && (
+                              <div className="flex items-center gap-1.5 mt-1.5">
+                                <button
+                                  onClick={(e) => handlePushSingle(item, e)}
+                                  disabled={pushingRatingKey === item.ratingKey}
+                                  className="flex-1 py-1 px-2 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-50"
+                                  title="Push local collection poster to Plex"
+                                >
+                                  {pushingRatingKey === item.ratingKey ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <UploadCloud className="w-3 h-3" />
+                                  )}
+                                  Push
+                                </button>
+                                <button
+                                  onClick={(e) => handleMarkSynced(item, e)}
+                                  className="py-1 px-2 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
+                                  title="Already matches Plex? Mark as in-sync without re-uploading"
+                                >
+                                  <Check className="w-3 h-3" />
+                                  In-Sync
+                                </button>
+                              </div>
                             )}
                           </div>
                         </div>
+                      );
+                    })}
+                  </div>
 
-                        {isPlex && item.hasLocalAsset && (item.syncStatus === "update_available" || item.syncStatus === "missing_server") && (
-                          <div className="flex items-center gap-1.5 mt-2">
-                            <button
-                              onClick={(e) => handlePushSingle(item, e)}
-                              disabled={pushingRatingKey === item.ratingKey}
-                              className="flex-1 py-1 px-2 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
-                              title="Push local collection poster to Plex"
-                            >
-                              {pushingRatingKey === item.ratingKey ? (
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                              ) : (
-                                <UploadCloud className="w-3 h-3" />
-                              )}
-                              Push
-                            </button>
-                            <button
-                              onClick={(e) => handleMarkSynced(item, e)}
-                              className="py-1 px-2 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
-                              title="Already matches Plex? Mark as in-sync without re-uploading"
-                            >
-                              <Check className="w-3 h-3" />
-                              In-Sync
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <PaginationControls
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={(page) => {
-                  setCurrentPage(page);
-                  if (gridContainerRef.current) {
-                    gridContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-              />
-            </>
-          )}
+                  <PaginationControls
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={(page) => {
+                      setCurrentPage(page);
+                      if (gridContainerRef.current) {
+                        gridContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+                      }
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      </WorkspaceCard>
 
       {showLiveEditor && selectedCollection && (
         <CollectionLiveEditor
@@ -1132,7 +1108,7 @@ const CollectionExplorer = () => {
           formatTimestamp={(p) => "Unknown"}
         />
       )}
-    </div>
+    </WorkspaceShell>
   );
 };
 

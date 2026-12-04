@@ -143,28 +143,29 @@
   "silo": {
     "support": {
       "heading": "Limites de Silo",
-      "general": "Intégration expérimentale de l'API native v2. L'envoi d'images et l'actualisation des notes des épisodes, les étiquettes d'exclusion côté serveur et la suppression d'images sont indisponibles. Les sauvegardes d'images n'incluent pas la base Silo. La réinitialisation choisit une image de fournisseur, pas une image précédente.",
-      "artwork": "Images de films, séries et saisons uniquement. L'envoi d'images d'épisodes est indisponible ; les images créées localement restent locales. Les changements de l'API Silo peuvent nécessiter une mise à jour de l'intégration.",
+      "general": "Intégration expérimentale de l'API native v2. L'actualisation des notes d'épisodes, les étiquettes d'exclusion côté serveur et la suppression d'images sont indisponibles. Les sauvegardes d'images n'incluent pas la base Silo. La réinitialisation choisit une image de fournisseur, pas une image précédente.",
+      "artwork": "Images de films, séries, saisons et vignettes d'épisodes prises en charge. Les changements de l'API Silo peuvent nécessiter une mise à jour de l'intégration.",
       "ratings": "Actualisation des films, séries et saisons d'anime autorisées. L'actualisation des notes et l'association IMDb des épisodes Silo sont indisponibles.",
-      "anime": "La découverte des séries et la correspondance des numéros d'épisodes sont en lecture seule. Silo ne peut pas recevoir d'images d'épisodes. L'association anime n'active pas leur envoi.",
+      "anime": "La découverte des séries et la correspondance des numéros d'épisodes sont en lecture seule sur Silo. Les titlecards d'épisodes peuvent tout de même être envoyées en tant que vignettes d'épisodes.",
       "logos": "Logos de films et séries uniquement. La réinitialisation choisit le premier logo de fournisseur renvoyé par Silo ; elle ne supprime pas un logo envoyé et ne restaure pas une ancienne sélection inconnue. Sans candidat, le logo actuel est conservé.",
       "collections": "Images des collections existantes dans les bibliothèques incluses uniquement. L'envoi d'une affiche ne crée pas de collection et ne change pas ses éléments. Les logos de collection sont indisponibles.",
-      "backup": "Sauvegarde/restauration d'images uniquement : affiches, arrière-plans et logos des films/séries, affiches des saisons et affiches/arrière-plans des collections. Les épisodes, la base Silo et les paramètres serveur sont exclus. Ce n'est pas une sauvegarde complète de Silo.",
-      "reset": "La réinitialisation choisit la première image correspondante d'un fournisseur renvoyée par Silo. Elle ne supprime pas les envois et ne récupère pas une ancienne image. Sans candidat, l'image actuelle est conservée. Les épisodes sont exclus.",
-      "mirror": "Copie les images des films/séries/saisons correspondants de Plex vers Silo et peut remplacer les images existantes. Silo doit être activé et l'URL/le jeton Plex configurés. Les épisodes et correspondances ambiguës sont ignorés ; les métadonnées et l'historique de lecture ne sont pas copiés.",
+      "backup": "Sauvegarde/restauration d'images uniquement : affiches, arrière-plans et logos des films/séries, affiches des saisons, vignettes d'épisodes et affiches/arrière-plans des collections. La base Silo et les paramètres serveur sont exclus. Ce n'est pas une sauvegarde complète de Silo.",
+      "reset": "La réinitialisation choisit la première image correspondante d'un fournisseur renvoyée par Silo. Elle ne supprime pas les envois et ne récupère pas une ancienne image. Sans candidat, l'image actuelle est conservée.",
+      "mirror": "Copie les images des films/séries/saisons/épisodes correspondants de Plex vers Silo et peut remplacer les images existantes. Silo doit être activé et l'URL/le jeton Plex configurés. Les correspondances ambiguës sont ignorées ; les métadonnées et l'historique de lecture ne sont pas copiés.",
       "skipTags": "L'API native Silo ne permet pas de modifier des étiquettes d'exclusion côté serveur. Cette action est indisponible ; les décisions locales de Posterizarr sont distinctes."
     },
     "syncTitle": "Synchroniser Silo",
     "syncDescription": "Copier les images Plex vers Silo",
-    "syncConfirm": "Copier les images des films, series et saisons correspondants de Plex vers Silo ? Les images Silo existantes peuvent etre remplacees. Les episodes sont exclus. Les deux serveurs doivent etre configures et Silo active.",
+    "syncConfirm": "Copier les images des films, series, saisons et episodes correspondants de Plex vers Silo ? Les images Silo existantes peuvent etre remplacees. Les deux serveurs doivent etre configures et Silo active.",
     "name": "Silo (Expérimental)",
     "serverUrl": "Adresse du serveur Silo",
     "apiKeyPlaceholder": "Saisir la clé API Silo",
     "validate": "Vérifier",
-    "validationSuccess": "Silo {{version}} : {{count}} bibliothèques ; accès au catalogue vérifié. Prise en charge expérimentale ; l'envoi d'illustrations d'épisodes n'est pas pris en charge.",
+    "validationSuccess": "Silo {{version}} : {{count}} bibliothèques ; accès au catalogue vérifié. Prise en charge expérimentale.",
     "validationFailed": "La vérification de Silo a échoué. Vérifiez l'adresse du serveur, la clé API et les autorisations.",
     "requestFailed": "Impossible de joindre Silo. Vérifiez la connexion et l'adresse du serveur.",
     "httpError": "Silo a renvoyé HTTP {{status}}. Vérifiez la clé API et les autorisations du compte.",
+    "rateLimited": "Silo a limité la requête (HTTP 429). Veuillez patienter un instant et réessayer.",
     "fields": {
       "UseSilo": "Utiliser Silo (Expérimental)",
       "SiloUrl": "URL de Silo",
@@ -173,7 +174,7 @@
       "SiloLibstoExclude": "Bibliothèques Silo exclues"
     },
     "tooltips": {
-      "UseSilo": "Utiliser l'API native v2 de Silo comme serveur principal (expérimental). Illustrations des films, séries et saisons uniquement ; aucun envoi pour les épisodes.",
+      "UseSilo": "Utiliser l'API native v2 de Silo comme serveur principal (expérimental). Prend en charge les illustrations des films, séries, saisons et vignettes d'épisodes.",
       "SiloUrl": "Adresse native du serveur Silo, y compris tout préfixe de chemin du proxy inverse. Une adresse Docker interne évite l'authentification interactive.",
       "SiloAPIKey": "Clé API Silo d'un compte autorisé à lire le catalogue et les métadonnées des fichiers et à modifier les illustrations. Ne placez jamais cette clé dans l'URL.",
       "SiloProfileId": "ID facultatif du profil principal du foyer. Laissez vide pour détecter automatiquement le profil principal.",
@@ -1334,7 +1335,11 @@
       "retrying": "Nouvelle tentative",
       "ofDay": "de la journée",
       "start": "Début",
-      "end": "Fin"
+      "end": "Fin",
+      "backgroundTasks": "Tâches d'arrière-plan",
+      "activeMonitors": "{{count}} actif(s)",
+      "noUserMonitorsActive": "Aucun moniteur utilisateur actif",
+      "systemTasksActive": "+{{count}} tâches système actives"
     },
     "banners": {
       "executionInProgress": "Exécution du Script en Cours",
@@ -1459,7 +1464,10 @@
       },
       "schedulerWarning": "Une planification automatique est déjà active. Lancez un test ou vérifiez votre style avant la prochaine exécution.",
       "manageScheduler": "Gérer le planificateur"
-    }
+    },
+    "openOverview": "Aperçu",
+    "openHistory": "Historique",
+    "openPlanner": "Planificateur"
   },
   "config": {
     "title": "Configuration",
@@ -2141,6 +2149,132 @@
       "updateConfig": "Échec de la mise à jour de la configuration",
       "triggerRun": "Échec du déclenchement de l'exécution",
       "restartScheduler": "Échec du redémarrage du planificateur"
+    },
+    "controlBar": {
+      "summaryCounts": "{{jobs}} tâches · {{monitors}} moniteurs actifs",
+      "skipOverlap": "Ignorer si en cours"
+    },
+    "modal": {
+      "addButton": "Ajouter",
+      "addTitle": "Ajouter une planification",
+      "frequencyLabel": "Fréquence",
+      "timeLabel": "Heure d'exécution",
+      "startTimeLabel": "Heure de départ",
+      "dayOfWeekLabel": "Jour de la semaine",
+      "monthLabel": "Mois",
+      "descriptionLabel": "Description",
+      "quickTimes": "Rapide"
+    },
+    "timeline": {
+      "title": "Chronologie d'exécution",
+      "views": {
+        "day24h": "24h",
+        "week": "Semaine",
+        "month": "Mois"
+      },
+      "today": "Aujourd'hui",
+      "schedulerPaused": "Planificateur en pause (aperçu)",
+      "overlapHint": "Deux exécutions ou plus se chevauchent selon la durée moyenne",
+      "overlapsCount": "{{count}} chevauchement(s)",
+      "showMonitors": "Moniteurs",
+      "runs": "exéc.",
+      "avgTotal": "Ø total",
+      "noRunsOnDay": "Aucune exécution prévue ce jour",
+      "now": "Maintenant",
+      "highFreqMonitorsOnly": "Boucles système continues / <30m affichées ci-dessus",
+      "noActiveIntervalMonitors": "Aucun moniteur d'intervalle actif",
+      "lastDuration": "Dernière",
+      "avgDuration": "Ø",
+      "estimated": "est.",
+      "overlapDetected": "Chevauche une autre tâche",
+      "every": "Toutes les",
+      "day": "Jour",
+      "summaryDayEmpty": "Aucune tâche planifiée ce jour.",
+      "summaryDayClean": "{{count}} tâches planifiées (~{{duration}} au total) — aucun chevauchement.",
+      "summaryDayOverlap": "Chevauchement à {{time}} : {{first}} & {{second}} ({{count}} tâches · ~{{duration}} au total)",
+      "summaryWeekClean": "{{count}} tâches planifiées cette semaine (~{{duration}} au total) — aucun chevauchement.",
+      "summaryWeekOverlap": "{{overlaps}} chevauchement(s) cette semaine ({{count}} tâches · ~{{duration}} au total)",
+      "summaryMonthClean": "{{count}} tâches planifiées ce mois-ci (~{{duration}} au total) — aucun chevauchement.",
+      "summaryMonthOverlap": "{{overlaps}} chevauchement(s) ce mois-ci ({{count}} tâches · ~{{duration}} au total)",
+      "hourlyLoadHint": "Activité par heure (hauteur = durée)",
+      "showAllDay": "Afficher toute la journée",
+      "quietPeriod": "Calme",
+      "noRunsInPeriod": "Aucune tâche planifiée",
+      "moreRuns": "+{{count}} de plus",
+      "openDayView": "Ouvrir la vue 24h",
+      "runsShort": "{{count}} tâches",
+      "periods": {
+        "night": "Nuit",
+        "morning": "Matin",
+        "afternoon": "Après-midi",
+        "evening": "Soir"
+      }
+    },
+    "backgroundMonitors": {
+      "title": "Moniteurs d'arrière-plan",
+      "readOnlyBadge": "Lecture seule",
+      "subtitle": "Tâches d'intervalle backend indépendantes. Configurer sur leurs pages dédiées.",
+      "trackTitle": "Moniteurs d'arrière-plan (Lecture seule · Est.)",
+      "configure": "Configurer",
+      "showAll": "Tout afficher ({{count}})",
+      "hideSystem": "Vue compacte",
+      "continuous": "Continu",
+      "everyInterval": "Toutes les {{interval}}",
+      "systemBadge": "Système",
+      "lastShort": "Dernier",
+      "nextEstShort": "Suivant (~)",
+      "summary": {
+        "titleReview": "Détecté {{detected}}, régénéré {{regenerated}}"
+      },
+      "items": {
+        "asset_title_review": {
+          "name": "Asset Title Review",
+          "shortName": "Title Review"
+        },
+        "overlay_change_detection": {
+          "name": "Overlay Change Detection",
+          "shortName": "Overlay Check"
+        },
+        "ratings_auto_refresh": {
+          "name": "Ratings Auto Refresh",
+          "shortName": "Ratings"
+        },
+        "imdb_dataset_update": {
+          "name": "IMDb Dataset Sync",
+          "shortName": "IMDb Sync"
+        },
+        "asset_cache_refresh": {
+          "name": "Asset Cache Refresh",
+          "shortName": "Asset Cache"
+        },
+        "episode_coordinate_backfill": {
+          "name": "Episode Coordinate Backfill",
+          "shortName": "Coord Backfill"
+        },
+        "logs_watcher": {
+          "name": "Logs Directory Watcher",
+          "shortName": "Logs Watcher"
+        }
+      },
+      "plainTitle": "Vérifications automatiques en arrière-plan (indépendantes)",
+      "nextShortPrefix": "prochain ~{{time}}",
+      "openPage": "Ouvrir"
+    },
+    "planner": {
+      "tabs": {
+        "timeline": "Chronologie",
+        "allRules": "Toutes les règles",
+        "month": "Mois"
+      },
+      "freeGap": "{{duration}} libre",
+      "planHere": "Planifier ici",
+      "dayOverview": "Aperçu du jour",
+      "workloadByMode": "Durée par mode",
+      "noOverlaps": "Aucun chevauchement",
+      "scheduledRuns": "Exéc.",
+      "estTotal": "Total est.",
+      "viewAllRules": "Voir toutes les règles",
+      "scheduleOnDay": "Ajouter"
     }
   },
   "testGallery": {
@@ -3117,7 +3251,7 @@
         "configDesc": "Remplissez les détails exactement comme indiqué ci-dessous :",
         "auth": "Authentification Optionnelle",
         "authDesc": "Si vous souhaitez utiliser une clé API pour la sécurité, utilisez ce format d'URL :",
-        "authInfo": "Générez une clé API dans les paramètres WebUI de Posterizarr."
+        "authInfo": "Générez une clé API dans les paramètres WebUI de Posterizarr. Transmettez-la via ?api_key=YOUR_API_KEY dans l'URL ou via l'en-tête HTTP (Authorization: Bearer YOUR_API_KEY ou X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3179,7 +3313,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Générez une clé API dans les paramètres WebUI de Posterizarr.)"
+            "info": "Générez une clé API dans les paramètres WebUI de Posterizarr. Transmettez-la via ?api_key=YOUR_API_KEY dans l'URL ou via l'en-tête HTTP (Authorization: Bearer YOUR_API_KEY ou X-API-Key: YOUR_API_KEY)."
           },
           {
             "title": "Définir les déclencheurs",

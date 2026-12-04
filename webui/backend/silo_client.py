@@ -1,9 +1,37 @@
 """Native Silo API v2 transport. Artwork writes are never retried automatically."""
 
+import asyncio
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import logging
 from pathlib import PurePosixPath
 from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_retry_after(header_value, attempt, max_delay=60.0) -> float:
+    """Parse a Retry-After header (seconds or HTTP-date), falling back to linear backoff."""
+    if isinstance(header_value, str):
+        raw = header_value.strip()
+        if raw:
+            try:
+                seconds = float(raw)
+                if seconds > 0:
+                    return min(seconds, max_delay)
+            except ValueError:
+                try:
+                    dt = parsedate_to_datetime(raw)
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    delta = (dt - datetime.now(timezone.utc)).total_seconds()
+                    if delta > 0:
+                        return min(delta, max_delay)
+                except (TypeError, ValueError):
+                    pass
+    return min(2.0 * attempt, max_delay)
 
 
 class SiloError(RuntimeError):
@@ -13,6 +41,9 @@ class SiloError(RuntimeError):
 
 
 class SiloClient:
+    MAX_RATE_LIMIT_RETRIES = 5
+    MAX_RETRY_AFTER_SECONDS = 60.0
+
     def __init__(self, client, url, api_key, profile_id=None):
         parsed = urlsplit(url)
         if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
@@ -25,13 +56,28 @@ class SiloClient:
     async def request(self, method, path, **kwargs):
         headers = dict(self.headers)
         headers.update(kwargs.pop("headers", {}))
-        try:
-            response = await self.client.request(
-                method, self.url + "/api/v2" + path, headers=headers,
-                follow_redirects=False, **kwargs
-            )
-        except httpx.HTTPError:
-            raise SiloError("Silo request failed; writes with an uncertain outcome must not be replayed automatically") from None
+        is_read = str(method).upper() == "GET"
+        attempt = 0
+        while True:
+            try:
+                response = await self.client.request(
+                    method, self.url + "/api/v2" + path, headers=headers,
+                    follow_redirects=False, **kwargs
+                )
+            except httpx.HTTPError:
+                raise SiloError("Silo request failed; writes with an uncertain outcome must not be replayed automatically") from None
+            if response.status_code == 429 and is_read and attempt < self.MAX_RATE_LIMIT_RETRIES:
+                attempt += 1
+                delay = _parse_retry_after(
+                    response.headers.get("Retry-After"), attempt, self.MAX_RETRY_AFTER_SECONDS
+                )
+                logger.warning(
+                    "Silo rate limit hit on GET %s. Retrying in %.1fs... (Attempt %d/%d)",
+                    path, delay, attempt, self.MAX_RATE_LIMIT_RETRIES,
+                )
+                await asyncio.sleep(delay)
+                continue
+            break
         if not response.is_success:
             raise SiloError(f"Silo API returned HTTP {response.status_code}", status=response.status_code)
         try:
@@ -70,6 +116,13 @@ class SiloClient:
              "type": "movie" if row["type"] == "movies" else "show"}
             for row in rows if row.get("type") in ("movies", "series")
         ]
+
+    async def verify_catalog_access(self):
+        """Probe admin catalog access with a single-item page instead of full pagination."""
+        body = await self.request("GET", "/admin/catalog/items", params={"limit": 1})
+        if not isinstance(body, dict) or not isinstance(body.get("items"), list):
+            raise SiloError("Silo returned an invalid collection")
+        return body
 
     async def catalog(self, library_id=None, media_type=None, item_id=None):
         params = {"limit": 200}
@@ -113,7 +166,7 @@ class SiloClient:
 
     async def poster(self, item_id):
         detail = await self.item(item_id)
-        reference = detail.get("poster_url")
+        reference = detail.get("poster_url") or detail.get("still_url")
         if not reference:
             raise SiloError("Silo item has no poster")
         image_url = self.url + reference if reference.startswith("/api/v2/") else urljoin(self.url + "/", reference)
@@ -121,12 +174,26 @@ class SiloClient:
         target = urlsplit(image_url)
         if (target.scheme, target.netloc) != (origin.scheme, origin.netloc) or target.username or target.password:
             raise SiloError("Silo artwork must be served by the configured server")
-        try:
-            response = await self.client.get(image_url, follow_redirects=False)
-        except httpx.HTTPError:
-            raise SiloError("Silo poster request failed") from None
+        attempt = 0
+        while True:
+            try:
+                response = await self.client.get(image_url, follow_redirects=False)
+            except httpx.HTTPError:
+                raise SiloError("Silo poster request failed") from None
+            if response.status_code == 429 and attempt < self.MAX_RATE_LIMIT_RETRIES:
+                attempt += 1
+                delay = _parse_retry_after(
+                    response.headers.get("Retry-After"), attempt, self.MAX_RETRY_AFTER_SECONDS
+                )
+                logger.warning(
+                    "Silo rate limit hit on GET %s. Retrying in %.1fs... (Attempt %d/%d)",
+                    target.path, delay, attempt, self.MAX_RATE_LIMIT_RETRIES,
+                )
+                await asyncio.sleep(delay)
+                continue
+            break
         if not response.is_success:
-            raise SiloError(f"Silo artwork returned HTTP {response.status_code}")
+            raise SiloError(f"Silo artwork returned HTTP {response.status_code}", status=response.status_code)
         return response.content, response.headers.get("content-type", "image/jpeg")
 
     async def stream_metadata(self, row, library_id=None):
@@ -211,10 +278,16 @@ class SiloClient:
                                   files={"image": ("artwork.jpg", content, "image/jpeg")})
 
     async def upload(self, item_id, content, image_type="poster", media_type="movie"):
-        if media_type not in ("movie", "show", "series", "season"):
-            raise SiloError("Silo does not support episode artwork uploads")
-        allowed = ("poster", "backdrop") if media_type == "season" else ("poster", "backdrop", "logo")
-        if image_type not in allowed:
+        allowed_slots = {
+            "movie": ("poster", "backdrop", "logo"),
+            "show": ("poster", "backdrop", "logo"),
+            "series": ("poster", "backdrop", "logo"),
+            "season": ("poster", "backdrop"),
+            "episode": ("still",),
+        }
+        if media_type not in allowed_slots:
+            raise SiloError("Unsupported Silo media type")
+        if image_type not in allowed_slots[media_type]:
             raise SiloError("Unsupported Silo artwork slot")
         if not content or len(content) > 10 * 1024 * 1024:
             raise SiloError("Silo artwork must contain between 1 byte and 10 MiB")

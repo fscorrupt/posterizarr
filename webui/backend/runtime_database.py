@@ -13,6 +13,25 @@ import re
 
 logger = logging.getLogger(__name__)
 
+_SCHEDULER_MODE_ALIASES = {
+    "scheduled": "normal",
+    "overlaydefaults": "kometadefaults",
+    "overlay_defaults": "kometadefaults",
+    "kometa_defaults": "kometadefaults",
+    "dynamic_overlays": "dynamicoverlays",
+    "overlay_sync": "dynamicoverlays",
+    "overlaysync": "dynamicoverlays",
+    "anime": "animetafill",
+}
+
+
+def canonicalize_scheduler_mode(mode: Optional[str]) -> str:
+    """Normalize scheduler/runtime mode aliases into canonical UI mode IDs."""
+    normalized = str(mode or "normal").strip().lower()
+    if not normalized:
+        return "normal"
+    return _SCHEDULER_MODE_ALIASES.get(normalized, normalized)
+
 # Determine base directory based on environment
 IS_DOCKER = os.getenv("POSTERIZARR_NON_ROOT") == "TRUE"
 if IS_DOCKER:
@@ -152,6 +171,43 @@ class RuntimeDatabase:
                     )
                 """
                 )
+
+                # Create dedicated task_runtime_history table for scheduler modes & background monitors
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS task_runtime_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        task_key TEXT NOT NULL,
+                        category TEXT NOT NULL DEFAULT 'scheduler',
+                        started_at TEXT NOT NULL,
+                        finished_at TEXT NOT NULL,
+                        duration_seconds REAL NOT NULL,
+                        status TEXT DEFAULT 'success'
+                    )
+                """
+                )
+                cursor.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_task_runtime_key_time
+                    ON task_runtime_history(task_key, finished_at DESC)
+                """
+                )
+
+                cursor.execute(
+                    "SELECT value FROM migration_info WHERE key = ?",
+                    ("cleanup_animetafill_fire_and_forget_v1",),
+                )
+                if cursor.fetchone() is None:
+                    cursor.execute(
+                        "DELETE FROM task_runtime_history WHERE task_key = 'schedule:animetafill' AND duration_seconds < 1.0"
+                    )
+                    cursor.execute(
+                        """
+                        INSERT OR REPLACE INTO migration_info (key, value, updated_at)
+                        VALUES (?, ?, ?)
+                        """,
+                        ("cleanup_animetafill_fire_and_forget_v1", "done", datetime.now().isoformat()),
+                    )
 
                 conn.commit()
                 conn.close()
@@ -950,6 +1006,194 @@ class RuntimeDatabase:
                 if 'conn' in locals():
                     conn.close()
                 return None
+
+    def record_task_runtime(
+        self,
+        task_key: str,
+        duration_seconds: float,
+        status: str = "success",
+        category: str = "scheduler",
+        started_at: Optional[str] = None,
+        finished_at: Optional[str] = None,
+    ) -> bool:
+        """Record a task execution duration in task_runtime_history and prune beyond 50 rows per task."""
+        if not task_key:
+            return False
+        with self.lock:
+            conn = None
+            try:
+                now_dt = datetime.now()
+                finished_iso = finished_at or now_dt.isoformat()
+                clamped_duration = max(0.0, round(float(duration_seconds or 0.0), 3))
+                started_iso = started_at or (now_dt - timedelta(seconds=clamped_duration)).isoformat()
+
+                conn = self._get_connection()
+                cursor = conn.cursor()
+                cursor.execute(
+                    """
+                    INSERT INTO task_runtime_history
+                        (task_key, category, started_at, finished_at, duration_seconds, status)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        str(task_key),
+                        str(category or "scheduler"),
+                        str(started_iso),
+                        str(finished_iso),
+                        clamped_duration,
+                        str(status or "success"),
+                    ),
+                )
+                cursor.execute(
+                    """
+                    DELETE FROM task_runtime_history
+                    WHERE task_key = ?
+                      AND id NOT IN (
+                        SELECT id FROM task_runtime_history
+                        WHERE task_key = ?
+                        ORDER BY finished_at DESC, id DESC
+                        LIMIT 50
+                      )
+                    """,
+                    (str(task_key), str(task_key)),
+                )
+                conn.commit()
+                conn.close()
+                return True
+            except Exception as e:
+                logger.error(f"Error recording task runtime for {task_key}: {e}")
+                if conn is not None:
+                    try:
+                        conn.rollback()
+                        conn.close()
+                    except Exception:
+                        pass
+                return False
+
+    def get_task_runtime_metrics(self, days: int = 30) -> Dict[str, Dict]:
+        """
+        Return per-task runtime metrics (last, avg, min, max, count, last_run_at, last_status)
+        for the last N days, merging task_runtime_history with historical PowerShell runtime_stats.
+        """
+        with self.lock:
+            metrics: Dict[str, Dict] = {}
+            conn = None
+            try:
+                cutoff_str = (
+                    datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+                    - timedelta(days=max(1, int(days)) - 1)
+                ).isoformat()
+                conn = self._get_connection()
+                cursor = conn.cursor()
+
+                # 1. Seed scheduler mode metrics from runtime_stats (historical PowerShell runs)
+                cursor.execute(
+                    """
+                    SELECT LOWER(COALESCE(mode, 'normal')) AS raw_mode,
+                           runtime_seconds,
+                           timestamp,
+                           status
+                    FROM runtime_stats
+                    WHERE timestamp >= ? AND runtime_seconds > 0
+                    ORDER BY timestamp ASC, id ASC
+                    """,
+                    (cutoff_str,),
+                )
+                ps_buckets: Dict[str, List[Dict]] = {}
+                for row in cursor.fetchall():
+                    canonical = canonicalize_scheduler_mode(row["raw_mode"])
+                    key = f"schedule:{canonical}"
+                    ps_buckets.setdefault(key, []).append(
+                        {
+                            "duration": float(row["runtime_seconds"]),
+                            "timestamp": row["timestamp"],
+                            "status": row["status"] or "completed",
+                        }
+                    )
+
+                for key, entries in ps_buckets.items():
+                    durations = [e["duration"] for e in entries]
+                    latest = entries[-1]
+                    metrics[key] = {
+                        "task_key": key,
+                        "category": "scheduler",
+                        "last_duration_seconds": round(latest["duration"], 2),
+                        "avg_duration_seconds": round(sum(durations) / len(durations), 2),
+                        "min_duration_seconds": round(min(durations), 2),
+                        "max_duration_seconds": round(max(durations), 2),
+                        "run_count": len(durations),
+                        "last_run_at": latest["timestamp"],
+                        "last_status": latest["status"],
+                    }
+
+                # 2. Load task_runtime_history and merge/override for tasks recorded directly
+                cursor.execute(
+                    """
+                    SELECT task_key, category, duration_seconds, finished_at, status
+                    FROM task_runtime_history
+                    WHERE finished_at >= ?
+                      AND COALESCE(status, '') != 'skipped'
+                    ORDER BY finished_at ASC, id ASC
+                    """,
+                    (cutoff_str,),
+                )
+                task_buckets: Dict[str, List[Dict]] = {}
+                for row in cursor.fetchall():
+                    tkey = row["task_key"]
+                    task_buckets.setdefault(tkey, []).append(
+                        {
+                            "category": row["category"] or "scheduler",
+                            "duration": float(row["duration_seconds"]),
+                            "timestamp": row["finished_at"],
+                            "status": row["status"] or "success",
+                        }
+                    )
+
+                for tkey, entries in task_buckets.items():
+                    durations = [e["duration"] for e in entries]
+                    latest = entries[-1]
+                    existing = metrics.get(tkey)
+                    if existing and tkey.startswith("schedule:"):
+                        # Combine PowerShell runtime_stats and task_runtime_history cleanly
+                        prev_count = existing["run_count"]
+                        prev_sum = existing["avg_duration_seconds"] * prev_count
+                        total_count = prev_count + len(durations)
+                        combined_avg = (prev_sum + sum(durations)) / total_count
+                        use_latest = (latest["timestamp"] or "") >= (existing["last_run_at"] or "")
+                        metrics[tkey] = {
+                            "task_key": tkey,
+                            "category": "scheduler",
+                            "last_duration_seconds": round(latest["duration"], 2) if use_latest else existing["last_duration_seconds"],
+                            "avg_duration_seconds": round(combined_avg, 2),
+                            "min_duration_seconds": round(min(existing["min_duration_seconds"], min(durations)), 2),
+                            "max_duration_seconds": round(max(existing["max_duration_seconds"], max(durations)), 2),
+                            "run_count": total_count,
+                            "last_run_at": latest["timestamp"] if use_latest else existing["last_run_at"],
+                            "last_status": latest["status"] if use_latest else existing["last_status"],
+                        }
+                    else:
+                        metrics[tkey] = {
+                            "task_key": tkey,
+                            "category": latest["category"],
+                            "last_duration_seconds": round(latest["duration"], 2),
+                            "avg_duration_seconds": round(sum(durations) / len(durations), 2),
+                            "min_duration_seconds": round(min(durations), 2),
+                            "max_duration_seconds": round(max(durations), 2),
+                            "run_count": len(durations),
+                            "last_run_at": latest["timestamp"],
+                            "last_status": latest["status"],
+                        }
+
+                conn.close()
+                return metrics
+            except Exception as e:
+                logger.error(f"Error getting task runtime metrics: {e}")
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                return {}
 
 # Global database instance
 runtime_db = RuntimeDatabase()

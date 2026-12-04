@@ -176,30 +176,74 @@ function Push-ObjectToDiscord {
 }
 function Send-PosterizarrTelemetry {
     # Immediately return/exit if the config's telemetry toggle is set to false.
-    if ("$($config.PrerequisitePart.telemetry)".Trim() -eq 'false') {
+    if ("$($config.PrerequisitePart.telemetry)".Trim().ToLowerInvariant() -eq 'false') {
         return
     }
 
-    $cacheFile = Join-Path $global:ScriptRoot 'Cache\telemetry.cache.json'
-    try {
-        $cacheDir = Split-Path -Parent $cacheFile
-        if ($cacheDir -and -not (Test-Path -LiteralPath $cacheDir)) { New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null }
+    $isTruthy = {
+        param($Value)
+        return ("$Value".Trim().ToLowerInvariant() -in @('true', '1'))
     }
-    catch {}
+
+    $stateFile = Join-Path $global:ScriptRoot 'database' 'telemetry.state.json'
+    $legacyCacheFile = Join-Path $global:ScriptRoot 'Cache' 'telemetry.cache.json'
+
     $cache = $null
-    if (Test-Path $cacheFile) {
+    if (Test-Path -LiteralPath $stateFile) {
         try {
-            $cache = Get-Content $cacheFile -Raw | ConvertFrom-Json
+            $cache = Get-Content -LiteralPath $stateFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
         }
-        catch {}
+        catch {
+            $cache = $null
+        }
+    }
+    elseif (Test-Path -LiteralPath $legacyCacheFile) {
+        try {
+            $cache = Get-Content -LiteralPath $legacyCacheFile -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        }
+        catch {
+            $cache = $null
+        }
     }
 
     $instanceId = $null
-    if ($cache -and $cache.InstanceId) {
-        $instanceId = $cache.InstanceId
+    if ($cache -and -not [string]::IsNullOrWhiteSpace([string]$cache.InstanceId)) {
+        $instanceId = ([string]$cache.InstanceId).Trim()
     }
     else {
         $instanceId = [guid]::NewGuid().ToString()
+    }
+
+    $firstSeenMonth = ([datetimeoffset]::UtcNow).ToString('yyyy-MM')
+    if ($cache -and ([string]$cache.FirstSeenMonth -match '^\d{4}-\d{2}$')) {
+        $firstSeenMonth = [string]$cache.FirstSeenMonth
+    }
+
+    # Writability guard: persist InstanceId/FirstSeenMonth before sending any telemetry.
+    # Read-only or ephemeral broken mounts return here instead of flooding KV with new IDs.
+    try {
+        $stateDir = Split-Path -Parent $stateFile
+        if ($stateDir -and -not (Test-Path -LiteralPath $stateDir)) {
+            New-Item -ItemType Directory -Path $stateDir -Force -ErrorAction Stop | Out-Null
+        }
+        if (-not (Test-Path -LiteralPath $stateFile)) {
+            $initialState = @{
+                InstanceId     = $instanceId
+                FirstSeenMonth = $firstSeenMonth
+                AppVersion     = if ($cache -and $cache.AppVersion) { [string]$cache.AppVersion } else { '' }
+                OS             = if ($cache -and $cache.OS) { [string]$cache.OS } else { '' }
+                Distribution   = if ($cache -and $cache.Distribution) { [string]$cache.Distribution } else { '' }
+                Architecture   = if ($cache -and $cache.Architecture) { [string]$cache.Architecture } else { '' }
+                Target         = if ($cache -and $cache.Target) { [string]$cache.Target } else { '' }
+                PayloadHash    = if ($cache -and $cache.PayloadHash) { [string]$cache.PayloadHash } else { '' }
+                LastPingAt     = if ($cache -and $cache.LastPingAt) { [string]$cache.LastPingAt } else { '' }
+            }
+            $initialState | ConvertTo-Json -Compress | Set-Content -LiteralPath $stateFile -Force -ErrorAction Stop
+        }
+    }
+    catch {
+        Write-Verbose "Telemetry skipped: state file not writable ($($_.Exception.Message))"
+        return
     }
 
     $osName = [string]$Platform
@@ -254,45 +298,268 @@ function Send-PosterizarrTelemetry {
         [pscustomobject]@{ Name = 'Emby'; Enabled = $config.EmbyPart.UseEmby },
         [pscustomobject]@{ Name = 'Silo'; Enabled = $config.SiloPart.UseSilo }
     )
-    $target = 'NotConfigured'
+    $enabledTargets = @()
     foreach ($serverOption in $serverOptions) {
-        $enabledValue = "$($serverOption.Enabled)".Trim().ToLowerInvariant()
-        if ($enabledValue -in @('true', '1')) {
-            $target = $serverOption.Name
-            break
+        if (& $isTruthy $serverOption.Enabled) {
+            $enabledTargets += $serverOption.Name
+        }
+    }
+    $target = if ($enabledTargets.Count -gt 0) { $enabledTargets -join '+' } else { 'NotConfigured' }
+
+    # Strictly anonymous product/runtime signals (booleans/enums only, zero PII/URLs/keys)
+    $runMode = 'cli'
+    if ($osName -eq 'Docker') {
+        if ("$($env:DISABLE_UI)".Trim().ToLowerInvariant() -eq 'true') {
+            $runMode = 'headless'
+        }
+        else {
+            $runMode = 'webui'
+        }
+    }
+    else {
+        $webuiSettingsPath = Join-Path $global:ScriptRoot 'UILogs' 'webui_settings.json'
+        if ($UISchedule -or ("$($env:POSTERIZARR_WEBUI)".Trim().ToLowerInvariant() -eq 'true') -or (Test-Path -LiteralPath $webuiSettingsPath)) {
+            $runMode = 'webui'
         }
     }
 
-    $cachedVersion = if ($cache) { [string]$cache.AppVersion } else { '' }
-    $cachedOS = if ($cache) { [string]$cache.OS } else { '' }
-    $cachedDistribution = if ($cache) { [string]$cache.Distribution } else { '' }
-    $cachedArchitecture = if ($cache) { [string]$cache.Architecture } else { '' }
-    $cachedTarget = if ($cache) { [string]$cache.Target } else { '' }
-    if ($cachedVersion -eq $CurrentScriptVersion -and $cachedOS -eq $osName -and $cachedDistribution -eq $distribution -and $cachedArchitecture -eq $architecture -and $cachedTarget -eq $target) {
+    $psVersion = "$($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"
+
+    $enabledAssets = @()
+    if (& $isTruthy $config.PrerequisitePart.Posters) { $enabledAssets += 'posters' }
+    if (& $isTruthy $config.PrerequisitePart.SeasonPosters) { $enabledAssets += 'seasons' }
+    if (& $isTruthy $config.PrerequisitePart.BackgroundPosters) { $enabledAssets += 'backgrounds' }
+    if (& $isTruthy $config.PrerequisitePart.TitleCards) { $enabledAssets += 'titlecards' }
+    $assets = if ($enabledAssets.Count -gt 0) { $enabledAssets -join '+' } else { 'none' }
+
+    $enabledFeatures = @()
+    $ratingSources = ''
+    if ((& $isTruthy $config.PrerequisitePart.UseLogo) -or (& $isTruthy $config.PrerequisitePart.UseBGLogo) -or (& $isTruthy $config.PrerequisitePart.UseClearlogo)) {
+        $enabledFeatures += 'logo'
+    }
+    if ((& $isTruthy $config.PosterOverlayPart.AddOverlay) -or (& $isTruthy $config.SeasonPosterOverlayPart.AddOverlay)) {
+        $enabledFeatures += 'overlay'
+    }
+    if ((& $isTruthy $config.PrerequisitePart.UsePosterResolutionOverlays) -or (& $isTruthy $config.PrerequisitePart.UseBackgroundResolutionOverlays) -or (& $isTruthy $config.PrerequisitePart.UseTCResolutionOverlays)) {
+        $enabledFeatures += 'resoverlay'
+    }
+    try {
+        $dynOverlayPath = Join-Path $global:ScriptRoot 'dynamic_overlays' 'dynamic_overlays_settings.json'
+        if (Test-Path -LiteralPath $dynOverlayPath) {
+            $dynOverlayCfg = Get-Content -LiteralPath $dynOverlayPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ($dynOverlayCfg -and ($dynOverlayCfg.enabled -eq $true -or (& $isTruthy $dynOverlayCfg.enabled))) {
+                $enabledFeatures += 'dynoverlay'
+                if ($dynOverlayCfg.backdrop_overlays_enabled -eq $true -or (& $isTruthy $dynOverlayCfg.backdrop_overlays_enabled)) {
+                    $enabledFeatures += 'dynbackdrop'
+                }
+                $canonicalRatingOrder = @('imdb', 'tmdb', 'tomatoes', 'tomatoesaudience', 'mdblist', 'omdb', 'trakt', 'mal')
+                $rawSources = @($dynOverlayCfg.rating_sources | ForEach-Object { "$_".Trim().ToLowerInvariant() } | Where-Object { $_ })
+                $selectedSources = @($canonicalRatingOrder | Where-Object { $_ -in $rawSources })
+                $ratingSources = if ($selectedSources.Count -gt 0) { $selectedSources -join '+' } else { 'none' }
+            }
+        }
+    }
+    catch {}
+    try {
+        $animetaPath = Join-Path $global:ScriptRoot 'dynamic_overlays' 'animetafill_config.json'
+        if (-not (Test-Path -LiteralPath $animetaPath)) {
+            $animetaPath = Join-Path $global:ScriptRoot 'animetafill_config.json'
+        }
+        if (Test-Path -LiteralPath $animetaPath) {
+            $animetaCfg = Get-Content -LiteralPath $animetaPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ($animetaCfg -and ($animetaCfg.enabled -eq $true -or (& $isTruthy $animetaCfg.enabled))) {
+                $enabledFeatures += 'animetafill'
+            }
+        }
+    }
+    catch {}
+    try {
+        $schedPath = Join-Path $global:ScriptRoot 'scheduler.json'
+        if (Test-Path -LiteralPath $schedPath) {
+            $schedCfg = Get-Content -LiteralPath $schedPath -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+            if ($schedCfg) {
+                $schedules = @($schedCfg.schedules | Where-Object { $_ })
+                if (($schedCfg.enabled -eq $true -or (& $isTruthy $schedCfg.enabled)) -and $schedules.Count -gt 0) {
+                    $enabledFeatures += 'uischeduler'
+                }
+                $hasCleanup = $schedules | Where-Object { ("$($_.mode)" -match 'pleximagecleanup') -and ($_.enabled -ne $false) } | Select-Object -First 1
+                if ($hasCleanup) {
+                    $enabledFeatures += 'plexcleanup'
+                }
+            }
+        }
+    }
+    catch {}
+    try {
+        $overrideObj = $config.ApiPart.LibraryLanguageOverrides
+        if ($overrideObj -and $overrideObj.PSObject) {
+            $realOverrides = @($overrideObj.PSObject.Properties | Where-Object { $_.Name -and $_.Name -ne 'Beispiel-Bibliothek' })
+            if ($realOverrides.Count -gt 0) {
+                $enabledFeatures += 'liboverrides'
+            }
+        }
+    }
+    catch {}
+    if ($config.WebUI -and (& $isTruthy $config.WebUI.basicAuthEnabled)) {
+        $enabledFeatures += 'webuiauth'
+    }
+    if ("$($config.OverlayPart.ImageProcessing)".Trim().ToLowerInvariant() -eq 'false') {
+        $enabledFeatures += 'rawonly'
+    }
+    if (& $isTruthy $config.PrerequisitePart.UseOriginalTitle) {
+        $enabledFeatures += 'origtitle'
+    }
+    if (& $isTruthy $config.PrerequisitePart.AutoUpdatePosterizarr) {
+        $enabledFeatures += 'autoupdate'
+    }
+    $features = if ($enabledFeatures.Count -gt 0) { $enabledFeatures -join '+' } else { 'none' }
+
+    $hasDirectUpload = (& $isTruthy $config.PrerequisitePart.PlexUpload) -or
+        (& $isTruthy $config.PlexPart.UploadExistingAssets) -or
+        (& $isTruthy $config.JellyfinPart.UploadExistingAssets) -or
+        (& $isTruthy $config.EmbyPart.UploadExistingAssets)
+    $hasLibraryFolders = & $isTruthy $config.PrerequisitePart.LibraryFolders
+    $deliveryMode = if ($hasDirectUpload -and $hasLibraryFolders) {
+        'upload+folders'
+    }
+    elseif ($hasDirectUpload) {
+        'upload'
+    }
+    elseif ($hasLibraryFolders) {
+        'folders'
+    }
+    else {
+        'flat'
+    }
+
+    $allowedLangs = @('xx', 'en', 'de', 'fr', 'es', 'it', 'pt', 'nl', 'ja', 'ko', 'zh', 'pl', 'ru', 'sv', 'da', 'no', 'fi')
+    $rawFirstLang = ''
+    try {
+        $langOrder = @($config.ApiPart.PreferredLanguageOrder)
+        if ($langOrder.Count -gt 0) {
+            $rawFirstLang = "$($langOrder[0])".Trim().ToLowerInvariant()
+        }
+    }
+    catch {}
+    $primaryLang = if ([string]::IsNullOrWhiteSpace($rawFirstLang) -or $rawFirstLang -eq 'pleasefillme') {
+        'unknown'
+    }
+    elseif ($rawFirstLang -in $allowedLangs) {
+        $rawFirstLang
+    }
+    else {
+        'other'
+    }
+
+    $parallelInt = 5
+    if (-not [int]::TryParse("$($config.PrerequisitePart.ParallelJobs)".Trim(), [ref]$parallelInt)) {
+        $parallelInt = 5
+    }
+    $parallelBucket = if ($parallelInt -le 1) {
+        '1'
+    }
+    elseif ($parallelInt -le 4) {
+        '2-4'
+    }
+    elseif ($parallelInt -le 8) {
+        '5-8'
+    }
+    else {
+        '9+'
+    }
+
+    $providerMode = if ("$($config.ApiPart.ProviderPriorityMode)".Trim().ToLowerInvariant() -eq 'advanced') { 'Advanced' } else { 'Simple' }
+    $rawFavProvider = "$($config.ApiPart.FavProvider)".Trim().ToLowerInvariant()
+    $favProvider = if ($rawFavProvider -in @('tmdb', 'tvdb', 'fanart', 'plex')) { $rawFavProvider } else { 'unknown' }
+
+    $enabledIntegrations = @()
+    if (& $isTruthy $config.Notification.SendNotification) {
+        $discordVal = "$($config.Notification.Discord)".Trim()
+        if (-not [string]::IsNullOrWhiteSpace($discordVal) -and ($discordVal -notlike '*{WebhookID}*')) {
+            $enabledIntegrations += 'discord'
+        }
+        $appriseVal = "$($config.Notification.AppriseUrl)".Trim()
+        if (-not [string]::IsNullOrWhiteSpace($appriseVal) -and ($appriseVal -notlike '*{WebhookID}*')) {
+            $enabledIntegrations += 'apprise'
+        }
+    }
+    if (& $isTruthy $config.Notification.UseUptimeKuma) { $enabledIntegrations += 'uptimekuma' }
+    if (& $isTruthy $config.Notification.AgregarrTriggerEnabled) { $enabledIntegrations += 'agregarr' }
+    $integrations = if ($enabledIntegrations.Count -gt 0) { $enabledIntegrations -join '+' } else { 'none' }
+
+    $payloadFingerprint = "$CurrentScriptVersion|$osName|$distribution|$architecture|$target|$runMode|$psVersion|$assets|$features|$providerMode|$favProvider|$integrations|$deliveryMode|$primaryLang|$ratingSources|$parallelBucket|$firstSeenMonth"
+    $cachedFingerprint = if ($cache -and $cache.PayloadHash) { [string]$cache.PayloadHash } else { '' }
+
+    $withinHeartbeatWindow = $false
+    if ($cache -and -not [string]::IsNullOrWhiteSpace([string]$cache.LastPingAt)) {
+        try {
+            $lastPingDto = [datetimeoffset]::Parse(
+                [string]$cache.LastPingAt,
+                [System.Globalization.CultureInfo]::InvariantCulture,
+                [System.Globalization.DateTimeStyles]::AssumeUniversal
+            )
+            if (([datetimeoffset]::UtcNow - $lastPingDto) -lt [TimeSpan]::FromDays(14)) {
+                $withinHeartbeatWindow = $true
+            }
+        }
+        catch {
+            $withinHeartbeatWindow = $false
+        }
+    }
+
+    if ($cachedFingerprint -eq $payloadFingerprint -and $withinHeartbeatWindow) {
         return
     }
 
     $payload = @{
-        InstanceId = $instanceId
-        os         = $osName
-        distribution = $distribution
-        architecture = $architecture
-        target     = $target
-        appVersion = $CurrentScriptVersion
+        InstanceId     = $instanceId
+        os             = $osName
+        distribution   = $distribution
+        architecture   = $architecture
+        target         = $target
+        appVersion     = $CurrentScriptVersion
+        runMode        = $runMode
+        psVersion      = $psVersion
+        assets         = $assets
+        features       = $features
+        providerMode   = $providerMode
+        favProvider    = $favProvider
+        integrations   = $integrations
+        deliveryMode   = $deliveryMode
+        primaryLang    = $primaryLang
+        parallelBucket = $parallelBucket
+        firstSeenMonth = $firstSeenMonth
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ratingSources)) {
+        $payload.ratingSources = $ratingSources
     }
 
     try {
-        Invoke-RestMethod -Uri "https://telemetry.posterizarr-stats.workers.dev/" -Method Post -Body ($payload | ConvertTo-Json -Compress) -ContentType "application/json" -ErrorAction Stop | Out-Null
+        Invoke-RestMethod -Uri "https://telemetry.posterizarr-stats.workers.dev/" -Method Post -Body ($payload | ConvertTo-Json -Compress) -ContentType "application/json" -TimeoutSec 5 -ErrorAction Stop | Out-Null
 
-        $newCache = @{
-            InstanceId = $instanceId
-            AppVersion = $CurrentScriptVersion
-            OS         = $osName
-            Distribution = $distribution
-            Architecture = $architecture
-            Target     = $target
+        $newState = @{
+            InstanceId     = $instanceId
+            FirstSeenMonth = $firstSeenMonth
+            LastPingAt     = ([datetimeoffset]::UtcNow).ToString('o')
+            PayloadHash    = $payloadFingerprint
+            AppVersion     = $CurrentScriptVersion
+            OS             = $osName
+            Distribution   = $distribution
+            Architecture   = $architecture
+            Target         = $target
+            RunMode        = $runMode
+            PsVersion      = $psVersion
+            Assets         = $assets
+            Features       = $features
+            ProviderMode   = $providerMode
+            FavProvider    = $favProvider
+            Integrations   = $integrations
+            DeliveryMode   = $deliveryMode
+            PrimaryLang    = $primaryLang
+            RatingSources  = $ratingSources
+            ParallelBucket = $parallelBucket
         }
-        $newCache | ConvertTo-Json -Compress | Set-Content $cacheFile -Force
+        $newState | ConvertTo-Json -Compress | Set-Content -LiteralPath $stateFile -Force -ErrorAction Stop
     }
     catch {
         Write-Verbose "Telemetry failed silently: $($_.Exception.Message)"

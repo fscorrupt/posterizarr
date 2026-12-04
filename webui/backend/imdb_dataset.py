@@ -5,6 +5,7 @@ import logging
 import re
 import sqlite3
 import threading
+import time
 import unicodedata
 from contextlib import closing
 from datetime import datetime, timezone, timedelta
@@ -45,6 +46,10 @@ class ImdbDataset:
         self.lock = threading.RLock()
         self.import_lock = threading.Lock()
         self.job = {"running": False, "phase": "idle", "error": None}
+        self.runtime_recorder = None
+
+    def set_runtime_recorder(self, callback):
+        self.runtime_recorder = callback
 
     def connect(self):
         connection = sqlite3.connect(self.path, timeout=30)
@@ -312,6 +317,8 @@ class ImdbDataset:
         return self.status()
 
     def _download_import(self):
+        started_iso = datetime.now(timezone.utc).isoformat()
+        t0 = time.monotonic()
         try:
             with TemporaryDirectory(prefix="imdb-import-", dir=self.path.parent) as directory:
                 files = {}
@@ -330,6 +337,20 @@ class ImdbDataset:
             logger.exception("[IMDb Dataset] Import failed; previous index preserved")
             self.job["error"] = "IMDb import failed. Check disk space, network and backend log. Previous index preserved."
         finally:
+            duration_s = time.monotonic() - t0
+            run_status = "failed" if self.job.get("error") else "success"
+            if self.runtime_recorder is not None:
+                try:
+                    self.runtime_recorder(
+                        "monitor:imdb_dataset_update",
+                        duration_s,
+                        status=run_status,
+                        category="monitor",
+                        started_at=started_iso,
+                        finished_at=datetime.now(timezone.utc).isoformat(),
+                    )
+                except Exception:
+                    pass
             self.job.update(running=False, phase="idle")
             self.import_lock.release()
 

@@ -128,7 +128,9 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
             if is_api_key_valid:
                 return await call_next(request)
             else:
-                logger.info(f"Blocked unauthenticated webhook request to {path}. Please ensure your webhook URL includes the ?api_key= parameter.")
+                logger.info(
+                    f"Blocked unauthenticated webhook request to {path}. Provide a valid API key via ?api_key=, X-API-Key header, or Authorization: Bearer <API_KEY>."
+                )
                 return self._unauthorized_response()
 
         # 2b. Internal Endpoints (Allowed from local loopback or with valid API key)

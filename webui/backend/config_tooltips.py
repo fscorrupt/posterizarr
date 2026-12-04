@@ -17,7 +17,7 @@ CONFIG_TOOLTIPS = {
     "PlexToken": "Your Plex token (Leave empty if not applicable).",
     "JellyfinAPIKey": "Your Jellyfin API key. You can create an API key from inside Jellyfin at Settings > Advanced > Api Keys.",
     "EmbyAPIKey": "Your Emby API key. You can create an API key from inside Emby at Settings > Advanced > Api Keys.",
-    "UseSilo": "Use Silo's native API v2 as the primary server (experimental). Movie, show and season artwork only; episode uploads are unsupported.",
+    "UseSilo": "Use Silo's native API v2 as the primary server (experimental). Supports movie, show, season and episode still artwork.",
     "SiloUrl": "Silo's native server address, including any reverse-proxy path prefix. Use the internal Docker address to bypass interactive authentication middleware.",
     "SiloAPIKey": "A Silo API key whose owner can read the catalog, file metadata and edit artwork. Stored with the existing API credentials; never put the key in the URL.",
     "SiloProfileId": "Optional primary household profile ID. Leave blank to discover the primary profile automatically.",
@@ -152,7 +152,7 @@ CONFIG_TOOLTIPS = {
     "LogoFlatColor": "The specific color to use when Convert Logo Color is enabled (e.g., 'white', '#FFFFFF').",
     "PreserveMultiColorLogos": "When Convert Logo Color is enabled, keep logos with multi-colored artwork in their original colors instead of converting to a solid color.",
     "UseOriginalTitle": "Set to true to use the original title instead of the localized version.",
-    "telemetry": "Set to true to participate in anonymous telemetry that helps the developers understand global usage (sends instance ID, OS, Target, and Country).",
+    "telemetry": "Set to true to participate in anonymous telemetry that helps the developers understand global usage (sends a random instance ID, app version, OS/platform, configured target server(s), run mode, enabled feature flags, and edge-derived country — never file paths, URLs, or API keys).",
     "ParallelJobs": "Determines how many poster creations run concurrently. Warning: ImageMagick is highly CPU/RAM intensive. Do not set higher than your logical CPU cores. If running on low-power NAS or Raspberry Pi, lower to 1 or 2 to avoid running out of memory.",
 
 

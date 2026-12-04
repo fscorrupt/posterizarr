@@ -1,6 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { X, ZoomIn, Check, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import {
+  fitImageToViewport,
+  clampCropPosition,
+  computeCropPercentRect,
+  computeDrawImageRect,
+} from "../utils/imageCropMath";
 
 /**
  * ImageCropModal
@@ -27,6 +33,7 @@ function ImageCropModal({
   const [isDragging, setIsDragging] = useState(false);
   const [containerDimensions, setContainerDimensions] = useState({ width: 700, height: 420 });
 
+  const viewportRef = useRef(null);
   const containerRef = useRef(null);
   const dragRef = useRef(null);
   const hasMovedRef = useRef(false);
@@ -93,35 +100,61 @@ function ImageCropModal({
 
   useEffect(() => {
     if (!isOpen) return;
+
     const updateSize = () => {
+      const el = viewportRef.current;
+      if (el) {
+        const style = window.getComputedStyle(el);
+        const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+        const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+        const innerW = Math.max(180, el.clientWidth - padX);
+        const innerH = Math.min(520, Math.max(180, el.clientHeight - padY));
+        setContainerDimensions({ width: innerW, height: innerH });
+        return;
+      }
+
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const isMobile = vw < 640;
-      const padX = isMobile ? 28 : 64;
+      const padX = isMobile ? 48 : 104;
       const padY = isMobile ? 210 : 260;
-      const maxW = Math.min(880, Math.max(240, vw - padX));
+      const maxW = Math.min(854, Math.max(180, vw - padX));
       const maxH = Math.min(520, Math.max(180, vh - padY));
       setContainerDimensions({ width: maxW, height: maxH });
     };
+
     updateSize();
+
+    let observer = null;
+    if (typeof ResizeObserver !== "undefined" && viewportRef.current) {
+      observer = new ResizeObserver(updateSize);
+      observer.observe(viewportRef.current);
+    }
     window.addEventListener("resize", updateSize);
-    return () => window.removeEventListener("resize", updateSize);
+    return () => {
+      if (observer) observer.disconnect();
+      window.removeEventListener("resize", updateSize);
+    };
   }, [isOpen]);
 
-  const displayScale = naturalSize.width > 0 && naturalSize.height > 0
-    ? Math.min(
-        containerDimensions.width / naturalSize.width,
-        containerDimensions.height / naturalSize.height
-      )
-    : 1;
+  const {
+    width: displayWidth,
+    height: displayHeight,
+    scale: displayScale,
+  } = fitImageToViewport(
+    naturalSize.width,
+    naturalSize.height,
+    containerDimensions.width,
+    containerDimensions.height
+  );
 
-  const displayWidth = naturalSize.width * displayScale;
-  const displayHeight = naturalSize.height * displayScale;
-
-  const displayCropX = cropPos.x * displayScale;
-  const displayCropY = cropPos.y * displayScale;
-  const displayCropW = currentCropW * displayScale;
-  const displayCropH = currentCropH * displayScale;
+  const cropRectPct = computeCropPercentRect(
+    cropPos,
+    currentCropW,
+    currentCropH,
+    naturalSize.width,
+    naturalSize.height
+  );
 
   // Zoom handler: keeps current center point in focus
   const handleZoomChange = useCallback((newZoom) => {
@@ -136,11 +169,17 @@ function ImageCropModal({
     const nextW = baseCrop.width / clampedZoom;
     const nextH = baseCrop.height / clampedZoom;
 
-    const nextX = Math.max(0, Math.min(nw - nextW, currentCenterX - nextW / 2));
-    const nextY = Math.max(0, Math.min(nh - nextH, currentCenterY - nextH / 2));
+    const clamped = clampCropPosition(
+      currentCenterX - nextW / 2,
+      currentCenterY - nextH / 2,
+      nextW,
+      nextH,
+      nw,
+      nh
+    );
 
     setZoom(clampedZoom);
-    setCropPos({ x: nextX, y: nextY });
+    setCropPos(clamped);
   }, [naturalSize, currentCropW, currentCropH, baseCrop, cropPos]);
 
   // Native touch pinch-to-zoom support for mobile/tablet screens
@@ -220,23 +259,31 @@ function ImageCropModal({
       if (!dragRef.current) return;
       if (moveEvent.pointerId !== undefined && dragRef.current.pointerId !== undefined && moveEvent.pointerId !== dragRef.current.pointerId) return;
 
-      const dx = (moveEvent.clientX - dragRef.current.startX) / displayScale;
-      const dy = (moveEvent.clientY - dragRef.current.startY) / displayScale;
+      const rect = containerRef.current?.getBoundingClientRect();
+      const scaleX = rect && rect.width > 0 && naturalSize.width > 0
+        ? rect.width / naturalSize.width
+        : displayScale;
+      const scaleY = rect && rect.height > 0 && naturalSize.height > 0
+        ? rect.height / naturalSize.height
+        : displayScale;
+
+      const dx = (moveEvent.clientX - dragRef.current.startX) / scaleX;
+      const dy = (moveEvent.clientY - dragRef.current.startY) / scaleY;
 
       if (Math.abs(moveEvent.clientX - dragRef.current.startX) > 3 || Math.abs(moveEvent.clientY - dragRef.current.startY) > 3) {
         hasMovedRef.current = true;
       }
 
-      const nextX = Math.max(
-        0,
-        Math.min(naturalSize.width - currentCropW, dragRef.current.initialCropX + dx)
+      setCropPos(
+        clampCropPosition(
+          dragRef.current.initialCropX + dx,
+          dragRef.current.initialCropY + dy,
+          currentCropW,
+          currentCropH,
+          naturalSize.width,
+          naturalSize.height
+        )
       );
-      const nextY = Math.max(
-        0,
-        Math.min(naturalSize.height - currentCropH, dragRef.current.initialCropY + dy)
-      );
-
-      setCropPos({ x: nextX, y: nextY });
     };
 
     const onPointerUp = (upEvent) => {
@@ -263,24 +310,27 @@ function ImageCropModal({
       hasMovedRef.current = false;
       return;
     }
-    if (!containerRef.current) return;
+    if (!containerRef.current || !naturalSize.width || !naturalSize.height) return;
     const rect = containerRef.current.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
 
-    const natClickX = clickX / displayScale;
-    const natClickY = clickY / displayScale;
+    const scaleX = rect.width > 0 ? rect.width / naturalSize.width : displayScale;
+    const scaleY = rect.height > 0 ? rect.height / naturalSize.height : displayScale;
 
-    const nextX = Math.max(
-      0,
-      Math.min(naturalSize.width - currentCropW, natClickX - currentCropW / 2)
-    );
-    const nextY = Math.max(
-      0,
-      Math.min(naturalSize.height - currentCropH, natClickY - currentCropH / 2)
-    );
+    const natClickX = clickX / scaleX;
+    const natClickY = clickY / scaleY;
 
-    setCropPos({ x: nextX, y: nextY });
+    setCropPos(
+      clampCropPosition(
+        natClickX - currentCropW / 2,
+        natClickY - currentCropH / 2,
+        currentCropW,
+        currentCropH,
+        naturalSize.width,
+        naturalSize.height
+      )
+    );
   };
 
   // Mouse wheel zoom
@@ -303,12 +353,20 @@ function ImageCropModal({
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
 
-    ctx.drawImage(
-      imgElement,
-      cropPos.x,
-      cropPos.y,
+    const { sx, sy, sw, sh } = computeDrawImageRect(
+      cropPos,
       currentCropW,
       currentCropH,
+      naturalSize.width,
+      naturalSize.height
+    );
+
+    ctx.drawImage(
+      imgElement,
+      sx,
+      sy,
+      sw,
+      sh,
       0,
       0,
       targetWidth,
@@ -384,6 +442,7 @@ function ImageCropModal({
 
         {/* Center Preview Viewport */}
         <div
+          ref={viewportRef}
           className="flex-1 bg-black/90 p-2 sm:p-5 flex items-center justify-center overflow-hidden min-h-[180px] sm:min-h-[300px]"
           onWheel={handleWheel}
         >
@@ -391,7 +450,7 @@ function ImageCropModal({
             <div
               ref={containerRef}
               onClick={handleImageClick}
-              className="relative overflow-hidden cursor-crosshair rounded shadow-lg border border-white/10 touch-none select-none"
+              className="relative shrink-0 overflow-hidden cursor-crosshair rounded shadow-lg ring-1 ring-white/10 touch-none select-none"
               style={{
                 width: `${displayWidth}px`,
                 height: `${displayHeight}px`,
@@ -402,7 +461,7 @@ function ImageCropModal({
                 src={imageSrc}
                 alt=""
                 draggable={false}
-                className="w-full h-full object-fill pointer-events-none select-none block"
+                className="w-full h-full pointer-events-none select-none block"
               />
 
               {/* Crop Frame with Dark Box-Shadow Mask */}
@@ -412,10 +471,10 @@ function ImageCropModal({
                   isDragging ? "cursor-grabbing" : "cursor-move"
                 }`}
                 style={{
-                  left: `${displayCropX}px`,
-                  top: `${displayCropY}px`,
-                  width: `${displayCropW}px`,
-                  height: `${displayCropH}px`,
+                  left: `${cropRectPct.leftPct}%`,
+                  top: `${cropRectPct.topPct}%`,
+                  width: `${cropRectPct.widthPct}%`,
+                  height: `${cropRectPct.heightPct}%`,
                   boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.65)",
                 }}
               >

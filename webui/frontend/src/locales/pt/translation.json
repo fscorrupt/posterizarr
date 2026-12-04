@@ -143,28 +143,29 @@
   "silo": {
     "support": {
       "heading": "Limitações do Silo",
-      "general": "Integração experimental da API nativa v2. Envio de imagens e atualização de avaliações de episódios, etiquetas de exclusão no servidor e eliminação de imagens indisponíveis. Os backups de imagens não incluem a base de dados do Silo. A reposição seleciona imagens do fornecedor, não uma imagem anterior.",
-      "artwork": "Apenas imagens de filmes, séries e temporadas. O envio de imagens de episódios está indisponível; as imagens geradas localmente permanecem locais. Alterações na API do Silo podem exigir uma atualização da integração.",
+      "general": "Integração experimental da API nativa v2. Atualização de avaliações de episódios, etiquetas de exclusão no servidor e eliminação de imagens indisponíveis. Os backups de imagens não incluem a base de dados do Silo. A reposição seleciona imagens do fornecedor, não uma imagem anterior.",
+      "artwork": "Suporta imagens de filmes, séries, temporadas e fotogramas de episódios. Alterações na API do Silo podem exigir uma atualização da integração.",
       "ratings": "Atualização de filmes, séries e temporadas de anime autorizadas. A atualização de avaliações e a associação IMDb dos episódios Silo estão indisponíveis.",
-      "anime": "A descoberta de séries e a correspondência dos números dos episódios são apenas de leitura. O Silo não pode receber imagens de episódios. A associação de anime não permite o envio dessas imagens.",
+      "anime": "A descoberta de séries e a correspondência dos números dos episódios são apenas de leitura no Silo. As titlecards dos episódios ainda podem ser enviadas como fotogramas de episódio.",
       "logos": "Apenas logótipos de filmes e séries. A reposição seleciona o primeiro logótipo de fornecedor devolvido pelo Silo; não elimina um logótipo enviado nem recupera uma seleção anterior desconhecida. Sem candidatos, o logótipo atual é mantido.",
       "collections": "Apenas imagens de coleções existentes nas bibliotecas incluídas. Enviar um poster não cria uma coleção nem altera os seus elementos. Os logótipos de coleções estão indisponíveis.",
-      "backup": "Apenas backup/restauro de imagens: posters, fundos e logótipos de filmes/séries, posters de temporadas e posters/fundos de coleções. Episódios, base de dados Silo e definições do servidor estão excluídos. Não é um backup completo do servidor Silo.",
-      "reset": "A reposição seleciona a primeira imagem correspondente do fornecedor devolvida pelo Silo. Não elimina envios nem recupera imagens anteriores. Sem candidatos, a imagem atual é mantida. Os episódios estão excluídos.",
-      "mirror": "Copia imagens de filmes/séries/temporadas correspondentes do Plex para o Silo e pode substituir as existentes. Requer Silo ativo e URL/token Plex configurados. Episódios e correspondências ambíguas são ignorados; os metadados e o histórico de reprodução não são copiados.",
+      "backup": "Apenas backup/restauro de imagens: posters, fundos e logótipos de filmes/séries, posters de temporadas, fotogramas de episódios e posters/fundos de coleções. A base de dados do Silo e definições do servidor estão excluídas. Não é um backup completo do servidor Silo.",
+      "reset": "A reposição seleciona a primeira imagem correspondente do fornecedor devolvida pelo Silo. Não elimina envios nem recupera imagens anteriores. Sem candidatos, a imagem atual é mantida.",
+      "mirror": "Copia imagens de filmes/séries/temporadas/episódios correspondentes do Plex para o Silo e pode substituir as existentes. Requer Silo ativo e URL/token Plex configurados. Correspondências ambíguas são ignoradas; os metadados e o histórico de reprodução não são copiados.",
       "skipTags": "A API nativa do Silo não permite escrever etiquetas de exclusão no servidor. A ação está indisponível; as decisões locais do Posterizarr são independentes."
     },
     "syncTitle": "Sincronizar Silo",
     "syncDescription": "Copiar imagens do Plex para o Silo",
-    "syncConfirm": "Copiar imagens dos filmes, series e temporadas correspondentes do Plex para o Silo? As imagens existentes no Silo podem ser substituidas. Os episodios ficam excluidos. Ambos os servidores devem estar configurados e o Silo ativo.",
+    "syncConfirm": "Copiar imagens dos filmes, series, temporadas e episodios correspondentes do Plex para o Silo? As imagens existentes no Silo podem ser substituidas. Ambos os servidores devem estar configurados e o Silo ativo.",
     "name": "Silo (Experimental)",
     "serverUrl": "Endereço do servidor Silo",
     "apiKeyPlaceholder": "Introduza a chave de API do Silo",
     "validate": "Verificar",
-    "validationSuccess": "Silo {{version}}: {{count}} bibliotecas; acesso ao catálogo verificado. Suporte experimental; o envio de imagens de episódios não é suportado.",
+    "validationSuccess": "Silo {{version}}: {{count}} bibliotecas; acesso ao catálogo verificado. Suporte experimental.",
     "validationFailed": "A verificação do Silo falhou. Verifique o endereço do servidor, a chave de API e as permissões.",
     "requestFailed": "Não foi possível contactar o Silo. Verifique a ligação e o endereço do servidor.",
     "httpError": "O Silo devolveu HTTP {{status}}. Verifique a chave de API e as permissões da conta.",
+    "rateLimited": "O Silo limitou a taxa de pedidos (HTTP 429). Aguarde um momento e tente novamente.",
     "fields": {
       "UseSilo": "Utilizar Silo (Experimental)",
       "SiloUrl": "URL do Silo",
@@ -173,7 +174,7 @@
       "SiloLibstoExclude": "Bibliotecas Silo excluídas"
     },
     "tooltips": {
-      "UseSilo": "Utilizar a API nativa v2 do Silo como servidor principal (experimental). Apenas imagens de filmes, séries e temporadas; sem envios para episódios.",
+      "UseSilo": "Utilizar a API nativa v2 do Silo como servidor principal (experimental). Suporta imagens de filmes, séries, temporadas e fotogramas de episódios.",
       "SiloUrl": "Endereço nativo do servidor Silo, incluindo qualquer prefixo de caminho do proxy inverso. Um endereço Docker interno evita a autenticação interativa.",
       "SiloAPIKey": "Chave de API do Silo de uma conta autorizada a ler o catálogo e os metadados dos ficheiros e a editar imagens. Nunca coloque esta chave no URL.",
       "SiloProfileId": "ID opcional do perfil principal do agregado familiar. Deixe em branco para detetar automaticamente o perfil principal.",
@@ -1334,7 +1335,11 @@
       "retrying": "Tentando novamente",
       "ofDay": "do dia",
       "start": "Início",
-      "end": "Fim"
+      "end": "Fim",
+      "backgroundTasks": "Tarefas em segundo plano",
+      "activeMonitors": "{{count}} ativo(s)",
+      "noUserMonitorsActive": "Nenhum monitor de usuário ativo",
+      "systemTasksActive": "+{{count}} tarefas de sistema ativas"
     },
     "banners": {
       "executionInProgress": "Execução de Script em Progresso",
@@ -1459,7 +1464,10 @@
       },
       "schedulerWarning": "Um agendamento automático já está ativo. Execute o Testing Mode ou verifique seu estilo antes da próxima execução.",
       "manageScheduler": "Gerenciar agendador"
-    }
+    },
+    "openOverview": "Visão geral",
+    "openHistory": "Histórico",
+    "openPlanner": "Planejador"
   },
   "config": {
     "title": "Configuração",
@@ -2141,6 +2149,132 @@
       "updateConfig": "Falha ao atualizar configuração",
       "triggerRun": "Falha ao acionar execução",
       "restartScheduler": "Falha ao reiniciar agendador"
+    },
+    "controlBar": {
+      "summaryCounts": "{{jobs}} tarefas · {{monitors}} monitores ativos",
+      "skipOverlap": "Pular se em execução"
+    },
+    "modal": {
+      "addButton": "Adicionar agendamento",
+      "addTitle": "Adicionar agendamento",
+      "frequencyLabel": "Frequência",
+      "timeLabel": "Horário de execução",
+      "startTimeLabel": "Horário inicial",
+      "dayOfWeekLabel": "Dia da semana",
+      "monthLabel": "Mês",
+      "descriptionLabel": "Descrição",
+      "quickTimes": "Rápido"
+    },
+    "timeline": {
+      "title": "Linha do tempo de execução",
+      "views": {
+        "day24h": "24h",
+        "week": "Semana",
+        "month": "Mês"
+      },
+      "today": "Hoje",
+      "schedulerPaused": "Agendador pausado (prévia)",
+      "overlapHint": "Duas ou mais execuções se sobrepõem com base na duração média",
+      "overlapsCount": "{{count}} sobreposição(ões)",
+      "showMonitors": "Monitores",
+      "runs": "exec.",
+      "avgTotal": "Ø total",
+      "noRunsOnDay": "Nenhuma execução agendada neste dia",
+      "now": "Agora",
+      "highFreqMonitorsOnly": "Loops de sistema contínuos / <30m exibidos acima",
+      "noActiveIntervalMonitors": "Nenhum monitor de intervalo ativo",
+      "lastDuration": "Última",
+      "avgDuration": "Ø",
+      "estimated": "est.",
+      "overlapDetected": "Sobrepõe outra tarefa",
+      "every": "A cada",
+      "day": "Dia",
+      "summaryDayEmpty": "Nenhuma tarefa agendada neste dia.",
+      "summaryDayClean": "{{count}} tarefas agendadas (~{{duration}} no total) — sem sobreposições.",
+      "summaryDayOverlap": "Sobreposição às {{time}}: {{first}} & {{second}} ({{count}} tarefas · ~{{duration}} no total)",
+      "summaryWeekClean": "{{count}} tarefas agendadas esta semana (~{{duration}} no total) — sem sobreposições.",
+      "summaryWeekOverlap": "{{overlaps}} sobreposição(ões) esta semana ({{count}} tarefas · ~{{duration}} no total)",
+      "summaryMonthClean": "{{count}} tarefas agendadas este mês (~{{duration}} no total) — sem sobreposições.",
+      "summaryMonthOverlap": "{{overlaps}} sobreposição(ões) este mês ({{count}} tarefas · ~{{duration}} no total)",
+      "hourlyLoadHint": "Atividade por hora (altura = duração)",
+      "showAllDay": "Mostrar dia inteiro",
+      "quietPeriod": "Tranquilo",
+      "noRunsInPeriod": "Nenhuma tarefa agendada",
+      "moreRuns": "+{{count}} mais",
+      "openDayView": "Abrir visão 24h",
+      "runsShort": "{{count}} exec.",
+      "periods": {
+        "night": "Noite",
+        "morning": "Manhã",
+        "afternoon": "Tarde",
+        "evening": "Noite"
+      }
+    },
+    "backgroundMonitors": {
+      "title": "Monitores em segundo plano",
+      "readOnlyBadge": "Somente leitura",
+      "subtitle": "Tarefas de intervalo independentes no backend. Configure-as em suas páginas próprias.",
+      "trackTitle": "Monitores em segundo plano (Somente leitura · Est.)",
+      "configure": "Configurar",
+      "showAll": "Mostrar todos ({{count}})",
+      "hideSystem": "Visão compacta",
+      "continuous": "Contínuo",
+      "everyInterval": "A cada {{interval}}",
+      "systemBadge": "Sistema",
+      "lastShort": "Último",
+      "nextEstShort": "Próximo (~)",
+      "summary": {
+        "titleReview": "Detectados {{detected}}, regenerados {{regenerated}}"
+      },
+      "items": {
+        "asset_title_review": {
+          "name": "Asset Title Review",
+          "shortName": "Title Review"
+        },
+        "overlay_change_detection": {
+          "name": "Overlay Change Detection",
+          "shortName": "Overlay Check"
+        },
+        "ratings_auto_refresh": {
+          "name": "Ratings Auto Refresh",
+          "shortName": "Ratings"
+        },
+        "imdb_dataset_update": {
+          "name": "IMDb Dataset Sync",
+          "shortName": "IMDb Sync"
+        },
+        "asset_cache_refresh": {
+          "name": "Asset Cache Refresh",
+          "shortName": "Asset Cache"
+        },
+        "episode_coordinate_backfill": {
+          "name": "Episode Coordinate Backfill",
+          "shortName": "Coord Backfill"
+        },
+        "logs_watcher": {
+          "name": "Logs Directory Watcher",
+          "shortName": "Logs Watcher"
+        }
+      },
+      "plainTitle": "Verificações automáticas em segundo plano (independentes)",
+      "nextShortPrefix": "próximo ~{{time}}",
+      "openPage": "Abrir"
+    },
+    "planner": {
+      "tabs": {
+        "timeline": "Linha do tempo",
+        "allRules": "Todas as regras",
+        "month": "Mês"
+      },
+      "freeGap": "{{duration}} livres",
+      "planHere": "Agendar aqui",
+      "dayOverview": "Resumo do dia",
+      "workloadByMode": "Duração por modo",
+      "noOverlaps": "Sem sobreposições",
+      "scheduledRuns": "Exec.",
+      "estTotal": "Total est.",
+      "viewAllRules": "Ver todas as regras",
+      "scheduleOnDay": "Adicionar"
     }
   },
   "testGallery": {
@@ -3117,7 +3251,7 @@
         "configDesc": "Preencha os detalhes exatamente como mostrado abaixo:",
         "auth": "Autenticação Opcional",
         "authDesc": "Se desejar usar uma chave API por segurança, use este formato de URL:",
-        "authInfo": "Gere uma chave API nas configurações da WebUI do Posterizarr."
+        "authInfo": "Gere uma chave API nas configurações da WebUI do Posterizarr. Envie via ?api_key=YOUR_API_KEY na URL ou via cabeçalho HTTP (Authorization: Bearer YOUR_API_KEY ou X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3179,7 +3313,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Gere uma chave de API nas configurações da WebUI do Posterizarr.)"
+            "info": "Gere uma chave de API nas configurações da WebUI do Posterizarr. Envie via ?api_key=YOUR_API_KEY na URL ou via cabeçalho HTTP (Authorization: Bearer YOUR_API_KEY ou X-API-Key: YOUR_API_KEY)."
           },
           {
             "title": "Definir gatilhos",

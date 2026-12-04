@@ -80,10 +80,10 @@ Normal generation uses existing provider and naming settings. The existing globa
 historical name. When Dynamic Overlays is enabled, generation keeps clean assets
 and the separate overlay sync performs the upload instead.
 
-Supported initial workflows are movie/show posters and backdrops, season posters,
-targeted overlay sync, and movie/show change detection. Technical overlay inputs
-come from the selected file's actual audio/video/subtitle tracks. Explicitly scoped
-show/season rules can aggregate episode stream metadata.
+Supported workflows include movie/show posters and backdrops, season posters,
+episode stills, targeted overlay sync, and movie/show change detection. Technical
+overlay inputs come from the selected file's actual audio/video/subtitle tracks.
+Explicitly scoped show/season rules can aggregate episode stream metadata.
 
 AniMetaFill's **Media Server & Integration Settings** also supports Silo. Select
 Silo, choose the target anime show libraries, and save. Credentials come from the
@@ -100,20 +100,21 @@ Additional native Silo workflows are available in PowerShell and the UI:
 - Collection Explorer lists existing collections in included libraries and uploads
     posters. Manual collection generation can upload to a unique existing collection.
 - Backup/Restore downloads and restores movie/show posters, backgrounds, logos,
-    season posters and collection posters/backgrounds using the configured backup
-    layout and library/item/type filters.
+    season posters, episode stills, and collection posters/backgrounds using the
+    configured backup layout and library/item/type filters.
 - Poster Reset and Logo Revert select the first matching provider image returned by
     Silo. They do not delete uploaded images or recover an unknown previous selection.
     If no provider candidate exists, the current image is retained.
 - **Sync Silo** in Run Modes, or `Posterizarr.ps1 -SyncSilo`, mirrors Plex artwork to
-    matched Silo movies/shows/seasons. Configure Plex URL/token while leaving Silo as
-    the enabled primary server. Matches require a unique external ID; identical bytes
-    are skipped. This can replace existing Silo artwork and is also schedulable.
+    matched Silo movies/shows/seasons/episodes. Configure Plex URL/token while leaving
+    Silo as the enabled primary server. Matches require a unique external ID; identical
+    bytes are skipped. This can replace existing Silo artwork and is also schedulable.
 
-Episode artwork uploads and episode ratings refresh remain excluded; locally
-generated titlecards remain local. Native episode metadata is read only for anime
-matching and show/season aggregation. Silo has no native image-delete or full-server
-backup endpoint in the checked contract; artwork backup is not a Silo database backup.
+Episode ratings refresh and episode IMDb mapping remain excluded, while episode
+titlecards can be uploaded as native Silo episode stills. Native episode metadata
+is also read for anime matching and show/season aggregation. Silo has no native
+image-delete or full-server backup endpoint in the checked contract; artwork backup
+is not a Silo database backup.
 The Asset Overview server-side skip-tag action is unavailable for Silo because the
 native metadata contract has no writable tags field.
 

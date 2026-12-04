@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import hashlib
+import time
 from log_rotation import RunLogFileHandler
 import threading
 from contextlib import closing
@@ -58,6 +59,29 @@ class RatingsRefreshService:
         self.season_catalog_cache = {}
         self.deleted_item_cleanup = None
         self.episode_coordinate_backfill_task = None
+        self.runtime_recorder = None
+        self.backfill_running = False
+        self.last_backfill_at = None
+        self.last_backfill_result = None
+        self.backfill_completed = False
+
+    def set_runtime_recorder(self, callback):
+        self.runtime_recorder = callback
+
+    def _record_runtime(self, task_key, duration_seconds, status="success", started_at=None, finished_at=None):
+        if self.runtime_recorder is None:
+            return
+        try:
+            self.runtime_recorder(
+                task_key,
+                duration_seconds,
+                status=status,
+                category="monitor",
+                started_at=started_at,
+                finished_at=finished_at,
+            )
+        except Exception:
+            pass
 
     def set_deleted_item_cleanup(self, callback):
         self.deleted_item_cleanup = callback
@@ -580,9 +604,16 @@ class RatingsRefreshService:
         from overlay_sync_service import get_server_credentials
 
         while True:
+            started_iso = datetime.now(timezone.utc).isoformat()
+            t0 = time.monotonic()
+            self.backfill_running = True
+            run_status = "success"
             try:
                 credentials = await asyncio.to_thread(get_server_credentials, config_path)
                 result = await self.backfill_episode_coordinates(credentials)
+                self.last_backfill_at = datetime.now(timezone.utc).isoformat()
+                self.last_backfill_result = result
+                self.backfill_completed = (result["remaining"] == 0)
                 logger.info(
                     "[RatingsRefresh] Episode coordinate backfill: updated=%s attempted=%s failed=%s remaining=%s",
                     result["updated"], result["attempted"], result["failed"], result["remaining"],
@@ -590,12 +621,25 @@ class RatingsRefreshService:
                 if result["remaining"] == 0:
                     return
             except asyncio.CancelledError:
+                run_status = "interrupted"
                 raise
             except Exception as error:
+                run_status = "failed"
                 logger.exception("[RatingsRefresh] Episode coordinate backfill failed (%s)", type(error).__name__)
+            finally:
+                self.backfill_running = False
+                self._record_runtime(
+                    "monitor:episode_coordinate_backfill",
+                    time.monotonic() - t0,
+                    status=run_status,
+                    started_at=started_iso,
+                    finished_at=datetime.now(timezone.utc).isoformat(),
+                )
             await asyncio.sleep(3600)
 
     async def _run(self, credentials, settings, entry_id, state):
+        started_iso = datetime.now(timezone.utc).isoformat()
+        t0 = time.monotonic()
         try:
             self.provider_run_state = RatingsProviderRunState()
             self.episode_parent_ids = {}
@@ -676,6 +720,13 @@ class RatingsRefreshService:
                 logger.info("[RatingsRefresh] OMDb run summary: %s", json.dumps(state["omdb"], sort_keys=True))
                 logger.info("[RatingsRefresh] MDBList run summary: %s", json.dumps(state["mdblist"], sort_keys=True))
             self._save(state)
+            self._record_runtime(
+                "monitor:ratings_auto_refresh",
+                time.monotonic() - t0,
+                status=state.get("status", "success"),
+                started_at=started_iso,
+                finished_at=datetime.now(timezone.utc).isoformat(),
+            )
             logger.info("[RatingsRefresh] %s: %s/%s completed; success=%s partial=%s failed=%s", state["status"], state["completed"], state["total"], state["success"], state["partial"], state["failed"])
 
     def start_periodic(self, config_path):

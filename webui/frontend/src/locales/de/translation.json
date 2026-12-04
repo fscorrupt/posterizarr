@@ -143,28 +143,29 @@
   "silo": {
     "support": {
       "heading": "Silo: Einschränkungen",
-      "general": "Experimentelle Integration der nativen API v2. Episodenbilder-Uploads, Episodenbewertungs-Aktualisierung, serverseitige Überspringen-Tags und Bildlöschung sind nicht verfügbar. Bildsicherungen enthalten nicht die Silo-Datenbank. Zurücksetzen wählt Anbieterbilder, nicht ein früheres Bild.",
-      "artwork": "Nur Film-, Serien- und Staffelbilder. Episoden-/Titlecard-Uploads sind nicht verfügbar; lokal erzeugte Titlecards bleiben lokal. Änderungen an Silos API können ein Integrationsupdate erfordern.",
+      "general": "Experimentelle Integration der nativen API v2. Episodenbewertungs-Aktualisierung, serverseitige Überspringen-Tags und Bildlöschung sind nicht verfügbar. Bildsicherungen enthalten nicht die Silo-Datenbank. Zurücksetzen wählt Anbieterbilder, nicht ein früheres Bild.",
+      "artwork": "Film-, Serien-, Staffel- und Episoden-Still-Artwork wird unterstützt. Änderungen an Silos API können ein Integrationsupdate erfordern.",
       "ratings": "Aktualisierung für Filme, Serien und freigegebene Anime-Staffeln. Episodenbewertungen und die IMDb-Zuordnung für Silo-Episoden sind nicht verfügbar.",
-      "anime": "Serienerkennung und Zuordnung der Episodennummern sind rein lesend. Silo kann keine Episoden-/Titlecard-Bilder empfangen. Anime-Zuordnung aktiviert keine Episoden-Uploads.",
+      "anime": "Serienerkennung und Zuordnung der Episodennummern sind auf Silo rein lesend. Episoden-Titlecards können dennoch als Episoden-Still hochgeladen werden.",
       "logos": "Nur Film-/Serienlogos. Logo-Zurücksetzen wählt das erste von Silo gelieferte Anbieterlogo; hochgeladene Logos können nicht gelöscht und unbekannte frühere Auswahlen nicht wiederhergestellt werden. Ohne Anbieterbild bleibt das aktuelle Logo erhalten.",
       "collections": "Nur Bilder vorhandener Sammlungen in eingeschlossenen Bibliotheken. Ein Poster-Upload erstellt keine Sammlung und ändert deren Inhalte nicht. Sammlungslogos sind nicht verfügbar.",
-      "backup": "Nur Bildsicherung/-wiederherstellung: Film-/Serienposter, Hintergründe und Logos, Staffelposter sowie Sammlungsposter/-hintergründe. Episoden, Silo-Datenbank und Servereinstellungen sind ausgeschlossen. Dies ist keine vollständige Silo-Serversicherung.",
-      "reset": "Zurücksetzen wählt das erste passende Anbieterbild, das Silo liefert. Uploads werden nicht gelöscht und frühere Bilder nicht wiederhergestellt. Ohne Anbieterbild bleibt das aktuelle Bild erhalten. Episoden sind ausgeschlossen.",
-      "mirror": "Kopiert zugeordnete Film-/Serien-/Staffelbilder von Plex nach Silo und kann vorhandene Bilder ersetzen. Silo muss aktiviert und Plex-URL/-Token konfiguriert sein. Episoden und mehrdeutige Treffer werden übersprungen; Metadaten und Wiedergabeverlauf werden nicht kopiert.",
+      "backup": "Nur Bildsicherung/-wiederherstellung: Film-/Serienposter, Hintergründe und Logos, Staffelposter, Episoden-Stills sowie Sammlungsposter/-hintergründe. Silo-Datenbank und Servereinstellungen sind ausgeschlossen. Dies ist keine vollständige Silo-Serversicherung.",
+      "reset": "Zurücksetzen wählt das erste passende Anbieterbild, das Silo liefert. Uploads werden nicht gelöscht und frühere Bilder nicht wiederhergestellt. Ohne Anbieterbild bleibt das aktuelle Bild erhalten.",
+      "mirror": "Kopiert zugeordnete Film-/Serien-/Staffel-/Episodenbilder von Plex nach Silo und kann vorhandene Bilder ersetzen. Silo muss aktiviert und Plex-URL/-Token konfiguriert sein. Mehrdeutige Treffer werden übersprungen; Metadaten und Wiedergabeverlauf werden nicht kopiert.",
       "skipTags": "Silos native API unterstützt keine schreibbaren serverseitigen Überspringen-Tags. Die Server-Tag-Aktion ist nicht verfügbar; lokale Posterizarr-Entscheidungen sind davon getrennt."
     },
     "syncTitle": "Silo synchronisieren",
     "syncDescription": "Plex-Bilder nach Silo kopieren",
-    "syncConfirm": "Zugeordnete Film-, Serien- und Staffelbilder von Plex nach Silo kopieren? Bestehende Silo-Bilder werden gegebenenfalls ersetzt. Episoden sind ausgeschlossen. Beide Server muessen konfiguriert und Silo aktiviert sein.",
+    "syncConfirm": "Zugeordnete Film-, Serien-, Staffel- und Episodenbilder von Plex nach Silo kopieren? Bestehende Silo-Bilder werden gegebenenfalls ersetzt. Beide Server muessen konfiguriert und Silo aktiviert sein.",
     "name": "Silo (Experimentell)",
     "serverUrl": "Silo-Serveradresse",
     "apiKeyPlaceholder": "Silo-API-Schlüssel eingeben",
     "validate": "Prüfen",
-    "validationSuccess": "Silo {{version}}: {{count}} Bibliotheken; Katalogzugriff geprüft. Experimentelle Unterstützung; Episoden-Artwork kann nicht hochgeladen werden.",
+    "validationSuccess": "Silo {{version}}: {{count}} Bibliotheken; Katalogzugriff geprüft. Experimentelle Unterstützung.",
     "validationFailed": "Silo-Prüfung fehlgeschlagen. Serveradresse, API-Schlüssel und Berechtigungen prüfen.",
     "requestFailed": "Silo ist nicht erreichbar. Verbindung und Serveradresse prüfen.",
     "httpError": "Silo meldet HTTP {{status}}. API-Schlüssel und Kontoberechtigungen prüfen.",
+    "rateLimited": "Silo hat die Anfrage wegen Rate-Limiting abgelehnt (HTTP 429). Bitte kurz warten und erneut versuchen.",
     "fields": {
       "UseSilo": "Silo verwenden (Experimentell)",
       "SiloUrl": "Silo-URL",
@@ -173,7 +174,7 @@
       "SiloLibstoExclude": "Ausgeschlossene Silo-Bibliotheken"
     },
     "tooltips": {
-      "UseSilo": "Silos native API v2 als primären Server verwenden (experimentell). Nur Film-, Serien- und Staffel-Artwork; keine Episoden-Uploads.",
+      "UseSilo": "Silos native API v2 als primären Server verwenden (experimentell). Unterstützt Film-, Serien-, Staffel- und Episoden-Still-Artwork.",
       "SiloUrl": "Native Silo-Serveradresse einschließlich eines möglichen Reverse-Proxy-Pfadpräfixes. Eine interne Docker-Adresse umgeht interaktive Authentifizierung.",
       "SiloAPIKey": "Silo-API-Schlüssel eines Kontos mit Lesezugriff auf Katalog und Dateimetadaten sowie Bearbeitungsrechten für Artwork. Den Schlüssel niemals in die URL eintragen.",
       "SiloProfileId": "Optionale ID des primären Haushaltsprofils. Leer lassen, um das primäre Profil automatisch zu ermitteln.",
@@ -1334,7 +1335,11 @@
       "retrying": "Wiederholung",
       "ofDay": "des Tages",
       "start": "Start",
-      "end": "Ende"
+      "end": "Ende",
+      "backgroundTasks": "Hintergrund-Tasks",
+      "activeMonitors": "{{count}} aktiv",
+      "noUserMonitorsActive": "Keine Benutzer-Monitore aktiv",
+      "systemTasksActive": "+{{count}} System-Tasks aktiv"
     },
     "banners": {
       "executionInProgress": "Skriptausführung läuft",
@@ -1459,7 +1464,10 @@
       },
       "schedulerWarning": "Es ist bereits ein automatischer Zeitplan aktiv. Teste dein Design am besten per Testing Mode, bevor der nächste geplante Lauf startet.",
       "manageScheduler": "Zeitplan verwalten"
-    }
+    },
+    "openOverview": "Übersicht",
+    "openHistory": "Verlauf",
+    "openPlanner": "Planer"
   },
   "config": {
     "title": "Konfiguration",
@@ -2141,6 +2149,132 @@
       "updateConfig": "Fehler beim Aktualisieren der Konfiguration",
       "triggerRun": "Fehler beim Auslösen des Laufs",
       "restartScheduler": "Fehler beim Neustarten des Zeitplaners"
+    },
+    "controlBar": {
+      "summaryCounts": "{{jobs}} Jobs · {{monitors}} Monitore aktiv",
+      "skipOverlap": "Überspringen wenn aktiv"
+    },
+    "modal": {
+      "addButton": "Schedule hinzufügen",
+      "addTitle": "Neuen Schedule anlegen",
+      "frequencyLabel": "Frequenz",
+      "timeLabel": "Ausführungszeit",
+      "startTimeLabel": "Startzeit / Anker",
+      "dayOfWeekLabel": "Wochentag",
+      "monthLabel": "Monat",
+      "descriptionLabel": "Beschreibung",
+      "quickTimes": "Schnell"
+    },
+    "timeline": {
+      "title": "Ausführungs-Timeline",
+      "views": {
+        "day24h": "24h",
+        "week": "Woche",
+        "month": "Monat"
+      },
+      "today": "Heute",
+      "schedulerPaused": "Scheduler pausiert (Vorschau)",
+      "overlapHint": "Zwei oder mehr geplante Runs überschneiden sich anhand der Ø-Laufzeit",
+      "overlapsCount": "{{count}} Überschneidung(en)",
+      "showMonitors": "Monitore",
+      "runs": "Runs",
+      "avgTotal": "Ø gesamt",
+      "noRunsOnDay": "Keine geplanten Runs an diesem Tag",
+      "now": "Jetzt",
+      "highFreqMonitorsOnly": "Kontinuierliche / <30m System-Loops siehe oben",
+      "noActiveIntervalMonitors": "Keine aktiven Intervall-Monitore",
+      "lastDuration": "Letzte",
+      "avgDuration": "Ø",
+      "estimated": "gesch.",
+      "overlapDetected": "Überschneidet anderen Job",
+      "every": "Alle",
+      "day": "Tag",
+      "summaryDayEmpty": "Keine geplanten Aufgaben an diesem Tag.",
+      "summaryDayClean": "{{count}} geplante Aufgaben (~{{duration}} gesamt) — keine Überschneidungen.",
+      "summaryDayOverlap": "Überschneidung um {{time}}: {{first}} & {{second}} ({{count}} Aufgaben · ~{{duration}} gesamt)",
+      "summaryWeekClean": "{{count}} geplante Aufgaben diese Woche (~{{duration}} gesamt) — keine Überschneidungen.",
+      "summaryWeekOverlap": "{{overlaps}} Überschneidung(en) diese Woche ({{count}} Aufgaben · ~{{duration}} gesamt)",
+      "summaryMonthClean": "{{count}} geplante Aufgaben diesen Monat (~{{duration}} gesamt) — keine Überschneidungen.",
+      "summaryMonthOverlap": "{{overlaps}} Überschneidung(en) diesen Monat ({{count}} Aufgaben · ~{{duration}} gesamt)",
+      "hourlyLoadHint": "Aktivität pro Stunde (Balkenhöhe = Laufzeit)",
+      "showAllDay": "Ganzen Tag anzeigen",
+      "quietPeriod": "Ruhig",
+      "noRunsInPeriod": "Keine Aufgaben geplant",
+      "moreRuns": "+{{count}} weitere",
+      "openDayView": "24h-Ansicht öffnen",
+      "runsShort": "{{count}} Läufe",
+      "periods": {
+        "night": "Nacht",
+        "morning": "Morgen",
+        "afternoon": "Nachmittag",
+        "evening": "Abend"
+      }
+    },
+    "backgroundMonitors": {
+      "title": "Hintergrund-Monitore",
+      "readOnlyBadge": "Read-Only",
+      "subtitle": "Unabhängige Backend-Intervall-Tasks. Konfiguration erfolgt auf den jeweiligen Seiten.",
+      "trackTitle": "Hintergrund-Monitore (Read-Only · Geschätzt)",
+      "configure": "Konfigurieren",
+      "showAll": "Alle anzeigen ({{count}})",
+      "hideSystem": "Kompakte Ansicht",
+      "continuous": "Dauerhaft",
+      "everyInterval": "Alle {{interval}}",
+      "systemBadge": "System",
+      "lastShort": "Zuletzt",
+      "nextEstShort": "Nächster (~)",
+      "summary": {
+        "titleReview": "Erkannt {{detected}}, neu generiert {{regenerated}}"
+      },
+      "items": {
+        "asset_title_review": {
+          "name": "Asset Title Review",
+          "shortName": "Title Review"
+        },
+        "overlay_change_detection": {
+          "name": "Overlay Change Detection",
+          "shortName": "Overlay-Check"
+        },
+        "ratings_auto_refresh": {
+          "name": "Ratings Auto Refresh",
+          "shortName": "Ratings"
+        },
+        "imdb_dataset_update": {
+          "name": "IMDb Dataset Sync",
+          "shortName": "IMDb-Sync"
+        },
+        "asset_cache_refresh": {
+          "name": "Asset Cache Refresh",
+          "shortName": "Asset-Cache"
+        },
+        "episode_coordinate_backfill": {
+          "name": "Episode Coordinate Backfill",
+          "shortName": "Koord.-Backfill"
+        },
+        "logs_watcher": {
+          "name": "Logs Directory Watcher",
+          "shortName": "Logs-Watcher"
+        }
+      },
+      "plainTitle": "Automatische Hintergrund-Checks (laufen unabhängig)",
+      "nextShortPrefix": "ca. {{time}}",
+      "openPage": "Öffnen"
+    },
+    "planner": {
+      "tabs": {
+        "timeline": "Zeitplan",
+        "allRules": "Alle Regeln",
+        "month": "Monat"
+      },
+      "freeGap": "{{duration}} frei",
+      "planHere": "Hier planen",
+      "dayOverview": "Tagesübersicht",
+      "workloadByMode": "Laufzeit nach Modus",
+      "noOverlaps": "Keine Überschneidungen",
+      "scheduledRuns": "Läufe",
+      "estTotal": "Gesamt ca.",
+      "viewAllRules": "Alle Regeln anzeigen",
+      "scheduleOnDay": "Aufgabe planen"
     }
   },
   "testGallery": {
@@ -3157,7 +3291,7 @@
         "configDesc": "Geben Sie die Details wie unten gezeigt ein:",
         "auth": "Optionale Authentifizierung",
         "authDesc": "Wenn Sie einen API-Key zur Sicherheit verwenden möchten, nutzen Sie dieses URL-Format:",
-        "authInfo": "Erstellen Sie einen API-Key in den Posterizarr-WebUI-Einstellungen."
+        "authInfo": "Erstellen Sie einen API-Key in den Posterizarr-WebUI-Einstellungen. Übergeben Sie ihn entweder per ?api_key=YOUR_API_KEY in der URL oder als HTTP-Header (Authorization: Bearer YOUR_API_KEY bzw. X-API-Key: YOUR_API_KEY)."
       }
     },
     "header": {
@@ -3219,7 +3353,7 @@
                 "content": "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tautulli?api_key=YOUR_API_KEY"
               }
             ],
-            "info": "(Erstelle einen API-Schlüssel in den Posterizarr-WebUI-Einstellungen.)"
+            "info": "Erstellen Sie einen API-Schlüssel in den Posterizarr-WebUI-Einstellungen. Übergabe per ?api_key=YOUR_API_KEY in der URL oder alternativ per HTTP-Header (Authorization: Bearer YOUR_API_KEY bzw. X-API-Key: YOUR_API_KEY in den Tautulli-JSON-Headern)."
           },
           {
             "title": "Trigger festlegen",

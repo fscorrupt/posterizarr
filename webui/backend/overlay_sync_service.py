@@ -964,7 +964,36 @@ def _emby_episode_stream_summary(item):
         "filepath": filepath,
     }
 
-async def fetch_show_episode_stream_data(http_client, server_type, server_url, item_id, credentials, cache_map, language_order=None):
+async def _get_silo_episodes_cached(silo, library_id=None, episode_cache=None, cache_lock=None):
+    """Fetch Silo episode catalog rows once per library_id across a sync/scan run."""
+    cache_key = str(library_id) if library_id is not None else "__all__"
+    if episode_cache is not None and cache_key in episode_cache:
+        return episode_cache[cache_key]
+    if episode_cache is not None and cache_lock is not None:
+        async with cache_lock:
+            if cache_key in episode_cache:
+                return episode_cache[cache_key]
+            rows = await silo.catalog(library_id=library_id, media_type="episode")
+            episode_cache[cache_key] = rows
+            return rows
+    rows = await silo.catalog(library_id=library_id, media_type="episode")
+    if episode_cache is not None:
+        episode_cache[cache_key] = rows
+    return rows
+
+
+async def fetch_show_episode_stream_data(
+    http_client,
+    server_type,
+    server_url,
+    item_id,
+    credentials,
+    cache_map,
+    language_order=None,
+    library_id=None,
+    silo_episode_cache=None,
+    silo_episode_cache_lock=None,
+):
     """Fetch episode stream data once for parent artwork and reuse it during child sync."""
     server_type = str(server_type or "").lower()
     seasons = []
@@ -1068,7 +1097,13 @@ async def fetch_show_episode_stream_data(http_client, server_type, server_url, i
             season_streams[season_number] = aggregate_episode_streams(season_items, language_order)
     elif server_type == "silo":
         silo = SiloClient(http_client, server_url, credentials["api_key"], credentials.get("profile_id"))
-        rows = [row for row in await silo.catalog(media_type="episode") if row.get("series_id") == str(item_id)]
+        all_episodes = await _get_silo_episodes_cached(
+            silo,
+            library_id=library_id,
+            episode_cache=silo_episode_cache,
+            cache_lock=silo_episode_cache_lock,
+        )
+        rows = [row for row in all_episodes if str(row.get("series_id")) == str(item_id)]
         for season in await silo.seasons(item_id):
             season_id = str(season["content_id"])
             season_number = int(season["season_number"])
@@ -4778,7 +4813,7 @@ async def _run_overlay_sync_task(
                         if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
                             continue
                         media_items.extend(await silo.library_items(folder))
-                    write_log(f"  [+] SILO: Discovered {len(media_items)} movie/show items. Episode artwork uploads are unsupported.")
+                    write_log(f"  [+] SILO: Discovered {len(media_items)} movie/show items.")
                 elif s_type == "plex":
                     token = creds.get("token")
                     try:
@@ -5003,6 +5038,8 @@ async def _run_overlay_sync_task(
                 dir_cache: Dict[str, Any] = {}
                 external_lists_run_state: Dict[str, Any] = {}
                 external_lists_lock = asyncio.Lock()
+                silo_episode_cache: Dict[str, List[Dict[str, Any]]] = {}
+                silo_episode_cache_lock = asyncio.Lock()
                 server_stats = {"synced": 0, "skipped": 0, "failed": 0}
                 stats_lock = asyncio.Lock()
                 skip_timing_samples = {"count": 0}
@@ -5545,6 +5582,9 @@ async def _run_overlay_sync_task(
                             show_stream_data = await fetch_show_episode_stream_data(
                                 http_client, s_type, s_url, item_id, creds, cache_map,
                                 language_order=_configured_language_order(lib_rules),
+                                library_id=item.get("library_id"),
+                                silo_episode_cache=silo_episode_cache,
+                                silo_episode_cache_lock=silo_episode_cache_lock,
                             )
                             if show_stream_data:
                                 aggregate = show_stream_data["aggregate"]
@@ -6141,13 +6181,12 @@ async def _run_overlay_sync_task(
                                 s_num = s_info["season_number"]
                                 process_season = _asset_type_includes(asset_type_filter, "season") and _overlay_target_includes(item, item_targets, "season", s_num)
                                 process_titlecards = _asset_type_includes(asset_type_filter, "titlecard") and _overlay_target_includes(item, item_targets, "titlecard", s_num)
-                                if s_type == "silo":
-                                    process_titlecards = False
                                 if not process_season and not process_titlecards:
                                     continue
                                 clean_season = find_season_poster(show_parent, s_num, root_f, dir_cache=dir_cache) if has_season_posters and process_season else None
                                 season_episode_nodes = None
                                 season_episode_items = None
+                                season_episode_rows = None
                                 if clean_season:
                                     smtime, ssize, sclean_hash = compute_file_fingerprint(clean_season)
                                     s_resolution = (item.get("season_resolutions") or {}).get(str(s_num)) or item.get("resolution")
@@ -6180,10 +6219,23 @@ async def _run_overlay_sync_task(
                                                 season_episode_nodes = fromstring(episode_response.content).findall(".//Video") if episode_response.status_code == 200 else []
                                             season_episode_numbers = [int(node.get("index")) for node in season_episode_nodes if str(node.get("index") or "").isdigit()]
                                         elif s_type == "silo":
-                                            silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
-                                            episode_rows = await silo.catalog(item.get("library_id"), "episode")
-                                            season_episode_numbers = [int(row["episode_number"]) for row in episode_rows
-                                                if row.get("series_id") == item_id and row.get("season_number") == s_num]
+                                            season_episode_rows = (show_stream_data or {}).get("episodes_by_season", {}).get(str(s_rk))
+                                            if season_episode_rows is None:
+                                                silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
+                                                episode_rows = await _get_silo_episodes_cached(
+                                                    silo,
+                                                    library_id=item.get("library_id"),
+                                                    episode_cache=silo_episode_cache,
+                                                    cache_lock=silo_episode_cache_lock,
+                                                )
+                                                season_episode_rows = [
+                                                    row for row in episode_rows
+                                                    if str(row.get("series_id")) == str(item_id) and row.get("season_number") == s_num
+                                                ]
+                                            season_episode_numbers = [
+                                                int(row["episode_number"]) for row in season_episode_rows
+                                                if str(row.get("episode_number") or "").isdigit()
+                                            ]
                                         else:
                                             season_episode_items = (show_stream_data or {}).get("episodes_by_season", {}).get(str(s_rk))
                                             if season_episode_items is None:
@@ -6624,6 +6676,68 @@ async def _run_overlay_sync_task(
                                                         "filepath": ep_obj.get("Path") or next((source.get("Path") for source in ep_obj.get("MediaSources") or [] if source.get("Path")), None),
                                                         "clean_tc": clean_tc
                                                     })
+                                        elif s_type == "silo":
+                                            silo_episode_rows = season_episode_rows if season_episode_rows is not None else (show_stream_data or {}).get("episodes_by_season", {}).get(str(s_rk))
+                                            silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
+                                            if silo_episode_rows is None:
+                                                all_ep_rows = await _get_silo_episodes_cached(
+                                                    silo,
+                                                    library_id=item.get("library_id"),
+                                                    episode_cache=silo_episode_cache,
+                                                    cache_lock=silo_episode_cache_lock,
+                                                )
+                                                silo_episode_rows = [
+                                                    row for row in all_ep_rows
+                                                    if str(row.get("series_id")) == str(item_id) and row.get("season_number") == s_num
+                                                ]
+                                            for ep_row in silo_episode_rows:
+                                                ep_rk = str(ep_row.get("content_id") or "")
+                                                ep_idx = ep_row.get("episode_number")
+                                                if not ep_rk or ep_idx is None:
+                                                    continue
+                                                try:
+                                                    ep_num = int(ep_idx)
+                                                except (ValueError, TypeError):
+                                                    continue
+                                                if not _overlay_target_includes(item, item_targets, "titlecard", s_num, ep_num):
+                                                    continue
+                                                clean_tc = find_titlecard(show_parent, s_num, ep_num, dir_cache=dir_cache)
+                                                if not clean_tc:
+                                                    continue
+                                                ep_streams = (show_stream_data or {}).get("episode_streams", {}).get(ep_rk)
+                                                if ep_streams is None:
+                                                    ep_streams = await silo.stream_metadata(ep_row, item.get("library_id"))
+                                                provider_ids = {
+                                                    k: v for k, v in (
+                                                        ("Imdb", ep_row.get("imdb_id")),
+                                                        ("Tmdb", ep_row.get("tmdb_id")),
+                                                        ("Tvdb", ep_row.get("tvdb_id")),
+                                                    ) if v
+                                                }
+                                                episodes_to_process.append({
+                                                    "id": ep_rk,
+                                                    "episode_number": ep_num,
+                                                    "title": ep_row.get("title") or f"Episode {ep_num}",
+                                                    "runtime_mins": ep_streams.get("runtime_mins"),
+                                                    "resolution": ep_streams.get("resolution") or "1080p",
+                                                    "audience_rating": None,
+                                                    "multi_ratings": {},
+                                                    "provider_ids": provider_ids,
+                                                    "audio_codec": ep_streams.get("audio_codec"),
+                                                    "audio_profile": ep_streams.get("audio_profile"),
+                                                    "audio_track_title": ep_streams.get("audio_track_title"),
+                                                    "audio_languages": ep_streams.get("audio_languages") or [],
+                                                    "audio_language_tags": [],
+                                                    "subtitle_languages": ep_streams.get("subtitle_languages") or [],
+                                                    "subtitle_language_tags": [],
+                                                    "aspect_ratio": ep_streams.get("aspect_ratio"),
+                                                    "has_hdr": bool(ep_streams.get("has_hdr")),
+                                                    "has_dolby_vision": bool(ep_streams.get("has_dolby_vision")),
+                                                    "filepath": ep_streams.get("filepath"),
+                                                    "streams_verified": bool(ep_streams.get("streams_verified")),
+                                                    "server_updated_at": None,
+                                                    "clean_tc": clean_tc,
+                                                })
 
                                         for ep_data in episodes_to_process:
                                             if _cancel_requested:
@@ -6835,6 +6949,17 @@ async def _run_overlay_sync_task(
                                                         dry_run=dry_run
                                                     )
                                                     tc_success = tc_resp is not None and tc_resp.status_code in [200, 201, 204]
+                                                elif s_type == "silo":
+                                                    tc_success = await _upload_silo_artwork(
+                                                        http_client,
+                                                        {**creds, "url": s_url},
+                                                        ep_rk,
+                                                        tc_comp,
+                                                        "still",
+                                                        "episode",
+                                                        write_log,
+                                                        dry_run=dry_run,
+                                                    )
 
                                                 if _cancel_requested:
                                                     return
@@ -7127,6 +7252,7 @@ async def detect_media_changes(
 
             if s_type == "silo":
                 silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
+                silo_episode_cache: Dict[str, List[Dict[str, Any]]] = {}
                 for folder in await silo.libraries():
                     name = folder["name"]
                     if name.lower() in excluded or (library != "all" and name.casefold() != library.casefold()):
@@ -7148,7 +7274,16 @@ async def detect_media_changes(
                             silo_rules = resolve_library_rules(name, "show", library_rules_map)[1]
                             silo_needs_streams = _rules_need_parent_stream_aggregation(overlays_dir, silo_rules)
                             if item["media_type"] == "show" and silo_needs_streams:
-                                stream_data = await fetch_show_episode_stream_data(http_client, "silo", s_url, item["id"], creds, cache_map)
+                                stream_data = await fetch_show_episode_stream_data(
+                                    http_client,
+                                    "silo",
+                                    s_url,
+                                    item["id"],
+                                    creds,
+                                    cache_map,
+                                    library_id=item.get("library_id") or folder["id"],
+                                    silo_episode_cache=silo_episode_cache,
+                                )
                                 if stream_data:
                                     item.update({k: v for k, v in stream_data["aggregate"].items() if k != "filepath" or v})
                             if sorted(item.get("audio_languages") or []) != sorted(filter(None, (cached.get("detected_languages") or "").split(","))):
@@ -7635,6 +7770,39 @@ def get_last_detection_report(base_dir: Optional[Path] = None) -> Dict[str, Any]
 
 _change_detector_running = False
 _change_detector_thread = None
+_title_change_check_running = False
+_overlay_change_check_running = False
+_background_runtime_recorder = None
+
+
+def set_background_runtime_recorder(recorder):
+    """Register callback (task_key, duration_seconds, status, category, started_at, finished_at) for background monitors."""
+    global _background_runtime_recorder
+    _background_runtime_recorder = recorder
+
+
+def get_background_monitor_runtime_state() -> Dict[str, bool]:
+    """Return live execution flags for background monitor checks."""
+    return {
+        "asset_title_review": bool(_title_change_check_running),
+        "overlay_change_detection": bool(_overlay_change_check_running),
+    }
+
+
+def _record_background_monitor_runtime(task_key: str, duration_seconds: float, status: str, started_iso: str):
+    if _background_runtime_recorder is None:
+        return
+    try:
+        _background_runtime_recorder(
+            task_key,
+            duration_seconds,
+            status=status,
+            category="monitor",
+            started_at=started_iso,
+            finished_at=datetime.now().isoformat(),
+        )
+    except Exception:
+        pass
 
 def should_auto_resync_changed_items(settings: Dict[str, Any], changed_count: int) -> bool:
     return bool(
@@ -7651,6 +7819,7 @@ def _background_change_detector_loop(
     logs_dir: Optional[Path] = None
 ):
     """Background daemon loop that periodically autodetects media language, cut, runtime, and status changes."""
+    global _title_change_check_running, _overlay_change_check_running
     logger.info("[OverlayChangeDetector] Background media change monitor loop started.")
     if not base_dir:
         base_dir = Path(".")
@@ -7694,11 +7863,25 @@ def _background_change_detector_loop(
                     title_loop = asyncio.new_event_loop()
                     asyncio.set_event_loop(title_loop)
                     title_report = {"detected": 0, "regenerated": 0}
+                    title_started_iso = datetime.now().isoformat()
+                    title_t0 = time.monotonic()
+                    title_status = "success"
+                    _title_change_check_running = True
                     try:
                         from asset_title_changes import regenerate_changed_asset_titles
                         title_report = title_loop.run_until_complete(regenerate_changed_asset_titles(base_dir, config_path))
+                    except Exception:
+                        title_status = "failed"
+                        raise
                     finally:
+                        _title_change_check_running = False
                         title_loop.close()
+                        _record_background_monitor_runtime(
+                            "monitor:asset_title_review",
+                            time.monotonic() - title_t0,
+                            title_status,
+                            title_started_iso,
+                        )
 
                     latest_title_settings = get_dynamic_overlays_settings()
                     if latest_title_settings.get("regenerate_assets_on_title_change", False):
@@ -7775,56 +7958,72 @@ def _background_change_detector_loop(
                     continue
 
                 logger.info("[OverlayChangeDetector] Running scheduled bulk change detection...")
-                loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(loop)
-                report = {}
+                overlay_started_iso = datetime.now().isoformat()
+                overlay_t0 = time.monotonic()
+                overlay_run_status = "success"
+                _overlay_change_check_running = True
                 try:
-                    report = loop.run_until_complete(
-                        detect_media_changes(
-                            target_server="all",
-                            library="all",
-                            base_dir=base_dir,
-                            config_path=config_path
-                        )
-                    )
-                finally:
-                    loop.close()
-
-                latest_settings = get_dynamic_overlays_settings()
-                if not latest_settings.get("enabled", False) or not latest_settings.get("change_detection_enabled", True):
-                    logger.info("[OverlayChangeDetector] Master switch or background checking was disabled during scan; discarding the result.")
-                    for _ in range(30):
-                        if not _change_detector_running:
-                            break
-                        time.sleep(1)
-                    continue
-
-                save_dynamic_overlays_settings({
-                    "last_change_detection_at": datetime.now().isoformat(),
-                    "last_change_detection_summary": report.get("summary")
-                })
-
-                changed_count = report.get("changed_count", 0)
-                if should_auto_resync_changed_items(latest_settings, changed_count):
-                    logger.info(f"[OverlayChangeDetector] Detected {changed_count} updated media item(s). Auto-triggering resync...")
-                    resync_loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(resync_loop)
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    report = {}
                     try:
-                        resync_loop.run_until_complete(
-                            run_overlay_sync_task(
+                        report = loop.run_until_complete(
+                            detect_media_changes(
                                 target_server="all",
-                                scope="changed",
                                 library="all",
                                 base_dir=base_dir,
-                                config_path=config_path,
-                                log_file_path=logs_dir / "DynamicOverlaysSync.log"
+                                config_path=config_path
                             )
                         )
-                        logger.info(f"[OverlayChangeDetector] Auto-resync completed for {changed_count} item(s).")
                     finally:
-                        resync_loop.close()
-                else:
-                    logger.debug(f"[OverlayChangeDetector] Scan complete. {changed_count} changed item(s) found.")
+                        loop.close()
+
+                    latest_settings = get_dynamic_overlays_settings()
+                    if not latest_settings.get("enabled", False) or not latest_settings.get("change_detection_enabled", True):
+                        logger.info("[OverlayChangeDetector] Master switch or background checking was disabled during scan; discarding the result.")
+                        for _ in range(30):
+                            if not _change_detector_running:
+                                break
+                            time.sleep(1)
+                        continue
+
+                    save_dynamic_overlays_settings({
+                        "last_change_detection_at": datetime.now().isoformat(),
+                        "last_change_detection_summary": report.get("summary")
+                    })
+
+                    changed_count = report.get("changed_count", 0)
+                    if should_auto_resync_changed_items(latest_settings, changed_count):
+                        logger.info(f"[OverlayChangeDetector] Detected {changed_count} updated media item(s). Auto-triggering resync...")
+                        resync_loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(resync_loop)
+                        try:
+                            resync_loop.run_until_complete(
+                                run_overlay_sync_task(
+                                    target_server="all",
+                                    scope="changed",
+                                    library="all",
+                                    base_dir=base_dir,
+                                    config_path=config_path,
+                                    log_file_path=logs_dir / "DynamicOverlaysSync.log"
+                                )
+                            )
+                            logger.info(f"[OverlayChangeDetector] Auto-resync completed for {changed_count} item(s).")
+                        finally:
+                            resync_loop.close()
+                    else:
+                        logger.debug(f"[OverlayChangeDetector] Scan complete. {changed_count} changed item(s) found.")
+                except Exception:
+                    overlay_run_status = "failed"
+                    raise
+                finally:
+                    _overlay_change_check_running = False
+                    _record_background_monitor_runtime(
+                        "monitor:overlay_change_detection",
+                        time.monotonic() - overlay_t0,
+                        overlay_run_status,
+                        overlay_started_iso,
+                    )
 
         except Exception as e:
             logger.error(f"[OverlayChangeDetector] Error in background monitor loop: {e}", exc_info=True)

@@ -10,8 +10,12 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import WorkspaceHeader from "./WorkspaceHeader";
 import SiloSupportNotice from "./SiloSupportNotice";
+import {
+  WorkspaceCard,
+  WorkspaceControlBar,
+  WorkspaceShell,
+} from "./workspace";
 import MediaServerLogo from "./MediaServerLogo";
 import ConfirmDialog from "./ConfirmDialog";
 import ImdbDatasetPanel from "./ImdbDatasetPanel";
@@ -5520,28 +5524,23 @@ export default function DynamicOverlays() {
   }
 
   return (
-    <div className="workspace-page space-y-6 pb-12">
+    <WorkspaceShell className="pb-12">
       {/* HEADER WITH TITLE & MASTER SWITCH */}
-      <div className="space-y-4">
-        <WorkspaceHeader icon={Sparkles} title={t("dynamicOverlays.title", "Dynamic Overlays")} subtitle={featureSettings?.enabled ? "Active" : "Disabled"}>
-
-          {/* MASTER FEATURE TOGGLE & QUICK STATS */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <OverlayBundleTransfer
-              disabled={systemRunStatus.running || isAnimetafillRunning}
-              onImported={() => window.location.reload()}
-              pendingCommunityEntry={pendingCommunityBundle}
-              onPendingCommunityEntryHandled={() => setPendingCommunityBundle(null)}
-            />
+      <WorkspaceControlBar
+        icon={Sparkles}
+        title={t("dynamicOverlays.title", "Dynamic Overlays")}
+        subtitle={featureSettings?.enabled ? "Active" : "Disabled"}
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
             <div
               id="overlay-master-switch"
-              className={`flex items-center gap-2.5 bg-theme-bg border px-3 py-1.5 rounded-lg transition-all duration-300 ${
+              className={`flex items-center gap-2 bg-theme-bg border px-2.5 py-1 rounded-md transition-colors ${
                 highlightedOverlaySetting === "master_switch"
-                  ? "ring-2 ring-theme-primary border-theme-primary bg-theme-primary/10"
+                  ? "ring-2 ring-theme-primary border-theme-primary"
                   : "border-theme"
               }`}
             >
-              <span className="text-xs font-semibold text-theme-muted">Master Switch:</span>
+              <span className="text-[11px] font-semibold text-theme-muted">Master:</span>
               <button
                 type="button"
                 onClick={() => handleToggleMasterEnabled(!featureSettings?.enabled)}
@@ -5549,22 +5548,23 @@ export default function DynamicOverlays() {
                 aria-checked={Boolean(featureSettings?.enabled)}
                 aria-label="Enable Dynamic Overlays"
                 disabled={isUpdatingFeatureSettings}
-                className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                className={`relative inline-flex h-4 w-8 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                   featureSettings?.enabled ? "bg-theme-primary" : "bg-theme-card border border-theme"
                 }`}
                 title="Toggle Dynamic Overlays on or off"
               >
                 <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                    featureSettings?.enabled ? "translate-x-5" : "translate-x-0"
+                  className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                    featureSettings?.enabled ? "translate-x-4" : "translate-x-0"
                   }`}
                 />
               </button>
             </div>
+
             <div
               role="status"
               aria-label={t(isChangeDetectionDryRun ? "dynamicOverlays.changeDetection.dryRunStatus" : "dynamicOverlays.changeDetection.livePushStatus")}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+              className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold ${
                 isChangeDetectionDryRun
                   ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
                   : "border-red-500/30 bg-red-500/10 text-red-300"
@@ -5573,7 +5573,7 @@ export default function DynamicOverlays() {
                 ? t("dynamicOverlays.changeDetection.dryRunTooltip")
                 : t("dynamicOverlays.changeDetection.livePushTooltip")}
             >
-              {isChangeDetectionDryRun ? <ShieldCheck className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+              {isChangeDetectionDryRun ? <ShieldCheck className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
               <span>{t(isChangeDetectionDryRun ? "dynamicOverlays.changeDetection.dryRunBadge" : "dynamicOverlays.changeDetection.livePushBadge")}</span>
               <span className="font-normal opacity-80">
                 {t(featureSettings?.enabled ? "dynamicOverlays.changeDetection.active" : "dynamicOverlays.changeDetection.pausedMasterOff")}
@@ -5582,29 +5582,40 @@ export default function DynamicOverlays() {
 
             {featureSettings?.enabled && (
               <>
-                <div className="px-3 py-1.5 rounded-lg bg-theme-bg border border-theme text-xs flex items-center gap-2">
-                  <FolderOpen className="w-4 h-4 text-theme-primary" />
-                  <span className="text-theme-muted">Configs:</span>
-                  <span className="font-semibold text-theme-text">{yamlFiles.length}</span>
-                </div>
-                <div className="px-3 py-1.5 rounded-lg bg-theme-bg border border-theme text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-theme-primary" />
-                  <span className="text-theme-muted">Ready:</span>
-                  <span className="font-semibold text-theme-text">{readiness.ready}/{readiness.total}</span>
-                </div>
-                <div className="px-3 py-1.5 rounded-lg bg-theme-bg border border-theme text-xs flex items-center gap-2">
-                  <Database className="w-4 h-4 text-theme-primary" />
-                  <span className="text-theme-muted">Cached:</span>
-                  <span className="font-semibold text-theme-text">{cacheData?.stats?.total_cached || 0}</span>
-                </div>
+                <span className="px-2 py-0.5 rounded bg-theme-bg border border-theme text-[11px] font-mono tabular-nums text-theme-muted flex items-center gap-1">
+                  <FolderOpen className="w-3 h-3 text-theme-primary" />
+                  <span>{yamlFiles.length} cfg</span>
+                </span>
+                <span className="px-2 py-0.5 rounded bg-theme-bg border border-theme text-[11px] font-mono tabular-nums text-theme-muted flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3 text-theme-primary" />
+                  <span>{readiness.ready}/{readiness.total}</span>
+                </span>
+                <span className="px-2 py-0.5 rounded bg-theme-bg border border-theme text-[11px] font-mono tabular-nums text-theme-muted flex items-center gap-1">
+                  <Database className="w-3 h-3 text-theme-primary" />
+                  <span>{cacheData?.stats?.total_cached || 0} cached</span>
+                </span>
+              </>
+            )}
+          </div>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <OverlayBundleTransfer
+              disabled={systemRunStatus.running || isAnimetafillRunning}
+              onImported={() => window.location.reload()}
+              pendingCommunityEntry={pendingCommunityBundle}
+              onPendingCommunityEntryHandled={() => setPendingCommunityBundle(null)}
+            />
 
+            {featureSettings?.enabled && (
+              <>
                 <button
                   type="button"
                   onClick={() => {
                     setWizardStep(1);
                     setIsWizardOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-theme-bg hover:bg-theme-hover border border-theme text-xs font-semibold text-theme-text flex items-center gap-1.5 transition-all shadow-sm"
+                  className="px-2.5 py-1.5 rounded-md bg-theme-bg hover:bg-theme-hover border border-theme text-xs font-medium text-theme-text flex items-center gap-1.5 transition-colors"
                   title="Interactive Setup & Onboarding Wizard"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-400" />
@@ -5616,10 +5627,10 @@ export default function DynamicOverlays() {
                     fetchRunStatus();
                     setIsApplyModalOpen(true);
                   }}
-                  className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 shadow-sm transition-all ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
                     systemRunStatus.running
                       ? "bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20"
-                      : "bg-theme-primary hover:bg-theme-primary/90 text-white"
+                      : "bg-theme-primary hover:opacity-90 text-white"
                   }`}
                 >
                   {systemRunStatus.running ? (
@@ -5640,54 +5651,57 @@ export default function DynamicOverlays() {
               </>
             )}
           </div>
-        </WorkspaceHeader>
-        <SiloSupportNotice enabled={enabledServers.some(server => server.id === "silo")} scope="artwork" />
+        }
+      />
 
-        {/* WELCOME ONBOARDING BANNER (NEW USER COMPANION) */}
-        {featureSettings?.enabled && !hasCompletedWizard && (
-          <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-theme-primary/15 via-theme-card to-amber-500/10 border border-theme-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs animate-in fade-in">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-theme-primary/20 text-theme-primary border border-theme-primary/30 shrink-0">
-                <Sparkles className="w-4 h-4 text-amber-400" />
-              </div>
-              <div>
-                <div className="font-bold text-theme-text text-sm flex items-center gap-2">
-                  <span>Getting Started with Dynamic Overlays</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-theme-primary/20 text-theme-primary font-semibold">Quick Guide</span>
-                </div>
-                <p className="text-theme-muted mt-0.5 leading-relaxed">
-                  Take a quick tour to see how badges work, choose recommended presets, and preview your artwork.
-                </p>
-              </div>
+      <SiloSupportNotice enabled={enabledServers.some(server => server.id === "silo")} scope="artwork" />
+
+      {/* WELCOME ONBOARDING BANNER (NEW USER COMPANION) */}
+      {featureSettings?.enabled && !hasCompletedWizard && (
+        <div className="p-3 rounded-lg bg-theme-card border border-theme-primary flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs animate-in fade-in">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-md bg-theme-bg border border-theme text-amber-400 shrink-0">
+              <Sparkles className="w-4 h-4" />
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setWizardStep(1);
-                  setIsWizardOpen(true);
-                }}
-                className="px-3.5 py-1.5 rounded-lg bg-theme-primary hover:bg-theme-primary/90 text-white font-semibold flex items-center gap-1.5 shadow-sm transition-all"
-              >
-                <Zap className="w-3.5 h-3.5 fill-current" />
-                <span>Open Guide</span>
-              </button>
-              <button
-                type="button"
-                onClick={dismissWizardInDb}
-                className="p-1.5 rounded-lg text-theme-muted hover:text-theme-text hover:bg-theme-hover transition-colors"
-                title="Dismiss banner"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+            <div>
+              <div className="font-semibold text-theme-text flex items-center gap-2">
+                <span>Getting Started with Dynamic Overlays</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-theme-bg border border-theme text-theme-primary font-semibold">Quick Guide</span>
+              </div>
+              <p className="text-theme-muted mt-0.5">
+                Take a quick tour to see how badges work, choose recommended presets, and preview your artwork.
+              </p>
             </div>
           </div>
-        )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setWizardStep(1);
+                setIsWizardOpen(true);
+              }}
+              className="px-3 py-1 rounded-md bg-theme-primary hover:opacity-90 text-white font-semibold flex items-center gap-1.5 transition-opacity"
+            >
+              <Zap className="w-3.5 h-3.5 fill-current" />
+              <span>Open Guide</span>
+            </button>
+            <button
+              type="button"
+              onClick={dismissWizardInDb}
+              className="p-1.5 rounded-md text-theme-muted hover:text-theme-text hover:bg-theme-hover transition-colors"
+              title="Dismiss banner"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
-        {/* NAVIGATION TABS (ACTIVE WHEN ENABLED) */}
-        {featureSettings?.enabled && (
-          <nav aria-label="Dynamic overlay sections" className="mt-5 border-t border-theme pt-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
+      {/* NAVIGATION TABS (ACTIVE WHEN ENABLED) */}
+      {featureSettings?.enabled && (
+        <WorkspaceCard padding="sm">
+          <nav aria-label="Dynamic overlay sections">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
               {[
                 {
                   step: "01",
@@ -5718,12 +5732,12 @@ export default function DynamicOverlays() {
                 }
               ].map((group) => (
                 <section key={group.step} className="min-w-0 border-l-2 border-theme pl-3">
-                  <div className="mb-2">
-                    <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-theme-text">
+                  <div className="mb-1.5">
+                    <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-theme-text">
                       <span className="font-mono text-theme-primary">{group.step}</span>
                       {group.title}
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-theme-muted">{group.description}</p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-theme-muted">{group.description}</p>
                   </div>
                   <div className="flex flex-col gap-1">
                     {group.tabs.map((tab) => {
@@ -5738,13 +5752,13 @@ export default function DynamicOverlays() {
                           type="button"
                           onClick={() => handleTabChange(tab.id)}
                           aria-current={isActive ? "page" : undefined}
-                          className={`flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
+                          className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
                             isActive
                               ? "bg-theme-primary text-white"
                               : "text-theme-muted hover:bg-theme-hover hover:text-theme-text"
                           }`}
                         >
-                          <Icon className="h-4 w-4 shrink-0" />
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
                           <span className="min-w-0 flex-1 truncate">{tab.label}</span>
                           {tab.badge !== undefined && tab.badge > 0 && (
                             <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
@@ -5761,8 +5775,8 @@ export default function DynamicOverlays() {
               ))}
             </div>
           </nav>
-        )}
-      </div>
+        </WorkspaceCard>
+      )}
 
       {/* ACTIVATION SCREEN WHEN DISABLED */}
       {!featureSettings?.enabled && (
@@ -17651,9 +17665,9 @@ export default function DynamicOverlays() {
       )}
 
       {/* FOOTER: GRATITUDE & ATTRIBUTION */}
-      <footer className="pt-6 mt-12 border-t border-theme/40 text-xs text-theme-muted flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="pt-4 mt-8 border-t border-theme text-xs text-theme-muted flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Heart className="w-4 h-4 text-theme-primary fill-theme-primary/20 shrink-0" />
+          <Heart className="w-4 h-4 text-theme-primary shrink-0" />
           <span>
             Dynamic Overlays is built with gratitude to <strong className="text-theme-text font-medium">meisnate12</strong> and the <strong className="text-theme-text font-medium">Kometa Team</strong> (formerly Plex Meta Manager) under the <strong className="text-theme-text font-medium">MIT License</strong>.
           </span>
@@ -17669,6 +17683,6 @@ export default function DynamicOverlays() {
           <ExternalLink className="w-3.5 h-3.5" />
         </a>
       </footer>
-    </div>
+    </WorkspaceShell>
   );
 }

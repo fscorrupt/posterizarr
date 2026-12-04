@@ -7,6 +7,7 @@ import json
 import logging
 import asyncio
 import threading
+import time
 import os
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -43,7 +44,7 @@ IS_DOCKER = (
 class PosterizarrScheduler:
     """Manages scheduled execution of Posterizarr script in normal mode"""
 
-    def __init__(self, base_dir: Path, script_path: Path):
+    def __init__(self, base_dir: Path, script_path: Path, runtime_db=None):
         logger.info("=" * 60)
         logger.info("INITIALIZING POSTERIZARR SCHEDULER")
         logger.info(f"Base directory: {base_dir}")
@@ -52,6 +53,7 @@ class PosterizarrScheduler:
 
         self.base_dir = base_dir
         self.script_path = script_path
+        self.runtime_db = runtime_db
         self.config_path = base_dir / "scheduler.json"
         self.scheduler = None
         self.current_process = None
@@ -90,6 +92,46 @@ class PosterizarrScheduler:
 
         logger.info(f"Scheduler initialized with timezone: {initial_timezone}")
         logger.info("=" * 60)
+
+    def set_runtime_db(self, runtime_db):
+        """Attach runtime database instance for duration tracking."""
+        with self._lock:
+            self.runtime_db = runtime_db
+
+    def _record_run_metrics(
+        self,
+        mode: str,
+        schedule_config: Optional[dict],
+        status: str,
+        started_dt: datetime,
+        duration_seconds: float,
+    ):
+        """Persist schedule status/duration in scheduler.json and task_runtime_history."""
+        try:
+            rounded_dur = max(0.0, round(float(duration_seconds), 2))
+            finished_dt = datetime.now()
+            self.update_schedule_status(
+                schedule_config,
+                status,
+                last_run=finished_dt.isoformat(),
+                last_duration_seconds=rounded_dur,
+            )
+            if self.runtime_db is not None:
+                try:
+                    from runtime_database import canonicalize_scheduler_mode
+                    canonical = canonicalize_scheduler_mode(mode)
+                except Exception:
+                    canonical = str(mode or "normal").strip().lower()
+                self.runtime_db.record_task_runtime(
+                    f"schedule:{canonical}",
+                    rounded_dur,
+                    status=status,
+                    category="scheduler",
+                    started_at=started_dt.isoformat(),
+                    finished_at=finished_dt.isoformat(),
+                )
+        except Exception as e:
+            logger.debug(f"Failed recording scheduler run metrics for {mode}: {e}")
 
     def _get_timezone(self) -> str:
         """
@@ -273,7 +315,9 @@ class PosterizarrScheduler:
                 return
 
             self.is_running = True
-            config["last_run"] = datetime.now().isoformat()
+            run_started_dt = datetime.now()
+            run_started_mono = time.monotonic()
+            config["last_run"] = run_started_dt.isoformat()
             self.save_config(config)
 
         try:
@@ -281,11 +325,15 @@ class PosterizarrScheduler:
                 try:
                     from plex_image_cleanup import run_scheduled_image_cleanup
                     result = await asyncio.to_thread(run_scheduled_image_cleanup, self.base_dir, schedule_config or {}, scheduled=scheduled_execution)
-                    self.update_schedule_status(schedule_config, "skipped" if result.get("skipped") else ("success" if result.get("success") else "failed"))
+                    if result.get("skipped"):
+                        self.update_schedule_status(schedule_config, "skipped", last_run=datetime.now().isoformat())
+                    else:
+                        run_status = "success" if result.get("success") else "failed"
+                        self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
                     logger.info("Plex Image Cleanup finished: %s", result)
                 except Exception:
                     logger.exception("Plex Image Cleanup failed")
-                    self.update_schedule_status(schedule_config, "failed")
+                    self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
                 finally:
                     with self._lock:
                         self.is_running = False
@@ -314,13 +362,14 @@ class PosterizarrScheduler:
                         config_path=config_path,
                         log_file_path=self.base_dir / "UILogs" / "PlexSync.log"
                     )
-                    if res.get("success"):
-                        self.update_schedule_status(schedule_config, "success")
+                    if res.get("is_running"):
+                        self.update_schedule_status(schedule_config, "skipped", last_run=datetime.now().isoformat())
                     else:
-                        self.update_schedule_status(schedule_config, "failed")
+                        run_status = "success" if res.get("success") else "failed"
+                        self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
                 except Exception as ex:
                     logger.error(f"Error executing scheduled Plex Sync: {ex}", exc_info=True)
-                    self.update_schedule_status(schedule_config, "failed")
+                    self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
                 finally:
                     with self._lock:
                         self.is_running = False
@@ -348,13 +397,14 @@ class PosterizarrScheduler:
                         config_path=config_path,
                         log_file_path=self.base_dir / "UILogs" / "DynamicOverlaysSync.log"
                     )
-                    if res.get("success"):
-                        self.update_schedule_status(schedule_config, "success")
+                    if res.get("is_running") or res.get("is_enabled") is False:
+                        self.update_schedule_status(schedule_config, "skipped", last_run=datetime.now().isoformat())
                     else:
-                        self.update_schedule_status(schedule_config, "failed")
+                        run_status = "success" if res.get("success") else "failed"
+                        self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
                 except Exception as ex:
                     logger.error(f"Error executing scheduled Dynamic Overlays Sync: {ex}", exc_info=True)
-                    self.update_schedule_status(schedule_config, "failed")
+                    self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
                 finally:
                     with self._lock:
                         self.is_running = False
@@ -365,14 +415,22 @@ class PosterizarrScheduler:
                 logger.info(f"Executing scheduled AniMetaFill Anime Sync: {schedule_config}")
                 try:
                     from animetafill_service import run_animetafill_sync_task
-                    res = run_animetafill_sync_task(force=False)
-                    if res.get("success"):
-                        self.update_schedule_status(schedule_config, "success")
+                    res = await asyncio.to_thread(
+                        run_animetafill_sync_task,
+                        force=False,
+                        wait=True,
+                        record_runtime=False,
+                    )
+                    if res.get("is_running"):
+                        self.update_schedule_status(schedule_config, "skipped", last_run=datetime.now().isoformat())
                     else:
-                        self.update_schedule_status(schedule_config, "failed")
+                        run_status = "success" if res.get("success") else "failed"
+                        dur = res.get("duration_seconds")
+                        measured = dur if isinstance(dur, (int, float)) else (time.monotonic() - run_started_mono)
+                        self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, measured)
                 except Exception as ex:
                     logger.error(f"Error executing scheduled AniMetaFill task: {ex}", exc_info=True)
-                    self.update_schedule_status(schedule_config, "failed")
+                    self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
                 finally:
                     with self._lock:
                         self.is_running = False
@@ -424,14 +482,12 @@ class PosterizarrScheduler:
                             write_defaults_log(f"Warning: {err}")
                     write_defaults_log("Overlay defaults update task finished successfully.")
 
-                    if res.get("success"):
-                        self.update_schedule_status(schedule_config, "success")
-                    else:
-                        self.update_schedule_status(schedule_config, "failed")
+                    run_status = "success" if res.get("success") else "failed"
+                    self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
                 except Exception as ex:
                     write_defaults_log(f"ERROR executing Overlay Defaults update: {ex}")
                     logger.error(f"Error executing scheduled Overlay Defaults update: {ex}", exc_info=True)
-                    self.update_schedule_status(schedule_config, "failed")
+                    self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
                 finally:
                     with self._lock:
                         self.is_running = False
@@ -484,14 +540,12 @@ class PosterizarrScheduler:
             loop = asyncio.get_event_loop()
             returncode = await loop.run_in_executor(None, run_in_thread)
             logger.info(f"Scheduled run finished with return code: {returncode}")
-            if returncode == 0:
-                self.update_schedule_status(schedule_config, "success")
-            else:
-                self.update_schedule_status(schedule_config, "failed")
+            run_status = "success" if returncode == 0 else "failed"
+            self._record_run_metrics(mode, schedule_config, run_status, run_started_dt, time.monotonic() - run_started_mono)
 
         except Exception as e:
             logger.error(f"Error during scheduled script execution: {e}", exc_info=True)
-            self.update_schedule_status(schedule_config, "failed")
+            self._record_run_metrics(mode, schedule_config, "failed", run_started_dt, time.monotonic() - run_started_mono)
         finally:
             with self._lock:
                 self.is_running = False
@@ -687,8 +741,14 @@ class PosterizarrScheduler:
                 config["next_run"] = min(valid_runs)
                 self.save_config(config)
 
-    def update_schedule_status(self, schedule_config: Optional[dict], status: str):
-        """Update the status of a schedule in scheduler.json"""
+    def update_schedule_status(
+        self,
+        schedule_config: Optional[dict],
+        status: str,
+        last_run: Optional[str] = None,
+        last_duration_seconds: Optional[float] = None,
+    ):
+        """Update the status (and optional last_run / duration) of a schedule in scheduler.json"""
         if not schedule_config:
             return
         with self._lock:
@@ -702,6 +762,10 @@ class PosterizarrScheduler:
                     and s.get("frequency") == schedule_config.get("frequency")
                 ):
                     s["status"] = status
+                    if last_run is not None:
+                        s["last_run"] = last_run
+                    if last_duration_seconds is not None:
+                        s["last_duration_seconds"] = last_duration_seconds
                     updated = True
             if updated:
                 self.save_config(config)
@@ -790,8 +854,9 @@ class PosterizarrScheduler:
                 updated_entry["library"] = library
                 updated_entry["asset_types"] = asset_types if asset_types is not None else ["collection", "poster", "season", "titlecard", "background"]
 
-            if "status" in schedules[index]:
-                updated_entry["status"] = schedules[index]["status"]
+            for preserved_key in ("status", "last_run", "last_duration_seconds"):
+                if preserved_key in schedules[index]:
+                    updated_entry[preserved_key] = schedules[index][preserved_key]
 
             for k, v in kwargs.items():
                 if k not in updated_entry:

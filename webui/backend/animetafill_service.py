@@ -14,7 +14,7 @@ import logging
 import threading
 import sqlite3
 from pathlib import Path
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Callable
 from datetime import datetime
 from animetafill_core.logger import logger as core_logger
 
@@ -111,6 +111,13 @@ _last_sync_result: Dict[str, Any] = {
     "shows_mapped": 0,
     "error": None
 }
+_runtime_recorder: Optional[Callable[..., Any]] = None
+
+
+def set_animetafill_runtime_recorder(recorder: Optional[Callable[..., Any]]) -> None:
+    """Attach optional callback to persist AniMetaFill execution runtimes."""
+    global _runtime_recorder
+    _runtime_recorder = recorder
 
 
 def _get_config_json_paths() -> List[Path]:
@@ -848,10 +855,16 @@ def get_animetafill_status() -> Dict[str, Any]:
     }
 
 
-def run_animetafill_sync_task(force: bool = False, runtime_overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def run_animetafill_sync_task(
+    force: bool = False,
+    runtime_overrides: Optional[Dict[str, Any]] = None,
+    wait: bool = False,
+    record_runtime: bool = True,
+) -> Dict[str, Any]:
     """
     Executes the AniMetaFill synchronizer in background thread.
     Connects to Sonarr/Plex/Jellyfin/Emby/SIMKL/MAL/AFL, extracts canon/filler data, and generates anime_overlays.yml.
+    When wait=True, blocks until completion and returns status/duration metadata for the scheduler.
     """
     global _is_sync_running, _last_sync_result
 
@@ -874,10 +887,18 @@ def run_animetafill_sync_task(force: bool = False, runtime_overrides: Optional[D
         }
 
     _is_sync_running = True
+    worker_result: Dict[str, Any] = {
+        "success": False,
+        "status": "failed",
+        "error": None,
+        "duration_seconds": 0.0,
+    }
 
     def _worker():
         global _is_sync_running, _last_sync_result, _stop_sync_requested
         _stop_sync_requested = False
+        started_dt = datetime.now()
+        started_mono = time.monotonic()
         cfg = get_animetafill_config()
         out_dir = str(DEFAULT_YAML_OUTPUT.parent)
         db_path = str(DEFAULT_DB_PATH)
@@ -967,6 +988,9 @@ def run_animetafill_sync_task(force: bool = False, runtime_overrides: Optional[D
             from animetafill_core.main import run_sync
             run_sync(scheduler=None, custom_config=runtime_config, force=force)
 
+            worker_result["success"] = True
+            worker_result["status"] = "success"
+
             # Update success state
             timestamp_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             save_animetafill_config({
@@ -982,6 +1006,9 @@ def run_animetafill_sync_task(force: bool = False, runtime_overrides: Optional[D
             logger.info("[AniMetaFill] Synchronization completed successfully.")
         except Exception as e:
             err_msg = str(e)
+            worker_result["success"] = False
+            worker_result["status"] = "failed"
+            worker_result["error"] = err_msg
             logger.error(f"[AniMetaFill] Execution error: {err_msg}", exc_info=True)
             save_animetafill_config({
                 "last_status": "error",
@@ -998,10 +1025,35 @@ def run_animetafill_sync_task(force: bool = False, runtime_overrides: Optional[D
             except Exception:
                 pass
         finally:
+            duration_sec = max(0.0, round(time.monotonic() - started_mono, 2))
+            finished_dt = datetime.now()
+            worker_result["duration_seconds"] = duration_sec
             _is_sync_running = False
+            if record_runtime and _runtime_recorder is not None:
+                try:
+                    _runtime_recorder(
+                        "schedule:animetafill",
+                        duration_sec,
+                        status=worker_result["status"],
+                        category="scheduler",
+                        started_at=started_dt.isoformat(),
+                        finished_at=finished_dt.isoformat(),
+                    )
+                except Exception as rec_err:
+                    logger.debug(f"[AniMetaFill] Failed to record task runtime: {rec_err}")
 
     thread = threading.Thread(target=_worker, daemon=True)
     thread.start()
+
+    if wait:
+        thread.join()
+        return {
+            "success": worker_result["success"],
+            "status": worker_result["status"],
+            "error": worker_result["error"],
+            "duration_seconds": worker_result["duration_seconds"],
+            "is_running": False,
+        }
 
     return {
         "success": True,

@@ -1061,9 +1061,6 @@
         elseif ($global:DynamicOverlaysEnabled -eq $true -or $DynamicOverlaysEnabled -eq $true) {
             Write-Entry -Subtext "Dynamic Overlays enabled: Suppressing direct media server upload in Manual Mode. Finalized overlaid artwork will be pushed by overlay service." -Path $global:configLogging -Color DarkMagenta -log Info
         }
-        elseif ($UseSilo -eq 'true' -and $TitleCard) {
-            Write-Entry -Message "Manual Mode: Silo does not support episode artwork uploads. Title card was created locally only (no media server upload)." -Path $global:configLogging -Color Yellow -log Warning
-        }
         elseif ($UseSilo -eq 'true' -and $CollectionCard) {
             $collectionTitle = (($FolderName -replace '\\', '/').TrimEnd('/') -split '/')[-1]
             $libraryIds = @($global:SiloLibraries | Where-Object { $_.Name -eq $LibraryName -and $_.Name -notin $LibstoExclude } | ForEach-Object ItemId)
@@ -1235,6 +1232,14 @@
 
                         [xml]$epsXml = (Invoke-PlexWebRequest -Uri "$PlexUrl/library/metadata/$seasonKey/children" -Headers $extraPlexHeaders).content
                         $FinalTargetID = ($epsXml.MediaContainer.video | Where-Object { [int]$_.index -eq [int]$global:EpisodeNumber }).ratingKey
+                    }
+                    elseif ($UseSilo -eq 'true') {
+                        $FinalTargetID = ($global:SiloItems.Values | Where-Object {
+                            $_.Type -eq 'Episode' -and $_.SeriesId -eq $FinalTargetID -and
+                            $_.SiloLibraryName -eq $LibraryName -and
+                            [int]$_.ParentIndexNumber -eq [int]$global:SeasonNumber -and
+                            [int]$_.IndexNumber -eq [int]$global:EpisodeNumber
+                        } | Select-Object -First 1).Id
                     }
                     else {
                         $epsUri = "$OtherMediaServerUrl/Items?ParentId=$FinalTargetID&Fields=ProviderIds,SeasonUserData,OriginalTitle,Path,Overview,ProductionYear,Tags,Width,Height,MediaStreams&Recursive=true&IncludeItemTypes=Episode&IsMissing=false&ExcludeLocationTypes=Virtual"

@@ -25,6 +25,10 @@ import {
   Upload,
   FileCheck,
   GripVertical,
+  CalendarClock,
+  ListOrdered,
+  Terminal,
+  HelpCircle,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import ConfirmDialog from "./ConfirmDialog";
@@ -35,9 +39,15 @@ import TestingModeModal from "./modals/TestingModeModal";
 import ResetPostersModal from "./modals/ResetPostersModal";
 import { useToast } from "../context/ToastContext";
 import { BLUEPRINTS } from "./Blueprints";
-import WorkspaceHeader from "./WorkspaceHeader";
 import SiloSupportNotice, { useSiloEnabled } from "./SiloSupportNotice";
 import MediaServerLogo from "./MediaServerLogo";
+import {
+  WorkspaceShell,
+  WorkspaceControlBar,
+  WorkspaceCard,
+  WorkspaceTabs,
+  WorkspaceActionButton,
+} from "./workspace";
 
 const API_URL = "/api";
 const QUICK_RUN_ORDER_STORAGE_KEY = "run_modes_quick_order";
@@ -475,7 +485,7 @@ const TMDBPosterSearchModal = React.memo(
                           {/* Download Button - Top Right */}
                           <button
                             onClick={(e) => handleDownloadPoster(e, poster)}
-                            className="absolute top-2 right-2 px-3 py-2 bg-theme-primary hover:bg-theme-primary/80 rounded-lg transition-all shadow-lg z-10 flex items-center gap-2"
+                            className="absolute top-2 right-2 px-3 py-2 bg-theme-primary hover:opacity-90 rounded-lg transition-all shadow-lg z-10 flex items-center gap-2"
                             title={t("runModes.tmdb.download")}
                           >
                             <Download className="w-4 h-4 text-white" />
@@ -526,7 +536,7 @@ const TMDBPosterSearchModal = React.memo(
                   <div className="mt-6 text-center">
                     <button
                       onClick={handleLoadMore}
-                      className="px-6 py-3 bg-theme-primary hover:bg-theme-primary/90 text-white rounded-lg font-medium transition-all shadow-lg flex items-center gap-2 mx-auto"
+                      className="px-6 py-3 bg-theme-primary hover:opacity-90 text-white rounded-lg font-medium transition-all shadow-lg flex items-center gap-2 mx-auto"
                     >
                       <RefreshCw className="w-5 h-5" />
                       {t("runModes.tmdb.loadMore", {
@@ -558,6 +568,8 @@ function RunModes() {
   const { showSuccess, showError, showInfo } = useToast();
   const [loading, setLoading] = useState(false);
   const [resetConfirm, setResetConfirm] = useState(false);
+  const [showSearchTips, setShowSearchTips] = useState(false);
+  const [showManualHelp, setShowManualHelp] = useState(false);
   const [customBlueprints, setCustomBlueprints] = useState([]);
   const [status, setStatus] = useState({
     running: false,
@@ -1867,7 +1879,7 @@ const JellyfinSyncModal = React.memo(({ show, onClose, onStart, loading, status,
           </label>
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="px-5 py-2 bg-theme-card hover:bg-theme-hover border border-theme rounded-lg font-medium transition-all text-theme-text text-sm">{t("runModes.jellyfin.cancel")}</button>
-            <button onClick={() => onStart({ dontShowAgain })} disabled={loading || status.running} className="px-6 py-2 bg-theme-primary hover:bg-theme-primary/90 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg font-medium transition-all text-white flex items-center shadow-lg text-sm">
+            <button onClick={() => onStart({ dontShowAgain })} disabled={loading || status.running} className="px-6 py-2 bg-theme-primary hover:opacity-90 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg font-medium transition-all text-white flex items-center shadow-lg text-sm">
               <RefreshCw className="w-5 h-5 mr-2" />
               {t("runModes.jellyfin.start")}
             </button>
@@ -1959,7 +1971,7 @@ const EmbySyncModal = React.memo(({ show, onClose, onStart, loading, status, t }
           </label>
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="px-5 py-2 bg-theme-card hover:bg-theme-hover border border-theme rounded-lg font-medium transition-all text-theme-text text-sm">{t("runModes.emby.cancel")}</button>
-            <button onClick={() => onStart({ dontShowAgain })} disabled={loading || status.running} className="px-6 py-2 bg-theme-primary hover:bg-theme-primary/90 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg font-medium transition-all text-white flex items-center shadow-lg text-sm">
+            <button onClick={() => onStart({ dontShowAgain })} disabled={loading || status.running} className="px-6 py-2 bg-theme-primary hover:opacity-90 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg font-medium transition-all text-white flex items-center shadow-lg text-sm">
               <RefreshCw className="w-5 h-5 mr-2" />
               {t("runModes.emby.start")}
             </button>
@@ -2039,7 +2051,7 @@ const BackupModeModal = React.memo(({ show, onClose, onStart, loading, status, t
           </label>
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="px-5 py-2 bg-theme-card hover:bg-theme-hover border border-theme rounded-lg font-medium transition-all text-theme-text text-sm">{t("runModes.backup.cancel")}</button>
-            <button onClick={() => onStart({ dontShowAgain })} disabled={loading || status.running} className="px-6 py-2 bg-theme-primary hover:bg-theme-primary/90 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg font-medium transition-all text-white flex items-center shadow-lg text-sm">
+            <button onClick={() => onStart({ dontShowAgain })} disabled={loading || status.running} className="px-6 py-2 bg-theme-primary hover:opacity-90 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg font-medium transition-all text-white flex items-center shadow-lg text-sm">
               <RefreshCw className="w-5 h-5 mr-2" />
               {t("runModes.backup.start")}
             </button>
@@ -2200,7 +2212,7 @@ const LogoUpdaterModal = React.memo(({
           {/* Process All Libraries Toggle */}
           <div className="flex items-center justify-between p-3 bg-theme-bg/50 border border-theme rounded-lg transition-all cursor-pointer" onClick={() => setProcessAll(!processAll)}>
             <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-lg transition-colors ${processAll ? 'bg-theme-primary text-white' : 'bg-theme-primary/10 text-theme-muted'}`}>
+              <div className={`p-2 rounded-lg transition-colors ${processAll ? 'bg-theme-primary text-white' : 'bg-theme-hover text-theme-muted'}`}>
                 <RefreshCw className={`w-5 h-5 ${processAll ? 'animate-spin-slow' : ''}`} />
               </div>
               <div>
@@ -2230,7 +2242,7 @@ const LogoUpdaterModal = React.memo(({
                 <button
                   onClick={onBrowse}
                   disabled={loadingLibraries || loading || status.running}
-                  className="px-4 py-2 bg-theme-hover hover:bg-theme-primary/20 text-theme-text border border-theme hover:border-theme-primary rounded-lg transition-all flex items-center gap-2"
+                  className="px-4 py-2 bg-theme-hover hover:bg-theme-bg text-theme-text border border-theme hover:border-theme-primary rounded-lg transition-all flex items-center gap-2"
                 >
                   {loadingLibraries ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderOpen className="w-4 h-4" />}
                   {t("runModes.logoUpdater.browse")}
@@ -2257,9 +2269,9 @@ const LogoUpdaterModal = React.memo(({
 
           {/* EXIF Check Toggle (only if not revert) */}
           {!revert && (
-            <div className="flex items-center justify-between p-3 bg-theme-bg/50 border border-theme rounded-lg group hover:border-theme-primary/50 transition-all cursor-pointer" onClick={() => setExifCheck(!exifCheck)}>
+            <div className="flex items-center justify-between p-3 bg-theme-bg/50 border border-theme rounded-lg group hover:border-theme-primary transition-all cursor-pointer" onClick={() => setExifCheck(!exifCheck)}>
               <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg transition-colors ${exifCheck ? 'bg-purple-500/10 text-purple-400' : 'bg-theme-primary/10 text-theme-muted'}`}>
+                <div className={`p-2 rounded-lg transition-colors ${exifCheck ? 'bg-purple-500/10 text-purple-400' : 'bg-theme-hover text-theme-muted'}`}>
                   <FileCheck className="w-5 h-5" />
                 </div>
                 <div>
@@ -2275,9 +2287,9 @@ const LogoUpdaterModal = React.memo(({
 
           {/* Force Replace Toggle (only if not revert) */}
           {!revert && (
-            <div className="flex items-center justify-between p-3 bg-theme-bg/50 border border-theme rounded-lg group hover:border-theme-primary/50 transition-all cursor-pointer" onClick={() => setForceReplace(!forceReplace)}>
+            <div className="flex items-center justify-between p-3 bg-theme-bg/50 border border-theme rounded-lg group hover:border-theme-primary transition-all cursor-pointer" onClick={() => setForceReplace(!forceReplace)}>
               <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg transition-colors ${forceReplace ? 'bg-orange-500/10 text-orange-500' : 'bg-theme-primary/10 text-theme-muted'}`}>
+                <div className={`p-2 rounded-lg transition-colors ${forceReplace ? 'bg-orange-500/10 text-orange-500' : 'bg-theme-hover text-theme-muted'}`}>
                   <RefreshCw className={`w-5 h-5 ${forceReplace ? 'animate-spin-slow' : ''}`} />
                 </div>
                 <div>
@@ -2326,7 +2338,7 @@ const LogoUpdaterModal = React.memo(({
   const showDangerZone = Boolean(status.running || hasRunningFile);
 
   return (
-    <div className="workspace-page space-y-6">
+    <WorkspaceShell>
       {/* Confirm Dialog */}
       <ConfirmDialog
         isOpen={resetConfirm}
@@ -2529,135 +2541,161 @@ const LogoUpdaterModal = React.memo(({
         showSuccess={showSuccess}
       />
 
-      {/* Header */}
-      <WorkspaceHeader icon={Play} title={t("nav.runModes")}>
-        {/* Status Badge */}
-        {status.running && (
-          <div className="flex items-center gap-3 bg-theme-card px-4 py-2 rounded-lg border border-theme-primary/50">
-            <Loader2 className="w-5 h-5 text-theme-primary animate-spin" />
-            <div>
-              <div className="text-sm font-medium text-theme-text">
-                {t("runModes.status.scriptRunning")}
-              </div>
-              {status.current_mode && (
-                <div className="text-xs text-theme-muted">
-                  {t("runModes.status.mode")}{" "}
-                  {status.current_mode.charAt(0).toUpperCase() +
-                    status.current_mode.slice(1)}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </WorkspaceHeader>
+      {/* Control Bar */}
+      <WorkspaceControlBar
+        topBanner={
+          showDangerZone ? (
+            <DangerZone
+              compact
+              embedded
+              status={status}
+              loading={loading}
+              onStatusUpdate={fetchStatus}
+              onSuccess={showSuccess}
+              onError={showError}
+            />
+          ) : null
+        }
+        icon={Play}
+        title={t("nav.runModes")}
+        meta={
+          <span
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium ${
+              status.running
+                ? "bg-green-500/10 border-green-500/30 text-green-300"
+                : "bg-theme-bg border-theme text-theme-muted"
+            }`}
+          >
+            {status.running ? (
+              <Loader2 className="w-3 h-3 animate-spin text-green-400 shrink-0" />
+            ) : (
+              <span className="w-1.5 h-1.5 rounded-full bg-zinc-500 shrink-0" />
+            )}
+            <span className="font-semibold">
+              {status.running
+                ? t("runModes.status.scriptRunning")
+                : t("dashboard.controlDeck.idle", "Idle")}
+            </span>
+            {status.running && status.current_mode && (
+              <span className="font-mono text-green-200">
+                · {status.current_mode.charAt(0).toUpperCase() + status.current_mode.slice(1)}
+              </span>
+            )}
+          </span>
+        }
+        actions={
+          <>
+            {isQuickRunOrderCustom && (
+              <WorkspaceActionButton
+                onClick={resetQuickRunOrder}
+                title={t("runModes.quickRun.resetOrderTooltip")}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t("runModes.quickRun.resetOrder")}</span>
+              </WorkspaceActionButton>
+            )}
+            {hasSkippedModals && (
+              <WorkspaceActionButton
+                onClick={resetModalPreferences}
+                title={t("runModes.quickRun.resetPromptsTooltip")}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t("runModes.quickRun.resetPrompts")}</span>
+              </WorkspaceActionButton>
+            )}
+            <WorkspaceActionButton to="/scheduler">
+              <CalendarClock className="w-3.5 h-3.5 text-blue-400" />
+              <span className="hidden sm:inline">
+                {t("dashboard.controlDeck.scheduler", "Scheduler")}
+              </span>
+            </WorkspaceActionButton>
+            <WorkspaceActionButton to="/queue">
+              <ListOrdered className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">{t("nav.queue", "Queue")}</span>
+            </WorkspaceActionButton>
+            <WorkspaceActionButton to="/logs">
+              <Terminal className="w-3.5 h-3.5 text-theme-muted" />
+              <span className="hidden md:inline">{t("nav.logs", "Logs")}</span>
+            </WorkspaceActionButton>
+          </>
+        }
+      />
+
       <SiloSupportNotice enabled={siloEnabled} />
 
-      {showDangerZone && (
-        <DangerZone
-          compact
-          status={status}
-          loading={loading}
-          onStatusUpdate={fetchStatus}
-          onSuccess={showSuccess}
-          onError={showError}
-        />
-      )}
-
       {/* Quick Run Modes */}
-      <div className="workspace-section">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h2 className="text-xl font-semibold text-theme-text flex items-center gap-2">
-            <Play className="w-5 h-5 text-theme-primary" />
-            {t("runModes.quickRun.title")}
-          </h2>
-          {(isQuickRunOrderCustom || hasSkippedModals) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {isQuickRunOrderCustom && (
-                <button
-                  type="button"
-                  onClick={resetQuickRunOrder}
-                  className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1.5 px-2.5 py-1 bg-theme-bg hover:bg-theme-hover border border-theme rounded-lg cursor-pointer shadow-sm"
-                  title={t("runModes.quickRun.resetOrderTooltip")}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>{t("runModes.quickRun.resetOrder")}</span>
-                </button>
-              )}
-              {hasSkippedModals && (
-                <button
-                  type="button"
-                  onClick={resetModalPreferences}
-                  className="text-xs text-theme-muted hover:text-theme-primary transition-colors flex items-center gap-1.5 px-2.5 py-1 bg-theme-bg hover:bg-theme-hover border border-theme rounded-lg cursor-pointer shadow-sm"
-                  title={t("runModes.quickRun.resetPromptsTooltip")}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>{t("runModes.quickRun.resetPrompts")}</span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
+      <WorkspaceCard
+        icon={Play}
+        title={t("runModes.quickRun.title")}
+        badge={
+          <span className="px-1.5 py-0.5 rounded bg-theme-hover border border-theme text-[10px] font-mono tabular-nums text-theme-muted">
+            {quickRunOrder.length}
+          </span>
+        }
+      >
         {(() => {
           const isDisabled = loading || status.running;
           const quickRunCardsById = {
             normal: {
               onClick: handleNormalModeClick,
-              icon: <Play className="w-8 h-8 text-theme-primary mb-3 group-hover:scale-110 transition-transform" />,
+              accentClass: "border-l-theme-primary",
+              icon: <Play className="w-4 h-4 text-theme-primary" />,
               title: t("runModes.quickRun.normal.title"),
               description: t("runModes.quickRun.normal.description"),
             },
             testing: {
               onClick: handleTestingModeClick,
-              icon: <TestTube className="w-8 h-8 text-blue-400 mb-3 group-hover:scale-110 transition-transform" />,
+              accentClass: "border-l-blue-400",
+              icon: <TestTube className="w-4 h-4 text-blue-400" />,
               title: t("runModes.quickRun.testing.title"),
               description: t("runModes.quickRun.testing.description"),
             },
             backup: {
               onClick: handleBackupModeClick,
-              icon: <Save className="w-8 h-8 text-orange-400 mb-3 group-hover:scale-110 transition-transform" />,
+              accentClass: "border-l-amber-500",
+              icon: <Save className="w-4 h-4 text-amber-400" />,
               title: t("runModes.quickRun.backup.title"),
               description: t("runModes.quickRun.backup.description"),
             },
             restore: {
               onClick: () => setShowRestoreModeModal(true),
-              icon: <Upload className="w-8 h-8 text-blue-400 mb-3 group-hover:scale-110 transition-transform" />,
+              accentClass: "border-l-sky-400",
+              icon: <Upload className="w-4 h-4 text-sky-400" />,
               title: t("runModes.quickRun.restore.title"),
               description: t("runModes.quickRun.restore.description"),
             },
             syncJellyfin: {
               onClick: handleJellyfinSyncClick,
-              icon: <RefreshCw className="w-8 h-8 text-purple-400 mb-3 group-hover:scale-110 transition-transform" />,
+              accentClass: "border-l-purple-400",
+              icon: <RefreshCw className="w-4 h-4 text-purple-400" />,
               title: t("runModes.quickRun.syncJellyfin.title"),
               description: t("runModes.quickRun.syncJellyfin.description"),
             },
             syncEmby: {
               onClick: handleEmbySyncClick,
-              icon: <RefreshCw className="w-8 h-8 text-green-400 mb-3 group-hover:scale-110 transition-transform" />,
+              accentClass: "border-l-green-500",
+              icon: <RefreshCw className="w-4 h-4 text-green-400" />,
               title: t("runModes.quickRun.syncEmby.title"),
               description: t("runModes.quickRun.syncEmby.description"),
             },
             syncSilo: {
               onClick: () => setShowSiloSyncModal(true),
-              icon: <RefreshCw className="w-8 h-8 text-emerald-400 mb-3" />,
-              title: (
-                <>
-                  <MediaServerLogo server="silo" className="h-4 w-4 rounded-sm" />
-                  {t("silo.syncTitle")}
-                </>
-              ),
-              titleClassName: "font-semibold text-theme-text mb-1 flex items-center justify-center gap-2",
+              accentClass: "border-l-emerald-500",
+              icon: <MediaServerLogo server="silo" className="w-4 h-4 rounded-sm" />,
+              title: t("silo.syncTitle"),
               description: t("silo.syncDescription"),
             },
             logoUpdater: {
               onClick: () => setShowLogoUpdaterModal(true),
-              icon: <ImageIcon className="w-8 h-8 text-blue-500 mb-3 group-hover:scale-110 transition-transform" />,
+              accentClass: "border-l-indigo-400",
+              icon: <ImageIcon className="w-4 h-4 text-indigo-400" />,
               title: t("runModes.quickRun.logoUpdater.title"),
               description: t("runModes.quickRun.logoUpdater.description"),
             },
             resetPosters: {
               onClick: () => setShowResetPostersModal(true),
-              icon: <RotateCcw className="w-8 h-8 text-red-400 mb-3 group-hover:scale-110 transition-transform" />,
+              accentClass: "border-l-red-500",
+              icon: <RotateCcw className="w-4 h-4 text-red-400" />,
               title: t("runModes.reset.title"),
               description: t("runModes.reset.description"),
               isDanger: true,
@@ -2665,7 +2703,7 @@ const LogoUpdaterModal = React.memo(({
           };
 
           return (
-            <div className="run-mode-actions grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {quickRunOrder.map((id) => {
                 const card = quickRunCardsById[id];
                 if (!card) return null;
@@ -2694,29 +2732,35 @@ const LogoUpdaterModal = React.memo(({
                         card.onClick();
                       }
                     }}
-                    className={`run-mode-card relative flex flex-col items-center justify-center p-6 rounded-lg border transition-all group focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary ${
+                    className={`relative flex items-start gap-2.5 px-3 py-2.5 rounded-lg border border-l-4 transition-all group focus:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary ${
+                      card.accentClass
+                    } ${
                       isDisabled
-                        ? `bg-gray-800 cursor-not-allowed opacity-50 ${
-                            card.isDanger ? "border-red-500/30" : "border-theme-primary/30"
+                        ? `bg-theme-bg/40 cursor-not-allowed opacity-50 ${
+                            card.isDanger ? "border-red-500/30" : "border-theme"
                           }`
                         : card.isDanger
-                        ? "bg-theme-hover hover:bg-red-950/30 border-red-500/30 hover:border-red-500 cursor-pointer"
-                        : "bg-theme-hover hover:bg-theme-primary/20 border-theme-primary/30 hover:border-theme-primary cursor-pointer"
+                        ? "bg-theme-bg hover:bg-red-950/25 border-red-500/30 hover:border-red-500 cursor-pointer"
+                        : "bg-theme-bg hover:bg-theme-hover border-theme hover:border-theme-primary cursor-pointer"
                     } ${isDragging ? "opacity-50" : ""}`}
                   >
-                    {card.icon}
-                    <h3 className={card.titleClassName || "font-semibold text-theme-text mb-1"}>
-                      {card.title}
-                    </h3>
-                    <p className="text-sm text-theme-muted text-center">
-                      {card.description}
-                    </p>
+                    <span className="p-1.5 rounded-md bg-theme-card border border-theme shrink-0 mt-0.5">
+                      {card.icon}
+                    </span>
+                    <div className="min-w-0 flex-1 pr-4">
+                      <div className="text-xs font-semibold text-theme-text leading-tight truncate">
+                        {card.title}
+                      </div>
+                      <p className="text-[11px] text-theme-muted leading-snug mt-0.5 line-clamp-2">
+                        {card.description}
+                      </p>
+                    </div>
                     {!isDisabled && (
                       <span
                         aria-hidden="true"
                         className="absolute top-2 right-2 pointer-events-none opacity-0 group-hover:opacity-60 transition-opacity text-theme-muted"
                       >
-                        <GripVertical className="w-4 h-4" />
+                        <GripVertical className="w-3.5 h-3.5" />
                       </span>
                     )}
                   </div>
@@ -2725,254 +2769,166 @@ const LogoUpdaterModal = React.memo(({
             </div>
           );
         })()}
-      </div>
+      </WorkspaceCard>
 
       {/* Manual Mode */}
-      <div className="bg-theme-card rounded-xl p-6 border border-theme">
-        {/* --- Header --- */}
-        <div className="flex items-center mb-4">
-          <div className="p-2 rounded-lg bg-theme-primary/20 mr-3">
-            <Wrench className="w-6 h-6 text-theme-primary" />
-          </div>
-          <div>
-            <h2 className="text-xl font-semibold text-theme-text">
-              {t("runModes.manual.title")}
-            </h2>
-            <p className="text-sm text-theme-muted">
-              {t("runModes.manual.description")}
-            </p>
-          </div>
-        </div>
+      <WorkspaceCard
+        icon={Wrench}
+        title={t("runModes.manual.title")}
+        subtitle={t("runModes.manual.description")}
+        actions={
+          <>
+            <WorkspaceTabs
+              tabs={[
+                { id: "standard", label: t("runModes.manual.types.poster") },
+                { id: "season", label: t("runModes.manual.types.season") },
+                { id: "titlecard", label: t("runModes.manual.types.titleCard") },
+                { id: "background", label: t("runModes.manual.types.background") },
+                { id: "collection", label: t("runModes.manual.types.collection") },
+              ]}
+              activeId={manualForm.posterType}
+              onChange={(id) => {
+                if (!(loading || status.running)) {
+                  setManualForm({ ...manualForm, posterType: id });
+                }
+              }}
+              className={loading || status.running ? "opacity-50 pointer-events-none" : ""}
+            />
 
-        {/* --- Form Fields --- */}
-        <div className="space-y-4 mt-6">
-          {/*CORRECT PLACEMENT: Buttons are the first item in the form*/}
-          <div>
-            <label className="block text-sm font-medium text-theme-text mb-2">
-              {t("runModes.manual.posterType")}
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              <button
-                onClick={() =>
-                  setManualForm({ ...manualForm, posterType: "standard" })
-                }
-                disabled={loading || status.running}
-                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${manualForm.posterType === "standard"
-                  ? "bg-theme-primary border-theme-primary text-white"
-                  : "bg-theme-hover border-theme hover:border-theme-primary text-theme-text"
-                  } disabled:opacity-50 disabled:cursor-not-allowed`}
+            {(manualForm.posterType === "standard" ||
+              manualForm.posterType === "background") && (
+              <div
+                className="inline-flex items-center p-0.5 rounded-lg bg-theme-bg border border-theme gap-0.5"
+                title={t("runModes.manual.mediaTypeHint")}
               >
-                <Film className="w-5 h-5" />
-                {t("runModes.manual.types.poster")}
-              </button>
-              <button
-                onClick={() =>
-                  setManualForm({ ...manualForm, posterType: "season" })
-                }
-                disabled={loading || status.running}
-                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${manualForm.posterType === "season"
-                  ? "bg-theme-primary border-theme-primary text-white"
-                  : "bg-theme-hover border-theme hover:border-theme-primary text-theme-text"
-                  } disabled:opacity-50 disabled:cursor-not-allowed`}
-              >
-                <Tv className="w-5 h-5" />
-                {t("runModes.manual.types.season")}
-              </button>
-              <button
-                onClick={() =>
-                  setManualForm({ ...manualForm, posterType: "titlecard" })
-                }
-                disabled={loading || status.running}
-                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${manualForm.posterType === "titlecard"
-                  ? "bg-theme-primary border-theme-primary text-white"
-                  : "bg-theme-hover border-theme hover:border-theme-primary text-theme-text"
-                  } disabled:opacity-50 disabled:cursor-not-allowed`}
-              >
-                <Clapperboard className="w-5 h-5" />
-                {t("runModes.manual.types.titleCard")}
-              </button>
-              <button
-                onClick={() =>
-                  setManualForm({ ...manualForm, posterType: "background" })
-                }
-                disabled={loading || status.running}
-                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${manualForm.posterType === "background"
-                  ? "bg-theme-primary border-theme-primary text-white"
-                  : "bg-theme-hover border-theme hover:border-theme-primary text-theme-text"
-                  } disabled:opacity-50 disabled:cursor-not-allowed`}
-              >
-                <ImageIcon className="w-5 h-5" />
-                {t("runModes.manual.types.background")}
-              </button>
-              <button
-                onClick={() =>
-                  setManualForm({ ...manualForm, posterType: "collection" })
-                }
-                disabled={loading || status.running}
-                className={`flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${manualForm.posterType === "collection"
-                  ? "bg-theme-primary border-theme-primary text-white"
-                  : "bg-theme-hover border-theme hover:border-theme-primary text-theme-text"
-                  } disabled:opacity-50 disabled:cursor-not-allowed`}
-              >
-                <FolderHeart className="w-5 h-5" />
-                {t("runModes.manual.types.collection")}
-              </button>
-            </div>
-          </div>
-
-          {/* Movie/TV Show Toggle - For Standard and Background Poster Types */}
-          {(manualForm.posterType === "standard" ||
-            manualForm.posterType === "background") && (
-              <div>
-                <label className="block text-sm font-medium text-theme-text mb-2">
-                  {t("runModes.manual.mediaType")}
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    onClick={() =>
-                      setManualForm({
-                        ...manualForm,
-                        mediaTypeSelection: "movie",
-                      })
-                    }
-                    disabled={loading || status.running}
-                    className={`flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${manualForm.mediaTypeSelection === "movie"
-                      ? "bg-theme-primary border-theme-primary text-white"
-                      : "bg-theme-hover border-theme hover:border-theme-primary text-theme-text"
-                      } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    <Film className="w-5 h-5" />
-                    {t("runModes.manual.mediaTypes.movie")}
-                  </button>
-                  <button
-                    onClick={() =>
-                      setManualForm({ ...manualForm, mediaTypeSelection: "tv" })
-                    }
-                    disabled={loading || status.running}
-                    className={`flex items-center justify-center gap-2 px-4 py-3 rounded-lg border-2 transition-all ${manualForm.mediaTypeSelection === "tv"
-                      ? "bg-theme-primary border-theme-primary text-white"
-                      : "bg-theme-hover border-theme hover:border-theme-primary text-theme-text"
-                      } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    <Tv className="w-5 h-5" />
-                    {t("runModes.manual.mediaTypes.tv")}
-                  </button>
-                </div>
-                <p className="text-xs text-theme-muted mt-1">
-                  {t("runModes.manual.mediaTypeHint")}
-                </p>
+                <button
+                  type="button"
+                  disabled={loading || status.running}
+                  onClick={() =>
+                    setManualForm({ ...manualForm, mediaTypeSelection: "movie" })
+                  }
+                  className={`px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
+                    manualForm.mediaTypeSelection === "movie"
+                      ? "bg-theme-primary text-white shadow-sm"
+                      : "text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                  }`}
+                >
+                  <Film className="w-3 h-3" />
+                  <span>{t("runModes.manual.mediaTypes.movie")}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || status.running}
+                  onClick={() =>
+                    setManualForm({ ...manualForm, mediaTypeSelection: "tv" })
+                  }
+                  className={`px-2 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
+                    manualForm.mediaTypeSelection === "tv"
+                      ? "bg-theme-primary text-white shadow-sm"
+                      : "text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                  }`}
+                >
+                  <Tv className="w-3 h-3" />
+                  <span>{t("runModes.manual.mediaTypes.tv")}</span>
+                </button>
               </div>
             )}
 
-          {/* TMDB Poster Search*/}
-          <div className="bg-theme-hover border border-theme rounded-lg p-4">
-            <div className="flex items-center mb-3">
-              <Cloud className="w-5 h-5 text-theme-primary mr-2" />
-              <h3 className="font-semibold text-theme-text">
-                {t("runModes.manual.tmdbSearchTitle", {
-                  type:
-                    manualForm.posterType === "season"
-                      ? t("runModes.manual.tmdbTypeSeasonPosters")
-                      : manualForm.posterType === "titlecard"
-                        ? t("runModes.manual.tmdbTypeEpisodeImages")
-                        : manualForm.posterType === "standard"
-                          ? `${manualForm.mediaTypeSelection === "tv"
+            <WorkspaceActionButton
+              onClick={() => setShowManualHelp((v) => !v)}
+              iconOnly
+              title={t("runModes.manual.howItWorks")}
+              aria-label={t("runModes.manual.howItWorks")}
+            >
+              <HelpCircle
+                className={`w-3.5 h-3.5 ${
+                  showManualHelp ? "text-theme-primary" : "text-theme-muted"
+                }`}
+              />
+            </WorkspaceActionButton>
+
+            <WorkspaceActionButton
+              href="https://fscorrupt.github.io/posterizarr/modes/#manual-mode-semi-automated"
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="ghost"
+              title={t("runModes.viewDocumentation")}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </WorkspaceActionButton>
+          </>
+        }
+      >
+        {showManualHelp && (
+          <div className="mb-3.5 p-3 rounded-lg bg-blue-500/10 border border-blue-500/25 text-xs text-blue-200 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold inline-flex items-center gap-1.5 text-blue-300">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                {t("runModes.manual.howItWorks")}
+              </span>
+              <a
+                href="https://fscorrupt.github.io/posterizarr/modes/#manual-mode-semi-automated"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-300 hover:text-white"
+              >
+                <span>{t("runModes.viewDocumentation")}</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+            <ul className="list-disc list-inside space-y-0.5 text-[11px] text-blue-200/85">
+              <li>{t("runModes.manual.step1")}</li>
+              <li>{t("runModes.manual.step2")}</li>
+              <li>{t("runModes.manual.step3")}</li>
+              <li>{t("runModes.manual.step4")}</li>
+            </ul>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 items-stretch">
+          {/* LEFT COLUMN: Artwork Search & Image Source */}
+          <div className="space-y-3 flex flex-col">
+            {/* Multi-Provider Search Panel */}
+            <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Cloud className="w-3.5 h-3.5 text-theme-primary shrink-0" />
+                  <h3 className="text-xs font-semibold text-theme-text truncate">
+                    {t("runModes.manual.tmdbSearchTitle", {
+                      type:
+                        manualForm.posterType === "season"
+                          ? t("runModes.manual.tmdbTypeSeasonPosters")
+                          : manualForm.posterType === "titlecard"
+                          ? t("runModes.manual.tmdbTypeEpisodeImages")
+                          : manualForm.posterType === "standard"
+                          ? manualForm.mediaTypeSelection === "tv"
                             ? t("runModes.manual.tmdbTypeTvPosters")
                             : t("runModes.manual.tmdbTypeMoviePosters")
-                          }`
                           : t("runModes.manual.tmdbTypePosters"),
-                })}
-              </h3>
-            </div>
-            <p className="text-xs text-theme-muted mb-3">
-              {manualForm.posterType === "season"
-                ? t("runModes.manual.tmdbHintSeason")
-                : manualForm.posterType === "titlecard"
+                    })}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSearchTips((v) => !v)}
+                  className="text-[11px] text-theme-muted hover:text-theme-primary inline-flex items-center gap-1 shrink-0 transition-colors"
+                >
+                  <HelpCircle className="w-3 h-3" />
+                  <span>{t("runModes.tmdb.searchTips.title")}</span>
+                </button>
+              </div>
+
+              <p className="text-[11px] text-theme-muted">
+                {manualForm.posterType === "season"
+                  ? t("runModes.manual.tmdbHintSeason")
+                  : manualForm.posterType === "titlecard"
                   ? t("runModes.manual.tmdbHintTitleCard")
                   : t("runModes.manual.tmdbHintStandard")}
-            </p>
+              </p>
 
-            <div className="space-y-3 mb-3">
-              {/* Title/ID Search Input with Toggle */}
-              <div>
-                {/* Hidden TMDB ID Search Toggle */}
-                <div className="hidden">
-                  <div className="flex items-center gap-2 mb-2">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTmdbSearch({
-                            ...tmdbSearch,
-                            searchByID: !tmdbSearch.searchByID,
-                          })
-                        }
-                        disabled={
-                          loading || status.running || tmdbSearch.searching
-                        }
-                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-theme-primary focus:ring-offset-2 focus:ring-offset-theme-bg disabled:opacity-50 disabled:cursor-not-allowed ${tmdbSearch.searchByID
-                          ? "bg-theme-primary"
-                          : "bg-gray-600"
-                          }`}
-                      >
-                        <span
-                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${tmdbSearch.searchByID
-                            ? "translate-x-6"
-                            : "translate-x-1"
-                            }`}
-                        />
-                      </button>
-                      <span className="text-sm text-theme-text">
-                        {t("runModes.manual.searchByIdLabel")}
-                      </span>
-                    </label>
-                    {tmdbSearch.searchByID && (
-                      <span className="text-xs text-theme-muted">
-                        ({t("runModes.manual.searchByIdHint")})
-                      </span>
-                    )}
-                  </div>
-                  {tmdbSearch.searchByID && (
-                    <div className="text-xs text-yellow-600 dark:text-yellow-500 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded px-3 py-2">
-                      {t("runModes.manual.searchByIdWarning")}
-                    </div>
-                  )}
-                </div>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={tmdbSearch.query}
-                    onChange={(e) =>
-                      setTmdbSearch({ ...tmdbSearch, query: e.target.value })
-                    }
-                    onKeyPress={(e) => {
-                      if (e.key === "Enter") searchTMDBPosters();
-                    }}
-                    placeholder={
-                      tmdbSearch.searchByID
-                        ? t("runModes.manual.tmdbIdPlaceholder")
-                        : t("runModes.manual.tmdbSearchPlaceholder")
-                    }
-                    disabled={loading || status.running || tmdbSearch.searching}
-                    // Added pr-10 for the X button space
-                    className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                  {tmdbSearch.query && !loading && !status.running && !tmdbSearch.searching && (
-                    <button
-                      type="button"
-                      onClick={() => setTmdbSearch({ ...tmdbSearch, query: "" })}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                {/* Search Hint Box */}
-                <div className="mt-2 text-xs bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
-                  <div className="font-semibold text-blue-800 dark:text-blue-300 mb-1">
-                    {t("runModes.tmdb.searchTips.title")}
-                  </div>
-                  <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+              {showSearchTips && (
+                <div className="text-[11px] bg-blue-500/10 border border-blue-500/25 rounded-md p-2.5 text-blue-200/90 space-y-1">
+                  <ul className="space-y-0.5">
                     <li>
                       <strong>{t("runModes.tmdb.searchTips.byTitle")}</strong>{" "}
                       {t("runModes.tmdb.searchTips.byTitleExample")}
@@ -2990,169 +2946,176 @@ const LogoUpdaterModal = React.memo(({
                       {t("runModes.tmdb.searchTips.byImdbIdExample")}
                     </li>
                   </ul>
-                  <div className="mt-2 text-blue-600 dark:text-blue-500 italic">
+                  <p className="text-blue-300/80 italic">
                     {t("runModes.tmdb.searchTips.noPrefixNote")}
-                  </div>
+                  </p>
                 </div>
-              </div>
+              )}
 
-              {/* Year Input */}
-              <div className="flex gap-2">
-                <div className="flex-1">
-                  <label className="block text-xs font-medium text-theme-text mb-1">
-                    {t("runModes.manual.yearLabel")}
-                  </label>
+              {/* Search Input + Year + Search Button */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <div className="relative flex-1 min-w-[160px]">
                   <input
-                    type="number"
-                    value={tmdbSearch.year}
+                    type="text"
+                    value={tmdbSearch.query}
                     onChange={(e) =>
-                      setTmdbSearch({ ...tmdbSearch, year: e.target.value })
+                      setTmdbSearch({ ...tmdbSearch, query: e.target.value })
                     }
                     onKeyPress={(e) => {
                       if (e.key === "Enter") searchTMDBPosters();
                     }}
-                    placeholder="2024"
-                    min="1900"
-                    max="2100"
-                    disabled={
-                      loading ||
-                      status.running ||
-                      tmdbSearch.searching ||
+                    placeholder={
                       tmdbSearch.searchByID
+                        ? t("runModes.manual.tmdbIdPlaceholder")
+                        : t("runModes.manual.tmdbSearchPlaceholder")
                     }
-                    className="w-full px-4 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                </div>
-
-                {/* Search Button */}
-                <div className="self-end">
-                  <button
-                    onClick={searchTMDBPosters}
                     disabled={loading || status.running || tmdbSearch.searching}
-                    className="flex items-center gap-2 px-4 py-2 bg-theme-primary hover:bg-theme-primary/90 disabled:bg-gray-600 text-white rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                  >
-                    {tmdbSearch.searching ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        {t("runModes.manual.tmdbSearching")}
-                      </>
-                    ) : (
-                      <>
-                        <ImageIcon className="w-4 h-4" />
-                        {t("runModes.manual.tmdbSearchButton")}
-                      </>
+                    className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                  />
+                  {tmdbSearch.query &&
+                    !loading &&
+                    !status.running &&
+                    !tmdbSearch.searching && (
+                      <button
+                        type="button"
+                        onClick={() => setTmdbSearch({ ...tmdbSearch, query: "" })}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     )}
-                  </button>
                 </div>
+
+                <input
+                  type="number"
+                  value={tmdbSearch.year}
+                  onChange={(e) =>
+                    setTmdbSearch({ ...tmdbSearch, year: e.target.value })
+                  }
+                  onKeyPress={(e) => {
+                    if (e.key === "Enter") searchTMDBPosters();
+                  }}
+                  placeholder="2024"
+                  aria-label={t("runModes.manual.yearLabel")}
+                  min="1900"
+                  max="2100"
+                  disabled={
+                    loading ||
+                    status.running ||
+                    tmdbSearch.searching ||
+                    tmdbSearch.searchByID
+                  }
+                  className="w-20 px-2.5 py-1.5 bg-theme-card border border-theme rounded-lg text-xs font-mono text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary disabled:opacity-50"
+                />
+
+                <button
+                  type="button"
+                  onClick={searchTMDBPosters}
+                  disabled={loading || status.running || tmdbSearch.searching}
+                  className="px-3 py-1.5 bg-theme-primary hover:opacity-90 disabled:bg-gray-600 text-white rounded-lg text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  {tmdbSearch.searching ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{t("runModes.manual.tmdbSearching")}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Search className="w-3.5 h-3.5" />
+                      <span>{t("runModes.manual.tmdbSearchButton")}</span>
+                    </>
+                  )}
+                </button>
               </div>
-            </div>
 
-            {/* Season/Episode Eingaben (nur wenn relevant) */}
-            {(manualForm.posterType === "season" ||
-              manualForm.posterType === "titlecard") && (
-                <div className="grid grid-cols-2 gap-2">
-                  {/* Season Number */}
-                  <div>
-                    <label className="block text-xs font-medium text-theme-text mb-1">
-                      {t("runModes.manual.seasonName")}{" "}
-                      <span className="text-red-400">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={tmdbSearch.seasonNumber}
-                      onChange={(e) =>
-                        setTmdbSearch({
-                          ...tmdbSearch,
-                          seasonNumber: e.target.value,
-                        })
-                      }
-                      placeholder="1"
-                      disabled={loading || status.running || tmdbSearch.searching}
-                      className="w-full px-3 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                    />
-                  </div>
-
-                  {/* Episode Number (only for Title Cards) */}
-                  {manualForm.posterType === "titlecard" && (
+              {(manualForm.posterType === "season" ||
+                manualForm.posterType === "titlecard") && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-medium text-theme-text mb-1">
-                        {t("runModes.manual.episodeNumber")}{" "}
+                      <label className="block text-[11px] font-medium text-theme-muted mb-1">
+                        {t("runModes.manual.seasonName")}{" "}
                         <span className="text-red-400">*</span>
                       </label>
                       <input
                         type="number"
                         min="0"
-                        value={tmdbSearch.episodeNumber}
+                        value={tmdbSearch.seasonNumber}
                         onChange={(e) =>
                           setTmdbSearch({
                             ...tmdbSearch,
-                            episodeNumber: e.target.value,
+                            seasonNumber: e.target.value,
                           })
                         }
                         placeholder="1"
-                        disabled={
-                          loading || status.running || tmdbSearch.searching
-                        }
-                        className="w-full px-3 py-2 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={loading || status.running || tmdbSearch.searching}
+                        className="w-full px-2.5 py-1.5 bg-theme-card border border-theme rounded-lg text-xs font-mono text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary disabled:opacity-50"
                       />
                     </div>
-                  )}
+                    {manualForm.posterType === "titlecard" && (
+                      <div>
+                        <label className="block text-[11px] font-medium text-theme-muted mb-1">
+                          {t("runModes.manual.episodeNumber")}{" "}
+                          <span className="text-red-400">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={tmdbSearch.episodeNumber}
+                          onChange={(e) =>
+                            setTmdbSearch({
+                              ...tmdbSearch,
+                              episodeNumber: e.target.value,
+                            })
+                          }
+                          placeholder="1"
+                          disabled={loading || status.running || tmdbSearch.searching}
+                          className="w-full px-2.5 py-1.5 bg-theme-card border border-theme rounded-lg text-xs font-mono text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary disabled:opacity-50"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-theme-muted">
+                    {manualForm.posterType === "season"
+                      ? t("runModes.tmdb.seasonNumberHint")
+                      : t("runModes.tmdb.episodeNumberHint")}
+                  </p>
                 </div>
               )}
-
-            {/* Hilfetext */}
-            {(manualForm.posterType === "season" ||
-              manualForm.posterType === "titlecard") && (
-                <div className="mt-2 text-xs text-theme-muted">
-                  {manualForm.posterType === "season" && (
-                    <p>{t("runModes.tmdb.seasonNumberHint")}</p>
-                  )}
-                  {manualForm.posterType === "titlecard" && (
-                    <p>{t("runModes.tmdb.episodeNumberHint")}</p>
-                  )}
-                </div>
-              )}
-          </div>
-
-          {/* Picture Path */}
-          <div>
-            <label className="block text-sm font-medium text-theme-text mb-2">
-              {t("runModes.manual.pictureSource")}{" "}
-              <span className="text-red-400">*</span>
-            </label>
-
-            {/* Recommended Size Info */}
-            <div className="mb-3 px-3 py-2 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-              <p className="text-xs text-blue-400 flex items-center gap-2">
-                <span className="font-semibold">ℹ️ {t("runModes.manual.recommendedSizes")}</span>
-                {manualForm.posterType === "background" ||
-                  manualForm.posterType === "titlecard" ? (
-                  <span>{t("runModes.manual.landscapeSizeHint")}</span>
-                ) : (
-                  <span>{t("runModes.manual.portraitSizeHint")}</span>
-                )}
-              </p>
             </div>
 
-            {/* Upload Section */}
-            <div className="space-y-3">
-              {/* File Upload Button */}
-              <div className="flex items-center gap-3">
+            {/* Picture Source & Styling Panel */}
+            <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2.5 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-theme-text">
+                  {t("runModes.manual.pictureSource")}{" "}
+                  <span className="text-red-400">*</span>
+                </label>
+                <span className="text-[10px] text-blue-300 bg-blue-500/10 border border-blue-500/25 px-2 py-0.5 rounded">
+                  {t("runModes.manual.recommendedSizes")}:{" "}
+                  {manualForm.posterType === "background" ||
+                  manualForm.posterType === "titlecard"
+                    ? t("runModes.manual.landscapeSizeHint")
+                    : t("runModes.manual.portraitSizeHint")}
+                </span>
+              </div>
+
+              {/* Combined Upload + URL Row */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                 <label
                   htmlFor="file-upload"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 transition-all cursor-pointer ${uploadedFile
-                    ? "bg-green-600 border-green-500 text-white"
-                    : "bg-theme-hover border-theme hover:border-theme-primary text-theme-text"
-                    } ${loading || status.running
-                      ? "opacity-50 cursor-not-allowed"
-                      : ""
-                    }`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    uploadedFile
+                      ? "bg-green-600 border-green-500 text-white"
+                      : "bg-theme-card border-theme hover:border-theme-primary text-theme-text hover:bg-theme-hover"
+                  } ${loading || status.running ? "opacity-50 pointer-events-none" : ""}`}
                 >
-                  <FolderOpen className="w-5 h-5" />
-                  {uploadedFile
-                    ? t("runModes.manual.fileSelected")
-                    : t("runModes.manual.uploadImage")}
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>
+                    {uploadedFile
+                      ? t("runModes.manual.fileSelected")
+                      : t("runModes.manual.uploadImage")}
+                  </span>
                 </label>
                 <input
                   id="file-upload"
@@ -3165,497 +3128,514 @@ const LogoUpdaterModal = React.memo(({
 
                 {uploadedFile && (
                   <button
+                    type="button"
                     onClick={clearUploadedFile}
                     disabled={loading || status.running}
-                    className="px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors disabled:opacity-50 shrink-0"
+                    title={t("common.delete")}
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 )}
+
+                <div className="relative flex-1 min-w-[180px]">
+                  <input
+                    type="text"
+                    value={manualForm.picturePath}
+                    onChange={(e) => {
+                      setManualForm({ ...manualForm, picturePath: e.target.value });
+                      if (e.target.value.trim()) {
+                        clearUploadedFile();
+                      }
+                    }}
+                    placeholder={t("runModes.manual.urlPlaceholder")}
+                    disabled={loading || status.running || uploadedFile}
+                    className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                  />
+                  {manualForm.picturePath &&
+                    !loading &&
+                    !status.running &&
+                    !uploadedFile && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setManualForm({ ...manualForm, picturePath: "" })
+                        }
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                </div>
               </div>
 
-              {/* Preview if file uploaded */}
               {uploadPreview && (
-                <div className="bg-theme-bg border border-theme rounded-lg p-3">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={uploadPreview}
-                      alt={t("common.preview")}
-                      className="w-16 h-24 object-cover rounded border border-theme-primary"
-                    />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-theme-text">
-                        {uploadedFile.name}
-                      </p>
-                      <p className="text-xs text-theme-muted">
-                        {(uploadedFile.size / 1024 / 1024).toFixed(2)} MB
-                      </p>
-                    </div>
+                <div className="bg-theme-card border border-theme rounded-lg p-2 flex items-center gap-2.5">
+                  <img
+                    src={uploadPreview}
+                    alt={t("common.preview")}
+                    className="w-10 h-14 object-cover rounded border border-theme-primary shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-theme-text truncate">
+                      {uploadedFile.name}
+                    </p>
+                    <p className="text-[11px] font-mono text-theme-muted">
+                      {(uploadedFile.size / 1024 / 1024).toFixed(2)} MB
+                    </p>
                   </div>
                 </div>
               )}
 
-              {/* Text / Textless Dropdown */}
-              {(uploadedFile || manualForm.picturePath) && (
-                <div className="mt-3">
-                    <label className="block text-sm font-medium text-theme-text mb-2">
-                    {t("runModes.manual.assetType")}
+              {/* Compact Styling Row: Blueprint + Asset Text/Textless */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-theme-muted mb-1">
+                    {t("runModes.manual.blueprintSelection")}
                   </label>
                   <select
-                    value={manualForm.posterWithText ? "text" : "textless"}
-                    onChange={(e) => setManualForm({ ...manualForm, posterWithText: e.target.value === "text" })}
-                    className="w-full px-3 py-2 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:border-theme-primary transition-colors"
+                    value={manualForm.blueprintId}
+                    onChange={(e) =>
+                      setManualForm({ ...manualForm, blueprintId: e.target.value })
+                    }
                     disabled={loading || status.running}
+                    className="w-full px-2.5 py-1.5 bg-theme-card border border-theme rounded-lg text-xs text-theme-text focus:outline-none focus:border-theme-primary"
                   >
-                    <option value="textless">{t("runModes.manual.textlessAsset")}</option>
-                    <option value="text">{t("runModes.manual.assetHasText")}</option>
+                    <option value="none">{t("assetReplacer.defaultGlobalConfig")}</option>
+                    {[...BLUEPRINTS, ...customBlueprints].map((bp) => (
+                      <option key={bp.id} value={bp.id}>
+                        {bp.id.startsWith("custom_")
+                          ? bp.titleKey || bp.customTitle
+                          : t(bp.titleKey)}
+                      </option>
+                    ))}
                   </select>
                 </div>
-              )}
 
-              {/* Blueprint Selection */}
-              <div className="space-y-1">
-                <label className="block text-xs font-medium text-theme-text/70 uppercase tracking-wider">
-                  {t("runModes.manual.blueprintSelection")}
+                {(uploadedFile || manualForm.picturePath) && (
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-theme-muted mb-1">
+                      {t("runModes.manual.assetType")}
+                    </label>
+                    <select
+                      value={manualForm.posterWithText ? "text" : "textless"}
+                      onChange={(e) =>
+                        setManualForm({
+                          ...manualForm,
+                          posterWithText: e.target.value === "text",
+                        })
+                      }
+                      disabled={loading || status.running}
+                      className="w-full px-2.5 py-1.5 bg-theme-card border border-theme rounded-lg text-xs text-theme-text focus:outline-none focus:border-theme-primary"
+                    >
+                      <option value="textless">{t("runModes.manual.textlessAsset")}</option>
+                      <option value="text">{t("runModes.manual.assetHasText")}</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[11px] text-theme-muted">
+                {t("runModes.manual.uploadHint")} · {t("runModes.manual.blueprintOverrideHint")}
+              </p>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Destination, Metadata & Execution */}
+          <div className="space-y-3 flex flex-col">
+            <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2.5 flex-1">
+              {/* Library Name */}
+              <div>
+                <label className="block text-xs font-medium text-theme-text mb-1">
+                  {t("runModes.manual.libraryName")}{" "}
+                  <span className="text-red-400">*</span>
                 </label>
-                <select
-                  value={manualForm.blueprintId}
-                  onChange={(e) => setManualForm({ ...manualForm, blueprintId: e.target.value })}
-                  className="w-full px-3 py-2 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:border-theme-primary transition-colors"
-                  disabled={loading || status.running}
-                >
-                  <option value="none">{t("assetReplacer.defaultGlobalConfig")}</option>
-                  {[...BLUEPRINTS, ...customBlueprints].map(bp => (
-                    <option key={bp.id} value={bp.id}>{bp.id.startsWith('custom_') ? (bp.titleKey || bp.customTitle) : t(bp.titleKey)}</option>
-                  ))}
-                </select>
-                <p className="text-xs text-theme-text/50 mt-1">
-                  {t("runModes.manual.blueprintOverrideHint")}
+                <div className="flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      type="text"
+                      value={manualForm.libraryName}
+                      onChange={(e) =>
+                        setManualForm({ ...manualForm, libraryName: e.target.value })
+                      }
+                      placeholder={hints.libraryName.placeholder}
+                      disabled={loading || status.running}
+                      className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                    />
+                    {manualForm.libraryName && !loading && !status.running && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setManualForm({ ...manualForm, libraryName: "" })
+                        }
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadLibraryItems}
+                    disabled={loading || status.running}
+                    className="px-3 py-1.5 bg-theme-primary hover:opacity-90 text-white rounded-lg text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    title={t("runModes.manual.selectLibraryTitle")}
+                  >
+                    <FolderHeart className="w-3.5 h-3.5" />
+                    <span>{t("runModes.manual.selectLibraryButton")}</span>
+                  </button>
+                </div>
+                <p className="text-[11px] text-theme-muted mt-0.5">
+                  {hints.libraryName.description}
                 </p>
               </div>
 
-              {/* Divider */}
-              <div className="flex items-center gap-3">
-                <div className="flex-1 border-t border-theme"></div>
-                <span className="text-xs text-theme-muted uppercase">
-                  {t("runModes.manual.or")}
-                </span>
-                <div className="flex-1 border-t border-theme"></div>
-              </div>
-
-              {/* URL/Path Input */}
-              <div className="relative">
-                <input
-                  type="text"
-                  value={manualForm.picturePath}
-                  onChange={(e) => {
-                    setManualForm({ ...manualForm, picturePath: e.target.value });
-                    if (e.target.value.trim()) {
-                      clearUploadedFile();
-                    }
-                  }}
-                  placeholder={t("runModes.manual.urlPlaceholder")}
-                  disabled={loading || status.running || uploadedFile}
-                  className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                />
-                {manualForm.picturePath && !loading && !status.running && !uploadedFile && (
-                  <button
-                    type="button"
-                    onClick={() => setManualForm({ ...manualForm, picturePath: "" })}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <p className="text-xs text-theme-muted mt-2">
-              {t("runModes.manual.uploadHint")}
-            </p>
-          </div>
-
-          {/* Title Text - Hidden for title cards */}
-          {manualForm.posterType !== "titlecard" && (
-            <div>
-              <label className="block text-sm font-medium text-theme-text mb-2">
-                {t("runModes.manual.titleText")}
-              </label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <input
-                    type="text"
-                    value={manualForm.titletext}
-                    onChange={(e) =>
-                      setManualForm({ ...manualForm, titletext: e.target.value })
-                    }
-                    placeholder={t("runModes.manual.titlePlaceholder")}
-                    disabled={loading || status.running}
-                    className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                  {manualForm.titletext && !loading && !status.running && (
+              {/* Folder Name */}
+              <div>
+                <label className="block text-xs font-medium text-theme-text mb-1">
+                  {hints.folderName.label} <span className="text-red-400">*</span>
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      type="text"
+                      value={manualForm.folderName}
+                      onChange={(e) =>
+                        setManualForm({ ...manualForm, folderName: e.target.value })
+                      }
+                      placeholder={hints.folderName.placeholder}
+                      disabled={loading || status.running}
+                      className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                    />
+                    {manualForm.folderName && !loading && !status.running && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setManualForm({ ...manualForm, folderName: "" })
+                        }
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {manualForm.posterType !== "collection" && (
                     <button
                       type="button"
-                      onClick={() => setManualForm({ ...manualForm, titletext: "" })}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
+                      onClick={loadFolderItems}
+                      disabled={
+                        loading || status.running || !manualForm.libraryName.trim()
+                      }
+                      className="px-3 py-1.5 bg-theme-primary hover:opacity-90 text-white rounded-lg text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                      title={
+                        !manualForm.libraryName.trim()
+                          ? t("runModes.manual.selectLibraryFirstTooltip")
+                          : t("runModes.manual.selectFolderTitle")
+                      }
                     >
-                      <X className="w-4 h-4" />
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      <span>{t("runModes.manual.selectFolderButton")}</span>
                     </button>
                   )}
                 </div>
-                {(manualForm.posterType === "standard" || manualForm.posterType === "background" || manualForm.posterType === "season") && (
-                  <button
-                    type="button"
-                    onClick={handleFetchLogos}
-                    disabled={loading || status.running || tmdbSearch.searching}
-                    className="px-3 py-2 bg-theme-card hover:bg-theme-hover border border-theme rounded-lg text-theme-text transition-colors flex items-center gap-2 whitespace-nowrap"
-                    title={t("runModes.manual.browseLogosTooltip")}
-                  >
-                    {tmdbSearch.searching && tmdbSearch.isLogoSearch ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Search className="w-4 h-4" />
+                <p className="text-[11px] text-theme-muted mt-0.5">
+                  {hints.folderName.description}
+                </p>
+              </div>
+
+              {/* Title Text - Hidden for title cards */}
+              {manualForm.posterType !== "titlecard" && (
+                <div>
+                  <label className="block text-xs font-medium text-theme-text mb-1">
+                    {t("runModes.manual.titleText")}
+                  </label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type="text"
+                        value={manualForm.titletext}
+                        onChange={(e) =>
+                          setManualForm({ ...manualForm, titletext: e.target.value })
+                        }
+                        placeholder={t("runModes.manual.titlePlaceholder")}
+                        disabled={loading || status.running}
+                        className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                      />
+                      {manualForm.titletext && !loading && !status.running && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setManualForm({ ...manualForm, titletext: "" })
+                          }
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    {(manualForm.posterType === "standard" ||
+                      manualForm.posterType === "background" ||
+                      manualForm.posterType === "season") && (
+                      <button
+                        type="button"
+                        onClick={handleFetchLogos}
+                        disabled={loading || status.running || tmdbSearch.searching}
+                        className="px-2.5 py-1.5 bg-theme-card hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg text-xs font-medium text-theme-text transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        title={t("runModes.manual.browseLogosTooltip")}
+                      >
+                        {tmdbSearch.searching && tmdbSearch.isLogoSearch ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Search className="w-3.5 h-3.5" />
+                        )}
+                        <span className="hidden sm:inline">
+                          {t("runModes.manual.browseLogos")}
+                        </span>
+                      </button>
                     )}
-                    <span className="hidden sm:inline">{t("runModes.manual.browseLogos")}</span>
-                  </button>
-                )}
-              </div>
-              <p className="text-xs text-theme-muted mt-1">
-                {t("runModes.manual.titleHint")}
-              </p>
-            </div>
-          )}
+                  </div>
+                  <p className="text-[11px] text-theme-muted mt-0.5">
+                    {t("runModes.manual.titleHint")}
+                  </p>
+                </div>
+              )}
 
-          {/* Library Name Field - Required for all poster types - MOVED UP */}
-          <div>
-            <label className="block text-sm font-medium text-theme-text mb-2">
-              {t("runModes.manual.libraryName")}{" "}
-              <span className="text-red-400">*</span>
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <div className="relative min-w-0 flex-1">
-                <input
-                  type="text"
-                  value={manualForm.libraryName}
-                  onChange={(e) =>
-                    setManualForm({ ...manualForm, libraryName: e.target.value })
-                  }
-                  placeholder={hints.libraryName.placeholder}
-                  disabled={loading || status.running}
-                  className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                />
-                {manualForm.libraryName && !loading && !status.running && (
-                  <button
-                    type="button"
-                    onClick={() => setManualForm({ ...manualForm, libraryName: "" })}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={loadLibraryItems}
-                disabled={loading || status.running}
-                className="px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 text-white rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
-                title={t("runModes.manual.selectLibraryTitle")}
-              >
-                <FolderHeart className="w-4 h-4" />
-                {t("runModes.manual.selectLibraryButton")}
-              </button>
-            </div>
-            <p className="text-xs text-theme-muted mt-1">
-              {hints.libraryName.description}
-            </p>
-          </div>
+              {/* Season Poster Name */}
+              {manualForm.posterType === "season" && (
+                <div>
+                  <label className="block text-xs font-medium text-theme-text mb-1">
+                    {t("runModes.manual.seasonPosterName")}{" "}
+                    <span className="text-red-400">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={manualForm.seasonPosterName}
+                      onChange={(e) =>
+                        setManualForm({
+                          ...manualForm,
+                          seasonPosterName: e.target.value,
+                        })
+                      }
+                      placeholder={t("runModes.manual.seasonPlaceholder")}
+                      disabled={loading || status.running}
+                      className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                    />
+                    {manualForm.seasonPosterName && !loading && !status.running && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setManualForm({ ...manualForm, seasonPosterName: "" })
+                        }
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-theme-muted mt-0.5">
+                    {t("runModes.manual.seasonHint")}
+                  </p>
+                </div>
+              )}
 
-          {/* Folder Name Field - AFTER LIBRARY */}
-          <div>
-            <label className="block text-sm font-medium text-theme-text mb-2">
-              {hints.folderName.label} <span className="text-red-400">*</span>
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <div className="relative min-w-0 flex-1">
-                <input
-                  type="text"
-                  value={manualForm.folderName}
-                  onChange={(e) =>
-                    setManualForm({ ...manualForm, folderName: e.target.value })
-                  }
-                  placeholder={hints.folderName.placeholder}
-                  disabled={loading || status.running}
-                  className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                />
-                {manualForm.folderName && !loading && !status.running && (
-                  <button
-                    type="button"
-                    onClick={() => setManualForm({ ...manualForm, folderName: "" })}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-              {/* Hide 'Select Folder' button for collections */}
-              {manualForm.posterType !== "collection" && (
+              {/* Episode Title Card Fields */}
+              {manualForm.posterType === "titlecard" && (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-medium text-theme-text mb-1">
+                        {t("runModes.manual.seasonName")}{" "}
+                        <span className="text-red-400">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={manualForm.seasonPosterName}
+                          onChange={(e) =>
+                            setManualForm({
+                              ...manualForm,
+                              seasonPosterName: e.target.value,
+                            })
+                          }
+                          placeholder={t("runModes.manual.seasonNamePlaceholder")}
+                          disabled={loading || status.running}
+                          className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                        />
+                        {manualForm.seasonPosterName && !loading && !status.running && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setManualForm({ ...manualForm, seasonPosterName: "" })
+                            }
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-theme-muted mt-0.5">
+                        {t("runModes.manual.seasonNameHint")}
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-theme-text mb-1">
+                        {t("runModes.manual.episodeNumber")}{" "}
+                        <span className="text-red-400">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={manualForm.episodeNumber}
+                          onChange={(e) =>
+                            setManualForm({
+                              ...manualForm,
+                              episodeNumber: e.target.value,
+                            })
+                          }
+                          placeholder={t("runModes.manual.episodeNumberPlaceholder")}
+                          disabled={loading || status.running}
+                          className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                        />
+                        {manualForm.episodeNumber && !loading && !status.running && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setManualForm({ ...manualForm, episodeNumber: "" })
+                            }
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-theme-muted mt-0.5">
+                        {t("runModes.manual.episodeNumberHint")}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-theme-text mb-1">
+                      {t("runModes.manual.episodeTitle")}{" "}
+                      <span className="text-red-400">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={manualForm.epTitleName}
+                        onChange={(e) =>
+                          setManualForm({
+                            ...manualForm,
+                            epTitleName: e.target.value,
+                          })
+                        }
+                        placeholder={t("runModes.manual.episodeTitlePlaceholder")}
+                        disabled={loading || status.running}
+                        className="w-full px-3 py-1.5 pr-8 bg-theme-card border border-theme rounded-lg text-xs text-theme-text placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50"
+                      />
+                      {manualForm.epTitleName && !loading && !status.running && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setManualForm({ ...manualForm, epTitleName: "" })
+                          }
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-0.5 rounded"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-theme-muted mt-0.5">
+                      {t("runModes.manual.episodeTitleHint")}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Queue & Execute Bar */}
+            <div className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-theme-text">
+                    {t("assetReplacer.addToQueue")}
+                  </div>
+                  <p className="text-[11px] text-theme-muted leading-snug">
+                    {addToQueue
+                      ? t("assetReplacer.queueDescriptionOn")
+                      : t("assetReplacer.queueDescriptionOff")}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={loadFolderItems}
+                  role="switch"
+                  aria-label={t("assetReplacer.addToQueue")}
+                  aria-checked={addToQueue}
+                  onClick={() => setAddToQueue(!addToQueue)}
                   disabled={
-                    loading || status.running || !manualForm.libraryName.trim()
+                    autoQueueChanges || !queueSettingsLoaded || savingQueueSettings || loading
                   }
-                  className="px-4 py-2 bg-theme-primary hover:bg-theme-primary/80 text-white rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
                   title={
-                    !manualForm.libraryName.trim()
-                      ? t("runModes.manual.selectLibraryFirstTooltip")
-                      : t("runModes.manual.selectFolderTitle")
+                    autoQueueChanges
+                      ? t("runModes.manual.autoQueueControlled")
+                      : t("runModes.manual.queueManualSubmission")
                   }
-                >
-                  <FolderOpen className="w-4 h-4" />
-                  {t("runModes.manual.selectFolderButton")}
-                </button>
-              )}
-            </div>
-            <p className="text-xs text-theme-muted mt-1">
-              {hints.folderName.description}
-            </p>
-          </div>
-
-          {/* CONDITIONAL FIELDS MOVED HERE FOR BETTER UX */}
-          {/* Season Poster Name (only shown for season type) */}
-          {manualForm.posterType === "season" && (
-            <div>
-              <label className="block text-sm font-medium text-theme-text mb-2">
-                {t("runModes.manual.seasonPosterName")}{" "}
-                <span className="text-red-400">*</span>
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={manualForm.seasonPosterName}
-                  onChange={(e) =>
-                    setManualForm({
-                      ...manualForm,
-                      seasonPosterName: e.target.value,
-                    })
-                  }
-                  placeholder={t("runModes.manual.seasonPlaceholder")}
-                  disabled={loading || status.running}
-                  className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                />
-                {manualForm.seasonPosterName && !loading && !status.running && (
-                  <button
-                    type="button"
-                    onClick={() => setManualForm({ ...manualForm, seasonPosterName: "" })}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-              <p className="text-xs text-theme-muted mt-1">
-                {t("runModes.manual.seasonHint")}
-              </p>
-            </div>
-          )}
-
-          {/* Episode Title Card Fields (only shown for titlecard type) */}
-          {manualForm.posterType === "titlecard" && (
-            <>
-              <div>
-                <label className="block text-sm font-medium text-theme-text mb-2">
-                  {t("runModes.manual.episodeTitle")}{" "}
-                  <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={manualForm.epTitleName}
-                    onChange={(e) =>
-                      setManualForm({
-                        ...manualForm,
-                        epTitleName: e.target.value,
-                      })
-                    }
-                    placeholder={t("runModes.manual.episodeTitlePlaceholder")}
-                    disabled={loading || status.running}
-                    className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                  {manualForm.epTitleName && !loading && !status.running && (
-                    <button
-                      type="button"
-                      onClick={() => setManualForm({ ...manualForm, epTitleName: "" })}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <p className="text-xs text-theme-muted mt-1">
-                  {t("runModes.manual.episodeTitleHint")}
-                </p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-theme-text mb-2">
-                  {t("runModes.manual.seasonName")}{" "}
-                  <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={manualForm.seasonPosterName}
-                    onChange={(e) =>
-                      setManualForm({
-                        ...manualForm,
-                        seasonPosterName: e.target.value,
-                      })
-                    }
-                    placeholder={t("runModes.manual.seasonNamePlaceholder")}
-                    disabled={loading || status.running}
-                    className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                  {manualForm.seasonPosterName && !loading && !status.running && (
-                    <button
-                      type="button"
-                      onClick={() => setManualForm({ ...manualForm, seasonPosterName: "" })}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <p className="text-xs text-theme-muted mt-1">
-                  {t("runModes.manual.seasonNameHint")}
-                </p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-theme-text mb-2">
-                  {t("runModes.manual.episodeNumber")}{" "}
-                  <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={manualForm.episodeNumber}
-                    onChange={(e) =>
-                      setManualForm({
-                        ...manualForm,
-                        episodeNumber: e.target.value,
-                      })
-                    }
-                    placeholder={t("runModes.manual.episodeNumberPlaceholder")}
-                    disabled={loading || status.running}
-                    className="w-full px-4 py-2 pr-10 bg-theme-bg border border-theme rounded-lg text-theme-text placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-theme-primary focus:border-theme-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                  {manualForm.episodeNumber && !loading && !status.running && (
-                    <button
-                      type="button"
-                      onClick={() => setManualForm({ ...manualForm, episodeNumber: "" })}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-muted hover:text-theme-text p-1 hover:bg-theme-hover rounded-full transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <p className="text-xs text-theme-muted mt-1">
-                  {t("runModes.manual.episodeNumberHint")}
-                </p>
-              </div>
-            </>
-          )}
-
-          {/* --- Add to Queue Toggle --- */}
-          <div className="flex items-start sm:items-center justify-between gap-3 mb-3 pt-3 border-t border-theme">
-            <div className="flex-1 min-w-0">
-              <h4 className="text-sm font-medium text-theme-text break-words">
-                {t("assetReplacer.addToQueue")}
-              </h4>
-              <p className="text-xs text-theme-muted mt-0.5 leading-relaxed">
-                {addToQueue
-                  ? t("assetReplacer.queueDescriptionOn")
-                  : t("assetReplacer.queueDescriptionOff")}
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-label={t("assetReplacer.addToQueue")}
-              aria-checked={addToQueue}
-              onClick={() => setAddToQueue(!addToQueue)}
-              disabled={autoQueueChanges || !queueSettingsLoaded || savingQueueSettings || loading}
-              title={autoQueueChanges ? t("runModes.manual.autoQueueControlled") : t("runModes.manual.queueManualSubmission")}
-              className={`flex-shrink-0 relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-theme-primary focus:ring-offset-2 focus:ring-offset-theme-bg ${addToQueue ? "bg-theme-primary" : "bg-gray-600"
-                }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${addToQueue ? "translate-x-6" : "translate-x-1"
+                  className={`shrink-0 relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-1 focus:ring-theme-primary ${
+                    addToQueue ? "bg-theme-primary" : "bg-gray-600"
                   }`}
-              />
-            </button>
-          </div>
-          {addToQueue && (
-            <label className="flex items-center gap-2 mb-6 text-sm text-theme-text">
-              <input type="checkbox" checked={autoQueueChanges}
-                disabled={!queueSettingsLoaded || savingQueueSettings || loading}
-                onChange={(event) => handleToggleAutoQueue(event.target.checked)}
-                title={t("runModes.manual.rememberQueue")}
-                className="w-4 h-4 shrink-0 rounded border-theme text-theme-primary" />
-              <span>{t("runModes.manual.autoQueueChanges")}</span>
-            </label>
-          )}
-
-          {/* --- Run Button & Info Box --- */}
-          <button
-            onClick={runManualMode}
-            disabled={loading || status.running || !queueSettingsLoaded || savingQueueSettings}
-            className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-theme-primary hover:bg-theme-primary/90 disabled:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 rounded-lg font-medium transition-all shadow-lg"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-5 h-5" />
-                {t("runModes.manual.processing")}
-              </>
-            ) : (
-              <>
-                <Play className="w-5 h-5" />
-                {addToQueue ? t("runModes.manual.queueButton") : t("runModes.manual.runButton")}
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Info Box */}
-        <div className="mt-6 bg-blue-900/20 border-l-4 border-blue-500 p-4 rounded">
-          <div className="flex items-start">
-            <AlertCircle className="w-5 h-5 text-blue-400 mr-3 mt-0.5 flex-shrink-0" />
-            <div className="text-sm text-blue-200 w-full">
-              <p className="font-semibold mb-1">
-                {t("runModes.manual.howItWorks")}
-              </p>
-              <ul className="list-disc list-inside space-y-1 text-blue-300/90">
-                <li>{t("runModes.manual.step1")}</li>
-                <li>{t("runModes.manual.step2")}</li>
-                <li>{t("runModes.manual.step3")}</li>
-                <li>{t("runModes.manual.step4")}</li>
-              </ul>
-
-              {/* Documentation Link */}
-              <div className="mt-4 pt-4 border-t border-blue-500/30">
-                <a
-                  href="https://fscorrupt.github.io/posterizarr/modes/#manual-mode-semi-automated"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/50 rounded-lg font-medium transition-all text-blue-100 hover:text-white"
                 >
-                  <ExternalLink className="w-4 h-4" />
-                  {t("runModes.viewDocumentation")}
-                </a>
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                      addToQueue ? "translate-x-5" : "translate-x-0.5"
+                    }`}
+                  />
+                </button>
               </div>
+
+              {addToQueue && (
+                <label className="flex items-center gap-2 text-xs text-theme-text">
+                  <input
+                    type="checkbox"
+                    checked={autoQueueChanges}
+                    disabled={!queueSettingsLoaded || savingQueueSettings || loading}
+                    onChange={(event) => handleToggleAutoQueue(event.target.checked)}
+                    title={t("runModes.manual.rememberQueue")}
+                    className="w-3.5 h-3.5 shrink-0 rounded border-theme text-theme-primary"
+                  />
+                  <span>{t("runModes.manual.autoQueueChanges")}</span>
+                </label>
+              )}
+
+              <button
+                type="button"
+                onClick={runManualMode}
+                disabled={
+                  loading || status.running || !queueSettingsLoaded || savingQueueSettings
+                }
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-theme-primary hover:opacity-90 disabled:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-all"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>{t("runModes.manual.processing")}</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4" />
+                    <span>
+                      {addToQueue
+                        ? t("runModes.manual.queueButton")
+                        : t("runModes.manual.runButton")}
+                    </span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>
-      </div>
+      </WorkspaceCard>
 
       {/* Folder Selector Modal */}
       {showFolderSelector && (
@@ -3682,7 +3662,7 @@ const LogoUpdaterModal = React.memo(({
             </div>
 
             {/* Search Bar */}
-            <div className="px-6 py-4 border-b border-theme-primary/30">
+            <div className="px-6 py-4 border-b border-theme">
               <div className="relative">
                 <input
                   type="text"
@@ -3739,7 +3719,7 @@ const LogoUpdaterModal = React.memo(({
                         onClick={() =>
                           handleFolderSelect(item.folderName, item.title)
                         }
-                        className="w-full text-left px-4 py-3 bg-theme-bg hover:bg-theme-primary/20 border border-theme rounded-lg transition-all duration-200 group"
+                        className="w-full text-left px-4 py-3 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-all duration-200 group"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex-1 min-w-0">
@@ -3766,7 +3746,7 @@ const LogoUpdaterModal = React.memo(({
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 border-t border-theme-primary/30 flex justify-end">
+            <div className="px-6 py-4 border-t border-theme flex justify-end">
               <button
                 onClick={() => {
                   setShowFolderSelector(false);
@@ -3807,7 +3787,7 @@ const LogoUpdaterModal = React.memo(({
             </div>
 
             {/* Search Bar */}
-            <div className="px-6 py-4 border-b border-theme-primary/30">
+            <div className="px-6 py-4 border-b border-theme">
               <div className="relative">
                 <input
                   type="text"
@@ -3859,7 +3839,7 @@ const LogoUpdaterModal = React.memo(({
                       <button
                         key={index}
                         onClick={() => handleLibrarySelect(lib.name)}
-                        className="w-full text-left px-4 py-3 bg-theme-bg hover:bg-theme-primary/20 border border-theme rounded-lg transition-all duration-200 group"
+                        className="w-full text-left px-4 py-3 bg-theme-bg hover:bg-theme-hover border border-theme hover:border-theme-primary rounded-lg transition-all duration-200 group"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex-1 min-w-0">
@@ -3881,7 +3861,7 @@ const LogoUpdaterModal = React.memo(({
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 border-t border-theme-primary/30 flex justify-end">
+            <div className="px-6 py-4 border-t border-theme flex justify-end">
               <button
                 onClick={() => {
                   setShowLibrarySelector(false);
@@ -3896,7 +3876,7 @@ const LogoUpdaterModal = React.memo(({
         </div>
       )}
 
-    </div>
+    </WorkspaceShell>
   );
 }
 
