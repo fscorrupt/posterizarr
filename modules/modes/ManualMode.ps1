@@ -1,4 +1,4 @@
-﻿#region Manual Mode
+#region Manual Mode
     $global:posterCount = 0
     if ($global:runspaceStats) { $global:runspaceStats['posterCount'] = 0 }
     $global:BackgroundCount = 0

@@ -1,13 +1,25 @@
 # Posterizarr Telemetry Cloudflare Worker
 
-This directory contains the Cloudflare Worker script that can be used to securely receive and process the anonymous telemetry pings from Posterizarr instances.
-
-This worker receives the `POST` request, parses the JSON payload containing the anonymous `InstanceId` and environmental stats, and can store the data using Cloudflare KV.
+This directory contains the self-contained Cloudflare Worker script (`worker.js`) that receives, validates, aggregates, and visualizes anonymous telemetry pings from Posterizarr instances.
 
 ## Features
-- Overwrites entries based on the `InstanceId` (GUID), naturally counting unique installations and deduplicating data.
-- Never stores PII, IP addresses, or file paths.
-- Returns a `200 OK` response to ensure Posterizarr scripts don't experience errors.
+- **Deduplicated unique installations**: Overwrites entries based on the random `InstanceId`, tracking `firstSeen`, `lastSeen`, and `pings` count while preserving legacy records.
+- **Zero PII**: Never stores IP addresses, file paths, library names, URLs, tokens, or API keys in KV.
+- **In-memory burst protection**: Limits rapid bursts of brand-new `InstanceId`s using a salted SHA-256 hash stored only in ephemeral isolate memory (never persisted to KV).
+- **1-hour write deduplication**: Skips redundant KV writes when an existing installation sends an identical payload within 1 hour.
+- **Server-side aggregation & caching**: Aggregates KV records into compact buckets, 16-week activity/new-install timelines, and feature adoption counts, cached for 5 minutes via `caches.default` (bypass with `?refresh=1`).
+- **Signed cookie authentication**: Protects `GET /` and `GET /api/stats` with `DASHBOARD_PASSWORD`, HMAC-SHA256 `HttpOnly` session cookies (`POST /login`, `POST /logout`), constant-time password checks, and `Referrer-Policy: no-referrer`.
+
+## API & Routes
+- `POST /` — Accepts telemetry JSON (`InstanceId`, `appVersion`, `os`, `distribution`, `architecture`, `target`, plus optional anonymous product signals `runMode`, `psVersion`, `assets`, `features`, `providerMode`, `favProvider`, `integrations`, `firstSeenMonth`).
+- `GET /` — Renders the login page when unauthenticated, or the interactive telemetry dashboard when authenticated. Visiting `/?pass=YOUR_PASSWORD` exchanges the secret for a session cookie and redirects to `/` to keep the password out of browser history.
+- `POST /login` / `POST /logout` — Creates or clears the signed session cookie.
+- `GET /api/stats` — Authenticated JSON endpoint returning aggregated stats (`?refresh=1` bypasses the 5-minute cache).
+
+## KV Metadata Schema
+Each key `inst:<InstanceId>` stores an empty value and compact JSON metadata (well under Cloudflare KV's 1024-byte limit):
+- Core: `v` (version), `o` (OS), `d` (distro), `a` (arch), `t` (target(s)), `c` (country), `lastSeen`, `firstSeen`, `pings`
+- Optional extended signals: `rm` (runMode), `ps` (PowerShell version), `as` (assets), `ft` (features), `pm` (providerMode), `fp` (favProvider), `ig` (integrations), `fs` (firstSeenMonth)
 
 ## Prerequisites
 - A free [Cloudflare](https://dash.cloudflare.com/) account.
@@ -44,9 +56,7 @@ If you do not want to use the CLI, you can set this up entirely from your browse
 5. **Protect the dashboard:**
     - In the Worker's **Settings** tab, open **Variables** -> **Secrets**.
     - Add a non-empty secret named `DASHBOARD_PASSWORD` and deploy the change.
-    - Dashboard requests are disabled until this secret is set. Open the Worker URL
-       with `?pass=YOUR_PASSWORD` to view the dashboard. Avoid sharing or bookmarking
-       the password-bearing URL.
+    - Dashboard requests are disabled (`503`) until this secret is set. Open the Worker URL and sign in via the login form (or use `?pass=YOUR_PASSWORD`, which redirects to `/` after setting a session cookie).
 
 6. **Configure the telemetry endpoint:**
     - Posterizarr currently posts telemetry to
