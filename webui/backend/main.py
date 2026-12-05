@@ -63,6 +63,10 @@ try:
     from .queue_manager import QueueManager
 except ImportError:
     from queue_manager import QueueManager
+try:
+    from .plex_guid_utils import extract_plex_guids
+except ImportError:
+    from plex_guid_utils import extract_plex_guids
 
 try:
     from dotenv import load_dotenv
@@ -5505,7 +5509,7 @@ async def get_plex_library_items(request: LibraryItemsRequest):
         async with httpx.AsyncClient(timeout=30.0) as client:
             # Use params for safety
             url = f"{request.url.rstrip('/')}/library/sections/{request.library_key}/all"
-            params = {"X-Plex-Token": request.token}
+            params = {"X-Plex-Token": request.token, "includeGuids": "1"}
             response = await client.get(url, params=params)
 
             if response.status_code == 200:
@@ -5524,14 +5528,14 @@ async def get_plex_library_items(request: LibraryItemsRequest):
                     if year:
                         folder_name = f"{title} ({year})"
 
-                    # Try to get TMDB ID from GUID
-                    tmdb_id = ""
-                    for guid in item.findall(".//Guid"):
-                        guid_id = guid.get("id", "")
-                        if "tmdb://" in guid_id:
-                            tmdb_id = guid_id.replace("tmdb://", "")
-                            folder_name = f"{title} ({year}) {{tmdb-{tmdb_id}}}"
-                            break
+                    # Try to get external ID from GUIDs (prefer TMDb, then TVDB, then IMDb)
+                    guids = extract_plex_guids(item, recursive=True)
+                    if guids.get("tmdb"):
+                        folder_name = f"{folder_name} {{tmdb-{guids['tmdb']}}}"
+                    elif guids.get("tvdb"):
+                        folder_name = f"{folder_name} {{tvdb-{guids['tvdb']}}}"
+                    elif guids.get("imdb"):
+                        folder_name = f"{folder_name} {{imdb-{guids['imdb']}}}"
 
                     items.append(
                         {

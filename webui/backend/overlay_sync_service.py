@@ -65,6 +65,7 @@ from ratings_service import resolve_media_ratings, resolve_season_ratings, build
 from overlay_external_lists import resolve_tmdb_keywords, resolve_external_lists_for_library
 from dynamic_overlays_service import get_dynamic_overlays_settings, season_ratings_enabled_for_library
 from plex_push_service import get_asset_path_from_config
+from plex_guid_utils import extract_plex_guids
 from silo_client import SiloClient, get_silo_credentials
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -266,11 +267,7 @@ async def resolve_episode_overlay_ratings(
             logger.debug("[OverlaySync] Episode metadata unavailable for %s (%s)", episode_id, type(error).__name__)
     if server_type == "plex" and xml_bytes:
         root = fromstring(xml_bytes)
-        for guid in root.findall(".//Guid"):
-            identifier = str(guid.get("id") or "")
-            if identifier.startswith("imdb://"):
-                imdb_id = identifier.removeprefix("imdb://").split("?")[0]
-                break
+        imdb_id = extract_plex_guids(root, recursive=True).get("imdb") or imdb_id
     return await resolve_media_ratings(
         server_type=server_type, item_id=episode_id, title=episode["title"], year=None,
         media_type="episode", imdb_id=imdb_id, tmdb_id=parent_metadata.get("tmdb_id"),
@@ -4046,17 +4043,10 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
     ed_val = it.get("editionTitle") or it.get("edition") or extract_edition(part_file, rf, t)
     s_up_at = it.get("updatedAt") or it.get("addedAt")
 
-    p_imdb = None
-    p_tmdb = None
-    p_tvdb = None
-    for g_node in it.findall(".//Guid"):
-        gid = g_node.get("id", "")
-        if gid.startswith("imdb://"):
-            p_imdb = gid[7:]
-        elif gid.startswith("tmdb://"):
-            p_tmdb = gid[7:]
-        elif gid.startswith("tvdb://"):
-            p_tvdb = gid[7:]
+    guids = extract_plex_guids(it, recursive=True, fallback_paths=[rf, part_file])
+    p_imdb = guids.get("imdb")
+    p_tmdb = guids.get("tmdb")
+    p_tvdb = guids.get("tvdb")
 
     return {
         "id": rk,
@@ -5366,14 +5356,15 @@ async def _run_overlay_sync_task(
                                                 item["studio"] = d_node.get("studio")
                                                 break
 
-                                    # Extract TMDb and IMDb IDs from Guids if not already resolved
-                                    if not item.get("tmdb_id") or not item.get("imdb_id"):
-                                        for g_node in m_root.findall(".//Guid"):
-                                            gid = g_node.get("id", "")
-                                            if gid.startswith("tmdb://") and not item.get("tmdb_id"):
-                                                item["tmdb_id"] = gid[7:]
-                                            elif gid.startswith("imdb://") and not item.get("imdb_id"):
-                                                item["imdb_id"] = gid[7:]
+                                    # Extract TMDb, IMDb, and TVDB IDs from Guids if not already resolved
+                                    if not item.get("tmdb_id") or not item.get("imdb_id") or not item.get("tvdb_id"):
+                                        resolved_guids = extract_plex_guids(m_root, recursive=True)
+                                        if resolved_guids.get("tmdb") and not item.get("tmdb_id"):
+                                            item["tmdb_id"] = resolved_guids["tmdb"]
+                                        if resolved_guids.get("imdb") and not item.get("imdb_id"):
+                                            item["imdb_id"] = resolved_guids["imdb"]
+                                        if resolved_guids.get("tvdb") and not item.get("tvdb_id"):
+                                            item["tvdb_id"] = resolved_guids["tvdb"]
 
                                     if not item.get("status"):
                                         for d_node in m_root.findall(".//Directory"):

@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from xml.etree.ElementTree import fromstring
 
+from plex_guid_utils import extract_plex_guids, resolve_tmdb_id_from_tvdb
 from ratings_service import (
     EPISODE_RATING_SOURCE_COLUMNS,
     ratings_cache,
@@ -289,7 +290,7 @@ class RatingsRefreshService:
             self.task = asyncio.create_task(self._run(credentials, settings, entry_id, state))
         return {"success": True, "job": state.copy()}
 
-    async def _episode_parent_tmdb_id(self, server, parent_id, server_config, client):
+    async def _episode_parent_tmdb_id(self, server, parent_id, server_config, client, tmdb_api_key=None):
         key = (server, str(parent_id))
         if key in self.episode_parent_ids:
             return self.episode_parent_ids[key]
@@ -305,11 +306,10 @@ class RatingsRefreshService:
                     root = fromstring(response.content)
                     node = root if root.tag == "Directory" else root.find("Directory")
                     if node is not None and node.get("type") == "show":
-                        for guid in node.findall("Guid"):
-                            value = guid.get("id", "")
-                            if value.startswith("tmdb://"):
-                                tmdb_id = value[7:]
-                                break
+                        guids = extract_plex_guids(node)
+                        tmdb_id = guids.get("tmdb")
+                        if not tmdb_id and guids.get("tvdb") and tmdb_api_key:
+                            tmdb_id, _ = await resolve_tmdb_id_from_tvdb(guids["tvdb"], "show", tmdb_api_key, client)
             else:
                 response = await client.get(
                     f"{server_config['url'].rstrip('/')}/Items/{parent_id}",
@@ -358,10 +358,9 @@ class RatingsRefreshService:
                 if node is None or node.get("type") != "show":
                     raise ValueError("No show metadata returned for season parent")
                 parent["title"] = node.get("title")
-                for guid in node.findall("Guid"):
-                    identifier = str(guid.get("id") or "")
-                    if identifier.startswith("tvdb://"):
-                        parent["tvdb_id"] = identifier[7:]
+                tvdb_id = extract_plex_guids(node).get("tvdb")
+                if tvdb_id:
+                    parent["tvdb_id"] = tvdb_id
             else:
                 response = await client.get(f"{server_config['url'].rstrip('/')}/Items/{parent_id}",
                     headers={"X-Emby-Token": server_config.get("api_key") or ""}, params={"Fields": "ProviderIds"})
@@ -421,14 +420,13 @@ class RatingsRefreshService:
                 item["imdb_id"] = item["tmdb_id"] = None
                 season_number, episode_number = node.get("parentIndex"), node.get("index")
                 parent_id = node.get("grandparentRatingKey")
-            for guid in node.findall("Guid"):
-                value = guid.get("id", "")
-                if value.startswith("imdb://"):
-                    item["imdb_id"] = value[7:]
-                elif value.startswith("tmdb://") and item["media_type"] != "episode":
-                    item["tmdb_id"] = value[7:]
-                elif value.startswith("tvdb://"):
-                    item["tvdb_id"] = value[7:]
+            guids = extract_plex_guids(node)
+            if guids.get("imdb"):
+                item["imdb_id"] = guids["imdb"]
+            if guids.get("tmdb") and item["media_type"] != "episode":
+                item["tmdb_id"] = guids["tmdb"]
+            if guids.get("tvdb"):
+                item["tvdb_id"] = guids["tvdb"]
         elif server == "silo":
             from silo_client import SiloClient, SiloError
 
@@ -493,7 +491,7 @@ class RatingsRefreshService:
                 parent, season_number, episodes, settings.get("simkl_client_id"), client, force_refresh=True,
                 cache=self.cache, catalog_cache=self.season_catalog_cache)
         if item["media_type"] == "episode" and parent_id and credentials.get("tmdb_token") and season_number is not None and episode_number is not None:
-            item["tmdb_id"] = await self._episode_parent_tmdb_id(server, parent_id, server_config, client)
+            item["tmdb_id"] = await self._episode_parent_tmdb_id(server, parent_id, server_config, client, tmdb_api_key=credentials.get("tmdb_token"))
         enabled_sources = settings.get("rating_sources")
         if item["media_type"] != "episode" and settings.get("simkl_client_id"):
             enabled_sources = list(enabled_sources) if enabled_sources is not None else ["imdb", "tmdb", "tomatoes", "tomatoesaudience"]

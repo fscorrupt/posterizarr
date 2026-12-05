@@ -359,3 +359,107 @@ function Get-PlexSectionEpisodesBulk {
 
     return $episodesBySeason
 }
+
+function Get-PlexExternalIds {
+    <#
+    .SYNOPSIS
+        Extracts TMDb, TVDB, and IMDb IDs from a Plex XML item node (supports standard Plex, legacy, and 1.43+ custom agents).
+    #>
+    param(
+        $ItemNode,
+        [string]$FallbackPath = $null
+    )
+
+    $tmdbid = $null
+    $tvdbid = $null
+    $imdbid = $null
+
+    if ($null -ne $ItemNode) {
+        $guidValues = [System.Collections.Generic.List[string]]::new()
+
+        if ($ItemNode -is [System.Xml.XmlNode]) {
+            foreach ($gNode in $ItemNode.SelectNodes('Guid')) {
+                $idAttr = $gNode.GetAttribute('id')
+                if (-not [string]::IsNullOrWhiteSpace($idAttr)) {
+                    $guidValues.Add($idAttr.Trim())
+                }
+            }
+        }
+        elseif ($ItemNode.PSObject.Properties['Guid']) {
+            foreach ($gNode in @($ItemNode.Guid)) {
+                $idVal = if ($null -ne $gNode -and $gNode.PSObject.Properties['id']) { [string]$gNode.id } else { [string]$gNode }
+                if (-not [string]::IsNullOrWhiteSpace($idVal)) {
+                    $guidValues.Add($idVal.Trim())
+                }
+            }
+        }
+
+        # Priority 1: <Guid id="..."/> child elements
+        foreach ($rawGuid in $guidValues) {
+            $cleaned = ($rawGuid -split '\?', 2)[0].Trim()
+            if (-not $imdbid -and $cleaned -match '^imdb://(tt\d+)$') {
+                $imdbid = $Matches[1].ToLowerInvariant()
+            }
+            elseif (-not $tmdbid -and $cleaned -match '^(?:tmdb|themoviedb)://(\d+)$') {
+                $tmdbid = $Matches[1]
+            }
+            elseif (-not $tvdbid -and $cleaned -match '^(?:tvdb|thetvdb)://(\d+)$') {
+                $tvdbid = $Matches[1]
+            }
+        }
+
+        # Priority 2: Primary guid="..." attribute (legacy agents + Plex 1.43+ custom agent show/movie GUIDs)
+        if (-not $tmdbid -or -not $tvdbid -or -not $imdbid) {
+            $primaryGuid = $null
+            if ($ItemNode -is [System.Xml.XmlElement]) {
+                $primaryGuid = $ItemNode.GetAttribute('guid')
+            }
+            elseif ($ItemNode.PSObject.Properties['guid'] -and ($ItemNode.guid -is [string])) {
+                $primaryGuid = $ItemNode.guid
+            }
+
+            if (-not [string]::IsNullOrWhiteSpace($primaryGuid)) {
+                $cleanedPrimary = ($primaryGuid.Trim() -split '\?', 2)[0].Trim()
+                if (-not $imdbid -and $cleanedPrimary -match '^(?:imdb|com\.plexapp\.agents\.imdb)://(tt\d+)$') {
+                    $imdbid = $Matches[1].ToLowerInvariant()
+                }
+                elseif (-not $tmdbid -and $cleanedPrimary -match '^(?:tmdb|themoviedb|com\.plexapp\.agents\.themoviedb)://(\d+)$') {
+                    $tmdbid = $Matches[1]
+                }
+                elseif (-not $tvdbid -and $cleanedPrimary -match '^(?:tvdb|thetvdb|com\.plexapp\.agents\.thetvdb)://(\d+)$') {
+                    $tvdbid = $Matches[1]
+                }
+                elseif (-not $tvdbid -and $cleanedPrimary -match '^tv\.plex\.agents\.custom\.[^:/]*tvdb[^:/]*://show/(?:series-)?(\d+)$') {
+                    $tvdbid = $Matches[1]
+                }
+                elseif (-not $tmdbid -and $cleanedPrimary -match '^tv\.plex\.agents\.custom\.[^:/]*tmdb[^:/]*://(?:movie|show)/(?:movie-|series-|show-|tv-)?(\d+)$') {
+                    $tmdbid = $Matches[1]
+                }
+            }
+        }
+    }
+
+    # Priority 3: Folder / file path tags like {tvdb-12345}
+    if ((-not $tmdbid -or -not $tvdbid -or -not $imdbid) -and -not [string]::IsNullOrWhiteSpace($FallbackPath)) {
+        $tagMatches = [regex]::Matches($FallbackPath, '[\[\{\(]\s*(tvdb|tmdb|imdb)(?:id)?[-=:\s]+(tt\d+|\d+)\s*[\]\}\)]', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        foreach ($m in $tagMatches) {
+            $kind = $m.Groups[1].Value.ToLowerInvariant()
+            $val = $m.Groups[2].Value
+            if ($kind -eq 'imdb' -and -not $imdbid -and $val -match '^tt\d+$') {
+                $imdbid = $val.ToLowerInvariant()
+            }
+            elseif ($kind -eq 'tmdb' -and -not $tmdbid -and $val -match '^\d+$') {
+                $tmdbid = $val
+            }
+            elseif ($kind -eq 'tvdb' -and -not $tvdbid -and $val -match '^\d+$') {
+                $tvdbid = $val
+            }
+        }
+    }
+
+    return [PSCustomObject]@{
+        TmdbId = $tmdbid
+        TvdbId = $tvdbid
+        ImdbId = $imdbid
+    }
+}

@@ -15,6 +15,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 from defusedxml.ElementTree import fromstring
+from plex_guid_utils import extract_plex_guids
 
 logger = logging.getLogger(__name__)
 
@@ -702,7 +703,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                     for node in page:
                         paths = [loc.get("path") for loc in node.findall("Location") if loc.get("path")]
                         roots = list(dict.fromkeys(p.replace("\\", "/").rstrip("/").split("/")[-1] for p in paths if p.rstrip("/\\")))
-                        identifiers = {guid.get("id", "").split("://")[0]: guid.get("id", "").split("://")[-1] for guid in node.findall("Guid")}
+                        identifiers = extract_plex_guids(node, fallback_paths=roots)
                         items.append({"id": node.get("ratingKey"), "library": name, "type": "movie",
                                       "title": node.get("title", ""), "parent_title": node.get("title", ""),
                                       "parent_id": node.get("ratingKey"),
@@ -768,7 +769,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                     ntype = node.get("type")
                     if ntype == "show" and enabled_types.get("show"):
                         roots = folder_roots.get(node.get("ratingKey"), [])
-                        identifiers = {guid.get("id", "").split("://")[0]: guid.get("id", "").split("://")[-1] for guid in node.findall("Guid")}
+                        identifiers = extract_plex_guids(node, fallback_paths=roots)
                         items.append({"id": node.get("ratingKey"), "library": name, "type": "show",
                                       "title": node.get("title", ""), "parent_title": node.get("title", ""),
                                       "parent_id": node.get("ratingKey"),
@@ -779,7 +780,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                         if parent is None:
                             continue
                         roots = folder_roots.get(parent.get("ratingKey"), [])
-                        identifiers = {guid.get("id", "").split("://")[0]: guid.get("id", "").split("://")[-1] for guid in parent.findall("Guid")}
+                        identifiers = extract_plex_guids(parent, fallback_paths=roots)
                         season_idx = int(node.get("index")) if node.get("index") is not None else None
                         items.append({"id": node.get("ratingKey"), "library": name, "type": "season",
                                       "title": node.get("title", ""), "parent_title": parent.get("title", ""),
@@ -792,7 +793,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                         if parent is None:
                             continue
                         roots = folder_roots.get(parent.get("ratingKey"), [])
-                        identifiers = {guid.get("id", "").split("://")[0]: guid.get("id", "").split("://")[-1] for guid in parent.findall("Guid")}
+                        identifiers = extract_plex_guids(parent, fallback_paths=roots)
                         items.append({"id": node.get("ratingKey"), "library": name, "type": "episode",
                                       "title": node.get("title", ""), "parent_title": parent.get("title", ""),
                                       "parent_id": parent.get("ratingKey"),
