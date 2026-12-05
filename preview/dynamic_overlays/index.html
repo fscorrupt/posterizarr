@@ -1897,9 +1897,9 @@
   
 
 
-<h1 id="dynamic-overlays-kometa-compatible">Dynamic Overlays (Kometa-Compatible)</h1>
-<p><strong>Posterizarr's native in-memory dynamic overlay engine.</strong>
-It uses a Pillow (<code>PIL</code>) compositor and can read a supported subset of Kometa-compatible configuration and assets. It does not run Kometa.</p>
+<h1 id="dynamic-overlays-replaces-kometa-overlays">Dynamic Overlays (Replaces Kometa Overlays)</h1>
+<p><strong>Posterizarr's faster, native in-memory replacement for Kometa Overlays.</strong>
+It uses a Pillow (<code>PIL</code>) compositor, imports Kometa-style YAML or Community Gallery bundles directly, and runs inside the same container and Web UI as your artwork pipeline — no separate Kometa container required.</p>
 <div class="admonition tip">
 <p class="admonition-title">Just getting started? Need deep YAML or dataset specs?</p>
 <ul>
@@ -1909,14 +1909,16 @@ It uses a Pillow (<code>PIL</code>) compositor and can read a supported subset o
 </div>
 <hr />
 <h2 id="overview">Overview</h2>
-<p>Kometa (formerly Plex Meta Manager) is a separate application. Posterizarr's Dynamic Overlays provides a native alternative for supported overlay rules, without requiring a Kometa container or routing artwork through Plex:</p>
+<p>Kometa (formerly Plex Meta Manager) is a separate Plex-only application. Posterizarr's <strong>Dynamic Overlays</strong> completely replaces <strong>Kometa Overlays</strong> for supported overlay rules — faster, all-in-one, and without an extra container or competing upload schedules:</p>
 <ol>
-<li><strong>In-Memory Compositing (Clean Assets Preserved):</strong>
-   Clean posters, seasons, backgrounds, and titlecards stored in <code>/assets</code> remain <strong>100% untouched and clean on disk</strong>. Compositing happens entirely in RAM before pushing directly to the media server API. <em>(Dynamic Overlays requires an existing clean base file in <code>/assets</code> for each item; items without a local base file are skipped.)</em></li>
+<li><strong>Faster In-Memory Compositing (Clean Assets Preserved):</strong>
+   Clean posters, seasons, backgrounds, and titlecards stored in <code>/assets</code> remain <strong>100% untouched and clean on disk</strong>. Compositing happens directly in RAM via Pillow (<code>PIL</code>) before pushing to the media server API — avoiding intermediate disk re-renders or extra container overhead. <em>(Dynamic Overlays requires an existing clean base file in <code>/assets</code> for each item; items without a local base file are skipped.)</em></li>
 <li><strong>True Multi-Media Server Support:</strong>
-   Pushes overlaid artwork directly to <strong>Plex</strong>, <strong>Jellyfin</strong>, and <strong>Emby</strong> via their respective REST APIs. See <a href="../dynamic_overlays_reference/#jellyfin-emby-box-sets">Jellyfin / Emby Box Sets</a> for box-set discovery details.</li>
-<li><strong>Change-Detection Fingerprint Cache:</strong>
-   Tracks clean artwork, metadata, overlay recipes, and verified artwork identity in SQLite to avoid unnecessary renders and uploads.</li>
+   Pushes overlaid artwork directly to <strong>Plex</strong>, <strong>Jellyfin</strong>, and <strong>Emby</strong> via their respective REST APIs (Kometa only supports Plex). See <a href="../dynamic_overlays_reference/#jellyfin-emby-box-sets">Jellyfin / Emby Box Sets</a> for box-set discovery details.</li>
+<li><strong>Change-Detection Fingerprint Cache &amp; Local IMDb Lookups:</strong>
+   Tracks clean artwork, metadata, overlay recipes, and verified artwork identity in SQLite to skip unchanged items instead of re-processing entire libraries. Paired with the optional <strong>Local IMDb Dataset</strong>, IMDb rating lookups run locally without slow per-item API calls.</li>
+<li><strong>Coordinated All-in-One Scheduling &amp; Cleanup:</strong>
+   Because artwork generation, Dynamic Overlays, real-time webhooks, and <strong><a href="../plex_image_cleanup/">Plex Image Cleanup</a></strong> (which replaces ImageMaid) live in one Web UI and scheduler, jobs never overwrite each other's uploads.</li>
 <li><strong>Predictable File Layout:</strong>
    Configurations, downloaded defaults, and custom overlay assets are stored under <code>Overlayfiles/dynamic_overlays/</code> in the writable application data directory (<code>/config/Overlayfiles/dynamic_overlays/</code> in Docker).</li>
 </ol>
@@ -1988,11 +1990,12 @@ testing.</p>
 <p><img alt="Dynamic Overlays Live Preview" src="../images/21-overlay-live-preview.png" /></p>
 <p><em>Use <strong>Live Preview</strong> to inspect sample artwork, check asset title/border reservation guides, and drag badges into place.</em></p>
 <div class="admonition warning">
-<p class="admonition-title">Kometa compatibility is selective</p>
-<p>Importing a syntactically valid Kometa configuration does not mean every
-Kometa builder, collection rule, or overlay is implemented. Review imported
-rules and readiness before applying them. Posterizarr renders supported
-overlays itself; it does not start Kometa.</p>
+<p class="admonition-title">Replaces Kometa Overlays — not Kometa Collections or Metadata builders</p>
+<p>Importing a syntactically valid Kometa configuration replaces Kometa's overlay
+workflow for supported rules, but Posterizarr does not implement Kometa's
+collection builders or metadata operations and does not start Kometa. Review
+imported rules and readiness before applying them (if you still use Kometa
+for Collections, see <a href="../kometaintegration/">Optional Kometa Compatibility</a>).</p>
 </div>
 <hr />
 <h2 id="supported-overlay-types">Supported Overlay Types</h2>

@@ -1798,15 +1798,17 @@
 
 
 <h1 id="optional-kometa-compatibility">Optional Kometa Compatibility</h1>
-<p><strong>Kometa is not required for Posterizarr artwork generation, direct uploads, or
-supported Dynamic Overlays.</strong> For the native workflow, start with
-<a href="../dynamic_overlays/">Dynamic Overlays</a>: design supported badges, preview them,
-and sync directly to Plex, Jellyfin, or Emby while keeping clean source artwork
-unchanged on disk.</p>
-<p>This page is only for installations that deliberately continue using a separate
-Kometa instance. Keep one owner for each server/library/artwork type to avoid
-different upload jobs replacing one another's artwork. The instructions below
-describe that optional external workflow, not a prerequisite for Posterizarr.</p>
+<p><strong>Kometa and ImageMaid are not required — Posterizarr completely replaces Kometa
+Overlays and ImageMaid in one faster, all-in-one app.</strong> For the native
+workflow, start with <a href="../dynamic_overlays/">Dynamic Overlays</a> (in-memory
+compositing with fingerprint caching directly to Plex, Jellyfin, or Emby while
+keeping clean source artwork unchanged on disk) and
+<a href="../plex_image_cleanup/">Plex Image Cleanup</a>.</p>
+<p>This page is only for installations that deliberately continue running a separate
+Kometa instance (for example, for Kometa Collections or metadata builders). Keep
+one owner for each server/library/artwork type to avoid different upload jobs
+replacing one another's artwork. The instructions below describe that optional
+external workflow, not a prerequisite for Posterizarr.</p>
 <p>Posterizarr generates assets in a folder structure that is fully compatible with <a href="https://kometa.wiki/en/latest/kometa/guides/assets/">Kometa</a>, eliminating the need for manual renaming or relocation.</p>
 <p>If you are using both Posterizarr and Kometa, the most efficient setup is to point Kometa directly to the Posterizarr output directory.</p>
 <h2 id="1-docker-volume-mount">1. Docker Volume Mount</h2>

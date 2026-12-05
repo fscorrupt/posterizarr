@@ -1875,13 +1875,14 @@
   
 
 
-<h1 id="scheduled-plex-image-cleanup">Scheduled Plex Image Cleanup</h1>
+<h1 id="scheduled-plex-image-cleanup-replaces-imagemaid">Scheduled Plex Image Cleanup (Replaces ImageMaid)</h1>
 <p>Repeated custom poster/titlecard uploads can leave old, unselected images in Plex's metadata directory. Changing the selected poster does not necessarily remove those files.</p>
+<p>Posterizarr's built-in <strong>Plex Image Cleanup</strong> lets you <strong>completely replace a standalone ImageMaid container</strong> for cleaning up unselected Plex metadata uploads — managed directly inside the same Web UI, scheduler, and job-locking system as your artwork and Dynamic Overlays, so cleanup never conflicts with active artwork or overlay runs.</p>
 <p>Open <strong>Scheduler</strong> in the Web UI and add a <strong>Plex Image Cleanup</strong> task. Start
 with <strong>Read Only (Report)</strong> enabled, then review the report before choosing a
 quarantine or removal action. Quarantined copies can be reviewed under
 <strong>Asset Management &gt; Plex Image Quarantine</strong>.</p>
-<p>Posterizarr provides a separate <strong>Plex Image Cleanup</strong> scheduler task inspired by <a href="https://github.com/Kometa-Team/ImageMaid">ImageMaid</a>, by <strong>meisnate12 and the Kometa Team</strong>. ImageMaid in turn credits <strong>bullmoose20's Plex Bloat Fix</strong>. Selected-artwork protection in this integration adapts ImageMaid's MIT-licensed helpers. This is a limited image-cleanup integration, not the complete ImageMaid application.</p>
+<p>Posterizarr's <strong>Plex Image Cleanup</strong> scheduler task is inspired by <a href="https://github.com/Kometa-Team/ImageMaid">ImageMaid</a>, by <strong>meisnate12 and the Kometa Team</strong> (which in turn credits <strong>bullmoose20's Plex Bloat Fix</strong>), and adapts ImageMaid's MIT-licensed selected-artwork protection helpers. It replaces standalone ImageMaid for unselected Plex upload cleanup, while intentionally focusing solely on metadata <code>Uploads</code> rather than clearing <code>PhotoTranscoder</code> cache, emptying Plex trash, cleaning bundles, or optimizing Plex databases.</p>
 <h2 id="scheduled-or-on-demand">Scheduled Or On Demand</h2>
 <ul>
 <li>No cleanup schedule is created or enabled by default.</li>

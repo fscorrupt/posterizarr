@@ -743,10 +743,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#add-dynamic-overlays-on-top" class="md-nav__link">
+  <a href="#add-dynamic-overlays-on-top-replaces-kometa-overlays" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Add Dynamic Overlays on top
+        Add Dynamic Overlays on top (Replaces Kometa Overlays)
       </span>
     </span>
   </a>
@@ -1733,10 +1733,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#add-dynamic-overlays-on-top" class="md-nav__link">
+  <a href="#add-dynamic-overlays-on-top-replaces-kometa-overlays" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Add Dynamic Overlays on top
+        Add Dynamic Overlays on top (Replaces Kometa Overlays)
       </span>
     </span>
   </a>
@@ -1831,8 +1831,8 @@
 
 <h1 id="what-posterizarr-can-do">What Posterizarr Can Do</h1>
 <div class="pz-capabilities-intro">
-    <p class="pz-kicker">A COMPLETE ARTWORK WORKFLOW</p>
-    <p class="pz-capabilities-lead">Set the look you want for each artwork type. Posterizarr keeps creating it for your library, then adds native Dynamic Overlays when you want extra information.</p>
+    <p class="pz-kicker">A COMPLETE ALL-IN-ONE ARTWORK WORKFLOW</p>
+    <p class="pz-capabilities-lead">Set the look you want for each artwork type. Posterizarr generates your artwork, composites native Dynamic Overlays in memory, and cleans up old Plex uploads — replacing Kometa Overlays and ImageMaid faster in a single app.</p>
 </div>
 
 <figure class="pz-capabilities-banner">
@@ -1857,12 +1857,12 @@ Blueprint when you want a ready-made setup.</p>
 <p><a href="../showcase/">Explore the artwork showcase</a> ·
 <a href="../configuration/">Configure artwork preferences</a> ·
 <a href="../blueprints/">Browse Blueprints and recipes</a></p>
-<h2 id="add-dynamic-overlays-on-top">Add Dynamic Overlays on top</h2>
-<p>The native Dynamic Overlays builder adds supported metadata badges to posters,
-season artwork, titlecards, and backgrounds. Set rules per library and artwork
+<h2 id="add-dynamic-overlays-on-top-replaces-kometa-overlays">Add Dynamic Overlays on top (Replaces Kometa Overlays)</h2>
+<p>The native Dynamic Overlays builder completely replaces <strong>Kometa Overlays</strong> for supported metadata badges on posters,
+season artwork, titlecards, and backgrounds — and runs faster inside the same Web UI. Set rules per library and artwork
 type, arrange badges in the visual editor, and preview or Dry Run before
-uploading. Overlay compositing happens in memory, so clean source artwork stays
-unchanged on disk. A separate Kometa installation is optional, not required.</p>
+uploading. Overlay compositing happens in memory with Pillow (<code>PIL</code>), assisted by a SQLite change-detection fingerprint cache that skips unchanged items, so clean source artwork stays
+unchanged on disk. Separate Kometa Overlays or ImageMaid containers are not required.</p>
 <p><img alt="Dynamic Overlays editor with Configure, Design, and Apply &amp; Maintain areas" src="../images/10-dynamic-overlays.png" /></p>
 <p><em>Navigate to <strong>Builders &gt; Dynamic Overlays</strong> in the sidebar to configure rules, preview badges, or run a sync.</em></p>
 <p><a href="../dynamic_overlays/">Open the Dynamic Overlays guide</a> ·
@@ -1939,8 +1939,8 @@ server plugins are optional.</p>
 </thead>
 <tbody>
 <tr>
-<td><strong>Native Dynamic Overlays</strong></td>
-<td>- Preview and render supported metadata-driven badges for posters, season artwork, titlecards, and backgrounds in memory.<br>- Upload directly to <strong>Plex, Jellyfin, or Emby</strong> while preserving clean source artwork.<br>- Use per-library rules, visual controls, readiness checks, Dry Run, targeted sync, and cache inspection. See the <strong><a href="../dynamic_overlays/">Dynamic Overlays Guide</a></strong>.</td>
+<td><strong>Native Dynamic Overlays (Replaces Kometa Overlays)</strong></td>
+<td>- Faster, native replacement for <strong>Kometa Overlays</strong>: preview and render supported metadata-driven badges for posters, season artwork, titlecards, and backgrounds in memory with SQLite fingerprint caching.<br>- Upload directly to <strong>Plex, Jellyfin, or Emby</strong> while preserving clean source artwork.<br>- Use per-library rules, visual controls, readiness checks, Dry Run, targeted sync, and cache inspection. See the <strong><a href="../dynamic_overlays/">Dynamic Overlays Guide</a></strong>.</td>
 </tr>
 <tr>
 <td><strong>Direct Upload to Media Servers</strong></td>
@@ -2063,8 +2063,8 @@ server plugins are optional.</p>
 <td>- Standalone view under <strong>Asset Management</strong> (<code>/asset-title-review</code>) that works without enabling Dynamic Overlays.<br>- Compares existing text-enabled movies, shows, seasons, and episode titlecards against current media-server titles.<br>- Supports bulk dismissal (<strong>Hide selected</strong>), queued rebuilds, <strong>Fast: Normal Run</strong>, and optional automatic regeneration with configurable standalone direct upload vs. asset-folder-only mode (e.g. for Kometa), or automatic overlay re-sync when Dynamic Overlays is active. See <strong><a href="../asset_title_review/">Asset Title Review</a></strong>.</td>
 </tr>
 <tr>
-<td><strong>Plex Image Cleanup</strong></td>
-<td>- Scans Plex metadata directories on a schedule or on demand to locate old, unselected uploaded artwork.<br>- Starts in <strong>Read Only (Report)</strong> mode by default with an optional <strong>Quarantine</strong> gallery for review before deletion. See the <strong><a href="../plex_image_cleanup/">Plex Image Cleanup Guide</a></strong>.</td>
+<td><strong>Plex Image Cleanup (Replaces ImageMaid)</strong></td>
+<td>- Completely replaces standalone <strong>ImageMaid</strong> for unselected Plex metadata upload cleanup inside the same Web UI and coordinated scheduler.<br>- Scans Plex metadata directories on a schedule or on demand to locate old, unselected uploaded artwork.<br>- Starts in <strong>Read Only (Report)</strong> mode by default with an optional <strong>Quarantine</strong> gallery for review before deletion. See the <strong><a href="../plex_image_cleanup/">Plex Image Cleanup Guide</a></strong>.</td>
 </tr>
 <tr>
 <td><strong>Insights &amp; System Database Browser</strong></td>

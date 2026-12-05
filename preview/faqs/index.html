@@ -1341,6 +1341,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#general-do-i-still-need-kometa-or-imagemaid-alongside-posterizarr" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        General: Do I still need Kometa or ImageMaid alongside Posterizarr?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#plex-secure-connection-issues" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1723,6 +1734,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#general-do-i-still-need-kometa-or-imagemaid-alongside-posterizarr" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        General: Do I still need Kometa or ImageMaid alongside Posterizarr?
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#plex-secure-connection-issues" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1832,6 +1854,14 @@
 
 
 <h1 id="frequently-asked-questions-faqs">Frequently Asked Questions (FAQs)</h1>
+<h2 id="general-do-i-still-need-kometa-or-imagemaid-alongside-posterizarr">General: Do I still need Kometa or ImageMaid alongside Posterizarr?</h2>
+<p><strong>No.</strong> Posterizarr is an all-in-one solution that completely replaces both <strong>Kometa Overlays</strong> and <strong>ImageMaid</strong> in a single container and Web UI — and does so faster:</p>
+<ul>
+<li><strong>Replaces Kometa Overlays:</strong> Posterizarr's native <strong><a href="../dynamic_overlays/">Dynamic Overlays</a></strong> composites badges (ratings, 4K/HDR ribbons, audio/subtitle flags, runtime, status, studio/network logos, custom PNGs, and more) in memory with Pillow (<code>PIL</code>), uses a <strong>SQLite change-detection fingerprint cache</strong> to skip unchanged items, supports an optional <strong>Local IMDb Dataset</strong> to avoid slow per-item API calls, and pushes directly to <strong>Plex, Jellyfin, and Emby</strong> while keeping clean source artwork untouched on disk.</li>
+<li><strong>Replaces ImageMaid:</strong> Built-in <strong><a href="../plex_image_cleanup/">Plex Image Cleanup</a></strong> removes old, unselected Plex metadata uploads on a schedule or on demand with <strong>Read Only</strong> reports, <strong>Quarantine</strong> recovery, and selected-artwork protection.</li>
+<li><strong>No competing containers:</strong> Artwork generation, Dynamic Overlays, webhooks, and cleanup share one coordinated scheduler and job lock, avoiding overwrite loops.</li>
+</ul>
+<p>You only need a separate Kometa instance if you rely on non-overlay Kometa features such as Kometa Collections or metadata builders (see <a href="../kometaintegration/">Optional Kometa Compatibility</a>).</p>
 <h2 id="plex-secure-connection-issues">Plex: Secure Connection Issues</h2>
 <p><strong>Question:</strong> I changed my Plex server to "Secure connections: Required" and now Posterizarr cannot reconnect. I tried using the server's IP address and port, but it doesn't work. What should I do?</p>
 <p><strong>Answer:</strong> 
