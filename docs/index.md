@@ -1,7 +1,7 @@
 <div class="pz-hero">
   <p class="pz-kicker">ARTWORK AUTOMATION · PLEX · JELLYFIN · EMBY · SILO (EXPERIMENTAL)</p>
   <h1>Make your library<br>feel like yours.</h1>
-  <p class="pz-hero-copy">Choose the look for each artwork type once. Posterizarr keeps generating matching posters, seasons, backgrounds, and title cards. Add Dynamic Overlays on top for ratings, resolution, language flags, and more.</p>
+  <p class="pz-hero-copy">Choose the look for each artwork type once. Posterizarr generates matching posters, seasons, backgrounds, and title cards, composites native Dynamic Overlays in memory, and cleans up old Plex uploads — completely replacing Kometa Overlays and ImageMaid in one faster, all-in-one app.</p>
   <div class="pz-hero-actions">
     <a class="pz-button" href="getting_started.md">Start with the setup guide</a>
     <a class="pz-text-link" href="showcase.md">Explore real artwork</a>
@@ -44,17 +44,22 @@ The Web UI also includes the Action Center, asset galleries, scheduling,
 webhooks, server export, logs, and Insights. See [Capabilities](capabilities.md)
 for the complete feature inventory.
 
+## All-in-One: Replace Kometa Overlays & ImageMaid
+
+Posterizarr combines artwork generation, overlays, and Plex upload cleanup into **one container and one Web UI**, making your workflow simpler and significantly faster:
+
+- **Replaces Kometa Overlays:** Composite ratings, resolution/HDR ribbons, audio/subtitle flags, runtime, status, studio/network logos, and custom PNGs natively in RAM with Pillow (`PIL`), assisted by a **SQLite change-detection fingerprint cache** (skips unchanged items), an optional **Local IMDb Dataset** (avoids slow per-item API calls), visual **Live Preview**, and direct REST uploads to **Plex, Jellyfin, and Emby**.
+- **Replaces ImageMaid:** Run scheduled or on-demand **[Plex Image Cleanup](plex_image_cleanup.md)** directly inside Posterizarr with **Read Only** reports, **Quarantine** recovery, and selected-artwork protection — no standalone ImageMaid container required.
+- **Single Coordinated Scheduler:** Because artwork creation, Dynamic Overlays, real-time webhooks, and Plex Image Cleanup share one job queue and lock state, tasks never fight over or overwrite each other's uploads.
+- **Need Kometa only for Collections or Metadata?** Keep using [optional Kometa compatibility](kometaintegration.md) — Posterizarr replaces Kometa's *overlay* stack without forcing you to abandon Kometa collections if you still want them.
+
 ## Native Dynamic Overlays
 
 ![Dynamic Overlays configure, design, and apply sections](images/10-dynamic-overlays.png)
 
 *Navigate to **Builders > Dynamic Overlays** to configure supported rules, preview badges, and apply overlays.*
 
-Dynamic Overlays composites supported badges in memory and can upload the
-result directly to Plex, Jellyfin, or Emby while keeping clean source artwork
-unchanged on disk. Start with **Dry Run**. Kometa-style YAML import supports a
-subset of Kometa configuration; Posterizarr does not run Kometa or implement all
-of its features. Read the [Dynamic Overlays guide](dynamic_overlays.md).
+Dynamic Overlays replaces Kometa Overlays natively: it composites supported badges in memory and uploads the result directly to Plex, Jellyfin, or Emby while keeping clean source artwork unchanged on disk. Start with **Dry Run**. Kometa-style YAML import supports Kometa overlay configurations directly; Posterizarr does not run Kometa or implement Kometa's collection/metadata builders. Read the [Dynamic Overlays guide](dynamic_overlays.md).
 
 ## Configure and Automate
 

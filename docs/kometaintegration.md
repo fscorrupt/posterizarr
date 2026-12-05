@@ -1,15 +1,17 @@
 # Optional Kometa Compatibility
 
-**Kometa is not required for Posterizarr artwork generation, direct uploads, or
-supported Dynamic Overlays.** For the native workflow, start with
-[Dynamic Overlays](dynamic_overlays.md): design supported badges, preview them,
-and sync directly to Plex, Jellyfin, or Emby while keeping clean source artwork
-unchanged on disk.
+**Kometa and ImageMaid are not required — Posterizarr completely replaces Kometa
+Overlays and ImageMaid in one faster, all-in-one app.** For the native
+workflow, start with [Dynamic Overlays](dynamic_overlays.md) (in-memory
+compositing with fingerprint caching directly to Plex, Jellyfin, or Emby while
+keeping clean source artwork unchanged on disk) and
+[Plex Image Cleanup](plex_image_cleanup.md).
 
-This page is only for installations that deliberately continue using a separate
-Kometa instance. Keep one owner for each server/library/artwork type to avoid
-different upload jobs replacing one another's artwork. The instructions below
-describe that optional external workflow, not a prerequisite for Posterizarr.
+This page is only for installations that deliberately continue running a separate
+Kometa instance (for example, for Kometa Collections or metadata builders). Keep
+one owner for each server/library/artwork type to avoid different upload jobs
+replacing one another's artwork. The instructions below describe that optional
+external workflow, not a prerequisite for Posterizarr.
 
 Posterizarr generates assets in a folder structure that is fully compatible with [Kometa](https://kometa.wiki/en/latest/kometa/guides/assets/), eliminating the need for manual renaming or relocation.
 

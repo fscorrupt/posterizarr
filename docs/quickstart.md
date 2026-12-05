@@ -3,9 +3,12 @@
 Go from a fresh Posterizarr install to your first clean poster and your first
 Dynamic Overlay in about five minutes — without touching your full library.
 
-!!! tip "You do not need Kometa installed"
-    Posterizarr renders supported Dynamic Overlays natively in memory. You do
-    not need to read the full [Dynamic Overlays guide](dynamic_overlays.md) or
+!!! tip "You do not need Kometa Overlays or ImageMaid installed"
+    Posterizarr is an all-in-one, faster replacement for both **Kometa Overlays**
+    and **ImageMaid**: it generates clean base artwork, composites Dynamic
+    Overlays natively in memory, and handles scheduled Plex Image Cleanup inside
+    one container. You do not need to read the full
+    [Dynamic Overlays guide](dynamic_overlays.md) or
     [Reference](dynamic_overlays_reference.md) just to try it out.
 
 ## How Posterizarr Works in 30 Seconds
@@ -22,7 +25,8 @@ layers:
    runtime, audio/subtitle flags, series status, etc.) in memory, and uploads
    the final image directly to **Plex**, **Jellyfin**, or **Emby**.
 
-!!! note "Switching from Kometa + BtttrPosters / TCM?"
+!!! note "Switching from Kometa Overlays + ImageMaid + BtttrPosters / TCM?"
+    Posterizarr replaces that multi-container stack in one faster Web UI.
     Dynamic Overlays composites onto **clean base files in Posterizarr's `/assets`
     folder** (items without a clean local base asset are skipped). In Step 2
     below, you generate a single test item first so you can verify everything end
