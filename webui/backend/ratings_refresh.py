@@ -48,6 +48,31 @@ def configure_ratings_logging(log_directory):
     return handler
 
 
+async def _fetch_jellyfin_emby_item(client, server_url: str, api_key: str, item_id, fields: str = "ProviderIds"):
+    clean_id = str(item_id)
+    token = str(api_key or "")
+    response = await client.get(
+        f"{str(server_url).rstrip('/')}/Items",
+        headers={
+            "X-Emby-Token": token,
+            "Authorization": f'MediaBrowser Token="{token}"',
+            "Accept": "application/json",
+        },
+        params={"Ids": clean_id, "CollapseBoxSetItems": "false", "Fields": fields},
+    )
+    if response.status_code != 200:
+        return response.status_code, None
+    payload = response.json()
+    items = payload.get("Items") if isinstance(payload, dict) else None
+    if isinstance(items, list):
+        for entry in items:
+            if isinstance(entry, dict) and str(entry.get("Id") or "") == clean_id:
+                return 200, entry
+        if items and isinstance(items[0], dict):
+            return 200, items[0]
+    return 200, None
+
+
 class RatingsRefreshService:
     def __init__(self, cache):
         self.cache = cache
@@ -311,18 +336,15 @@ class RatingsRefreshService:
                         if not tmdb_id and guids.get("tvdb") and tmdb_api_key:
                             tmdb_id, _ = await resolve_tmdb_id_from_tvdb(guids["tvdb"], "show", tmdb_api_key, client)
             else:
-                response = await client.get(
-                    f"{server_config['url'].rstrip('/')}/Items/{parent_id}",
-                    headers={
-                        "X-Emby-Token": server_config.get("api_key") or "",
-                        "Authorization": f'MediaBrowser Token="{server_config.get("api_key") or ""}"',
-                    },
-                    params={"Fields": "ProviderIds"},
+                status, data = await _fetch_jellyfin_emby_item(
+                    client,
+                    server_config["url"],
+                    server_config.get("api_key") or "",
+                    parent_id,
+                    fields="ProviderIds",
                 )
-                if response.status_code == 200:
-                    data = response.json()
-                    if data.get("Type") == "Series":
-                        tmdb_id = (data.get("ProviderIds") or {}).get("Tmdb")
+                if status == 200 and data and data.get("Type") == "Series":
+                    tmdb_id = (data.get("ProviderIds") or {}).get("Tmdb")
         except Exception as error:
             logger.warning("[RatingsRefresh] Episode parent metadata unavailable (%s)", type(error).__name__)
         self.episode_parent_ids[key] = tmdb_id
@@ -365,13 +387,16 @@ class RatingsRefreshService:
                 if tvdb_id:
                     parent["tvdb_id"] = tvdb_id
             else:
-                api_key = server_config.get("api_key") or ""
-                response = await client.get(f"{server_config['url'].rstrip('/')}/Items/{parent_id}",
-                    headers={"X-Emby-Token": api_key, "Authorization": f'MediaBrowser Token="{api_key}"'}, params={"Fields": "ProviderIds"})
-                if response.status_code != 200:
-                    raise ValueError(f"Media server metadata HTTP {response.status_code}")
-                data = response.json()
-                if data.get("Type") != "Series":
+                status, data = await _fetch_jellyfin_emby_item(
+                    client,
+                    server_config["url"],
+                    server_config.get("api_key") or "",
+                    parent_id,
+                    fields="ProviderIds",
+                )
+                if status != 200:
+                    raise ValueError(f"Media server metadata HTTP {status}")
+                if not data or data.get("Type") != "Series":
                     raise ValueError("No show metadata returned for season parent")
                 parent["title"] = data.get("Name")
                 parent["tvdb_id"] = (data.get("ProviderIds") or {}).get("Tvdb")
@@ -455,12 +480,17 @@ class RatingsRefreshService:
             if item["media_type"] == "season":
                 parent_id, season_number = data.get("series_id"), data.get("season_number")
         else:
-            api_key = server_config.get("api_key") or ""
-            response = await client.get(f"{server_config['url']}/Items/{item['item_id']}",
-                                        headers={"X-Emby-Token": api_key, "Authorization": f'MediaBrowser Token="{api_key}"'})
-            if response.status_code != 200:
-                raise ValueError(f"Media server metadata HTTP {response.status_code}")
-            data = response.json()
+            status, data = await _fetch_jellyfin_emby_item(
+                client,
+                server_config["url"],
+                server_config.get("api_key") or "",
+                item["item_id"],
+                fields="ProviderIds,PremiereDate,ProductionYear",
+            )
+            if status != 200:
+                raise ValueError(f"Media server metadata HTTP {status}")
+            if not data:
+                raise ValueError("Media server item not found")
             ids = data.get("ProviderIds") or {}
             item["released_at"] = data.get("PremiereDate")
             item["tvdb_id"] = ids.get("Tvdb")
@@ -572,17 +602,19 @@ class RatingsRefreshService:
                                     return False
                                 season_number, episode_number = node.get("parentIndex"), node.get("index")
                             else:
-                                api_key = config.get("api_key") or ""
-                                response = await client.get(
-                                    f"{config['url'].rstrip('/')}/Items/{row['item_id']}",
-                                    headers={"X-Emby-Token": api_key, "Authorization": f'MediaBrowser Token="{api_key}"'},
-                                    params={"Fields": "IndexNumber,ParentIndexNumber"},
+                                status, item = await _fetch_jellyfin_emby_item(
+                                    client,
+                                    config["url"],
+                                    config.get("api_key") or "",
+                                    row["item_id"],
+                                    fields="IndexNumber,ParentIndexNumber",
                                 )
-                                if response.status_code != 200:
-                                    failed += 1
-                                    return False
-                                item = response.json()
-                                if item.get("Type") != "Episode" or str(item.get("Id")) != str(row["item_id"]):
+                                if (
+                                    status != 200
+                                    or not item
+                                    or item.get("Type") != "Episode"
+                                    or str(item.get("Id")) != str(row["item_id"])
+                                ):
                                     failed += 1
                                     return False
                                 season_number = item.get("ParentIndexNumber")

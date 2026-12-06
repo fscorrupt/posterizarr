@@ -2122,7 +2122,35 @@ async def resolve_media_ratings(
             for source, column in EPISODE_RATING_SOURCE_COLUMNS.items()
         )
         missing_dataset_selection = cached and not reuse_partial_cache and cached.get("imdb_rating") is None and "imdb" in (enabled_sources or ["imdb"]) and imdb_dataset.status()["enabled"]
-        if cached and not missing_simkl_selection and not missing_episode_selection and not missing_dataset_selection:
+        mdblist_cache_columns = {
+            "imdb": "imdb_rating",
+            "tmdb": "tmdb_rating",
+            "tomatoes": "rt_critic_rating",
+            "rt_critic": "rt_critic_rating",
+            "tomatoesaudience": "rt_audience_rating",
+            "rt_audience": "rt_audience_rating",
+            "trakt": "trakt_rating",
+            "letterboxd": "letterboxd_rating",
+            "metacritic": "metacritic_rating",
+        }
+        cached_rating_sources = (cached.get("rating_sources") or {}) if cached else {}
+        mdblist_already_used = bool(cached) and (
+            str(cached.get("source") or "").lower() == "mdblist"
+            or "mdblist" in {str(v).lower() for v in cached_rating_sources.values()}
+        )
+        requested_sources = enabled_sources or ["imdb", "tmdb", "tomatoes", "tomatoesaudience"]
+        missing_mdblist_selection = (
+            bool(cached)
+            and not reuse_partial_cache
+            and bool(mdblist_api_key)
+            and media_type != "episode"
+            and not mdblist_already_used
+            and any(
+                source in mdblist_cache_columns and cached.get(mdblist_cache_columns[source]) is None
+                for source in requested_sources
+            )
+        )
+        if cached and not missing_simkl_selection and not missing_episode_selection and not missing_dataset_selection and not missing_mdblist_selection:
             return {
                 "imdb": cached.get("imdb_rating"),
                 "tmdb": cached.get("tmdb_rating"),
