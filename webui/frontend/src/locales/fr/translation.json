@@ -1712,6 +1712,10 @@
       "titleCards": {
         "title": "Cartons de titre",
         "description": "Cartons de titre d'épisode en 16:9"
+      },
+      "squareArt": {
+        "title": "Square Art",
+        "description": "Illustrations 1:1 2000x2000 pour Plex 1.43+ et Kometa"
       }
     },
     "features": {

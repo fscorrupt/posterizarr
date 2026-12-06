@@ -529,7 +529,9 @@ The configuration file `config.json` (modeled by `config.example.json`) contains
 - `4KDoViTC` / `4KHDR10TC` / `4KDoViHDR10TC` (str): HDR badges for title cards (supports HDR10 and HDR10+).
 - `UsePosterResolutionOverlays` / `UseBackgroundResolutionOverlays` / `UseTCResolutionOverlays` (bool): Apply resolution-specific overlays.
 - `LibraryFolders` (bool): Structure output by library folders (Kometa style).
-- `Posters` / `SeasonPosters` / `BackgroundPosters` / `TitleCards` (bool): Enable generation per asset category.
+- `Posters` / `SeasonPosters` / `BackgroundPosters` / `TitleCards` / `SquareArt` (bool): Enable generation per asset category (`SquareArt` defaults to `false`).
+- `SquareArtFileName` (str) & `SquareArtSourceMode` (str): Output filename (`squareArt.jpg`, `square.jpg`, `backgroundSquare.jpg`, `all`) and source strategy (`NativeFirst` vs. `BackdropCropOnly`).
+- `PreferredSquareArtLanguageOrder` (array) & `UseSquareLogo` (bool): Square Art language fallback and clearlogo/clearart toggle.
 - `NewLineOnSpecificSymbols` (bool) & `NewLineSymbols` (array): Insert newlines at symbols (e.g. `[" - "]`).
 - `SymbolsToKeepOnNewLine` (array): Symbols retained after line break.
 - `NewLineOnSpecificWords` (bool) & `NewLineWords` (object): Word-specific hyphenation mappings.
@@ -583,6 +585,9 @@ The configuration file `config.json` (modeled by `config.example.json`) contains
 
 ### 14. `BackgroundOverlayPart`
 - Compositing, typography, and border settings for 3840x2160 backgrounds.
+
+### 15. `SquareArtOverlayPart`
+- Compositing, typography, stroke, and border settings for 2000x2000 1:1 Square Art (`minPointSize: 70`, `maxPointSize: 220`, `MaxWidth: 1800`, `MaxHeight: 450`, `text_offset: "+180"`).
 
 ### 15. `TitleCardOverlayPart`
 - `UseBackgroundAsTitleCard` (bool): Use show background image as base for episode title card.

@@ -1672,6 +1672,9 @@ function Invoke-MoviePosterCreation {
                             }
                         }
                     }
+                    if ($global:SquareArt -eq 'true') {
+                        Invoke-SquareArtCreation -Entry $entry -MediaType 'Movie'
+                    }
                 }
             }
             Else {
@@ -3449,6 +3452,9 @@ function Invoke-ShowPosterCreation {
                             }
                         }
                     }
+                }
+                if ($global:SquareArt -eq 'true') {
+                    Invoke-SquareArtCreation -Entry $entry -MediaType 'Show'
                 }
                 # Now we can start the Season Part
                 if ($global:SeasonPosters -eq 'true') {

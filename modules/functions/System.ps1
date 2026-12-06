@@ -707,6 +707,7 @@ function Set-LibraryLanguageOverride {
         Set-Variable -Name "PreferredSeasonLanguageOrder" -Scope Global -Value $global:DefaultPreferredSeasonLanguageOrder
         Set-Variable -Name "PreferredTCLanguageOrder" -Scope Global -Value $global:DefaultPreferredTCLanguageOrder
         Set-Variable -Name "PreferredBackgroundLanguageOrder" -Scope Global -Value $global:DefaultPreferredBackgroundLanguageOrder
+        Set-Variable -Name "PreferredSquareArtLanguageOrder" -Scope Global -Value $global:DefaultPreferredSquareArtLanguageOrder
         Set-Variable -Name "LogoLanguageOrder" -Scope Global -Value $global:DefaultLogoLanguageOrder
 
         # Reset provider order to MediaType specific or Global
@@ -755,6 +756,14 @@ function Set-LibraryLanguageOverride {
         Set-Variable -Name "PreferredSeasonLanguageOrder" -Scope Global -Value $seasonOrder
         Set-Variable -Name "PreferredTCLanguageOrder" -Scope Global -Value $tcOrder
         Set-Variable -Name "PreferredBackgroundLanguageOrder" -Scope Global -Value $backgroundOrder
+        $squareArtOrder = if ($override.PreferredSquareArtLanguageOrder -and $override.PreferredSquareArtLanguageOrder.Count -gt 0) {
+            $override.PreferredSquareArtLanguageOrder
+        } elseif ($applyToBackground) {
+            $backgroundOrder
+        } else {
+            $global:DefaultPreferredSquareArtLanguageOrder
+        }
+        Set-Variable -Name "PreferredSquareArtLanguageOrder" -Scope Global -Value $squareArtOrder
         Set-Variable -Name "LogoLanguageOrder" -Scope Global -Value $logoOrder
 
         # Provider overrides
@@ -793,6 +802,7 @@ function Set-LibraryLanguageOverride {
     Initialize-LanguageSettings -SettingName "PreferredSeasonLanguageOrder"     -Label "Season"
     Initialize-LanguageSettings -SettingName "PreferredTCLanguageOrder"         -Label "TC"
     Initialize-LanguageSettings -SettingName "PreferredBackgroundLanguageOrder" -Label "Background"
+    Initialize-LanguageSettings -SettingName "PreferredSquareArtLanguageOrder"  -Label "SquareArt"
     Initialize-LanguageSettings -SettingName "LogoLanguageOrder"                -Label "Logo"
 }
 function Test-PathPermissions {
@@ -1536,7 +1546,15 @@ function CheckJsonPaths {
         [string]$Backgroundoverlay4KDoViHDR10,
         [string]$TCoverlay4KDoVi,
         [string]$TCoverlay4KHDR10,
-        [string]$TCoverlay4KDoViHDR10
+        [string]$TCoverlay4KDoViHDR10,
+        [string]$squareartfont = $null,
+        [string]$SquareArtoverlay = $null,
+        [string]$ShowSquareArtoverlay = $null,
+        [string]$SquareArtoverlay4k = $null,
+        [string]$SquareArtoverlay1080p = $null,
+        [string]$SquareArtoverlay4KDoVi = $null,
+        [string]$SquareArtoverlay4KHDR10 = $null,
+        [string]$SquareArtoverlay4KDoViHDR10 = $null
     )
 
     $paths = @(
@@ -1545,7 +1563,9 @@ function CheckJsonPaths {
         $Posteroverlay4k, $Posteroverlay1080p, $Backgroundoverlay4k,
         $Backgroundoverlay1080p, $TCoverlay4k, $TCoverlay1080p, $Posteroverlay4KDoVi, $Posteroverlay4KHDR10, $Posteroverlay4KDoViHDR10,
         $Backgroundoverlay4KDoVi, $Backgroundoverlay4KHDR10, $Backgroundoverlay4KDoViHDR10,
-        $TCoverlay4KDoVi, $TCoverlay4KHDR10, $TCoverlay4KDoViHDR10
+        $TCoverlay4KDoVi, $TCoverlay4KHDR10, $TCoverlay4KDoViHDR10,
+        $squareartfont, $SquareArtoverlay, $ShowSquareArtoverlay, $SquareArtoverlay4k, $SquareArtoverlay1080p,
+        $SquareArtoverlay4KDoVi, $SquareArtoverlay4KHDR10, $SquareArtoverlay4KDoViHDR10
     )
 
     $localMissingCount = 0

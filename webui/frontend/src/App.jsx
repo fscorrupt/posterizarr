@@ -431,6 +431,10 @@ function AppContent() {
                   element={<ConfigEditor tab="Backgrounds" />}
                 />
                 <Route
+                  path="/config/squareart"
+                  element={<ConfigEditor tab="Square Art" />}
+                />
+                <Route
                   path="/config/titlecards"
                   element={<ConfigEditor tab="Title Cards" />}
                 />

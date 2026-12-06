@@ -2909,13 +2909,13 @@ function Get-FavProviderUrl {
                     }
                     return "https://www.themoviedb.org/tv/$tmdb/images/posters"
                 }
-                elseif ($Type -eq 'ShowBackground') {
+                elseif ($Type -eq 'ShowBackground' -or $Type -eq 'ShowSquareArt') {
                     return "https://www.themoviedb.org/tv/$tmdb/images/backdrops"
                 }
                 elseif ($Type -like 'Show*' -or $Type -like 'Series*') {
                     return "https://www.themoviedb.org/tv/$tmdb/images/posters"
                 }
-                elseif ($Type -eq 'MovieBackground') {
+                elseif ($Type -eq 'MovieBackground' -or $Type -eq 'MovieSquareArt') {
                     return "https://www.themoviedb.org/movie/$tmdb/images/backdrops"
                 }
                 elseif ($Type -like 'Movie*') {
@@ -2945,6 +2945,215 @@ function Get-FavProviderUrl {
     }
 
     return 'false'
+}
+
+function GetFanartMovieSquareArt {
+    if (-not $global:FanartTvAPIKey) { return }
+    $global:Fallback = $null
+    Write-Entry -Subtext "Searching on Fanart.tv for Movie Square Art" -Path $global:configLogging -Color Cyan -log Info
+    $ids = @($global:tmdbid, $global:imdbid)
+    $entrytemp = $null
+
+    foreach ($id in $ids) {
+        if ($id) {
+            try { $entrytemp = Get-FanartTvmovie -id $id -ErrorAction Stop -WarningAction SilentlyContinue } catch {
+                Write-AssetProviderRequestFailure -Provider 'Fanart.tv' -ErrorRecord $_ -WarningOnly -SuppressNotFoundWarning
+                $entrytemp = $null
+            }
+            if ($entrytemp -and $entrytemp.moviesquare) {
+                $textless = @($entrytemp.moviesquare | Where-Object { [string]::IsNullOrEmpty($_.lang) -or $_.lang -eq '00' })
+                if ($textless.Count -gt 0) {
+                    $global:posterurl = $textless[0].url
+                    Write-Entry -Subtext "Found Textless Movie Square Art on Fanart.tv" -Path $global:configLogging -Color Green -log Info
+                    $global:TextlessPoster = $true
+                    $global:PosterWithText = $null
+                    $global:FANARTAssetTextLang = $textless[0].lang
+                    $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
+                    return $global:posterurl
+                }
+                elseif ($global:SquareArtOnlyTextless -ne $true) {
+                    $picked = $null
+                    foreach ($lang in $global:PreferredSquareArtLanguageOrderFanart) {
+                        $picked = @($entrytemp.moviesquare | Where-Object { $_.lang -eq $lang }) | Select-Object -First 1
+                        if ($picked) { break }
+                    }
+                    if (-not $picked) { $picked = $entrytemp.moviesquare[0] }
+                    $global:posterurl = $picked.url
+                    Write-Entry -Subtext "Found Movie Square Art with text on Fanart.tv" -Path $global:configLogging -Color Blue -log Info
+                    $global:PosterWithText = $true
+                    $global:FANARTAssetTextLang = $picked.lang
+                    $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
+                    return $global:posterurl
+                }
+                else {
+                    Write-Entry -Subtext "Found Movie Square Art with text on FANART, skipping because you only want textless..." -Path $global:configLogging -Color Yellow -log Info
+                    $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
+                }
+            }
+        }
+    }
+    return $null
+}
+
+function GetFanartShowSquareArt {
+    if (-not $global:FanartTvAPIKey) { return }
+    $global:Fallback = $null
+    Write-Entry -Subtext "Searching on Fanart.tv for Show Square Art" -Path $global:configLogging -Color Cyan -log Info
+    $id = $global:tvdbid
+    if (-not $id) { return $null }
+
+    $entrytemp = $null
+    try { $entrytemp = Get-FanartTvshow -id $id -ErrorAction Stop -WarningAction SilentlyContinue } catch {
+        Write-AssetProviderRequestFailure -Provider 'Fanart.tv' -ErrorRecord $_ -WarningOnly -SuppressNotFoundWarning
+        $entrytemp = $null
+    }
+    if ($entrytemp -and $entrytemp.tvsquare) {
+        $textless = @($entrytemp.tvsquare | Where-Object { [string]::IsNullOrEmpty($_.lang) -or $_.lang -eq '00' })
+        if ($textless.Count -gt 0) {
+            $global:posterurl = $textless[0].url
+            Write-Entry -Subtext "Found Textless Show Square Art on Fanart.tv" -Path $global:configLogging -Color Green -log Info
+            $global:TextlessPoster = $true
+            $global:PosterWithText = $null
+            $global:FANARTAssetTextLang = $textless[0].lang
+            $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
+            return $global:posterurl
+        }
+        elseif ($global:SquareArtOnlyTextless -ne $true) {
+            $picked = $null
+            foreach ($lang in $global:PreferredSquareArtLanguageOrderFanart) {
+                $picked = @($entrytemp.tvsquare | Where-Object { $_.lang -eq $lang }) | Select-Object -First 1
+                if ($picked) { break }
+            }
+            if (-not $picked) { $picked = $entrytemp.tvsquare[0] }
+            $global:posterurl = $picked.url
+            Write-Entry -Subtext "Found Show Square Art with text on Fanart.tv" -Path $global:configLogging -Color Blue -log Info
+            $global:PosterWithText = $true
+            $global:FANARTAssetTextLang = $picked.lang
+            $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
+            return $global:posterurl
+        }
+        else {
+            Write-Entry -Subtext "Found Show Square Art with text on FANART, skipping because you only want textless..." -Path $global:configLogging -Color Yellow -log Info
+            $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
+        }
+    }
+    return $null
+}
+
+function Get-TVDBSquareArtworkTypeIds {
+    param([ValidateSet('movie', 'series')][string]$EntityType)
+
+    if (-not $global:TVDBSquareArtworkTypeCache) {
+        $global:TVDBSquareArtworkTypeCache = @{}
+        if ($global:tvdbheader) {
+            try {
+                $typesResp = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/artwork/types" -Method GET -Headers $global:tvdbheader -TimeoutSec 20 -ErrorAction Stop).content | ConvertFrom-Json
+                foreach ($row in @($typesResp.data)) {
+                    $recType = [string]$row.recordType
+                    if (-not $recType) { continue }
+                    $isSquare = ($row.name -match '(?i)icon|square') -or ($row.width -gt 0 -and $row.width -eq $row.height)
+                    if ($isSquare) {
+                        if (-not $global:TVDBSquareArtworkTypeCache.ContainsKey($recType)) {
+                            $global:TVDBSquareArtworkTypeCache[$recType] = [System.Collections.Generic.List[string]]::new()
+                        }
+                        $global:TVDBSquareArtworkTypeCache[$recType].Add([string]$row.id)
+                    }
+                }
+            }
+            catch {
+                Write-Entry -Subtext "Could not query TVDB /artwork/types for square IDs, using defaults." -Path $global:configLogging -Color Cyan -log Debug
+            }
+        }
+    }
+
+    if ($global:TVDBSquareArtworkTypeCache.ContainsKey($EntityType) -and $global:TVDBSquareArtworkTypeCache[$EntityType].Count -gt 0) {
+        return @($global:TVDBSquareArtworkTypeCache[$EntityType])
+    }
+    if ($EntityType -eq 'movie') { return @('25', '26') }
+    return @('19')
+}
+
+function Select-TVDBSquareArtwork {
+    param(
+        $Artworks,
+        [string[]]$TypeIds
+    )
+    $candidates = @($Artworks | Where-Object {
+        ([string]$_.type -in $TypeIds) -or ($_.width -gt 0 -and $_.width -eq $_.height)
+    })
+    if ($candidates.Count -eq 0) { return $null }
+
+    $noLang = @($candidates | Where-Object { [string]::IsNullOrEmpty($_.language) } | Sort-Object score -Descending)
+    if ($noLang.Count -gt 0) {
+        $global:TextlessPoster = $true
+        $global:PosterWithText = $null
+        $global:TVDBAssetTextLang = 'xx'
+        return $noLang[0]
+    }
+    if ($global:SquareArtOnlyTextless -eq $true) { return $null }
+
+    foreach ($lang in $global:PreferredSquareArtLanguageOrderTVDB) {
+        $langHits = if ($lang -eq 'null') {
+            @($candidates | Where-Object { [string]::IsNullOrEmpty($_.language) } | Sort-Object score -Descending)
+        } else {
+            @($candidates | Where-Object { $_.language -like "$lang*" } | Sort-Object score -Descending)
+        }
+        if ($langHits.Count -gt 0) {
+            $global:PosterWithText = $true
+            $global:TVDBAssetTextLang = $langHits[0].language
+            return $langHits[0]
+        }
+    }
+    $fallbackHit = @($candidates | Sort-Object score -Descending)[0]
+    $global:PosterWithText = $true
+    $global:TVDBAssetTextLang = $fallbackHit.language
+    return $fallbackHit
+}
+
+function GetTVDBMovieSquareArt {
+    if (-not $global:tvdbid -or -not $global:tvdbheader) { return $null }
+    Write-Entry -Subtext "Searching on TVDB for Movie Square Art - TVDBID: $global:tvdbid" -Path $global:configLogging -Color Cyan -log Info
+    try {
+        $response = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/movies/$($global:tvdbid)/extended" -Method GET -Headers $global:tvdbheader -ErrorAction Stop).content | ConvertFrom-Json
+    }
+    catch {
+        Write-AssetProviderRequestFailure -Provider 'TVDB' -ErrorRecord $_
+        return $null
+    }
+    if ($response -and $response.data -and $response.data.artworks) {
+        if ($response.data.slug) { $global:TVDBAssetChangeUrl = "https://thetvdb.com/movies/$($response.data.slug)#artwork" }
+        $typeIds = Get-TVDBSquareArtworkTypeIds -EntityType 'movie'
+        $picked = Select-TVDBSquareArtwork -Artworks $response.data.artworks -TypeIds $typeIds
+        if ($picked -and $picked.image) {
+            $global:posterurl = $picked.image
+            Write-Entry -Subtext "Found Movie Square Art on TVDB" -Path $global:configLogging -Color Blue -log Info
+            return $global:posterurl
+        }
+    }
+    return $null
+}
+
+function GetTVDBShowSquareArt {
+    if (-not $global:tvdbid -or -not $global:tvdbheader) { return $null }
+    Write-Entry -Subtext "Searching on TVDB for Show Square Art - TVDBID: $global:tvdbid" -Path $global:configLogging -Color Cyan -log Info
+    try {
+        $response = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/series/$($global:tvdbid)/artworks" -Method GET -Headers $global:tvdbheader -ErrorAction Stop).content | ConvertFrom-Json
+    }
+    catch {
+        Write-AssetProviderRequestFailure -Provider 'TVDB' -ErrorRecord $_
+        return $null
+    }
+    if ($response -and $response.data -and $response.data.artworks) {
+        if ($response.data.slug) { $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)/#artwork" }
+        $typeIds = Get-TVDBSquareArtworkTypeIds -EntityType 'series'
+        $picked = Select-TVDBSquareArtwork -Artworks $response.data.artworks -TypeIds $typeIds
+        if ($picked -and $picked.image) {
+            $global:posterurl = $picked.image
+            Write-Entry -Subtext "Found Show Square Art on TVDB" -Path $global:configLogging -Color Blue -log Info
+            return $global:posterurl
+        }
+    }
+    return $null
 }
 
 

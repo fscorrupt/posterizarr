@@ -119,6 +119,7 @@ $global:runspaceStats = [hashtable]::Synchronized(@{
     TruncatedCount = 0
     BackgroundFallbackCount = 0
     TextlessImageCount = 0
+    SquareArtCount = 0
 })
 
 Write-Entry -Message "Starting..." -Path $global:configLogging -Color Green -log Info
@@ -300,6 +301,7 @@ $global:PreferredLanguageOrder = $config.ApiPart.PreferredLanguageOrder
 $global:PreferredSeasonLanguageOrder = $config.ApiPart.PreferredSeasonLanguageOrder
 $global:PreferredTCLanguageOrder = $config.ApiPart.PreferredTCLanguageOrder
 $global:PreferredBackgroundLanguageOrder = $config.ApiPart.PreferredBackgroundLanguageOrder
+$global:PreferredSquareArtLanguageOrder = if ($config.ApiPart.PreferredSquareArtLanguageOrder) { $config.ApiPart.PreferredSquareArtLanguageOrder } else { @('PleaseFillMe') }
 $global:LogoLanguageOrder = $config.ApiPart.LogoLanguageOrder
 $global:TmdbLanguageMappings = $config.ApiPart.TmdbLanguageMappings
 
@@ -310,11 +312,15 @@ if ($global:PreferredBackgroundLanguageOrder -eq 'PleaseFillMe') {
 if ($global:PreferredTCLanguageOrder -eq 'PleaseFillMe') {
     $global:PreferredTCLanguageOrder = $global:PreferredLanguageOrder
 }
+if ($global:PreferredSquareArtLanguageOrder -eq 'PleaseFillMe') {
+    $global:PreferredSquareArtLanguageOrder = $global:PreferredLanguageOrder
+}
 # Initialize all settings, function will validate and set defaults if needed
 Initialize-LanguageSettings -SettingName "PreferredLanguageOrder"           -Label "Poster"
 Initialize-LanguageSettings -SettingName "PreferredSeasonLanguageOrder"     -Label "Season"
 Initialize-LanguageSettings -SettingName "PreferredTCLanguageOrder"         -Label "TC"
 Initialize-LanguageSettings -SettingName "PreferredBackgroundLanguageOrder" -Label "Background"
+Initialize-LanguageSettings -SettingName "PreferredSquareArtLanguageOrder"  -Label "SquareArt"
 Initialize-LanguageSettings -SettingName "LogoLanguageOrder"                -Label "Logo"
 
 # Library-specific language override support
@@ -325,6 +331,7 @@ $global:DefaultPreferredLanguageOrder = $global:PreferredLanguageOrder
 $global:DefaultPreferredSeasonLanguageOrder = $global:PreferredSeasonLanguageOrder
 $global:DefaultPreferredTCLanguageOrder = $global:PreferredTCLanguageOrder
 $global:DefaultPreferredBackgroundLanguageOrder = $global:PreferredBackgroundLanguageOrder
+$global:DefaultPreferredSquareArtLanguageOrder = $global:PreferredSquareArtLanguageOrder
 $global:DefaultLogoLanguageOrder = $global:LogoLanguageOrder
 
 # default to TMDB if favprovider missing
@@ -455,6 +462,7 @@ $SkipLocalPosterTextAdd = "$($config.PrerequisitePart.SkipLocalPosterTextAdd)".T
 $SkipLocalBackgroundTextAdd = "$($config.PrerequisitePart.SkipLocalBackgroundTextAdd)".ToLower()
 $SkipLocalSeasonTextAdd = "$($config.PrerequisitePart.SkipLocalSeasonTextAdd)".ToLower()
 $SkipLocalTCTextAdd = "$($config.PrerequisitePart.SkipLocalTCTextAdd)".ToLower()
+$SkipLocalSquareArtTextAdd = if ($config.PrerequisitePart.SkipLocalSquareArtTextAdd) { "$($config.PrerequisitePart.SkipLocalSquareArtTextAdd)".ToLower() } else { 'false' }
 $SkipAddTextAndOverlay = "$($config.PrerequisitePart.SkipAddTextAndOverlay)".ToLower()
 $SkipAddTextAndBorder = "$($config.PrerequisitePart.SkipAddTextAndBorder)".ToLower()
 $DisableHashValidation = "$($config.PrerequisitePart.DisableHashValidation)".ToLower()
@@ -463,6 +471,7 @@ $global:DisableOnlineTitleCardFetch = "$($config.PrerequisitePart.DisableOnlineT
 $global:DisableOnlinePosterFetch = "$($config.PrerequisitePart.DisableOnlinePosterFetch)".ToLower()
 $global:DisableOnlineBackgroundFetch = "$($config.PrerequisitePart.DisableOnlineBackgroundFetch)".ToLower()
 $global:DisableOnlineSeasonFetch = "$($config.PrerequisitePart.DisableOnlineSeasonFetch)".ToLower()
+$global:DisableOnlineSquareArtFetch = if ($config.PrerequisitePart.DisableOnlineSquareArtFetch) { "$($config.PrerequisitePart.DisableOnlineSquareArtFetch)".ToLower() } else { 'false' }
 $global:AutoCreateSeasonTemplate = if ($config.PrerequisitePart.AutoCreateSeasonTemplate) { "$($config.PrerequisitePart.AutoCreateSeasonTemplate)".ToLower() } elseif ($config.SeasonPosterOverlayPart.AutoCreateSeasonTemplate) { "$($config.SeasonPosterOverlayPart.AutoCreateSeasonTemplate)".ToLower() } else { "false" }
 $global:AutoUpdateExistingSeasonPosters = if ($config.PrerequisitePart.AutoUpdateExistingSeasonPosters) { "$($config.PrerequisitePart.AutoUpdateExistingSeasonPosters)".ToLower() } elseif ($config.SeasonPosterOverlayPart.AutoUpdateExistingSeasonPosters) { "$($config.SeasonPosterOverlayPart.AutoUpdateExistingSeasonPosters)".ToLower() } else { "false" }
 $UseLogo = "$($config.PrerequisitePart.UseLogo)".ToLower()
@@ -471,13 +480,14 @@ $LogoFlatColor = "$($config.PrerequisitePart.LogoFlatColor)".ToLower()
 $PreserveMultiColorLogos = "$($config.PrerequisitePart.PreserveMultiColorLogos)".ToLower()
 $UseOriginalTitle = "$($config.PrerequisitePart.UseOriginalTitle)".ToLower()
 $UseBGLogo = "$($config.PrerequisitePart.UseBGLogo)".ToLower()
+$global:UseSquareLogo = if ($config.PrerequisitePart.UseSquareLogo) { "$($config.PrerequisitePart.UseSquareLogo)".ToLower() } else { 'false' }
 $TextFallback = "$($config.PrerequisitePart.LogoTextFallback)".ToLower()
 $global:UseClearlogo = "$($config.PrerequisitePart.UseClearlogo)".ToLower()
 $global:UseClearart = "$($config.PrerequisitePart.UseClearart)".ToLower()
 # Logo mode needs a logo type. With neither Clearlogo nor Clearart set, no logo is searched and no
 # title text is added either, so every poster/background would end up without a title.
-if (($UseLogo -eq 'true' -or $UseBGLogo -eq 'true') -and $global:UseClearlogo -ne 'true' -and $global:UseClearart -ne 'true') {
-    Write-Entry -Subtext "UseLogo/UseBGLogo is enabled but neither UseClearlogo nor UseClearart is set - using Clearlogo." -Path $global:configLogging -Color Yellow -log Warning
+if (($UseLogo -eq 'true' -or $UseBGLogo -eq 'true' -or $global:UseSquareLogo -eq 'true') -and $global:UseClearlogo -ne 'true' -and $global:UseClearart -ne 'true') {
+    Write-Entry -Subtext "UseLogo/UseBGLogo/UseSquareLogo is enabled but neither UseClearlogo nor UseClearart is set - using Clearlogo." -Path $global:configLogging -Color Yellow -log Warning
     $global:UseClearlogo = 'true'
 }
 $TextlessPosterBypass = "$($config.PrerequisitePart.TextlessPosterBypass)".ToLower()
@@ -520,6 +530,8 @@ $collectionfont = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config
 $RTLFont = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.RTLFont -join $($joinsymbol))
 $backgroundfont = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.backgroundfont -join $($joinsymbol))
 $titlecardfont = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.titlecardfont -join $($joinsymbol))
+$squareartFontName = if ($config.PrerequisitePart.squareartfont) { $config.PrerequisitePart.squareartfont } else { $config.PrerequisitePart.font }
+$squareartfont = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $squareartFontName -join $($joinsymbol))
 $DefaultPosteroverlay = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.overlayfile -join $($joinsymbol))
 if (-not $config.PrerequisitePart.showoverlayfile) {
     $DefaultShowPosteroverlay = $DefaultPosteroverlay
@@ -537,6 +549,13 @@ Else {
     $DefaultShowBackgroundoverlay = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.showbackgroundoverlayfile -join $($joinsymbol))
 }
 $Defaulttitlecardoverlay = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.titlecardoverlayfile -join $($joinsymbol))
+$DefaultSquareArtoverlay = if ($config.PrerequisitePart.squareartoverlayfile) { Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.squareartoverlayfile -join $($joinsymbol)) } else { $null }
+if (-not $config.PrerequisitePart.showsquareartoverlayfile) {
+    $DefaultShowSquareArtoverlay = $DefaultSquareArtoverlay
+}
+Else {
+    $DefaultShowSquareArtoverlay = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.showsquareartoverlayfile -join $($joinsymbol))
+}
 $testimage = Join-Path -Path $global:ScriptRoot -ChildPath ('test', 'testimage.png' -join $($joinsymbol))
 $backgroundtestimage = Join-Path -Path $global:ScriptRoot -ChildPath ('test', 'backgroundtestimage.png' -join $($joinsymbol))
 $LibraryFolders = "$($config.PrerequisitePart.LibraryFolders)".ToLower()
@@ -544,6 +563,10 @@ $global:SeasonPosters = "$($config.PrerequisitePart.SeasonPosters)".ToLower()
 $global:Posters = "$($config.PrerequisitePart.Posters)".ToLower()
 $global:BackgroundPosters = "$($config.PrerequisitePart.BackgroundPosters)".ToLower()
 $global:TitleCards = "$($config.PrerequisitePart.TitleCards)".ToLower()
+$global:SquareArt = if ($config.PrerequisitePart.SquareArt) { "$($config.PrerequisitePart.SquareArt)".ToLower() } else { 'false' }
+$global:SquareArtFileName = if ($config.PrerequisitePart.SquareArtFileName) { [string]$config.PrerequisitePart.SquareArtFileName } else { 'squareArt.jpg' }
+$global:SquareArtSourceMode = if ($config.PrerequisitePart.SquareArtSourceMode) { [string]$config.PrerequisitePart.SquareArtSourceMode } else { 'NativeFirst' }
+$global:SquareArtCount = 0
 $SkipTBA = "$($config.PrerequisitePart.SkipTBA)".ToLower()
 $SkipJapTitle = "$($config.PrerequisitePart.SkipJapTitle)".ToLower()
 $AssetCleanup = "$($config.PrerequisitePart.AssetCleanup)".ToLower()
@@ -557,6 +580,7 @@ $NewLineWords = $config.PrerequisitePart.NewLineWords
 $UsePosterResolutionOverlays = "$($config.PrerequisitePart.UsePosterResolutionOverlays)".ToLower()
 $UseBackgroundResolutionOverlays = "$($config.PrerequisitePart.UseBackgroundResolutionOverlays)".ToLower()
 $UseTCResolutionOverlays = "$($config.PrerequisitePart.UseTCResolutionOverlays)".ToLower()
+$UseSquareArtResolutionOverlays = if ($config.PrerequisitePart.UseSquareArtResolutionOverlays) { "$($config.PrerequisitePart.UseSquareArtResolutionOverlays)".ToLower() } else { 'false' }
 
 $4kposter = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.poster4k -join $($joinsymbol))
 $1080pPoster = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.Poster1080p -join $($joinsymbol))
@@ -564,6 +588,8 @@ $4kBackground = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.P
 $1080pBackground = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.Background1080p -join $($joinsymbol))
 $4kTC = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.TC4k -join $($joinsymbol))
 $1080pTC = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.TC1080p -join $($joinsymbol))
+$4kSquareArt = if ($config.PrerequisitePart.SquareArt4k) { Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.SquareArt4k -join $($joinsymbol)) } else { $null }
+$1080pSquareArt = if ($config.PrerequisitePart.SquareArt1080p) { Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.SquareArt1080p -join $($joinsymbol)) } else { $null }
 
 # Optional 4k
 $4KDoVi = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.'4KDoVi' -join $($joinsymbol))
@@ -577,6 +603,10 @@ $4KDoViHDR10Background = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', 
 $4KDoViTC = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.'4KDoViTC' -join $($joinsymbol))
 $4KHDR10TC = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.'4KHDR10TC' -join $($joinsymbol))
 $4KDoViHDR10TC = Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.'4KDoViHDR10TC' -join $($joinsymbol))
+
+$4KDoViSquareArt = if ($config.PrerequisitePart.'4KDoViSquareArt') { Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.'4KDoViSquareArt' -join $($joinsymbol)) } else { $null }
+$4KHDR10SquareArt = if ($config.PrerequisitePart.'4KHDR10SquareArt') { Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.'4KHDR10SquareArt' -join $($joinsymbol)) } else { $null }
+$4KDoViHDR10SquareArt = if ($config.PrerequisitePart.'4KDoViHDR10SquareArt') { Join-Path -Path $global:ScriptRoot -ChildPath ('temp', $config.PrerequisitePart.'4KDoViHDR10SquareArt' -join $($joinsymbol)) } else { $null }
 
 # Poster Overlay Part
 $global:ImageProcessing = "$($config.OverlayPart.ImageProcessing)".ToLower()
@@ -750,11 +780,35 @@ $TitleCardEPboxsize = $TitleCardEPMaxWidth + 'x' + $TitleCardEPMaxHeight
 
 $PosterSize = "2000x3000"
 $BackgroundSize = "3840x2160"
+$SquareArtSize = "2000x2000"
 $fontImagemagick = $font.replace('\', '\\')
 $CollectionfontImagemagick = $collectionfont.replace('\', '\\')
 $RTLfontImagemagick = $RTLFont.replace('\', '\\')
 $backgroundfontImagemagick = $backgroundfont.replace('\', '\\')
 $TitleCardfontImagemagick = $TitleCardfont.replace('\', '\\')
+$squareartfontImagemagick = $squareartfont.replace('\', '\\')
+
+# Square Art Overlay Part (defensive defaults for existing configs without SquareArtOverlayPart)
+$sqCfg = $config.SquareArtOverlayPart
+$SquareArtfontAllCaps = if ($sqCfg -and $null -ne $sqCfg.fontAllCaps) { "$($sqCfg.fontAllCaps)".ToLower() } else { 'true' }
+$AddSquareArtOverlay = if ($sqCfg -and $null -ne $sqCfg.AddOverlay) { "$($sqCfg.AddOverlay)".ToLower() } else { 'true' }
+$AddSquareArtBorder = if ($sqCfg -and $null -ne $sqCfg.AddBorder) { "$($sqCfg.AddBorder)".ToLower() } else { 'true' }
+$AddSquareArtText = if ($sqCfg -and $null -ne $sqCfg.AddText) { "$($sqCfg.AddText)".ToLower() } else { 'true' }
+$AddSquareArtTextStroke = if ($sqCfg -and $null -ne $sqCfg.AddTextStroke) { "$($sqCfg.AddTextStroke)".ToLower() } else { 'false' }
+$SquareArtstrokecolor = if ($sqCfg -and $sqCfg.strokecolor) { [string]$sqCfg.strokecolor } else { 'black' }
+$SquareArtstrokewidth = if ($sqCfg -and $null -ne $sqCfg.strokewidth) { [string]$sqCfg.strokewidth } else { '6' }
+$SquareArtfontcolor = if ($sqCfg -and $sqCfg.fontcolor) { [string]$sqCfg.fontcolor } else { 'white' }
+$SquareArtbordercolor = if ($sqCfg -and $sqCfg.bordercolor) { [string]$sqCfg.bordercolor } else { 'black' }
+$SquareArtminPointSize = if ($sqCfg -and $null -ne $sqCfg.minPointSize) { [string]$sqCfg.minPointSize } else { '70' }
+$SquareArtmaxPointSize = if ($sqCfg -and $null -ne $sqCfg.maxPointSize) { [string]$sqCfg.maxPointSize } else { '220' }
+$SquareArtborderwidth = if ($sqCfg -and $null -ne $sqCfg.borderwidth) { [string]$sqCfg.borderwidth } else { '30' }
+$SquareArtMaxWidth = if ($sqCfg -and $null -ne $sqCfg.MaxWidth) { [string]$sqCfg.MaxWidth } else { '1800' }
+$SquareArtMaxHeight = if ($sqCfg -and $null -ne $sqCfg.MaxHeight) { [string]$sqCfg.MaxHeight } else { '450' }
+$SquareArttext_offset = if ($sqCfg -and $sqCfg.text_offset) { [string]$sqCfg.text_offset } else { '+180' }
+$SquareArtlineSpacing = if ($sqCfg -and $null -ne $sqCfg.lineSpacing) { [string]$sqCfg.lineSpacing } else { '0' }
+$SquareArttextgravity = if ($sqCfg -and $sqCfg.TextGravity) { "$($sqCfg.TextGravity)".ToLower() } else { 'south' }
+$SquareArtborderwidthsecond = $SquareArtborderwidth + 'x' + $SquareArtborderwidth
+$SquareArtboxsize = $SquareArtMaxWidth + 'x' + $SquareArtMaxHeight
 if ($global:OSType -ne "Win32NT") {
     $global:OSarch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
     if ($global:OSType -eq "Docker" -or $global:OSarch -eq "Arm64") {

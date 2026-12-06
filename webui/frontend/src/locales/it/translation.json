@@ -1712,6 +1712,10 @@
       "titleCards": {
         "title": "Schede titolo",
         "description": "Schede titolo degli episodi in 16:9"
+      },
+      "squareArt": {
+        "title": "Square Art",
+        "description": "Artwork 1:1 2000x2000 per Plex 1.43+ e Kometa"
       }
     },
     "features": {

@@ -13,6 +13,8 @@ def generate_overlay_image(options: Dict[str, Any]) -> Image.Image:
     overlay_type = options.get("overlay_type", "poster")
     if overlay_type == "background":
         canvas_w, canvas_h = 3840, 2160
+    elif overlay_type == "squareart":
+        canvas_w, canvas_h = 2000, 2000
     else:
         # Standard Poster (2000x3000)
         canvas_w, canvas_h = 2000, 3000

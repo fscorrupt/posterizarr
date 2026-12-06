@@ -285,7 +285,15 @@ function CheckOverlayDimensions {
         [string]$Backgroundoverlay4KDoViHDR10,
         [string]$TCoverlay4KDoVi,
         [string]$TCoverlay4KHDR10,
-        [string]$TCoverlay4KDoViHDR10
+        [string]$TCoverlay4KDoViHDR10,
+        [string]$SquareArtSize = "2000x2000",
+        [string]$SquareArtoverlay = $null,
+        [string]$ShowSquareArtoverlay = $null,
+        [string]$SquareArtoverlay4k = $null,
+        [string]$SquareArtoverlay1080p = $null,
+        [string]$SquareArtoverlay4KDoVi = $null,
+        [string]$SquareArtoverlay4KHDR10 = $null,
+        [string]$SquareArtoverlay4KDoViHDR10 = $null
     )
     # This function checks a single overlay's dimensions
     function Test-Dimension {
@@ -347,6 +355,15 @@ function CheckOverlayDimensions {
     Test-Dimension -OverlayPath $TCoverlay4KDoVi -ExpectedSize $BackgroundSize -OverlayName "4K DoVi TitleCard overlay"
     Test-Dimension -OverlayPath $TCoverlay4KHDR10 -ExpectedSize $BackgroundSize -OverlayName "4K HDR10 TitleCard overlay"
     Test-Dimension -OverlayPath $TCoverlay4KDoViHDR10 -ExpectedSize $BackgroundSize -OverlayName "4K DoVi/HDR10 TitleCard overlay"
+
+    # Square Art Types (expect SquareArtSize)
+    Test-Dimension -OverlayPath $SquareArtoverlay -ExpectedSize $SquareArtSize -OverlayName "SquareArt overlay"
+    Test-Dimension -OverlayPath $ShowSquareArtoverlay -ExpectedSize $SquareArtSize -OverlayName "Show SquareArt overlay"
+    Test-Dimension -OverlayPath $SquareArtoverlay4k -ExpectedSize $SquareArtSize -OverlayName "4K SquareArt overlay"
+    Test-Dimension -OverlayPath $SquareArtoverlay1080p -ExpectedSize $SquareArtSize -OverlayName "1080p SquareArt overlay"
+    Test-Dimension -OverlayPath $SquareArtoverlay4KDoVi -ExpectedSize $SquareArtSize -OverlayName "4K DoVi SquareArt overlay"
+    Test-Dimension -OverlayPath $SquareArtoverlay4KHDR10 -ExpectedSize $SquareArtSize -OverlayName "4K HDR10 SquareArt overlay"
+    Test-Dimension -OverlayPath $SquareArtoverlay4KDoViHDR10 -ExpectedSize $SquareArtSize -OverlayName "4K DoVi/HDR10 SquareArt overlay"
 }
 function InvokeMagickCommand {
     param (

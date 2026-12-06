@@ -965,9 +965,27 @@ def is_poster_file(filename: str) -> bool:
         return False
     if re.search(r"_s\d+e\d+\.(jpg|jpeg|png|webp|tbn)$", lower_name):
         return False
+    if is_squareart_file(filename):
+        return False
 
     # If it passed all exclusions and has a valid extension, it's a poster
     return True
+
+
+def is_squareart_file(filename: str) -> bool:
+    """
+    Check if file is square art.
+    Matches: squareArt.ext, square.ext, backgroundSquare.ext OR *[_-](squareArt|square|backgroundSquare).ext
+    """
+    lower_name = filename.lower()
+
+    if re.match(r"^(squareart|square|backgroundsquare)\.(jpg|jpeg|png|webp|tbn)$", lower_name):
+        return True
+
+    if re.search(r"[_-](squareart|square|backgroundsquare)\.(jpg|jpeg|png|webp|tbn)$", lower_name):
+        return True
+
+    return False
 
 
 def is_background_file(filename: str) -> bool:
@@ -1109,6 +1127,24 @@ def determine_media_type(filename: str, library_folder: str = None) -> str:
         logger.debug(
             f"[MediaType] Library '{library_folder}' type from DB: {library_type}"
         )
+
+    # Check for square art (matches squareArt.ext, square.ext, backgroundSquare.ext, etc.)
+    if is_squareart_file(filename):
+        if library_type == "show":
+            logger.debug(f"[MediaType] {filename} -> Show Square Art (library_type=show)")
+            return "Show Square Art"
+        elif library_type == "movie":
+            logger.debug(f"[MediaType] {filename} -> Movie Square Art (library_type=movie)")
+            return "Movie Square Art"
+
+        if library_folder:
+            folder_lower = library_folder.lower()
+            if any(k in folder_lower for k in ["show", "series", "tv", "serien"]):
+                return "Show Square Art"
+            if any(k in folder_lower for k in ["movie", "film", "kino"]):
+                return "Movie Square Art"
+
+        return "Square Art"
 
     # Check for backgrounds (matches background.jpg, background.png, etc.)
     if re.match(r"^background" + ext_pattern, name):
@@ -18408,6 +18444,8 @@ async def preview_created_overlay(options: OverlayCreatorRequest):
                 section = ""
                 if options.overlay_type == "background":
                     section = "BackgroundOverlayPart"
+                elif options.overlay_type == "squareart":
+                    section = "SquareArtOverlayPart"
                 else:
                     section = "PosterOverlayPart"
 
