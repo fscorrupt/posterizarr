@@ -1054,7 +1054,12 @@ async def fetch_show_episode_stream_data(
                 all_streams.append(summary)
             season_streams[season_number] = aggregate_episode_streams(season_items, language_order)
     elif server_type in ("jellyfin", "emby"):
-        headers = {"X-Emby-Token": credentials.get("api_key"), "Accept": "application/json"}
+        jf_key = credentials.get("api_key") or ""
+        headers = {
+            "X-Emby-Token": jf_key,
+            "Authorization": f'MediaBrowser Token="{jf_key}"',
+            "Accept": "application/json",
+        }
         response = await http_client.get(f"{server_url}/Shows/{item_id}/Seasons?isMissing=false", headers=headers)
         if response.status_code != 200:
             return None
@@ -4269,7 +4274,9 @@ async def search_overlay_sync_items(
         server_url = config["url"]
         excluded = {str(name).casefold() for name in config.get("excluded_libs", [])}
         headers = {"X-Plex-Token": config.get("token") or "", "Accept": "application/xml"} if server_type == "plex" else {
-            "X-Emby-Token": config.get("api_key") or "", "Accept": "application/json",
+            "X-Emby-Token": config.get("api_key") or "",
+            "Authorization": f'MediaBrowser Token="{config.get("api_key") or ""}"',
+            "Accept": "application/json",
         }
         try:
             if server_type == "silo":
@@ -4482,7 +4489,11 @@ async def _fetch_overlay_target_items(
                 response = await http_client.get(
                     f"{server_url}/Items",
                     params={"Ids": item_id, "CollapseBoxSetItems": "false", "Fields": "Path,ProviderIds,ProductionYear,MediaStreams,MediaSources,Width,Height,OfficialRating,CustomRating,RunTimeTicks,Status,Studios,CommunityRating,CriticRating,DateModified,DateCreated"},
-                    headers={"X-Emby-Token": credentials.get("api_key"), "Accept": "application/json"},
+                    headers={
+                        "X-Emby-Token": credentials.get("api_key") or "",
+                        "Authorization": f'MediaBrowser Token="{credentials.get("api_key") or ""}"',
+                        "Accept": "application/json",
+                    },
                 )
                 if response.status_code != 200:
                     write_log(f"  [-] Target '{item_id}' ({library_name}): HTTP {response.status_code}. Skipping.")
@@ -5186,7 +5197,11 @@ async def _run_overlay_sync_task(
                                 location_resp = await http_client.get(
                                     f"{s_url}/Items",
                                     params={"Ids": str(item_id), "CollapseBoxSetItems": "false", "Fields": "Path,ProviderIds,ProductionYear"},
-                                    headers={"X-Emby-Token": creds.get("api_key"), "Accept": "application/json"}
+                                    headers={
+                                        "X-Emby-Token": creds.get("api_key") or "",
+                                        "Authorization": f'MediaBrowser Token="{creds.get("api_key") or ""}"',
+                                        "Accept": "application/json",
+                                    }
                                 )
                                 if location_resp.status_code == 200:
                                     for show_data in location_resp.json().get("Items", []):

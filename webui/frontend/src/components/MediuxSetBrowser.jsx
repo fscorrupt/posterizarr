@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   Search,
   RefreshCw,
@@ -90,6 +90,21 @@ function formatSetCountSummary(counts) {
   return parts.join(" · ");
 }
 
+function itemExistsLocally(item, stemsSet) {
+  if (!item || !stemsSet || stemsSet.size === 0) return false;
+  if (item.type === "square_art") {
+    return (
+      stemsSet.has("squareart") ||
+      stemsSet.has("square") ||
+      stemsSet.has("backgroundsquare")
+    );
+  }
+  const stem = String(item.suggested_filename || "")
+    .replace(/\.[^.]+$/, "")
+    .toLowerCase();
+  return Boolean(stem && stemsSet.has(stem));
+}
+
 export default function MediuxSetBrowser({
   metadata,
   onSuccess,
@@ -136,6 +151,9 @@ export default function MediuxSetBrowser({
   const [folderNameInput, setFolderNameInput] = useState(
     metadata?.folder_name || ""
   );
+  const [localAssetStems, setLocalAssetStems] = useState(() => new Set());
+  const [localFolderExists, setLocalFolderExists] = useState(false);
+  const selectionTouchedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -182,16 +200,85 @@ export default function MediuxSetBrowser({
     [sets, selectedSetId]
   );
 
-  const selectSetAndAllItems = useCallback((setObj) => {
-    if (!setObj) {
-      setSelectedSetId(null);
-      setSelectedKeys(new Set());
-      return;
+  const selectSetWithDefaults = useCallback(
+    (setObj, stemsOverride = null) => {
+      selectionTouchedRef.current = false;
+      if (!setObj) {
+        setSelectedSetId(null);
+        setSelectedKeys(new Set());
+        return;
+      }
+      const stems = stemsOverride ?? localAssetStems;
+      setSelectedSetId(setObj.id);
+      setSelectedKeys(
+        new Set(
+          (setObj.items || [])
+            .filter((item) => itemExistsLocally(item, stems))
+            .map((item) => item.key)
+        )
+      );
+      setTypeFilter("all");
+    },
+    [localAssetStems]
+  );
+
+  const fetchLocalAssets = useCallback(
+    async (libName, folderName, { syncSelection = true } = {}) => {
+      const cleanFolder = String(folderName || "").trim();
+      const cleanLib = String(libName || "").trim();
+      if (!cleanFolder) {
+        const empty = new Set();
+        setLocalAssetStems(empty);
+        setLocalFolderExists(false);
+        return empty;
+      }
+      try {
+        const params = new URLSearchParams({
+          library_name: cleanLib,
+          folder_name: cleanFolder,
+        });
+        const res = await fetch(`${API_URL}/mediux/local-assets?${params.toString()}`);
+        const data = await res.json();
+        const nextStems = new Set(res.ok && data.success ? data.stems || [] : []);
+        setLocalAssetStems(nextStems);
+        setLocalFolderExists(Boolean(res.ok && data.exists));
+        if (syncSelection && !selectionTouchedRef.current && activeSet) {
+          setSelectedKeys(
+            new Set(
+              (activeSet.items || [])
+                .filter((item) => itemExistsLocally(item, nextStems))
+                .map((item) => item.key)
+            )
+          );
+        }
+        return nextStems;
+      } catch {
+        return new Set();
+      }
+    },
+    [activeSet]
+  );
+
+  useEffect(() => {
+    if (!selectionTouchedRef.current && activeSet) {
+      setSelectedKeys(
+        new Set(
+          (activeSet.items || [])
+            .filter((item) => itemExistsLocally(item, localAssetStems))
+            .map((item) => item.key)
+        )
+      );
     }
-    setSelectedSetId(setObj.id);
-    setSelectedKeys(new Set((setObj.items || []).map((item) => item.key)));
-    setTypeFilter("all");
-  }, []);
+  }, [localAssetStems, activeSet]);
+
+  useEffect(() => {
+    selectionTouchedRef.current = false;
+    const timer = setTimeout(() => {
+      fetchLocalAssets(libraryNameInput, folderNameInput, { syncSelection: true });
+    }, 150);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libraryNameInput, folderNameInput]);
 
   const fetchMediuxSets = useCallback(
     async (forceRefresh = false, overrideTmdbId = null, overrideMediaType = null) => {
@@ -231,14 +318,14 @@ export default function MediuxSetBrowser({
                 "No MediUX API key configured. Add MediuxAPIKey in Config -> Provider Settings or use the YAML Importer."
               )
           );
-          selectSetAndAllItems(null);
+          selectSetWithDefaults(null);
         } else if (fetchedSets.length === 0) {
           setStatusMessage(
             t("mediux.noSetsFound", "No MediUX sets found for this TMDB ID.")
           );
-          selectSetAndAllItems(null);
+          selectSetWithDefaults(null);
         } else {
-          selectSetAndAllItems(fetchedSets[0]);
+          selectSetWithDefaults(fetchedSets[0]);
         }
       } catch (error) {
         showError(error.message || "Failed to fetch MediUX sets");
@@ -246,7 +333,7 @@ export default function MediuxSetBrowser({
         setLoadingSets(false);
       }
     },
-    [tmdbId, mediaType, showError, t, selectSetAndAllItems]
+    [tmdbId, mediaType, showError, t, selectSetWithDefaults]
   );
 
   // Auto-fetch sets when triggered by picking a library item with TMDB ID
@@ -286,7 +373,7 @@ export default function MediuxSetBrowser({
       setYamlWarnings(data.warnings || []);
       setIsCached(false);
       if (parsedSets.length > 0) {
-        selectSetAndAllItems(parsedSets[0]);
+        selectSetWithDefaults(parsedSets[0]);
         showSuccess(
           t("mediux.yamlParsed", {
             count: parsedSets[0].items?.length || 0,
@@ -294,7 +381,7 @@ export default function MediuxSetBrowser({
           })
         );
       } else {
-        selectSetAndAllItems(null);
+        selectSetWithDefaults(null);
       }
     } catch (error) {
       showError(error.message || "Failed to parse MediUX YAML");
@@ -310,6 +397,7 @@ export default function MediuxSetBrowser({
   }, [activeSet, typeFilter]);
 
   const toggleItem = (key) => {
+    selectionTouchedRef.current = true;
     setSelectedKeys((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -319,6 +407,7 @@ export default function MediuxSetBrowser({
   };
 
   const toggleSelectVisible = (selectAll) => {
+    selectionTouchedRef.current = true;
     setSelectedKeys((prev) => {
       const next = new Set(prev);
       for (const item of visibleItems) {
@@ -328,6 +417,22 @@ export default function MediuxSetBrowser({
       return next;
     });
   };
+
+  const selectExistingVisible = () => {
+    selectionTouchedRef.current = true;
+    setSelectedKeys(
+      new Set(
+        (activeSet?.items || [])
+          .filter((item) => itemExistsLocally(item, localAssetStems))
+          .map((item) => item.key)
+      )
+    );
+  };
+
+  const visibleExistingCount = useMemo(
+    () => visibleItems.filter((item) => itemExistsLocally(item, localAssetStems)).length,
+    [visibleItems, localAssetStems]
+  );
 
   const selectedItems = useMemo(() => {
     if (!activeSet) return [];
@@ -384,11 +489,15 @@ export default function MediuxSetBrowser({
       const pushedNote =
         data.pushed_count > 0 ? ` • Pushed ${data.pushed_count} item(s) to Media Server` : "";
       const exifNote = data.exif_tagged ? " (Posterizarr EXIF added)" : "";
+      const clearedNote =
+        data.removed_from_assets_count > 0
+          ? ` • Cleared ${data.removed_from_assets_count} old file(s) from assets`
+          : "";
       showSuccess(
         t("mediux.applySuccess", {
           count: data.saved_count,
           target: targetLabel,
-          defaultValue: `Saved ${data.saved_count} file(s) to ${targetLabel}${exifNote}${pushedNote}`,
+          defaultValue: `Saved ${data.saved_count} file(s) to ${targetLabel}${exifNote}${pushedNote}${clearedNote}`,
         })
       );
       if (data.push_errors?.length) {
@@ -397,6 +506,7 @@ export default function MediuxSetBrowser({
       if (data.errors?.length) {
         showInfo(`${data.errors.length} item(s) could not be downloaded.`);
       }
+      await fetchLocalAssets(libraryNameInput, folderNameInput, { syncSelection: false });
       if (onSavedSetChange) onSavedSetChange(data);
       if (onSuccess) onSuccess();
     } catch (error) {
@@ -719,7 +829,7 @@ export default function MediuxSetBrowser({
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => selectSetAndAllItems(s)}
+                    onClick={() => selectSetWithDefaults(s)}
                     className={`w-full text-left p-2 rounded-lg border transition-colors flex items-center gap-2.5 min-w-0 ${
                       isSelected
                         ? "bg-theme-primary/15 border-theme-primary text-theme-text"
@@ -803,7 +913,17 @@ export default function MediuxSetBrowser({
                     </p>
                   </div>
 
-                  <div className="flex gap-1.5 text-xs shrink-0">
+                  <div className="flex flex-wrap gap-1.5 text-xs shrink-0">
+                    {localFolderExists && (
+                      <button
+                        type="button"
+                        onClick={selectExistingVisible}
+                        title={t("mediux.selectExistingHint", "Select only items that already exist under /assets")}
+                        className="px-2 py-1 rounded bg-theme-bg border border-emerald-500/40 text-emerald-300 hover:border-emerald-400"
+                      >
+                        {t("mediux.selectExisting", "In /assets")} ({visibleExistingCount})
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleSelectVisible(true)}
@@ -816,7 +936,7 @@ export default function MediuxSetBrowser({
                       onClick={() => toggleSelectVisible(false)}
                       className="px-2 py-1 rounded bg-theme-bg border border-theme text-theme-muted hover:text-theme-text"
                     >
-                      {t("common.deselectAll", "Deselect All")}
+                      {t("common.deselectAll", "None")}
                     </button>
                   </div>
                 </div>
@@ -848,10 +968,25 @@ export default function MediuxSetBrowser({
                 </div>
               </div>
 
+              {selectedItems.length === 0 && (
+                <p className="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-md px-2.5 py-1.5">
+                  {localFolderExists
+                    ? t(
+                        "mediux.noLocalMatchesHint",
+                        "None of these items currently exist in /assets — select individual items below or click Select All to add new artwork."
+                      )
+                    : t(
+                        "mediux.noFolderMatchesHint",
+                        "Target folder not found under /assets yet — select the items you want to download or click Select All."
+                      )}
+                </p>
+              )}
+
               {/* Immediately Visible Image Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[54vh] overflow-y-auto pr-1">
                 {visibleItems.map((item) => {
                   const checked = selectedKeys.has(item.key);
+                  const inAssets = itemExistsLocally(item, localAssetStems);
                   const badgeCls =
                     TYPE_BADGE_CLASSES[item.type] ||
                     "bg-gray-500/20 text-gray-300 border-gray-500/30";
@@ -862,7 +997,7 @@ export default function MediuxSetBrowser({
                       className={`cursor-pointer rounded-lg border p-2 transition-colors space-y-1.5 min-w-0 ${
                         checked
                           ? "bg-theme-primary/10 border-theme-primary"
-                          : "bg-theme-bg border-theme opacity-70 hover:opacity-100"
+                          : "bg-theme-bg border-theme opacity-75 hover:opacity-100"
                       }`}
                     >
                       <MediuxThumb
@@ -880,6 +1015,11 @@ export default function MediuxSetBrowser({
                             <span className={`px-1.5 py-0.5 text-[10px] rounded border ${badgeCls}`}>
                               {TYPE_LABELS[item.type] || item.type}
                             </span>
+                            {inAssets && (
+                              <span className="px-1.5 py-0.5 text-[10px] rounded border bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
+                                In /assets
+                              </span>
+                            )}
                             <span className="text-[10px] font-mono text-theme-muted truncate">
                               {item.suggested_filename}
                             </span>

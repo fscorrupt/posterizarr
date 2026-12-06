@@ -284,7 +284,14 @@ async def download_media_server_original(job, credentials, destination_dir, conf
     if not server or urlsplit(source).scheme not in ("http", "https") or _origin(source) != _origin(server):
         logger.warning("[TitleChanges] Cannot force recreate %s: the recorded original is not on the configured media server.", name)
         return None
-    headers = {"X-Plex-Token": credentials.get("token") or ""} if job.get("server_type") == "plex" else {"X-Emby-Token": credentials.get("api_key") or ""}
+    if job.get("server_type") == "plex":
+        headers = {"X-Plex-Token": credentials.get("token") or ""}
+    else:
+        api_key = credentials.get("api_key") or ""
+        headers = {
+            "X-Emby-Token": api_key,
+            "Authorization": f'MediaBrowser Token="{api_key}"',
+        }
     try:
         async with httpx.AsyncClient(timeout=30, verify=False, follow_redirects=False) as client:
             response = await client.get(source, headers=headers)
@@ -802,7 +809,11 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                                       "season": int(node.get("parentIndex")) if node.get("parentIndex") is not None else None,
                                       "episode": int(node.get("index")) if node.get("index") is not None else None})
     elif server_type in ("jellyfin", "emby"):
-        headers = {"X-Emby-Token": credentials["api_key"]}
+        api_key = credentials["api_key"]
+        headers = {
+            "X-Emby-Token": api_key,
+            "Authorization": f'MediaBrowser Token="{api_key}"',
+        }
         response = await client.get(url + "/Library/VirtualFolders", headers=headers)
         response.raise_for_status()
         for folder in response.json():
@@ -927,7 +938,10 @@ async def queued_episode_title_is_current(job, config_path):
             title = item.get("title")
         else:
             response = await client.get(f"{server['url']}/Items", params={"Ids": job["item_id"]},
-                                        headers={"X-Emby-Token": server["api_key"]})
+                                        headers={
+                                            "X-Emby-Token": server["api_key"],
+                                            "Authorization": f'MediaBrowser Token="{server["api_key"]}"',
+                                        })
             response.raise_for_status()
             items = [item for item in response.json().get("Items", []) if str(item.get("Id")) == job["item_id"]]
             if len(items) != 1:

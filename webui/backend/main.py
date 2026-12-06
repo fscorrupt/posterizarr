@@ -5075,6 +5075,7 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
 
     api_key = get_mediux_api_key()
     saved_files: List[str] = []
+    removed_from_assets: List[str] = []
     saved_entries: List[Dict[str, Any]] = []
     errors: List[Dict[str, str]] = []
 
@@ -5097,6 +5098,27 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
                 saved_files.append(rel_asset_path)
                 if first_rel_path is None:
                     first_rel_path = rel_asset_path
+                if not is_direct_assets:
+                    stem = Path(fname).stem
+                    for ext in (".jpg", ".jpeg", ".png", ".webp"):
+                        candidate_rel = f"{rel_folder}/{stem}{ext}"
+                        try:
+                            existing_asset = get_safe_path(ASSETS_DIR, candidate_rel)
+                            if existing_asset.is_file():
+                                existing_asset.unlink()
+                                removed_from_assets.append(candidate_rel)
+                                try:
+                                    delete_db_entries_for_asset(candidate_rel)
+                                except Exception as db_exc:
+                                    logger.debug(
+                                        f"[MediUX] Could not delete DB entries for {candidate_rel}: {db_exc}"
+                                    )
+                        except HTTPException:
+                            pass
+                        except Exception as rm_exc:
+                            logger.warning(
+                                f"[MediUX] Could not remove old asset {candidate_rel}: {rm_exc}"
+                            )
             if is_direct_assets and first_rel_path is not None:
                 saved_entries.append(
                     {
@@ -5124,7 +5146,7 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
             logger.warning(f"Failed applying MediUX item {item.url}: {exc}")
             errors.append({"url": item.url, "error": str(exc)})
 
-    if saved_files:
+    if saved_files or removed_from_assets:
         asset_cache["last_scanned"] = 0
 
     if not saved_files and errors:
@@ -5208,6 +5230,8 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
         "saved_set_id": tracked_set_id,
         "saved_count": len(saved_files),
         "saved_files": saved_files,
+        "removed_from_assets_count": len(removed_from_assets),
+        "removed_from_assets": removed_from_assets,
         "errors": errors,
     }
 
@@ -5463,6 +5487,42 @@ async def search_mediux_library_items(
         "items": items[:limit],
         "libraries": sorted(libraries_set),
     }
+
+
+@app.get("/api/mediux/local-assets")
+async def get_mediux_local_assets(
+    library_name: str = Query("", description="Library folder name"),
+    folder_name: str = Query("", description="Movie/Show folder name"),
+):
+    """Return existing asset filename stems under ASSETS_DIR for default selection."""
+    folder_clean = folder_name.strip().strip("/\\")
+    lib_clean = library_name.strip().strip("/\\")
+    if not folder_clean:
+        return {"success": True, "exists": False, "stems": []}
+
+    use_lib_folders = _get_library_folders_enabled()
+    rel_folder = (
+        f"{lib_clean}/{folder_clean}"
+        if (use_lib_folders and lib_clean)
+        else folder_clean
+    )
+    try:
+        target_dir = get_safe_path(ASSETS_DIR, rel_folder)
+    except HTTPException:
+        return {"success": True, "exists": False, "stems": []}
+
+    if not target_dir.is_dir():
+        return {"success": True, "exists": False, "stems": []}
+
+    allowed_exts = {".jpg", ".jpeg", ".png", ".webp", ".tbn"}
+    stems = sorted(
+        {
+            p.stem.lower()
+            for p in target_dir.iterdir()
+            if p.is_file() and p.suffix.lower() in allowed_exts
+        }
+    )
+    return {"success": True, "exists": True, "stems": stems}
 
 
 @app.post("/api/validate/discord")
@@ -17100,8 +17160,15 @@ async def regenerate_asset_title(job, manual=False):
             response.raise_for_status()
             await _confirm_plex_titlecard(client, credentials["url"], job["item_id"], credentials["token"], content, artwork_type=target_asset_type)
         else:
-            response = await client.post(f"{credentials['url']}/Items/{quote(job['item_id'], safe='')}/Images/Primary",
-                                         headers={"X-Emby-Token": credentials["api_key"], "Content-Type": "image/jpeg"}, content=content)
+            response = await client.post(
+                f"{credentials['url']}/Items/{quote(job['item_id'], safe='')}/Images/Primary",
+                headers={
+                    "X-Emby-Token": credentials["api_key"],
+                    "Authorization": f'MediaBrowser Token="{credentials["api_key"]}"',
+                    "Content-Type": "image/jpeg",
+                },
+                content=content,
+            )
             response.raise_for_status()
     return True
 

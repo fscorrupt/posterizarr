@@ -313,7 +313,10 @@ class RatingsRefreshService:
             else:
                 response = await client.get(
                     f"{server_config['url'].rstrip('/')}/Items/{parent_id}",
-                    headers={"X-Emby-Token": server_config.get("api_key") or ""},
+                    headers={
+                        "X-Emby-Token": server_config.get("api_key") or "",
+                        "Authorization": f'MediaBrowser Token="{server_config.get("api_key") or ""}"',
+                    },
                     params={"Fields": "ProviderIds"},
                 )
                 if response.status_code == 200:
@@ -362,8 +365,9 @@ class RatingsRefreshService:
                 if tvdb_id:
                     parent["tvdb_id"] = tvdb_id
             else:
+                api_key = server_config.get("api_key") or ""
                 response = await client.get(f"{server_config['url'].rstrip('/')}/Items/{parent_id}",
-                    headers={"X-Emby-Token": server_config.get("api_key") or ""}, params={"Fields": "ProviderIds"})
+                    headers={"X-Emby-Token": api_key, "Authorization": f'MediaBrowser Token="{api_key}"'}, params={"Fields": "ProviderIds"})
                 if response.status_code != 200:
                     raise ValueError(f"Media server metadata HTTP {response.status_code}")
                 data = response.json()
@@ -379,8 +383,9 @@ class RatingsRefreshService:
                 raise ValueError(f"Plex metadata HTTP {response.status_code}")
             episodes = [int(node.get("index")) for node in fromstring(response.content).findall(".//Video") if str(node.get("index") or "").isdigit()]
         else:
+            api_key = server_config.get("api_key") or ""
             response = await client.get(f"{server_config['url'].rstrip('/')}/Shows/{parent_id}/Episodes",
-                headers={"X-Emby-Token": server_config.get("api_key") or ""}, params={"SeasonId": str(season_id)})
+                headers={"X-Emby-Token": api_key, "Authorization": f'MediaBrowser Token="{api_key}"'}, params={"SeasonId": str(season_id)})
             if response.status_code != 200:
                 raise ValueError(f"Media server metadata HTTP {response.status_code}")
             episodes = [int(node["IndexNumber"]) for node in response.json().get("Items", []) if node.get("IndexNumber") is not None]
@@ -450,8 +455,9 @@ class RatingsRefreshService:
             if item["media_type"] == "season":
                 parent_id, season_number = data.get("series_id"), data.get("season_number")
         else:
+            api_key = server_config.get("api_key") or ""
             response = await client.get(f"{server_config['url']}/Items/{item['item_id']}",
-                                        headers={"X-Emby-Token": server_config.get("api_key") or ""})
+                                        headers={"X-Emby-Token": api_key, "Authorization": f'MediaBrowser Token="{api_key}"'})
             if response.status_code != 200:
                 raise ValueError(f"Media server metadata HTTP {response.status_code}")
             data = response.json()
@@ -566,9 +572,10 @@ class RatingsRefreshService:
                                     return False
                                 season_number, episode_number = node.get("parentIndex"), node.get("index")
                             else:
+                                api_key = config.get("api_key") or ""
                                 response = await client.get(
                                     f"{config['url'].rstrip('/')}/Items/{row['item_id']}",
-                                    headers={"X-Emby-Token": config.get("api_key") or ""},
+                                    headers={"X-Emby-Token": api_key, "Authorization": f'MediaBrowser Token="{api_key}"'},
                                     params={"Fields": "IndexNumber,ParentIndexNumber"},
                                 )
                                 if response.status_code != 200:
