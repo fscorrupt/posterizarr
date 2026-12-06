@@ -156,6 +156,7 @@ const Sidebar = () => {
         ? [
           { path: "/gallery/posters", label: t("assets.assetsFolders"), icon: FolderKanban },
           { path: "/manual-assets", label: "Manual Assets", icon: FileImage, badge: manualAssetsCount, badgeColor: "green" },
+          { path: "/mediux", label: t("nav.mediux", "MediUX Sets"), icon: Layers },
           { path: "/asset-backups", label: t("backupAssets.title") || "Backups", icon: Archive },
           ...(showPlexQuarantine ? [{ path: "/image-quarantine", label: "Plex Image Quarantine", icon: Archive }] : []),
           { path: "/asset-overview", label: t("nav.assetOverview"), icon: AlertTriangle, badge: missingAssetsCount, badgeColor: "red" },
@@ -168,6 +169,7 @@ const Sidebar = () => {
           { path: "/gallery/seasons", label: t("assets.seasons"), icon: Film },
           { path: "/gallery/titlecards", label: t("assets.titleCards"), icon: Tv },
           { path: "/manual-assets", label: "Manual Assets", icon: FileImage, badge: manualAssetsCount, badgeColor: "green" },
+          { path: "/mediux", label: t("nav.mediux", "MediUX Sets"), icon: Layers },
           { path: "/asset-backups", label: t("backupAssets.title") || "Backups", icon: Archive },
           ...(showPlexQuarantine ? [{ path: "/image-quarantine", label: "Plex Image Quarantine", icon: Archive }] : []),
           { path: "/asset-overview", label: t("nav.assetOverview"), icon: AlertTriangle, badge: missingAssetsCount, badgeColor: "red" },

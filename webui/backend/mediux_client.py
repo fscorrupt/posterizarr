@@ -945,3 +945,349 @@ def tag_posterizarr_jpeg(image_bytes: bytes) -> bytes:
     except (UnidentifiedImageError, OSError) as exc:
         logger.warning(f"Could not tag MediUX image with Posterizarr EXIF/comment: {exc}")
         return image_bytes
+
+
+def generate_kometa_yaml(
+    tmdb_id: str,
+    items: List[Dict[str, Any]],
+    creator: str = "",
+) -> str:
+    """Serialize a list of normalized MediUX artwork items into Kometa-compatible YAML."""
+    entry_key: Any
+    clean_id = str(tmdb_id or "").strip()
+    if clean_id.isdigit():
+        entry_key = int(clean_id)
+    else:
+        entry_key = clean_id or "unknown"
+
+    entry_data: Dict[str, Any] = {}
+    seasons_map: Dict[int, Dict[str, Any]] = {}
+
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or "").strip()
+        if not url:
+            continue
+        itype = str(item.get("type") or "").strip().lower()
+        if itype == "poster" and "url_poster" not in entry_data:
+            entry_data["url_poster"] = url
+        elif itype == "backdrop" and "url_background" not in entry_data:
+            entry_data["url_background"] = url
+        elif itype == "square_art" and "url_square_art" not in entry_data:
+            entry_data["url_square_art"] = url
+        elif itype == "season":
+            try:
+                s_num = int(item.get("season_number") or 0)
+            except (TypeError, ValueError):
+                s_num = 0
+            s_entry = seasons_map.setdefault(s_num, {})
+            if "url_poster" not in s_entry:
+                s_entry["url_poster"] = url
+        elif itype == "titlecard":
+            try:
+                s_num = int(item.get("season_number") or 0)
+            except (TypeError, ValueError):
+                s_num = 0
+            try:
+                e_num = int(item.get("episode_number") or 0)
+            except (TypeError, ValueError):
+                e_num = 0
+            s_entry = seasons_map.setdefault(s_num, {})
+            eps_entry = s_entry.setdefault("episodes", {})
+            eps_entry[e_num] = {"url_poster": url}
+
+    if seasons_map:
+        ordered_seasons: Dict[int, Any] = {}
+        for s_num in sorted(seasons_map.keys()):
+            s_val = dict(seasons_map[s_num])
+            if "episodes" in s_val:
+                eps = s_val["episodes"]
+                s_val["episodes"] = {e_num: eps[e_num] for e_num in sorted(eps.keys())}
+            ordered_seasons[s_num] = s_val
+        entry_data["seasons"] = ordered_seasons
+
+    dumped = yaml.safe_dump({entry_key: entry_data}, sort_keys=False, allow_unicode=True)
+    header = f"# MediUX Set by {creator.strip()}\n" if (creator or "").strip() else ""
+    return f"{header}{dumped}"
+
+
+def _compute_item_counts(items: List[Dict[str, Any]]) -> Dict[str, int]:
+    counts = {
+        "posters": 0,
+        "backdrops": 0,
+        "seasons": 0,
+        "titlecards": 0,
+        "square_arts": 0,
+    }
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        t = str(item.get("type") or "").strip().lower()
+        if t == "poster":
+            counts["posters"] += 1
+        elif t == "backdrop":
+            counts["backdrops"] += 1
+        elif t == "season":
+            counts["seasons"] += 1
+        elif t == "titlecard":
+            counts["titlecards"] += 1
+        elif t == "square_art":
+            counts["square_arts"] += 1
+    return counts
+
+
+class MediuxStore:
+    """Persistent SQLite storage for saved MediUX YAMLs and active per-item MediUX sets."""
+
+    def __init__(self, db_path: Path):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self.db_path), timeout=10.0)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _init_db(self) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS mediux_saved_sets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    source TEXT NOT NULL DEFAULT 'mediux_yaml',
+                    set_id TEXT DEFAULT '',
+                    creator TEXT DEFAULT '',
+                    tmdb_id TEXT DEFAULT '',
+                    media_type TEXT DEFAULT 'movie',
+                    library_name TEXT DEFAULT '',
+                    folder_name TEXT DEFAULT '',
+                    target TEXT DEFAULT 'manual',
+                    yaml_text TEXT DEFAULT '',
+                    items_json TEXT DEFAULT '[]',
+                    saved_files_json TEXT DEFAULT '[]',
+                    status TEXT DEFAULT 'saved',
+                    applied_at REAL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                )
+                """
+            )
+            conn.commit()
+
+    def _row_to_dict(self, row: sqlite3.Row) -> Dict[str, Any]:
+        try:
+            items = json.loads(row["items_json"] or "[]")
+            if not isinstance(items, list):
+                items = []
+        except Exception:
+            items = []
+        try:
+            saved_files = json.loads(row["saved_files_json"] or "[]")
+            if not isinstance(saved_files, list):
+                saved_files = []
+        except Exception:
+            saved_files = []
+
+        return {
+            "id": row["id"],
+            "title": row["title"] or "",
+            "source": row["source"] or "mediux_yaml",
+            "set_id": row["set_id"] or "",
+            "creator": row["creator"] or "",
+            "tmdb_id": row["tmdb_id"] or "",
+            "media_type": row["media_type"] or "movie",
+            "library_name": row["library_name"] or "",
+            "folder_name": row["folder_name"] or "",
+            "target": row["target"] or "manual",
+            "yaml_text": row["yaml_text"] or "",
+            "items": items,
+            "saved_files": saved_files,
+            "counts": _compute_item_counts(items),
+            "status": row["status"] or "saved",
+            "applied_at": row["applied_at"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def list_sets(
+        self,
+        search: str = "",
+        library: str = "",
+        source: str = "",
+        status: str = "",
+    ) -> List[Dict[str, Any]]:
+        clauses: List[str] = []
+        params: List[Any] = []
+
+        if (library or "").strip():
+            clauses.append("LOWER(library_name) = LOWER(?)")
+            params.append(library.strip())
+        if (source or "").strip():
+            clauses.append("LOWER(source) = LOWER(?)")
+            params.append(source.strip())
+        if (status or "").strip():
+            clauses.append("LOWER(status) = LOWER(?)")
+            params.append(status.strip())
+        if (search or "").strip():
+            like = f"%{search.strip()}%"
+            clauses.append(
+                "(LOWER(title) LIKE LOWER(?) OR LOWER(folder_name) LIKE LOWER(?) "
+                "OR LOWER(creator) LIKE LOWER(?) OR LOWER(tmdb_id) LIKE LOWER(?) "
+                "OR LOWER(library_name) LIKE LOWER(?))"
+            )
+            params.extend([like, like, like, like, like])
+
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM mediux_saved_sets {where} ORDER BY updated_at DESC, id DESC"
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [self._row_to_dict(row) for row in rows]
+
+    def get_set(self, record_id: int) -> Optional[Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM mediux_saved_sets WHERE id = ?", (int(record_id),)
+            ).fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def save_or_update_set(
+        self,
+        *,
+        title: str,
+        source: str = "mediux_yaml",
+        set_id: str = "",
+        creator: str = "",
+        tmdb_id: str = "",
+        media_type: str = "movie",
+        library_name: str = "",
+        folder_name: str = "",
+        target: str = "manual",
+        yaml_text: str = "",
+        items: Optional[List[Dict[str, Any]]] = None,
+        saved_files: Optional[List[str]] = None,
+        status: str = "saved",
+        applied_at: Optional[float] = None,
+        record_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        now = time.time()
+        clean_title = (title or "").strip() or (folder_name or "").strip() or (f"MediUX Set ({tmdb_id})" if tmdb_id else "Saved MediUX Set")
+        clean_source = (source or "mediux_yaml").strip()
+        clean_set_id = str(set_id or "").strip()
+        clean_creator = str(creator or "").strip()
+        clean_tmdb = str(tmdb_id or "").strip()
+        clean_media_type = _normalize_media_type(media_type)
+        clean_lib = str(library_name or "").strip().strip("/\\")
+        clean_folder = str(folder_name or "").strip().strip("/\\")
+        clean_target = "assets" if str(target or "").strip().lower() == "assets" else "manual"
+        clean_status = "applied" if str(status or "").strip().lower() == "applied" else "saved"
+        clean_items_json = json.dumps(items or [])
+        clean_files_json = json.dumps(saved_files or [])
+        final_applied_at = applied_at if applied_at is not None else (now if clean_status == "applied" else None)
+
+        with self._lock, self._connect() as conn:
+            target_row_id: Optional[int] = None
+            if record_id is not None:
+                existing = conn.execute(
+                    "SELECT id FROM mediux_saved_sets WHERE id = ?", (int(record_id),)
+                ).fetchone()
+                if existing:
+                    target_row_id = int(existing["id"])
+
+            if target_row_id is None and clean_folder and clean_status == "applied":
+                existing = conn.execute(
+                    "SELECT id FROM mediux_saved_sets "
+                    "WHERE LOWER(library_name) = LOWER(?) AND LOWER(folder_name) = LOWER(?) "
+                    "ORDER BY CASE WHEN status = 'applied' THEN 0 ELSE 1 END, updated_at DESC LIMIT 1",
+                    (clean_lib, clean_folder),
+                ).fetchone()
+                if existing:
+                    target_row_id = int(existing["id"])
+
+            if target_row_id is not None:
+                conn.execute(
+                    """
+                    UPDATE mediux_saved_sets SET
+                        title = ?,
+                        source = ?,
+                        set_id = ?,
+                        creator = ?,
+                        tmdb_id = ?,
+                        media_type = ?,
+                        library_name = ?,
+                        folder_name = ?,
+                        target = ?,
+                        yaml_text = ?,
+                        items_json = ?,
+                        saved_files_json = ?,
+                        status = ?,
+                        applied_at = ?,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        clean_title,
+                        clean_source,
+                        clean_set_id,
+                        clean_creator,
+                        clean_tmdb,
+                        clean_media_type,
+                        clean_lib,
+                        clean_folder,
+                        clean_target,
+                        yaml_text or "",
+                        clean_items_json,
+                        clean_files_json,
+                        clean_status,
+                        final_applied_at,
+                        now,
+                        target_row_id,
+                    ),
+                )
+                row_id = target_row_id
+            else:
+                cur = conn.execute(
+                    """
+                    INSERT INTO mediux_saved_sets (
+                        title, source, set_id, creator, tmdb_id, media_type,
+                        library_name, folder_name, target, yaml_text,
+                        items_json, saved_files_json, status, applied_at,
+                        created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        clean_title,
+                        clean_source,
+                        clean_set_id,
+                        clean_creator,
+                        clean_tmdb,
+                        clean_media_type,
+                        clean_lib,
+                        clean_folder,
+                        clean_target,
+                        yaml_text or "",
+                        clean_items_json,
+                        clean_files_json,
+                        clean_status,
+                        final_applied_at,
+                        now,
+                        now,
+                    ),
+                )
+                row_id = int(cur.lastrowid)
+            conn.commit()
+            row = conn.execute(
+                "SELECT * FROM mediux_saved_sets WHERE id = ?", (row_id,)
+            ).fetchone()
+        return self._row_to_dict(row)
+
+    def delete_set(self, record_id: int) -> bool:
+        with self._lock, self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM mediux_saved_sets WHERE id = ?", (int(record_id),)
+            )
+            conn.commit()
+            return cur.rowcount > 0

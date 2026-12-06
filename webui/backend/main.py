@@ -2748,7 +2748,42 @@ class MediuxApplySetRequest(BaseModel):
     folder_name: str
     tmdb_id: Optional[str] = None
     media_type: str = "movie"
+    set_id: Optional[str] = None
+    set_title: Optional[str] = None
+    creator: Optional[str] = None
+    source: Optional[str] = None
+    yaml_text: Optional[str] = None
+    saved_set_id: Optional[int] = None
+    track_set: bool = True
     items: List[MediuxApplyItem]
+
+
+class MediuxSavedSetCreateRequest(BaseModel):
+    title: Optional[str] = None
+    source: str = "mediux_yaml"
+    set_id: Optional[str] = None
+    creator: Optional[str] = None
+    tmdb_id: Optional[str] = None
+    media_type: str = "movie"
+    library_name: Optional[str] = None
+    folder_name: Optional[str] = None
+    target: Literal["assets", "manual"] = "manual"
+    yaml_text: str = ""
+    items: Optional[List[Dict[str, Any]]] = None
+    status: Literal["saved", "applied"] = "saved"
+
+
+class MediuxSavedSetUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    creator: Optional[str] = None
+    tmdb_id: Optional[str] = None
+    media_type: Optional[str] = None
+    library_name: Optional[str] = None
+    folder_name: Optional[str] = None
+    target: Optional[Literal["assets", "manual"]] = None
+    yaml_text: Optional[str] = None
+    items: Optional[List[Dict[str, Any]]] = None
+    status: Optional[Literal["saved", "applied"]] = None
 
 
 class DiscordValidationRequest(BaseModel):
@@ -4601,6 +4636,7 @@ async def validate_fanart(request: FanartValidationRequest):
 
 
 _mediux_cache_instance: Optional[mediux_client.MediuxCache] = None
+_mediux_store_instance: Optional[mediux_client.MediuxStore] = None
 
 
 def _get_mediux_cache() -> mediux_client.MediuxCache:
@@ -4610,6 +4646,15 @@ def _get_mediux_cache() -> mediux_client.MediuxCache:
             DATABASE_DIR / "mediux_cache.db"
         )
     return _mediux_cache_instance
+
+
+def _get_mediux_store() -> mediux_client.MediuxStore:
+    global _mediux_store_instance
+    if _mediux_store_instance is None:
+        _mediux_store_instance = mediux_client.MediuxStore(
+            DATABASE_DIR / "mediux_cache.db"
+        )
+    return _mediux_store_instance
 
 
 def _read_config_value(section: str, key: str, default: Any = None) -> Any:
@@ -5103,6 +5148,56 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
             saved_entries=saved_entries,
         )
 
+    tracked_set_id = None
+    if request.track_set and saved_files:
+        try:
+            applied_items_dicts = [
+                {
+                    "type": item.type,
+                    "url": item.url,
+                    "season_number": item.season_number,
+                    "episode_number": item.episode_number,
+                    "suggested_filename": item.suggested_filename,
+                }
+                for item in request.items
+            ]
+            yaml_snapshot = (request.yaml_text or "").strip()
+            if not yaml_snapshot:
+                yaml_snapshot = mediux_client.generate_kometa_yaml(
+                    tmdb_id=request.tmdb_id or "",
+                    items=applied_items_dicts,
+                    creator=request.creator or "",
+                )
+            source_val = (
+                request.source
+                or ("mediux_yaml" if (request.yaml_text or "").strip() else "mediux_api")
+            )
+            title_val = (
+                (request.set_title or "").strip()
+                or folder_clean
+                or (f"MediUX Set ({request.tmdb_id})" if request.tmdb_id else "MediUX Set")
+            )
+            tracked_row = _get_mediux_store().save_or_update_set(
+                record_id=request.saved_set_id,
+                title=title_val,
+                source=source_val,
+                set_id=request.set_id or "",
+                creator=request.creator or "",
+                tmdb_id=request.tmdb_id or "",
+                media_type=request.media_type,
+                library_name=lib_clean,
+                folder_name=folder_clean,
+                target="assets" if is_direct_assets else "manual",
+                yaml_text=yaml_snapshot,
+                items=applied_items_dicts,
+                saved_files=saved_files,
+                status="applied",
+                applied_at=time.time(),
+            )
+            tracked_set_id = tracked_row.get("id")
+        except Exception as exc:
+            logger.warning(f"[MediUX] Failed to track applied set: {exc}")
+
     return {
         "success": True,
         "target": request.target,
@@ -5110,9 +5205,263 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
         "dynamic_overlays_enabled": dynamic_overlays_enabled,
         "pushed_count": push_result["pushed_count"],
         "push_errors": push_result["push_errors"],
+        "saved_set_id": tracked_set_id,
         "saved_count": len(saved_files),
         "saved_files": saved_files,
         "errors": errors,
+    }
+
+
+def _enrich_saved_set_fields(
+    *,
+    yaml_text: str,
+    items: Optional[List[Dict[str, Any]]],
+    tmdb_id: Optional[str],
+    creator: Optional[str],
+    media_type: str,
+    title: Optional[str],
+) -> Dict[str, Any]:
+    resolved_items = list(items or [])
+    resolved_tmdb = str(tmdb_id or "").strip()
+    resolved_creator = str(creator or "").strip()
+    resolved_media_type = media_type
+    resolved_title = (title or "").strip()
+    resolved_yaml = (yaml_text or "").strip()
+
+    if resolved_yaml and not resolved_items:
+        parsed = mediux_client.parse_mediux_yaml(resolved_yaml)
+        parsed_sets = parsed.get("sets") or []
+        if parsed_sets:
+            first = parsed_sets[0]
+            resolved_items = first.get("items") or []
+            if not resolved_tmdb:
+                resolved_tmdb = str(first.get("tmdb_id") or "").strip()
+            if not resolved_creator:
+                resolved_creator = str(first.get("creator") or "").strip()
+            if not media_type:
+                resolved_media_type = first.get("media_type") or "movie"
+            if not resolved_title:
+                resolved_title = str(first.get("title") or "").strip()
+    elif resolved_items and not resolved_yaml:
+        resolved_yaml = mediux_client.generate_kometa_yaml(
+            tmdb_id=resolved_tmdb,
+            items=resolved_items,
+            creator=resolved_creator,
+        )
+
+    return {
+        "yaml_text": resolved_yaml,
+        "items": resolved_items,
+        "tmdb_id": resolved_tmdb,
+        "creator": resolved_creator,
+        "media_type": resolved_media_type,
+        "title": resolved_title,
+    }
+
+
+@app.get("/api/mediux/saved-sets")
+async def list_mediux_saved_sets(
+    search: str = Query("", description="Search by title, folder, creator, or TMDB ID"),
+    library: str = Query("", description="Filter by library name"),
+    source: str = Query("", description="Filter by source (mediux_api or mediux_yaml)"),
+    status: str = Query("", description="Filter by status (applied or saved)"),
+):
+    """List saved MediUX YAMLs and active per-item sets."""
+    store = _get_mediux_store()
+    all_sets = store.list_sets()
+    filtered = store.list_sets(search=search, library=library, source=source, status=status)
+    libraries = sorted({s["library_name"] for s in all_sets if s.get("library_name")})
+    applied_count = sum(1 for s in all_sets if s.get("status") == "applied")
+    draft_count = sum(1 for s in all_sets if s.get("status") != "applied")
+    return {
+        "success": True,
+        "sets": filtered,
+        "stats": {
+            "total": len(all_sets),
+            "applied": applied_count,
+            "drafts": draft_count,
+            "libraries": libraries,
+        },
+    }
+
+
+@app.post("/api/mediux/saved-sets")
+async def create_mediux_saved_set(request: MediuxSavedSetCreateRequest):
+    """Save a MediUX YAML or API set to persistent storage."""
+    if not (request.yaml_text or "").strip() and not request.items:
+        raise HTTPException(
+            status_code=400, detail="Either yaml_text or items is required"
+        )
+    try:
+        enriched = _enrich_saved_set_fields(
+            yaml_text=request.yaml_text,
+            items=request.items,
+            tmdb_id=request.tmdb_id,
+            creator=request.creator,
+            media_type=request.media_type,
+            title=request.title,
+        )
+    except (ValueError, yaml.YAMLError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
+
+    created = _get_mediux_store().save_or_update_set(
+        title=enriched["title"] or request.folder_name or "Saved MediUX YAML",
+        source=request.source,
+        set_id=request.set_id or "",
+        creator=enriched["creator"],
+        tmdb_id=enriched["tmdb_id"],
+        media_type=enriched["media_type"],
+        library_name=request.library_name or "",
+        folder_name=request.folder_name or "",
+        target=request.target,
+        yaml_text=enriched["yaml_text"],
+        items=enriched["items"],
+        status=request.status,
+    )
+    return {"success": True, "set": created}
+
+
+@app.put("/api/mediux/saved-sets/{record_id}")
+async def update_mediux_saved_set(
+    record_id: int, request: MediuxSavedSetUpdateRequest
+):
+    """Update a saved MediUX YAML or set assignment."""
+    store = _get_mediux_store()
+    existing = store.get_set(record_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Saved MediUX set not found")
+
+    next_yaml = (
+        request.yaml_text if request.yaml_text is not None else existing["yaml_text"]
+    )
+    next_items = request.items
+    if next_items is None:
+        if request.yaml_text is not None:
+            try:
+                parsed = mediux_client.parse_mediux_yaml(next_yaml)
+                parsed_sets = parsed.get("sets") or []
+                next_items = parsed_sets[0].get("items", []) if parsed_sets else []
+            except (ValueError, yaml.YAMLError) as exc:
+                raise HTTPException(
+                    status_code=400, detail=f"Invalid MediUX YAML: {exc}"
+                )
+        else:
+            next_items = existing["items"]
+
+    updated = store.save_or_update_set(
+        record_id=record_id,
+        title=request.title if request.title is not None else existing["title"],
+        source=existing["source"],
+        set_id=existing["set_id"],
+        creator=request.creator if request.creator is not None else existing["creator"],
+        tmdb_id=request.tmdb_id if request.tmdb_id is not None else existing["tmdb_id"],
+        media_type=(
+            request.media_type
+            if request.media_type is not None
+            else existing["media_type"]
+        ),
+        library_name=(
+            request.library_name
+            if request.library_name is not None
+            else existing["library_name"]
+        ),
+        folder_name=(
+            request.folder_name
+            if request.folder_name is not None
+            else existing["folder_name"]
+        ),
+        target=request.target if request.target is not None else existing["target"],
+        yaml_text=next_yaml,
+        items=next_items,
+        saved_files=existing["saved_files"],
+        status=request.status if request.status is not None else existing["status"],
+        applied_at=existing["applied_at"],
+    )
+    return {"success": True, "set": updated}
+
+
+@app.delete("/api/mediux/saved-sets/{record_id}")
+async def delete_mediux_saved_set(record_id: int):
+    """Delete a saved/tracked MediUX set record."""
+    if not _get_mediux_store().delete_set(record_id):
+        raise HTTPException(status_code=404, detail="Saved MediUX set not found")
+    return {"success": True}
+
+
+@app.get("/api/mediux/library-items")
+async def search_mediux_library_items(
+    q: str = Query("", description="Filter by title or folder name"),
+    library: str = Query("", description="Filter by library name"),
+    limit: int = Query(30, ge=1, le=100),
+):
+    """Return known movies and shows from media_export.db for quick MediUX targeting."""
+    db_path = _get_media_export_db_path()
+    if db_path is None:
+        return {"success": True, "items": [], "libraries": []}
+
+    items: List[Dict[str, Any]] = []
+    libraries_set: set[str] = set()
+    seen_keys: set[tuple[str, str]] = set()
+    q_clean = q.strip().lower()
+    lib_clean = library.strip().lower()
+
+    def _collect_table(conn: sqlite3.Connection, table_name: str, server_label: str) -> None:
+        try:
+            rows = conn.execute(
+                f"SELECT library_name, library_type, title, year, tmdbid, root_foldername "
+                f"FROM {table_name} ORDER BY title ASC"
+            ).fetchall()
+        except sqlite3.OperationalError:
+            return
+        for row in rows:
+            lib_name = str(row["library_name"] or "").strip()
+            if lib_name:
+                libraries_set.add(lib_name)
+            folder = str(row["root_foldername"] or "").strip()
+            title = str(row["title"] or "").strip()
+            tmdb = str(row["tmdbid"] or "").strip()
+            if tmdb.lower() in ("none", "false", "0"):
+                tmdb = ""
+            if not folder and not title:
+                continue
+            if lib_clean and lib_name.lower() != lib_clean:
+                continue
+            if q_clean and (
+                q_clean not in title.lower()
+                and q_clean not in folder.lower()
+                and q_clean != tmdb.lower()
+            ):
+                continue
+            dedupe_key = (lib_name.lower(), (folder or title).lower())
+            if dedupe_key in seen_keys:
+                continue
+            seen_keys.add(dedupe_key)
+            lib_type = str(row["library_type"] or "").strip().lower()
+            media_type = "tv" if lib_type in ("show", "shows", "series", "tv") else "movie"
+            items.append(
+                {
+                    "title": title or folder,
+                    "year": str(row["year"] or "").strip(),
+                    "library_name": lib_name,
+                    "folder_name": folder or title,
+                    "tmdb_id": tmdb,
+                    "media_type": media_type,
+                    "server": server_label,
+                }
+            )
+
+    try:
+        with sqlite3.connect(str(db_path), timeout=5.0) as conn:
+            conn.row_factory = sqlite3.Row
+            _collect_table(conn, "plex_library_export", "Plex")
+            _collect_table(conn, "other_media_library_export", "Jellyfin/Emby")
+    except Exception as exc:
+        logger.warning(f"[MediUX] Error querying library items: {exc}")
+
+    return {
+        "success": True,
+        "items": items[:limit],
+        "libraries": sorted(libraries_set),
     }
 
 

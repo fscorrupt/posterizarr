@@ -13,6 +13,7 @@ import {
   CheckSquare,
   Square,
   FolderOpen,
+  Save,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../context/ToastContext";
@@ -78,11 +79,19 @@ function MediuxThumb({ url, label, type }) {
   );
 }
 
-export default function MediuxSetBrowser({ metadata, onSuccess }) {
+export default function MediuxSetBrowser({
+  metadata,
+  onSuccess,
+  initialMode = "browse",
+  initialYamlText = "",
+  initialSavedSetId = null,
+  initialTitle = "",
+  onSavedSetChange = null,
+}) {
   const { t } = useTranslation();
   const { showSuccess, showError, showInfo } = useToast();
 
-  const [mode, setMode] = useState("browse"); // "browse" | "yaml"
+  const [mode, setMode] = useState(initialMode); // "browse" | "yaml"
   const [tmdbId, setTmdbId] = useState(metadata?.tmdb_id ? String(metadata.tmdb_id) : "");
   const [mediaType, setMediaType] = useState(
     metadata?.media_type === "tv" ? "tv" : "movie"
@@ -96,9 +105,12 @@ export default function MediuxSetBrowser({ metadata, onSuccess }) {
   const [selectedKeys, setSelectedKeys] = useState(new Set());
   const [typeFilter, setTypeFilter] = useState("all");
 
-  // YAML importer state
-  const [yamlText, setYamlText] = useState("");
+  // YAML importer & persistence state
+  const [yamlText, setYamlText] = useState(initialYamlText || "");
   const [parsingYaml, setParsingYaml] = useState(false);
+  const [savingYaml, setSavingYaml] = useState(false);
+  const [savedSetId, setSavedSetId] = useState(initialSavedSetId);
+  const [customTitle, setCustomTitle] = useState(initialTitle || "");
   const [yamlWarnings, setYamlWarnings] = useState([]);
 
   // Apply state
@@ -128,11 +140,29 @@ export default function MediuxSetBrowser({ metadata, onSuccess }) {
   }, []);
 
   useEffect(() => {
-    if (metadata?.tmdb_id) setTmdbId(String(metadata.tmdb_id));
+    if (metadata?.tmdb_id !== undefined) setTmdbId(metadata.tmdb_id ? String(metadata.tmdb_id) : "");
     if (metadata?.media_type) setMediaType(metadata.media_type === "tv" ? "tv" : "movie");
-    if (metadata?.library_name) setLibraryNameInput(metadata.library_name);
-    if (metadata?.folder_name) setFolderNameInput(metadata.folder_name);
+    if (metadata?.library_name !== undefined) setLibraryNameInput(metadata.library_name || "");
+    if (metadata?.folder_name !== undefined) setFolderNameInput(metadata.folder_name || "");
   }, [metadata]);
+
+  useEffect(() => {
+    setMode(initialMode || "browse");
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (initialYamlText !== undefined && initialYamlText !== "") {
+      setYamlText(initialYamlText);
+    }
+  }, [initialYamlText]);
+
+  useEffect(() => {
+    setSavedSetId(initialSavedSetId ?? null);
+  }, [initialSavedSetId]);
+
+  useEffect(() => {
+    setCustomTitle(initialTitle || "");
+  }, [initialTitle]);
 
   const activeSet = useMemo(
     () => sets.find((s) => s.id === selectedSetId) || sets[0] || null,
@@ -297,6 +327,12 @@ export default function MediuxSetBrowser({ metadata, onSuccess }) {
           folder_name: folderNameInput.trim(),
           tmdb_id: tmdbId.trim() || activeSet?.tmdb_id || null,
           media_type: mediaType,
+          set_id: activeSet?.id ? String(activeSet.id) : null,
+          set_title: customTitle.trim() || activeSet?.title || null,
+          creator: activeSet?.creator || null,
+          source: activeSet?.source || (mode === "yaml" ? "mediux_yaml" : "mediux_api"),
+          yaml_text: mode === "yaml" && yamlText.trim() ? yamlText : null,
+          saved_set_id: savedSetId || null,
           items: selectedItems.map((item) => ({
             type: item.type,
             url: item.url,
@@ -309,6 +345,10 @@ export default function MediuxSetBrowser({ metadata, onSuccess }) {
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.detail || `HTTP ${response.status}`);
+      }
+
+      if (data.saved_set_id) {
+        setSavedSetId(data.saved_set_id);
       }
 
       const targetLabel = directToAssets ? "assets" : "manualassets";
@@ -328,11 +368,64 @@ export default function MediuxSetBrowser({ metadata, onSuccess }) {
       if (data.errors?.length) {
         showInfo(`${data.errors.length} item(s) could not be downloaded.`);
       }
+      if (onSavedSetChange) onSavedSetChange(data);
       if (onSuccess) onSuccess();
     } catch (error) {
       showError(error.message || "Failed to apply MediUX set");
     } finally {
       setApplying(false);
+    }
+  };
+
+  const handleSaveYaml = async () => {
+    if (!yamlText.trim()) {
+      showError(t("mediux.emptyYaml", "Paste a MediUX / Kometa YAML snippet first."));
+      return;
+    }
+
+    setSavingYaml(true);
+    try {
+      const isUpdate = Boolean(savedSetId);
+      const endpoint = isUpdate
+        ? `${API_URL}/mediux/saved-sets/${savedSetId}`
+        : `${API_URL}/mediux/saved-sets`;
+      const payload = {
+        title:
+          customTitle.trim() ||
+          folderNameInput.trim() ||
+          activeSet?.title ||
+          (tmdbId.trim() ? `YAML Set (TMDB ${tmdbId.trim()})` : "Saved MediUX YAML"),
+        source: "mediux_yaml",
+        creator: activeSet?.creator || undefined,
+        tmdb_id: tmdbId.trim() || activeSet?.tmdb_id || "",
+        media_type: mediaType,
+        library_name: libraryNameInput.trim(),
+        folder_name: folderNameInput.trim(),
+        target: directToAssets ? "assets" : "manual",
+        yaml_text: yamlText,
+      };
+      const response = await fetch(endpoint, {
+        method: isUpdate ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || `HTTP ${response.status}`);
+      }
+      if (data.set?.id) {
+        setSavedSetId(data.set.id);
+      }
+      showSuccess(
+        isUpdate
+          ? t("mediux.yamlUpdated", "Updated saved MediUX YAML")
+          : t("mediux.yamlSaved", "Saved MediUX YAML to library")
+      );
+      if (onSavedSetChange) onSavedSetChange(data.set);
+    } catch (error) {
+      showError(error.message || "Failed to save MediUX YAML");
+    } finally {
+      setSavingYaml(false);
     }
   };
 
@@ -433,6 +526,23 @@ export default function MediuxSetBrowser({ metadata, onSuccess }) {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={libraryNameInput}
+              onChange={(e) => setLibraryNameInput(e.target.value)}
+              placeholder={t("mediux.libraryOptional", "Target Library (e.g. Movies)")}
+              className="px-2.5 py-1.5 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text"
+            />
+            <input
+              type="text"
+              value={folderNameInput}
+              onChange={(e) => setFolderNameInput(e.target.value)}
+              placeholder={t("mediux.folderRequired", "Target Folder Name (e.g. The Matrix (1999))")}
+              className="px-2.5 py-1.5 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text"
+            />
+          </div>
+
           {!apiEnabled && (
             <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
@@ -500,19 +610,37 @@ export default function MediuxSetBrowser({ metadata, onSuccess }) {
               />
             </div>
 
-            <button
-              type="button"
-              onClick={handleParseYaml}
-              disabled={parsingYaml}
-              className="px-4 py-1.5 bg-theme-primary hover:bg-theme-primary-hover text-white rounded-lg text-sm font-medium flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {parsingYaml ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <FileCode2 className="w-4 h-4" />
-              )}
-              {t("mediux.parseYaml", "Parse YAML")}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleSaveYaml}
+                disabled={savingYaml || parsingYaml}
+                className="px-3.5 py-1.5 bg-theme-bg border border-theme hover:border-theme-primary text-theme-text rounded-lg text-sm font-medium flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {savingYaml ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                {savedSetId
+                  ? t("mediux.updateYaml", "Update Saved YAML")
+                  : t("mediux.saveYaml", "Save YAML")}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleParseYaml}
+                disabled={parsingYaml || savingYaml}
+                className="px-4 py-1.5 bg-theme-primary hover:bg-theme-primary-hover text-white rounded-lg text-sm font-medium flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {parsingYaml ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileCode2 className="w-4 h-4" />
+                )}
+                {t("mediux.parseYaml", "Parse YAML")}
+              </button>
+            </div>
           </div>
 
           {yamlWarnings.length > 0 && (
