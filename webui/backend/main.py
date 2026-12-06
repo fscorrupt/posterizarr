@@ -16162,23 +16162,25 @@ async def replace_asset_from_url(
             logger.warning(f"SSRF attempt blocked for image download: {image_url}")
             raise HTTPException(status_code=400, detail="Invalid or unsafe image URL")
 
-        is_mediux = mediux_client.is_mediux_image_url(image_url)
-        extra_headers = (
-            mediux_client.auth_headers_for(image_url, get_mediux_api_key())
-            if is_mediux
-            else {}
-        )
-        async with httpx.AsyncClient(
-            timeout=30.0,
-            follow_redirects=not is_mediux,
-        ) as client:
-            response = await client.get(image_url, headers=extra_headers)
-            if response.status_code != 200:
+        if mediux_client.is_mediux_image_url(image_url):
+            try:
+                contents = await mediux_client.download_mediux_image(
+                    image_url, api_key=get_mediux_api_key()
+                )
+            except Exception as exc:
+                logger.warning(f"Failed to download MediUX image from {image_url}: {exc}")
                 raise HTTPException(
                     status_code=400, detail="Failed to download image from URL"
                 )
+        else:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.get(image_url)
+                if response.status_code != 200:
+                    raise HTTPException(
+                        status_code=400, detail="Failed to download image from URL"
+                    )
 
-            contents = response.content
+                contents = response.content
 
         # Ensure target directory exists
         full_asset_path.parent.mkdir(parents=True, exist_ok=True)

@@ -14,12 +14,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-import httpx
+import requests
 import yaml
 from PIL import Image, UnidentifiedImageError
 
 logger = logging.getLogger("mediux_client")
 POSTERIZARR_COMMENT = "created with posterizarr"
+MEDIUX_USER_AGENT = "Posterizarr/1.0 (+https://github.com/fscorrupt/posterizarr)"
 
 MEDIUX_GRAPHQL_URL = "https://images.mediux.io/graphql"
 MEDIUX_USERS_ME_URL = "https://images.mediux.io/users/me"
@@ -30,6 +31,8 @@ ALLOWED_MEDIUX_HOSTS = {MEDIUX_IMAGE_HOST, MEDIUX_PUBLIC_ASSET_HOST}
 CACHE_TTL_SECONDS = 24 * 60 * 60
 RETRY_DELAYS = (2, 5)
 MAX_RETRY_AFTER_SECONDS = 15
+
+_session = requests.Session()
 
 MOVIE_SETS_QUERY = """
 query($tmdb_id: ID!) {
@@ -259,7 +262,7 @@ class MediuxCache:
             conn.commit()
 
 
-def _parse_retry_after(response: httpx.Response, default_delay: int) -> float:
+def _parse_retry_after(response: requests.Response, default_delay: int) -> float:
     raw = response.headers.get("Retry-After")
     if raw:
         try:
@@ -278,24 +281,30 @@ async def _request_with_retry(
     headers: Optional[Dict[str, str]] = None,
     json_body: Optional[Dict[str, Any]] = None,
     timeout: float = 20.0,
-) -> httpx.Response:
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-        attempts = len(RETRY_DELAYS) + 1
-        last_response: Optional[httpx.Response] = None
-        for idx in range(attempts):
-            response = await client.request(
-                method,
-                url,
-                headers=headers or {},
-                json=json_body,
-            )
-            last_response = response
-            if response.status_code != 429 or idx >= len(RETRY_DELAYS):
-                return response
-            delay = _parse_retry_after(response, RETRY_DELAYS[idx])
-            await asyncio.sleep(delay)
-        assert last_response is not None
-        return last_response
+) -> requests.Response:
+    merged_headers = {"User-Agent": MEDIUX_USER_AGENT}
+    if headers:
+        merged_headers.update(headers)
+
+    attempts = len(RETRY_DELAYS) + 1
+    last_response: Optional[requests.Response] = None
+    for idx in range(attempts):
+        response = await asyncio.to_thread(
+            _session.request,
+            method,
+            url,
+            headers=merged_headers,
+            json=json_body,
+            timeout=timeout,
+            allow_redirects=False,
+        )
+        last_response = response
+        if response.status_code != 429 or idx >= len(RETRY_DELAYS):
+            return response
+        delay = _parse_retry_after(response, RETRY_DELAYS[idx])
+        await asyncio.sleep(delay)
+    assert last_response is not None
+    return last_response
 
 
 async def check_key(api_key: str) -> Dict[str, Any]:
@@ -308,7 +317,10 @@ async def check_key(api_key: str) -> Dict[str, Any]:
             "details": {},
         }
 
-    headers = auth_headers_for(MEDIUX_USERS_ME_URL, key)
+    headers = {
+        "Accept": "application/json",
+        **auth_headers_for(MEDIUX_USERS_ME_URL, key),
+    }
     try:
         response = await _request_with_retry(
             "GET",
@@ -344,6 +356,13 @@ async def check_key(api_key: str) -> Dict[str, Any]:
         }
 
     if response.status_code in (401, 403):
+        ctype = (response.headers.get("content-type") or "").lower()
+        if response.status_code == 403 and "text/html" in ctype:
+            return {
+                "valid": False,
+                "message": "MediUX request blocked by upstream WAF (HTTP 403).",
+                "details": {"status_code": response.status_code},
+            }
         return {
             "valid": False,
             "message": "Invalid MediUX API key (unauthorized).",
