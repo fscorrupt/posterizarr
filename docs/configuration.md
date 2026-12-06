@@ -151,6 +151,7 @@ may require adapter updates.
         - Note: In initial setup and movie-only or TMDb-exclusive setups, supplying TVDb is entirely optional.
     - `tmdbtoken`: Your TMDB API Read Access Token (Free and instant to generate; recommended primary metadata source).
     - `FanartTvAPIKey`: Your Fanart personal API key (Optional supplementary provider for logos and backgrounds).
+    - `MediuxAPIKey`: Optional personal MediUX API key (`""` = disabled by default). Enables the **MediUX Sets** API browser inside Asset Replacer with 24-hour SQLite caching; the **YAML Importer** tab works without an API key.
     - `PlexToken`: Your Plex token (Leave empty if not applicable).
     - `JellyfinAPIKey`: Your Jellyfin API key. (You can create an API key from inside Jellyfin at Settings > Advanced > Api Keys.)
     - `EmbyAPIKey`: Your Emby API key. (You can create an API key from inside Emby at Settings > Advanced > Api Keys.)

@@ -133,7 +133,15 @@ commands.
 
 The galleries, test output, and server export have different purposes: a gallery
 browses available artwork, Test Gallery shows Testing Mode results, and Media
-Server Export browses cached metadata records. Read the [Action Center guide](action_center.md)
+Server Export browses cached metadata records. Inside any gallery asset's
+**Replace** modal, the **MediUX Sets** tab also provides a live MediUX Set
+Browser (requires `MediuxAPIKey`) and a **YAML Importer** for pasting Kometa /
+MediUX `Copy Links` snippets without an API key, letting you preview and apply
+posters, backdrops, square art, season posters, and titlecards to `manualassets`
+by default for Posterizarr processing, or via the direct-to-`assets` checkbox
+(adds the `created with posterizarr` EXIF/comment tag and saves to `assets`
+for Dynamic Overlays when enabled, or pushes directly to the Media Server when
+Dynamic Overlays is off). Read the [Action Center guide](action_center.md)
 before bulk actions, the [Asset Title Review guide](asset_title_review.md) for
 renamed-title monitoring and rebuilds, and the [Plex Image Cleanup guide](plex_image_cleanup.md)
 before quarantining or removing files.

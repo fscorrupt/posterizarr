@@ -8,6 +8,7 @@
     "tvdbapi": "TVDBAPIKEY",
     "tmdbtoken": "TMDBTOKEN",
     "FanartTvAPIKey": "FANARTAPIKEY",
+    "MediuxAPIKey": "",
     "PlexToken": "",
     "JellyfinAPIKey": "JELLYFINAPIKEY",
     "EmbyAPIKey": "EMBYAPIKEY",

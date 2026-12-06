@@ -107,3 +107,4 @@ telemetry-worker/worker.test.mjs
 test/test_telemetry.ps1
 webui/backend/test_plex_custom_agent_compat.py
 webui/backend/test_square_art_compat.py
+webui/backend/test_mediux_client.py

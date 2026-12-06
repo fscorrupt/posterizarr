@@ -13,11 +13,13 @@ import {
   Search,
   Crop,
   Link,
+  Layers,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../context/ToastContext";
 import ConfirmDialog from "./ConfirmDialog";
 import ImageCropModal from "./ImageCropModal";
+import MediuxSetBrowser from "./MediuxSetBrowser";
 import { BLUEPRINTS } from "./Blueprints";
 import {
   expandAllowedLanguages,
@@ -1915,6 +1917,19 @@ function AssetReplacer({ asset, onClose, onSuccess, initialTab = "upload", initi
                 </span>
               )}
             </button>
+            <button
+              onClick={() => setActiveTab("mediux")}
+              className={`px-3 sm:px-4 py-1.5 sm:py-2 font-medium transition-colors border-b-2 whitespace-nowrap text-sm:text-base ${activeTab === "mediux"
+                ? "text-theme-primary border-theme-primary"
+                : "text-theme-muted border-transparent hover:text-theme-text"
+                }`}
+            >
+              <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline mr-1.5 sm:mr-2" />
+              <span className="hidden sm:inline">
+                {t("assetReplacer.mediuxTab", "MediUX Sets")}
+              </span>
+              <span className="sm:hidden">MediUX</span>
+            </button>
           </div>
         </div>
 
@@ -2682,6 +2697,12 @@ function AssetReplacer({ asset, onClose, onSuccess, initialTab = "upload", initi
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {activeTab === "mediux" && (
+            <div className="max-w-5xl mx-auto">
+              <MediuxSetBrowser metadata={metadata} onSuccess={onSuccess} />
             </div>
           )}
         </div>

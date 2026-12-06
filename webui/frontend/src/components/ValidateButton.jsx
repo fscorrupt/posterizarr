@@ -76,6 +76,12 @@ const ValidateButton = ({
           };
           break;
 
+        case "mediux":
+          requestBody = {
+            api_key: (config.MediuxAPIKey || config.ApiPart?.MediuxAPIKey)?.trim(),
+          };
+          break;
+
         case "discord":
           requestBody = {
             webhook_url: config.Discord?.trim(),

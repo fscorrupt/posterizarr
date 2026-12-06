@@ -98,6 +98,11 @@ except ImportError:
         resolve_next_seen_version,
     )
 
+try:
+    from . import mediux_client
+except ImportError:
+    import mediux_client
+
 # Check if running in Docker
 IS_DOCKER = (
     os.path.exists("/.dockerenv")
@@ -2714,6 +2719,38 @@ class FanartValidationRequest(BaseModel):
     api_key: str
 
 
+class MediuxValidationRequest(BaseModel):
+    api_key: str
+
+
+class MediuxSetsRequest(BaseModel):
+    tmdb_id: str
+    media_type: str = "movie"
+    force_refresh: bool = False
+
+
+class MediuxParseYamlRequest(BaseModel):
+    yaml_text: str
+
+
+class MediuxApplyItem(BaseModel):
+    type: str
+    url: str
+    season_number: Optional[int] = None
+    episode_number: Optional[int] = None
+    suggested_filename: Optional[str] = None
+
+
+class MediuxApplySetRequest(BaseModel):
+    target: Literal["assets", "manual"] = "manual"
+    push_to_mediaserver: bool = False
+    library_name: Optional[str] = None
+    folder_name: str
+    tmdb_id: Optional[str] = None
+    media_type: str = "movie"
+    items: List[MediuxApplyItem]
+
+
 class DiscordValidationRequest(BaseModel):
     webhook_url: str
 
@@ -4561,6 +4598,522 @@ async def validate_fanart(request: FanartValidationRequest):
             "message": f" Error validating Fanart.tv key: {str(e)}",
             "details": {"error": str(e)},
         }
+
+
+_mediux_cache_instance: Optional[mediux_client.MediuxCache] = None
+
+
+def _get_mediux_cache() -> mediux_client.MediuxCache:
+    global _mediux_cache_instance
+    if _mediux_cache_instance is None:
+        _mediux_cache_instance = mediux_client.MediuxCache(
+            DATABASE_DIR / "mediux_cache.db"
+        )
+    return _mediux_cache_instance
+
+
+def _read_config_value(section: str, key: str, default: Any = None) -> Any:
+    if CONFIG_PATH.exists():
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                raw_cfg = json.load(f)
+            if isinstance(raw_cfg, dict):
+                section_dict = raw_cfg.get(section)
+                if isinstance(section_dict, dict) and key in section_dict:
+                    return section_dict[key]
+                if CONFIG_MAPPER_AVAILABLE:
+                    flat_cfg = flatten_config(raw_cfg)
+                    if key in flat_cfg:
+                        return flat_cfg[key]
+                if key in raw_cfg:
+                    return raw_cfg[key]
+        except Exception as e:
+            logger.debug(f"Could not read {section}.{key} from CONFIG_PATH: {e}")
+
+    if CONFIG_DATABASE_AVAILABLE and config_db:
+        try:
+            db_val = config_db.get_value(section, key)
+            if db_val is not None:
+                return db_val
+        except Exception:
+            pass
+    return default
+
+
+def get_mediux_api_key() -> str:
+    val = _read_config_value("ApiPart", "MediuxAPIKey", "")
+    return str(val or "").strip()
+
+
+def _get_library_folders_enabled() -> bool:
+    val = _read_config_value("PrerequisitePart", "LibraryFolders", "true")
+    if isinstance(val, bool):
+        return val
+    return str(val).strip().lower() not in ("false", "0", "no", "off")
+
+
+def _get_square_art_file_names() -> List[str]:
+    val = str(_read_config_value("PrerequisitePart", "SquareArtFileName", "squareArt.jpg") or "squareArt.jpg").strip()
+    lowered = val.lower()
+    if lowered == "all":
+        return ["squareArt.jpg", "square.jpg", "backgroundSquare.jpg"]
+    if lowered == "square.jpg":
+        return ["square.jpg"]
+    if lowered == "backgroundsquare.jpg":
+        return ["backgroundSquare.jpg"]
+    return ["squareArt.jpg"]
+
+
+def _resolve_mediux_filenames(item: MediuxApplyItem) -> List[str]:
+    item_type = (item.type or "").strip().lower()
+    if item_type == "poster":
+        return ["poster.jpg"]
+    if item_type == "backdrop":
+        return ["background.jpg"]
+    if item_type == "square_art":
+        return _get_square_art_file_names()
+    if item_type == "season":
+        s_num = int(item.season_number or 0)
+        return [f"Season{s_num:02d}.jpg"]
+    if item_type == "titlecard":
+        s_num = int(item.season_number or 0)
+        e_num = int(item.episode_number or 0)
+        return [f"S{s_num:02d}E{e_num:02d}.jpg"]
+    raise HTTPException(status_code=400, detail=f"Unsupported MediUX item type: {item.type}")
+
+
+@app.post("/api/validate/mediux")
+async def validate_mediux(request: MediuxValidationRequest):
+    """Validate personal MediUX API key via GET /users/me."""
+    return await mediux_client.check_key(request.api_key)
+
+
+@app.post("/api/mediux/sets")
+async def get_mediux_sets(request: MediuxSetsRequest):
+    """Fetch MediUX artwork sets for a TMDB movie or TV show ID."""
+    api_key = get_mediux_api_key()
+    if not api_key:
+        return {
+            "success": True,
+            "enabled": False,
+            "cached": False,
+            "sets": [],
+            "message": "MediUX API key is not configured.",
+        }
+    try:
+        result = await mediux_client.get_sets(
+            tmdb_id=request.tmdb_id,
+            media_type=request.media_type,
+            api_key=api_key,
+            cache=_get_mediux_cache(),
+            force_refresh=request.force_refresh,
+        )
+        return {"success": True, **result}
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.error(f"Error fetching MediUX sets for TMDB {request.tmdb_id}: {exc}")
+        raise HTTPException(status_code=502, detail=f"MediUX request failed: {exc}")
+
+
+@app.get("/api/mediux/image")
+async def proxy_mediux_image(url: str = Query(..., description="MediUX asset URL")):
+    """Proxy a MediUX image download so API keys remain server-side."""
+    if not mediux_client.is_mediux_image_url(url):
+        raise HTTPException(status_code=400, detail="Only MediUX asset URLs are allowed")
+    api_key = get_mediux_api_key()
+    try:
+        content = await mediux_client.download_mediux_image(url, api_key=api_key)
+        return Response(
+            content=content,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.warning(f"MediUX image proxy error for {url}: {exc}")
+        raise HTTPException(status_code=502, detail="Failed to download MediUX image")
+
+
+@app.post("/api/mediux/parse-yaml")
+async def parse_mediux_yaml_endpoint(request: MediuxParseYamlRequest):
+    """Parse pasted Kometa/MediUX YAML snippets into previewable sets."""
+    try:
+        parsed = mediux_client.parse_mediux_yaml(request.yaml_text)
+        return {"success": True, **parsed}
+    except (ValueError, yaml.YAMLError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
+
+
+def _is_dynamic_overlays_enabled() -> bool:
+    try:
+        from dynamic_overlays_service import is_dynamic_overlays_enabled
+        return bool(is_dynamic_overlays_enabled())
+    except Exception:
+        return False
+
+
+def _split_export_tokens(raw: Any) -> List[str]:
+    if not raw:
+        return []
+    return [tok.strip() for tok in re.split(r"[,;|]", str(raw)) if tok and tok.strip()]
+
+
+def _get_media_export_db_path() -> Optional[Path]:
+    if media_export_db is not None and getattr(media_export_db, "db_path", None):
+        p = Path(media_export_db.db_path)
+        if p.exists():
+            return p
+    fallback = DATABASE_DIR / "media_export.db"
+    return fallback if fallback.exists() else None
+
+
+def _lookup_media_export_targets(
+    library_name: Optional[str],
+    folder_name: str,
+    tmdb_id: Optional[str],
+) -> Dict[str, Any]:
+    """Resolve Plex rating keys and Jellyfin/Emby media IDs from media_export.db."""
+    targets: Dict[str, Any] = {
+        "plex_rating_key": None,
+        "plex_season_keys": {},
+        "plex_episode_keys": {},
+        "other_media_id": None,
+    }
+    db_path = _get_media_export_db_path()
+    if db_path is None:
+        return targets
+
+    lib_clean = (library_name or "").strip()
+    folder_clean = (folder_name or "").strip()
+    tmdb_clean = str(tmdb_id or "").strip()
+
+    try:
+        with sqlite3.connect(str(db_path), timeout=5.0) as conn:
+            conn.row_factory = sqlite3.Row
+            # Plex lookup
+            plex_row = None
+            if lib_clean and folder_clean:
+                plex_row = conn.execute(
+                    "SELECT rating_key, season_numbers, season_rating_keys, title FROM plex_library_export "
+                    "WHERE LOWER(library_name) = LOWER(?) AND LOWER(root_foldername) = LOWER(?) LIMIT 1",
+                    (lib_clean, folder_clean),
+                ).fetchone()
+            if plex_row is None and folder_clean:
+                plex_row = conn.execute(
+                    "SELECT rating_key, season_numbers, season_rating_keys, title FROM plex_library_export "
+                    "WHERE LOWER(root_foldername) = LOWER(?) LIMIT 1",
+                    (folder_clean,),
+                ).fetchone()
+            if plex_row is None and tmdb_clean:
+                if lib_clean:
+                    plex_row = conn.execute(
+                        "SELECT rating_key, season_numbers, season_rating_keys, title FROM plex_library_export "
+                        "WHERE LOWER(library_name) = LOWER(?) AND CAST(tmdbid AS TEXT) = ? LIMIT 1",
+                        (lib_clean, tmdb_clean),
+                    ).fetchone()
+                if plex_row is None:
+                    plex_row = conn.execute(
+                        "SELECT rating_key, season_numbers, season_rating_keys, title FROM plex_library_export "
+                        "WHERE CAST(tmdbid AS TEXT) = ? LIMIT 1",
+                        (tmdb_clean,),
+                    ).fetchone()
+
+            if plex_row:
+                targets["plex_rating_key"] = plex_row["rating_key"]
+                s_nums = _split_export_tokens(plex_row["season_numbers"])
+                s_rks = _split_export_tokens(plex_row["season_rating_keys"])
+                for s_num_str, s_rk in zip(s_nums, s_rks):
+                    try:
+                        targets["plex_season_keys"][int(s_num_str)] = s_rk
+                    except ValueError:
+                        pass
+
+                ep_rows = []
+                if tmdb_clean:
+                    ep_rows = conn.execute(
+                        "SELECT season_number, episodes, rating_keys FROM plex_episode_export "
+                        "WHERE CAST(tmdbid AS TEXT) = ?",
+                        (tmdb_clean,),
+                    ).fetchall()
+                if not ep_rows and plex_row["title"]:
+                    ep_rows = conn.execute(
+                        "SELECT season_number, episodes, rating_keys FROM plex_episode_export "
+                        "WHERE LOWER(show_name) = LOWER(?)",
+                        (plex_row["title"],),
+                    ).fetchall()
+                for ep_row in ep_rows:
+                    try:
+                        s_num = int(str(ep_row["season_number"]).strip())
+                    except (TypeError, ValueError):
+                        continue
+                    eps = _split_export_tokens(ep_row["episodes"])
+                    rks = _split_export_tokens(ep_row["rating_keys"])
+                    for e_str, e_rk in zip(eps, rks):
+                        try:
+                            targets["plex_episode_keys"][(s_num, int(e_str))] = e_rk
+                        except ValueError:
+                            pass
+
+            # Jellyfin / Emby lookup
+            other_row = None
+            if lib_clean and folder_clean:
+                other_row = conn.execute(
+                    "SELECT media_id FROM other_media_library_export "
+                    "WHERE LOWER(library_name) = LOWER(?) AND LOWER(root_foldername) = LOWER(?) LIMIT 1",
+                    (lib_clean, folder_clean),
+                ).fetchone()
+            if other_row is None and folder_clean:
+                other_row = conn.execute(
+                    "SELECT media_id FROM other_media_library_export "
+                    "WHERE LOWER(root_foldername) = LOWER(?) LIMIT 1",
+                    (folder_clean,),
+                ).fetchone()
+            if other_row is None and tmdb_clean:
+                if lib_clean:
+                    other_row = conn.execute(
+                        "SELECT media_id FROM other_media_library_export "
+                        "WHERE LOWER(library_name) = LOWER(?) AND CAST(tmdbid AS TEXT) = ? LIMIT 1",
+                        (lib_clean, tmdb_clean),
+                    ).fetchone()
+                if other_row is None:
+                    other_row = conn.execute(
+                        "SELECT media_id FROM other_media_library_export "
+                        "WHERE CAST(tmdbid AS TEXT) = ? LIMIT 1",
+                        (tmdb_clean,),
+                    ).fetchone()
+            if other_row:
+                targets["other_media_id"] = other_row["media_id"]
+    except Exception as exc:
+        logger.warning(f"[MediUX] Could not query media_export.db: {exc}")
+
+    return targets
+
+
+async def _push_mediux_items_to_media_servers(
+    library_name: Optional[str],
+    folder_name: str,
+    tmdb_id: Optional[str],
+    media_type: str,
+    saved_entries: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Push directly applied MediUX assets to configured Plex / Jellyfin / Emby servers."""
+    pushed_count = 0
+    push_errors: List[str] = []
+
+    try:
+        from overlay_sync_service import get_server_credentials
+        creds = get_server_credentials(CONFIG_PATH)
+    except Exception as exc:
+        logger.warning(f"[MediUX] Could not load server credentials for push: {exc}")
+        return {"pushed_count": 0, "push_errors": [f"Could not load media server config: {exc}"]}
+
+    targets = _lookup_media_export_targets(library_name, folder_name, tmdb_id)
+    plex_creds = creds.get("plex") or {}
+    plex_enabled = bool(plex_creds.get("enabled") and plex_creds.get("url") and plex_creds.get("token"))
+
+    other_servers = [
+        (srv_name, creds.get(srv_name) or {})
+        for srv_name in ("jellyfin", "emby")
+        if (creds.get(srv_name) or {}).get("enabled")
+        and (creds.get(srv_name) or {}).get("url")
+        and (creds.get(srv_name) or {}).get("api_key")
+    ]
+
+    if not plex_enabled and not other_servers:
+        return {"pushed_count": 0, "push_errors": []}
+
+    async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
+        if plex_enabled:
+            plex_rk = targets.get("plex_rating_key")
+            if not plex_rk:
+                push_errors.append(
+                    f"Plex item not found in export cache for '{folder_name}' (saved locally only)."
+                )
+            else:
+                plex_headers = {
+                    "X-Plex-Token": plex_creds["token"],
+                    "Content-Type": "image/jpeg",
+                }
+                base_url = plex_creds["url"].rstrip("/")
+                for entry in saved_entries:
+                    etype = (entry.get("type") or "").lower()
+                    content = entry["content"]
+                    upload_url = None
+                    if etype == "poster":
+                        upload_url = f"{base_url}/library/metadata/{quote(str(plex_rk), safe='')}/posters"
+                    elif etype == "backdrop":
+                        upload_url = f"{base_url}/library/metadata/{quote(str(plex_rk), safe='')}/arts"
+                    elif etype == "square_art":
+                        upload_url = f"{base_url}/library/metadata/{quote(str(plex_rk), safe='')}/squareArts"
+                    elif etype == "season":
+                        s_rk = targets["plex_season_keys"].get(int(entry.get("season_number") or 0))
+                        if s_rk:
+                            upload_url = f"{base_url}/library/metadata/{quote(str(s_rk), safe='')}/posters"
+                    elif etype == "titlecard":
+                        e_rk = targets["plex_episode_keys"].get(
+                            (int(entry.get("season_number") or 0), int(entry.get("episode_number") or 0))
+                        )
+                        if e_rk:
+                            upload_url = f"{base_url}/library/metadata/{quote(str(e_rk), safe='')}/posters"
+
+                    if not upload_url:
+                        continue
+                    try:
+                        resp = await client.post(upload_url, headers=plex_headers, content=content)
+                        if resp.status_code in (200, 201):
+                            pushed_count += 1
+                        else:
+                            push_errors.append(f"Plex upload failed ({etype}): HTTP {resp.status_code}")
+                    except Exception as exc:
+                        push_errors.append(f"Plex upload error ({etype}): {exc}")
+
+        if other_servers:
+            other_id = targets.get("other_media_id")
+            if not other_id:
+                push_errors.append(
+                    f"Media server item not found in export cache for '{folder_name}' (saved locally only)."
+                )
+            else:
+                for srv_name, srv_creds in other_servers:
+                    srv_base = srv_creds["url"].rstrip("/")
+                    srv_headers = {
+                        "X-Emby-Token": srv_creds["api_key"],
+                        "Authorization": f'MediaBrowser Token="{srv_creds["api_key"]}"',
+                        "Content-Type": "image/jpeg",
+                    }
+                    for entry in saved_entries:
+                        etype = (entry.get("type") or "").lower()
+                        if etype == "poster":
+                            upload_url = f"{srv_base}/Items/{quote(str(other_id), safe='')}/Images/Primary"
+                        elif etype == "backdrop":
+                            upload_url = f"{srv_base}/Items/{quote(str(other_id), safe='')}/Images/Backdrop"
+                        else:
+                            continue
+                        try:
+                            b64_img = b64encode(entry["content"])
+                            resp = await client.post(upload_url, headers=srv_headers, content=b64_img)
+                            if resp.status_code in (200, 201, 204):
+                                pushed_count += 1
+                            else:
+                                push_errors.append(
+                                    f"{srv_name.capitalize()} upload failed ({etype}): HTTP {resp.status_code}"
+                                )
+                        except Exception as exc:
+                            push_errors.append(f"{srv_name.capitalize()} upload error ({etype}): {exc}")
+
+    return {"pushed_count": pushed_count, "push_errors": push_errors}
+
+
+@app.post("/api/mediux/apply-set")
+async def apply_mediux_set(request: MediuxApplySetRequest):
+    """Download selected MediUX assets into manualassets (default) or assets (EXIF-tagged)."""
+    if not request.items:
+        raise HTTPException(status_code=400, detail="At least one item must be selected")
+    if not (request.folder_name or "").strip():
+        raise HTTPException(status_code=400, detail="folder_name is required")
+
+    is_direct_assets = request.target == "assets"
+    dynamic_overlays_enabled = _is_dynamic_overlays_enabled()
+    target_base_dir = ASSETS_DIR if is_direct_assets else MANUAL_ASSETS_DIR
+    use_lib_folders = _get_library_folders_enabled()
+    lib_clean = (request.library_name or "").strip().strip("/\\")
+    folder_clean = request.folder_name.strip().strip("/\\")
+    rel_folder = (
+        f"{lib_clean}/{folder_clean}"
+        if (use_lib_folders and lib_clean)
+        else folder_clean
+    )
+
+    api_key = get_mediux_api_key()
+    saved_files: List[str] = []
+    saved_entries: List[Dict[str, Any]] = []
+    errors: List[Dict[str, str]] = []
+
+    for item in request.items:
+        if not mediux_client.is_mediux_image_url(item.url):
+            errors.append({"url": item.url, "error": "Unsupported MediUX asset URL"})
+            continue
+        try:
+            content = await mediux_client.download_mediux_image(item.url, api_key=api_key)
+            if is_direct_assets:
+                content = mediux_client.tag_posterizarr_jpeg(content)
+            filenames = _resolve_mediux_filenames(item)
+            first_rel_path = None
+            for fname in filenames:
+                rel_asset_path = f"{rel_folder}/{fname}"
+                dest_path = get_safe_path(target_base_dir, rel_asset_path)
+                dest_path.parent.mkdir(parents=True, exist_ok=True)
+                with open(dest_path, "wb") as f:
+                    f.write(content)
+                saved_files.append(rel_asset_path)
+                if first_rel_path is None:
+                    first_rel_path = rel_asset_path
+            if is_direct_assets and first_rel_path is not None:
+                saved_entries.append(
+                    {
+                        "type": item.type,
+                        "season_number": item.season_number,
+                        "episode_number": item.episode_number,
+                        "content": content,
+                        "rel_path": first_rel_path,
+                    }
+                )
+                try:
+                    asyncio.create_task(
+                        broadcast_asset_event(
+                            library_name=lib_clean or None,
+                            folder_name=folder_clean,
+                            asset_type="background" if item.type == "backdrop" else item.type,
+                            relative_path=first_rel_path,
+                            season_number=item.season_number,
+                            episode_number=item.episode_number,
+                        )
+                    )
+                except Exception:
+                    pass
+        except Exception as exc:
+            logger.warning(f"Failed applying MediUX item {item.url}: {exc}")
+            errors.append({"url": item.url, "error": str(exc)})
+
+    if saved_files:
+        asset_cache["last_scanned"] = 0
+
+    if not saved_files and errors:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Failed to apply MediUX items: {errors[0]['error']}",
+        )
+
+    push_result = {"pushed_count": 0, "push_errors": []}
+    if (
+        is_direct_assets
+        and request.push_to_mediaserver
+        and not dynamic_overlays_enabled
+        and saved_entries
+    ):
+        push_result = await _push_mediux_items_to_media_servers(
+            library_name=lib_clean or None,
+            folder_name=folder_clean,
+            tmdb_id=request.tmdb_id,
+            media_type=request.media_type,
+            saved_entries=saved_entries,
+        )
+
+    return {
+        "success": True,
+        "target": request.target,
+        "exif_tagged": is_direct_assets,
+        "dynamic_overlays_enabled": dynamic_overlays_enabled,
+        "pushed_count": push_result["pushed_count"],
+        "push_errors": push_result["push_errors"],
+        "saved_count": len(saved_files),
+        "saved_files": saved_files,
+        "errors": errors,
+    }
 
 
 @app.post("/api/validate/discord")
@@ -15609,8 +16162,17 @@ async def replace_asset_from_url(
             logger.warning(f"SSRF attempt blocked for image download: {image_url}")
             raise HTTPException(status_code=400, detail="Invalid or unsafe image URL")
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.get(image_url)
+        is_mediux = mediux_client.is_mediux_image_url(image_url)
+        extra_headers = (
+            mediux_client.auth_headers_for(image_url, get_mediux_api_key())
+            if is_mediux
+            else {}
+        )
+        async with httpx.AsyncClient(
+            timeout=30.0,
+            follow_redirects=not is_mediux,
+        ) as client:
+            response = await client.get(image_url, headers=extra_headers)
             if response.status_code != 200:
                 raise HTTPException(
                     status_code=400, detail="Failed to download image from URL"

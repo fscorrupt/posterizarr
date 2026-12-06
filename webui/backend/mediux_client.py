@@ -1,0 +1,928 @@
+"""MediUX GraphQL Set Browser client, 24h SQLite cache, and Kometa/MediUX YAML importer."""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import logging
+import re
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
+
+import httpx
+import yaml
+from PIL import Image, UnidentifiedImageError
+
+logger = logging.getLogger("mediux_client")
+POSTERIZARR_COMMENT = "created with posterizarr"
+
+MEDIUX_GRAPHQL_URL = "https://images.mediux.io/graphql"
+MEDIUX_USERS_ME_URL = "https://images.mediux.io/users/me"
+MEDIUX_IMAGE_HOST = "images.mediux.io"
+MEDIUX_PUBLIC_ASSET_HOST = "api.mediux.pro"
+ALLOWED_MEDIUX_HOSTS = {MEDIUX_IMAGE_HOST, MEDIUX_PUBLIC_ASSET_HOST}
+
+CACHE_TTL_SECONDS = 24 * 60 * 60
+RETRY_DELAYS = (2, 5)
+MAX_RETRY_AFTER_SECONDS = 15
+
+MOVIE_SETS_QUERY = """
+query($tmdb_id: ID!) {
+  movies_by_id(id: $tmdb_id) {
+    movie_sets {
+      id
+      set_title
+      user_created {
+        username
+      }
+      date_updated
+      popularity
+      movie_poster {
+        id
+        modified_on
+        language {
+          iso_639_1
+        }
+      }
+      movie_backdrop {
+        id
+        modified_on
+        language {
+          iso_639_1
+        }
+      }
+    }
+  }
+}
+"""
+
+SHOW_SETS_QUERY = """
+query($tmdb_id: ID!) {
+  shows_by_id(id: $tmdb_id) {
+    show_sets {
+      id
+      set_title
+      user_created {
+        username
+      }
+      date_updated
+      popularity
+      show_poster {
+        id
+        modified_on
+        language {
+          iso_639_1
+        }
+      }
+      show_backdrop {
+        id
+        modified_on
+        language {
+          iso_639_1
+        }
+      }
+      season_posters {
+        season {
+          season_number
+        }
+        id
+        modified_on
+        language {
+          iso_639_1
+        }
+      }
+      titlecards {
+        id
+        modified_on
+        language {
+          iso_639_1
+        }
+        episode {
+          episode_title
+          episode_number
+          season_id {
+            season_number
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+def _is_https_host(url: str, allowed_hosts: set[str]) -> Optional[str]:
+    if not url or not isinstance(url, str):
+        return None
+    try:
+        parsed = urlparse(url.strip())
+    except Exception:
+        return None
+    if parsed.scheme.lower() != "https":
+        return None
+    if parsed.username or parsed.password:
+        return None
+    host = (parsed.hostname or "").lower()
+    if host not in allowed_hosts:
+        return None
+    if parsed.port not in (None, 443):
+        return None
+    return parsed.path or ""
+
+
+def is_mediux_image_url(url: str) -> bool:
+    """Allow strictly HTTPS MediUX asset URLs on images.mediux.io or api.mediux.pro."""
+    try:
+        parsed = urlparse((url or "").strip())
+    except Exception:
+        return False
+    path = _is_https_host(url, ALLOWED_MEDIUX_HOSTS)
+    if path is None:
+        return False
+    if not path.startswith("/assets/"):
+        return False
+    asset_part = path[len("/assets/"):].strip("/")
+    if not asset_part or "/" in asset_part:
+        return False
+    # Reject fragments or whitespace tricks
+    if parsed.fragment:
+        return False
+    return True
+
+
+def auth_headers_for(url: str, api_key: str) -> Dict[str, str]:
+    """Attach Bearer token strictly for HTTPS requests targeting images.mediux.io."""
+    key = (api_key or "").strip()
+    if not key:
+        return {}
+    path = _is_https_host(url, {MEDIUX_IMAGE_HOST})
+    if path is None:
+        return {}
+    return {"Authorization": f"Bearer {key}"}
+
+
+def asset_url(
+    asset_id: str,
+    modified_on: Optional[str] = None,
+    thumb: bool = False,
+    public: bool = False,
+) -> str:
+    """Build a MediUX asset URL with optional modified_on version tag and thumbnail mode."""
+    clean_id = str(asset_id or "").strip()
+    if not clean_id:
+        return ""
+    if public:
+        return f"https://{MEDIUX_PUBLIC_ASSET_HOST}/assets/{clean_id}"
+
+    digits = re.sub(r"\D", "", str(modified_on or ""))
+    params: List[str] = []
+    if digits:
+        params.append(f"v={digits}")
+    if thumb:
+        params.append("key=thumb")
+    query = f"?{'&'.join(params)}" if params else ""
+    return f"https://{MEDIUX_IMAGE_HOST}/assets/{clean_id}{query}"
+
+
+class MediuxCache:
+    """SQLite-backed 24-hour cache for MediUX GraphQL responses."""
+
+    def __init__(self, db_path: Path):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        return sqlite3.connect(str(self.db_path), timeout=10.0)
+
+    def _init_db(self) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS mediux_cache (
+                    cache_key TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at REAL NOT NULL
+                )
+                """
+            )
+            conn.commit()
+
+    def get(self, cache_key: str, ttl: int = CACHE_TTL_SECONDS) -> Optional[Any]:
+        now = time.time()
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT payload, updated_at FROM mediux_cache WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+            if not row:
+                return None
+            payload_str, updated_at = row
+            if ttl > 0 and (now - float(updated_at)) > ttl:
+                conn.execute(
+                    "DELETE FROM mediux_cache WHERE cache_key = ?", (cache_key,)
+                )
+                conn.commit()
+                return None
+            return json.loads(payload_str)
+
+    def set(self, cache_key: str, payload: Any) -> None:
+        serialized = json.dumps(payload)
+        now = time.time()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO mediux_cache (cache_key, payload, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(cache_key) DO UPDATE SET
+                    payload = excluded.payload,
+                    updated_at = excluded.updated_at
+                """,
+                (cache_key, serialized, now),
+            )
+            conn.commit()
+
+    def invalidate(self, cache_key: Optional[str] = None) -> None:
+        with self._lock, self._connect() as conn:
+            if cache_key is None:
+                conn.execute("DELETE FROM mediux_cache")
+            else:
+                conn.execute(
+                    "DELETE FROM mediux_cache WHERE cache_key = ?", (cache_key,)
+                )
+            conn.commit()
+
+
+def _parse_retry_after(response: httpx.Response, default_delay: int) -> float:
+    raw = response.headers.get("Retry-After")
+    if raw:
+        try:
+            val = float(raw.strip())
+            if val > 0:
+                return min(val, float(MAX_RETRY_AFTER_SECONDS))
+        except ValueError:
+            pass
+    return float(default_delay)
+
+
+async def _request_with_retry(
+    method: str,
+    url: str,
+    *,
+    headers: Optional[Dict[str, str]] = None,
+    json_body: Optional[Dict[str, Any]] = None,
+    timeout: float = 20.0,
+) -> httpx.Response:
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        attempts = len(RETRY_DELAYS) + 1
+        last_response: Optional[httpx.Response] = None
+        for idx in range(attempts):
+            response = await client.request(
+                method,
+                url,
+                headers=headers or {},
+                json=json_body,
+            )
+            last_response = response
+            if response.status_code != 429 or idx >= len(RETRY_DELAYS):
+                return response
+            delay = _parse_retry_after(response, RETRY_DELAYS[idx])
+            await asyncio.sleep(delay)
+        assert last_response is not None
+        return last_response
+
+
+async def check_key(api_key: str) -> Dict[str, Any]:
+    """Validate a personal MediUX API key via GET /users/me."""
+    key = (api_key or "").strip()
+    if not key:
+        return {
+            "valid": False,
+            "message": "MediUX API key is required.",
+            "details": {},
+        }
+
+    headers = auth_headers_for(MEDIUX_USERS_ME_URL, key)
+    try:
+        response = await _request_with_retry(
+            "GET",
+            MEDIUX_USERS_ME_URL,
+            headers=headers,
+            timeout=15.0,
+        )
+    except Exception as exc:
+        return {
+            "valid": False,
+            "message": f"Failed to reach MediUX API: {exc}",
+            "details": {},
+        }
+
+    if response.status_code == 200:
+        username = None
+        try:
+            payload = response.json()
+            data = payload.get("data") if isinstance(payload, dict) else None
+            if isinstance(data, dict):
+                username = data.get("username") or data.get("first_name")
+        except Exception:
+            pass
+        msg = (
+            f"MediUX API key is valid (user: {username})!"
+            if username
+            else "MediUX API key is valid!"
+        )
+        return {
+            "valid": True,
+            "message": msg,
+            "details": {"status_code": 200, "username": username},
+        }
+
+    if response.status_code in (401, 403):
+        return {
+            "valid": False,
+            "message": "Invalid MediUX API key (unauthorized).",
+            "details": {"status_code": response.status_code},
+        }
+
+    return {
+        "valid": False,
+        "message": f"MediUX validation failed (Status: {response.status_code})",
+        "details": {"status_code": response.status_code},
+    }
+
+
+def _as_list(value: Any) -> List[Dict[str, Any]]:
+    if isinstance(value, list):
+        return [v for v in value if isinstance(v, dict)]
+    if isinstance(value, dict):
+        return [value]
+    return []
+
+
+def _extract_language(obj: Dict[str, Any]) -> Optional[str]:
+    lang = obj.get("language")
+    if isinstance(lang, dict):
+        return lang.get("iso_639_1")
+    return None
+
+
+def _normalize_media_type(media_type: str) -> str:
+    mt = (media_type or "").strip().lower()
+    if mt in ("movie", "movies"):
+        return "movie"
+    return "show"
+
+
+def _normalize_movie_set(raw_set: Dict[str, Any]) -> Dict[str, Any]:
+    set_id = str(raw_set.get("id") or "")
+    title = str(raw_set.get("set_title") or f"Set {set_id}").strip()
+    creator_obj = raw_set.get("user_created") or {}
+    creator = str(creator_obj.get("username") or "Unknown")
+    items: List[Dict[str, Any]] = []
+
+    poster_count = 0
+    for idx, poster in enumerate(_as_list(raw_set.get("movie_poster"))):
+        aid = str(poster.get("id") or "").strip()
+        if not aid:
+            continue
+        poster_count += 1
+        items.append(
+            {
+                "key": f"poster_{idx}" if idx else "poster",
+                "type": "poster",
+                "label": "Poster" if idx == 0 else f"Poster {idx + 1}",
+                "season_number": None,
+                "episode_number": None,
+                "episode_title": None,
+                "language": _extract_language(poster),
+                "asset_id": aid,
+                "url": asset_url(aid, poster.get("modified_on"), thumb=False),
+                "thumb_url": asset_url(aid, poster.get("modified_on"), thumb=True),
+                "suggested_filename": "poster.jpg",
+            }
+        )
+
+    backdrop_count = 0
+    for idx, backdrop in enumerate(_as_list(raw_set.get("movie_backdrop"))):
+        aid = str(backdrop.get("id") or "").strip()
+        if not aid:
+            continue
+        backdrop_count += 1
+        items.append(
+            {
+                "key": f"backdrop_{idx}" if idx else "backdrop",
+                "type": "backdrop",
+                "label": "Backdrop" if idx == 0 else f"Backdrop {idx + 1}",
+                "season_number": None,
+                "episode_number": None,
+                "episode_title": None,
+                "language": _extract_language(backdrop),
+                "asset_id": aid,
+                "url": asset_url(aid, backdrop.get("modified_on"), thumb=False),
+                "thumb_url": asset_url(aid, backdrop.get("modified_on"), thumb=True),
+                "suggested_filename": "background.jpg",
+            }
+        )
+
+    return {
+        "id": set_id,
+        "title": title,
+        "creator": creator,
+        "date_updated": raw_set.get("date_updated") or "",
+        "popularity": raw_set.get("popularity") or 0,
+        "media_type": "movie",
+        "source": "mediux_api",
+        "counts": {
+            "posters": poster_count,
+            "backdrops": backdrop_count,
+            "seasons": 0,
+            "titlecards": 0,
+            "square_arts": 0,
+        },
+        "items": items,
+    }
+
+
+def _normalize_show_set(raw_set: Dict[str, Any]) -> Dict[str, Any]:
+    set_id = str(raw_set.get("id") or "")
+    title = str(raw_set.get("set_title") or f"Set {set_id}").strip()
+    creator_obj = raw_set.get("user_created") or {}
+    creator = str(creator_obj.get("username") or "Unknown")
+    items: List[Dict[str, Any]] = []
+
+    poster_count = 0
+    for idx, poster in enumerate(_as_list(raw_set.get("show_poster"))):
+        aid = str(poster.get("id") or "").strip()
+        if not aid:
+            continue
+        poster_count += 1
+        items.append(
+            {
+                "key": f"poster_{idx}" if idx else "poster",
+                "type": "poster",
+                "label": "Show Poster" if idx == 0 else f"Show Poster {idx + 1}",
+                "season_number": None,
+                "episode_number": None,
+                "episode_title": None,
+                "language": _extract_language(poster),
+                "asset_id": aid,
+                "url": asset_url(aid, poster.get("modified_on"), thumb=False),
+                "thumb_url": asset_url(aid, poster.get("modified_on"), thumb=True),
+                "suggested_filename": "poster.jpg",
+            }
+        )
+
+    backdrop_count = 0
+    for idx, backdrop in enumerate(_as_list(raw_set.get("show_backdrop"))):
+        aid = str(backdrop.get("id") or "").strip()
+        if not aid:
+            continue
+        backdrop_count += 1
+        items.append(
+            {
+                "key": f"backdrop_{idx}" if idx else "backdrop",
+                "type": "backdrop",
+                "label": "Backdrop" if idx == 0 else f"Backdrop {idx + 1}",
+                "season_number": None,
+                "episode_number": None,
+                "episode_title": None,
+                "language": _extract_language(backdrop),
+                "asset_id": aid,
+                "url": asset_url(aid, backdrop.get("modified_on"), thumb=False),
+                "thumb_url": asset_url(aid, backdrop.get("modified_on"), thumb=True),
+                "suggested_filename": "background.jpg",
+            }
+        )
+
+    seasons_list: List[Tuple[int, Dict[str, Any]]] = []
+    for sp in _as_list(raw_set.get("season_posters")):
+        aid = str(sp.get("id") or "").strip()
+        if not aid:
+            continue
+        season_obj = sp.get("season") or {}
+        s_num_raw = season_obj.get("season_number")
+        try:
+            s_num = int(s_num_raw) if s_num_raw is not None else 0
+        except (TypeError, ValueError):
+            s_num = 0
+        seasons_list.append(
+            (
+                s_num,
+                {
+                    "key": f"season_{s_num:02d}_{aid[:8]}",
+                    "type": "season",
+                    "label": "Specials (Season 0)" if s_num == 0 else f"Season {s_num}",
+                    "season_number": s_num,
+                    "episode_number": None,
+                    "episode_title": None,
+                    "language": _extract_language(sp),
+                    "asset_id": aid,
+                    "url": asset_url(aid, sp.get("modified_on"), thumb=False),
+                    "thumb_url": asset_url(aid, sp.get("modified_on"), thumb=True),
+                    "suggested_filename": f"Season{s_num:02d}.jpg",
+                },
+            )
+        )
+    seasons_list.sort(key=lambda pair: pair[0])
+    items.extend(entry for _, entry in seasons_list)
+
+    titlecards_list: List[Tuple[int, int, Dict[str, Any]]] = []
+    for tc in _as_list(raw_set.get("titlecards")):
+        aid = str(tc.get("id") or "").strip()
+        if not aid:
+            continue
+        ep_obj = tc.get("episode") or {}
+        ep_title = ep_obj.get("episode_title")
+        season_id_obj = ep_obj.get("season_id") or {}
+        try:
+            s_num = int(season_id_obj.get("season_number") or 0)
+        except (TypeError, ValueError):
+            s_num = 0
+        try:
+            e_num = int(ep_obj.get("episode_number") or 0)
+        except (TypeError, ValueError):
+            e_num = 0
+        code = f"S{s_num:02d}E{e_num:02d}"
+        label = f"{code} - {ep_title}" if ep_title else code
+        titlecards_list.append(
+            (
+                s_num,
+                e_num,
+                {
+                    "key": f"{code.lower()}_{aid[:8]}",
+                    "type": "titlecard",
+                    "label": label,
+                    "season_number": s_num,
+                    "episode_number": e_num,
+                    "episode_title": ep_title,
+                    "language": _extract_language(tc),
+                    "asset_id": aid,
+                    "url": asset_url(aid, tc.get("modified_on"), thumb=False),
+                    "thumb_url": asset_url(aid, tc.get("modified_on"), thumb=True),
+                    "suggested_filename": f"{code}.jpg",
+                },
+            )
+        )
+    titlecards_list.sort(key=lambda trio: (trio[0], trio[1]))
+    items.extend(entry for _, _, entry in titlecards_list)
+
+    return {
+        "id": set_id,
+        "title": title,
+        "creator": creator,
+        "date_updated": raw_set.get("date_updated") or "",
+        "popularity": raw_set.get("popularity") or 0,
+        "media_type": "show",
+        "source": "mediux_api",
+        "counts": {
+            "posters": poster_count,
+            "backdrops": backdrop_count,
+            "seasons": len(seasons_list),
+            "titlecards": len(titlecards_list),
+            "square_arts": 0,
+        },
+        "items": items,
+    }
+
+
+def _sort_sets(sets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def sort_key(s: Dict[str, Any]) -> Tuple[float, str]:
+        try:
+            pop = float(s.get("popularity") or 0)
+        except (TypeError, ValueError):
+            pop = 0.0
+        return (-pop, str(s.get("date_updated") or ""))
+
+    return sorted(sets, key=sort_key)
+
+
+async def get_sets(
+    tmdb_id: str | int,
+    media_type: str,
+    api_key: str,
+    cache: Optional[MediuxCache] = None,
+    force_refresh: bool = False,
+) -> Dict[str, Any]:
+    """Fetch MediUX sets for a TMDB movie or show, using the 24h SQLite cache."""
+    key = (api_key or "").strip()
+    if not key:
+        return {
+            "enabled": False,
+            "cached": False,
+            "sets": [],
+            "message": "MediUX API key is not configured.",
+        }
+
+    norm_type = _normalize_media_type(media_type)
+    clean_tmdb = str(tmdb_id or "").strip()
+    if not clean_tmdb:
+        raise ValueError("tmdb_id is required")
+
+    cache_key = f"{norm_type}:{clean_tmdb}"
+    if cache is not None and not force_refresh:
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return {
+                "enabled": True,
+                "cached": True,
+                "sets": cached,
+            }
+
+    query = MOVIE_SETS_QUERY if norm_type == "movie" else SHOW_SETS_QUERY
+    headers = {
+        "Content-Type": "application/json",
+        **auth_headers_for(MEDIUX_GRAPHQL_URL, key),
+    }
+
+    response = await _request_with_retry(
+        "POST",
+        MEDIUX_GRAPHQL_URL,
+        headers=headers,
+        json_body={"query": query, "variables": {"tmdb_id": clean_tmdb}},
+        timeout=25.0,
+    )
+
+    if response.status_code in (401, 403):
+        raise PermissionError("Invalid or unauthorized MediUX API key")
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"MediUX GraphQL request failed with HTTP {response.status_code}"
+        )
+
+    body = response.json()
+    if body.get("errors"):
+        msg = "; ".join(str(e.get("message") or e) for e in body["errors"])
+        raise RuntimeError(f"MediUX GraphQL error: {msg}")
+
+    data = body.get("data") or {}
+    sets: List[Dict[str, Any]] = []
+    if norm_type == "movie":
+        movie_node = data.get("movies_by_id") or {}
+        for raw_set in movie_node.get("movie_sets") or []:
+            if isinstance(raw_set, dict):
+                normalized = _normalize_movie_set(raw_set)
+                if normalized["items"]:
+                    sets.append(normalized)
+    else:
+        show_node = data.get("shows_by_id") or {}
+        for raw_set in show_node.get("show_sets") or []:
+            if isinstance(raw_set, dict):
+                normalized = _normalize_show_set(raw_set)
+                if normalized["items"]:
+                    sets.append(normalized)
+
+    sets = _sort_sets(sets)
+    if cache is not None:
+        cache.set(cache_key, sets)
+
+    return {
+        "enabled": True,
+        "cached": False,
+        "sets": sets,
+    }
+
+
+async def download_mediux_image(url: str, api_key: str = "") -> bytes:
+    """Download a MediUX image safely, sending auth only to images.mediux.io."""
+    clean_url = (url or "").strip()
+    if not is_mediux_image_url(clean_url):
+        raise ValueError(f"Blocked non-MediUX image URL: {clean_url}")
+
+    headers = auth_headers_for(clean_url, api_key)
+    response = await _request_with_retry(
+        "GET",
+        clean_url,
+        headers=headers,
+        timeout=30.0,
+    )
+    if response.status_code != 200 or not response.content:
+        raise RuntimeError(
+            f"Failed to download MediUX asset (HTTP {response.status_code})"
+        )
+    return response.content
+
+
+def _coerce_int(value: Any) -> Optional[int]:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _extract_comment_creator(yaml_text: str) -> str:
+    for line in yaml_text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            m = re.search(r"by\s+([A-Za-z0-9_.-]+)", stripped, re.IGNORECASE)
+            if m:
+                return m.group(1)
+    return "MediUX YAML"
+
+
+def parse_mediux_yaml(yaml_text: str) -> Dict[str, Any]:
+    """Parse a Kometa/MediUX YAML snippet (Copy Links) into normalized preview sets."""
+    if not (yaml_text or "").strip():
+        raise ValueError("YAML content is empty")
+
+    loaded = yaml.safe_load(yaml_text)
+    if not isinstance(loaded, dict):
+        raise ValueError("YAML root must be a mapping")
+
+    metadata_map = loaded.get("metadata") if isinstance(loaded.get("metadata"), dict) else loaded
+    if not isinstance(metadata_map, dict) or not metadata_map:
+        raise ValueError("No metadata entries found in YAML")
+
+    creator = _extract_comment_creator(yaml_text)
+    sets: List[Dict[str, Any]] = []
+    warnings: List[str] = []
+
+    for entry_id, entry_data in metadata_map.items():
+        if not isinstance(entry_data, dict):
+            continue
+
+        items: List[Dict[str, Any]] = []
+        poster_count = 0
+        backdrop_count = 0
+        season_count = 0
+        titlecard_count = 0
+        square_count = 0
+
+        def _add_if_valid(item_dict: Dict[str, Any], raw_url: Any) -> bool:
+            if not raw_url:
+                return False
+            url_str = str(raw_url).strip()
+            if not is_mediux_image_url(url_str):
+                warnings.append(f"Skipped unsupported URL in entry {entry_id}: {url_str}")
+                return False
+            item_dict["url"] = url_str
+            item_dict["thumb_url"] = url_str
+            items.append(item_dict)
+            return True
+
+        poster_url = entry_data.get("url_poster")
+        if _add_if_valid(
+            {
+                "key": "poster",
+                "type": "poster",
+                "label": "Poster",
+                "season_number": None,
+                "episode_number": None,
+                "episode_title": None,
+                "language": None,
+                "asset_id": None,
+                "suggested_filename": "poster.jpg",
+            },
+            poster_url,
+        ):
+            poster_count += 1
+
+        backdrop_url = entry_data.get("url_background")
+        if _add_if_valid(
+            {
+                "key": "backdrop",
+                "type": "backdrop",
+                "label": "Backdrop",
+                "season_number": None,
+                "episode_number": None,
+                "episode_title": None,
+                "language": None,
+                "asset_id": None,
+                "suggested_filename": "background.jpg",
+            },
+            backdrop_url,
+        ):
+            backdrop_count += 1
+
+        square_url = entry_data.get("url_square_art") or entry_data.get("url_square")
+        if _add_if_valid(
+            {
+                "key": "square_art",
+                "type": "square_art",
+                "label": "Square Art",
+                "season_number": None,
+                "episode_number": None,
+                "episode_title": None,
+                "language": None,
+                "asset_id": None,
+                "suggested_filename": "square.jpg",
+            },
+            square_url,
+        ):
+            square_count += 1
+
+        seasons_raw = entry_data.get("seasons")
+        has_seasons = isinstance(seasons_raw, dict) and bool(seasons_raw)
+        if isinstance(seasons_raw, dict):
+            parsed_seasons: List[Tuple[int, Dict[str, Any]]] = []
+            for skey, sdata in seasons_raw.items():
+                s_num = _coerce_int(skey)
+                if s_num is None or not isinstance(sdata, dict):
+                    continue
+                parsed_seasons.append((s_num, sdata))
+            parsed_seasons.sort(key=lambda pair: pair[0])
+
+            for s_num, sdata in parsed_seasons:
+                s_poster_url = sdata.get("url_poster")
+                if _add_if_valid(
+                    {
+                        "key": f"season_{s_num:02d}",
+                        "type": "season",
+                        "label": "Specials (Season 0)" if s_num == 0 else f"Season {s_num}",
+                        "season_number": s_num,
+                        "episode_number": None,
+                        "episode_title": None,
+                        "language": None,
+                        "asset_id": None,
+                        "suggested_filename": f"Season{s_num:02d}.jpg",
+                    },
+                    s_poster_url,
+                ):
+                    season_count += 1
+
+                episodes_raw = sdata.get("episodes")
+                if isinstance(episodes_raw, dict):
+                    parsed_eps: List[Tuple[int, Dict[str, Any]]] = []
+                    for ekey, edata in episodes_raw.items():
+                        e_num = _coerce_int(ekey)
+                        if e_num is None or not isinstance(edata, dict):
+                            continue
+                        parsed_eps.append((e_num, edata))
+                    parsed_eps.sort(key=lambda pair: pair[0])
+
+                    for e_num, edata in parsed_eps:
+                        ep_url = edata.get("url_poster")
+                        code = f"S{s_num:02d}E{e_num:02d}"
+                        if _add_if_valid(
+                            {
+                                "key": code.lower(),
+                                "type": "titlecard",
+                                "label": code,
+                                "season_number": s_num,
+                                "episode_number": e_num,
+                                "episode_title": None,
+                                "language": None,
+                                "asset_id": None,
+                                "suggested_filename": f"{code}.jpg",
+                            },
+                            ep_url,
+                        ):
+                            titlecard_count += 1
+
+        if items:
+            media_type = "show" if (has_seasons or season_count or titlecard_count) else "movie"
+            sets.append(
+                {
+                    "id": f"yaml_{entry_id}",
+                    "title": f"YAML Set (ID {entry_id})",
+                    "creator": creator,
+                    "date_updated": "",
+                    "popularity": 0,
+                    "media_type": media_type,
+                    "source": "mediux_yaml",
+                    "tmdb_id": str(entry_id),
+                    "counts": {
+                        "posters": poster_count,
+                        "backdrops": backdrop_count,
+                        "seasons": season_count,
+                        "titlecards": titlecard_count,
+                        "square_arts": square_count,
+                    },
+                    "items": items,
+                }
+            )
+
+    if not sets:
+        raise ValueError("No valid MediUX asset URLs found in YAML")
+
+    return {"sets": sets, "warnings": warnings}
+
+
+def tag_posterizarr_jpeg(image_bytes: bytes) -> bytes:
+    """Re-encode an image as JPEG with Posterizarr's EXIF/comment marker."""
+    if not image_bytes:
+        return image_bytes
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            exif = img.getexif()
+            exif[0x010E] = POSTERIZARR_COMMENT
+            if img.mode != "RGB":
+                img = img.convert("RGB")
+            out = io.BytesIO()
+            img.save(
+                out,
+                format="JPEG",
+                quality=95,
+                subsampling=0,
+                comment=POSTERIZARR_COMMENT.encode("utf-8"),
+                exif=exif,
+            )
+            return out.getvalue()
+    except (UnidentifiedImageError, OSError) as exc:
+        logger.warning(f"Could not tag MediUX image with Posterizarr EXIF/comment: {exc}")
+        return image_bytes
