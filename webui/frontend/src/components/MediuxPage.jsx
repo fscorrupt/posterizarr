@@ -23,11 +23,7 @@ import {
 import { useToast } from "../context/ToastContext";
 import ConfirmDialog from "./ConfirmDialog";
 import MediuxSetBrowser from "./MediuxSetBrowser";
-import {
-  WorkspaceCard,
-  WorkspaceControlBar,
-  WorkspaceShell,
-} from "./workspace";
+import WorkspaceHeader from "./WorkspaceHeader";
 
 const API_URL = "/api";
 
@@ -44,7 +40,7 @@ export default function MediuxPage() {
   const { t } = useTranslation();
   const { showSuccess, showError } = useToast();
 
-  const [activeTab, setActiveTab] = useState("saved"); // "saved" | "browser"
+  const [activeTab, setActiveTab] = useState("browser"); // "saved" | "browser"
 
   // Saved / active sets state
   const [savedSets, setSavedSets] = useState([]);
@@ -55,7 +51,7 @@ export default function MediuxPage() {
   const [sourceFilter, setSourceFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  // Library media picker state (Tab 2)
+  // Library media picker state (Browse & Import)
   const [libQuery, setLibQuery] = useState("");
   const [libItems, setLibItems] = useState([]);
   const [loadingLibItems, setLoadingLibItems] = useState(false);
@@ -72,6 +68,7 @@ export default function MediuxPage() {
   const [browserInitialYaml, setBrowserInitialYaml] = useState("");
   const [browserSavedSetId, setBrowserSavedSetId] = useState(null);
   const [browserTitle, setBrowserTitle] = useState("");
+  const [autoFetchTrigger, setAutoFetchTrigger] = useState(0);
 
   // YAML viewer/editor modal
   const [yamlModalSet, setYamlModalSet] = useState(null);
@@ -137,6 +134,7 @@ export default function MediuxPage() {
   }, [activeTab, libQuery, fetchLibraryItems]);
 
   const handleOpenInBrowser = (savedSet) => {
+    const hasTmdb = Boolean(savedSet.tmdb_id);
     setSelectedMediaMeta({
       tmdb_id: savedSet.tmdb_id || "",
       media_type: savedSet.media_type === "tv" ? "tv" : "movie",
@@ -148,6 +146,9 @@ export default function MediuxPage() {
     setBrowserInitialYaml(savedSet.yaml_text || "");
     setBrowserSavedSetId(savedSet.id);
     setBrowserTitle(savedSet.title || "");
+    if (!savedSet.yaml_text && hasTmdb) {
+      setAutoFetchTrigger((n) => n + 1);
+    }
     setActiveTab("browser");
   };
 
@@ -156,6 +157,20 @@ export default function MediuxPage() {
     setBrowserInitialYaml("");
     setBrowserTitle("");
     setActiveTab("browser");
+  };
+
+  const handleSelectLibraryItem = (item) => {
+    const nextMeta = {
+      tmdb_id: item.tmdb_id || "",
+      media_type: item.media_type === "tv" ? "tv" : "movie",
+      library_name: item.library_name || "",
+      folder_name: item.folder_name || "",
+      title: item.title || "",
+    };
+    setSelectedMediaMeta(nextMeta);
+    if (item.tmdb_id) {
+      setAutoFetchTrigger((n) => n + 1);
+    }
   };
 
   const handleOpenYamlModal = (savedSet) => {
@@ -217,60 +232,167 @@ export default function MediuxPage() {
 
   const libraryOptions = useMemo(() => stats.libraries || [], [stats.libraries]);
 
+  const libraryPickerSlot = (
+    <div className="bg-theme-card border border-theme rounded-xl p-3.5 space-y-2.5 min-w-0 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-xs font-semibold text-theme-text">
+            {t("mediuxPage.pickerTitle", "Pick Movie or Show from Library (Optional)")}
+          </h3>
+          <p className="text-[11px] text-theme-muted">
+            {t(
+              "mediuxPage.pickerHint",
+              "Click an item to auto-fill Library, Folder & TMDB ID and load matching MediUX sets."
+            )}
+          </p>
+        </div>
+        {selectedMediaMeta.folder_name && (
+          <button
+            type="button"
+            onClick={() =>
+              setSelectedMediaMeta({
+                tmdb_id: "",
+                media_type: "movie",
+                library_name: "",
+                folder_name: "",
+                title: "",
+              })
+            }
+            className="text-xs text-theme-muted hover:text-theme-text flex items-center gap-1 shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+            {t("common.clear", "Clear")}
+          </button>
+        )}
+      </div>
+
+      <div className="relative">
+        <Search className="w-3.5 h-3.5 text-theme-muted absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          value={libQuery}
+          onChange={(e) => setLibQuery(e.target.value)}
+          placeholder={t(
+            "mediuxPage.pickerSearch",
+            "Filter library items by title, folder, or TMDB ID..."
+          )}
+          className="w-full pl-8 pr-3 py-1.5 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text"
+        />
+      </div>
+
+      {loadingLibItems ? (
+        <div className="flex items-center gap-2 text-xs text-theme-muted py-1">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          {t("common.loading", "Loading...")}
+        </div>
+      ) : libItems.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+          {libItems.map((item) => {
+            const isActive =
+              selectedMediaMeta.folder_name === item.folder_name &&
+              selectedMediaMeta.library_name === item.library_name;
+            return (
+              <button
+                key={`${item.library_name}-${item.folder_name}`}
+                type="button"
+                onClick={() => handleSelectLibraryItem(item)}
+                className={`px-2 py-1 rounded-md border text-[11px] flex items-center gap-1 transition-colors max-w-full ${
+                  isActive
+                    ? "bg-theme-primary text-white border-theme-primary"
+                    : "bg-theme-bg border-theme text-theme-text hover:border-theme-primary"
+                }`}
+              >
+                {item.media_type === "tv" ? (
+                  <Tv className="w-3 h-3 shrink-0" />
+                ) : (
+                  <Film className="w-3 h-3 shrink-0" />
+                )}
+                <span className="truncate max-w-[170px]">
+                  {item.title}
+                  {item.year ? ` (${item.year})` : ""}
+                </span>
+                {item.library_name && (
+                  <span className="text-[10px] opacity-75 shrink-0">[{item.library_name}]</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-[11px] text-theme-muted">
+          {t(
+            "mediuxPage.noLibraryExport",
+            "No matching items in Media Server Export cache — enter Library, Folder Name, and TMDB ID below."
+          )}
+        </p>
+      )}
+    </div>
+  );
+
   return (
-    <WorkspaceShell>
-      <WorkspaceControlBar
+    <div className="workspace-page space-y-4">
+      <WorkspaceHeader
         icon={Layers}
         title={t("nav.mediux", "MediUX Sets")}
         subtitle={t(
           "mediuxPage.subtitle",
-          "Save Kometa/MediUX YAMLs persistently and track which MediUX set is active on every movie or show."
+          "Browse MediUX artwork sets, save Kometa/MediUX YAMLs, and track active sets per movie or show."
         )}
-        meta={
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-full border border-theme bg-theme-bg px-2.5 py-0.5 text-theme-text">
-              <CheckCircle2 className="h-3 w-3 text-theme-primary" />
-              {stats.applied} {t("mediuxPage.activeCount", "active")}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-theme bg-theme-bg px-2.5 py-0.5 text-theme-muted">
-              <FileCode2 className="h-3 w-3" />
-              {stats.drafts} {t("mediuxPage.savedDrafts", "saved YAMLs")}
-            </span>
-          </div>
-        }
-        actions={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("saved")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                activeTab === "saved"
-                  ? "bg-theme-primary text-white"
-                  : "bg-theme-bg border border-theme text-theme-muted hover:text-theme-text"
-              }`}
-            >
-              {t("mediuxPage.savedSetsTab", "Active & Saved Sets")} ({stats.total})
-            </button>
-            <button
-              type="button"
-              onClick={handleNewImport}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${
-                activeTab === "browser"
-                  ? "bg-theme-primary text-white"
-                  : "bg-theme-bg border border-theme text-theme-text hover:border-theme-primary"
-              }`}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t("mediuxPage.browseImportTab", "Browse & Import")}
-            </button>
-          </div>
-        }
-      />
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full border border-theme bg-theme-bg px-2.5 py-1 text-xs text-theme-text">
+            <CheckCircle2 className="h-3.5 w-3.5 text-theme-primary" />
+            {stats.applied} {t("mediuxPage.activeCount", "active")}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-theme bg-theme-bg px-2.5 py-1 text-xs text-theme-muted">
+            <FileCode2 className="h-3.5 w-3.5" />
+            {stats.drafts} {t("mediuxPage.savedDrafts", "saved YAMLs")}
+          </span>
+
+          <button
+            type="button"
+            onClick={handleNewImport}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${
+              activeTab === "browser"
+                ? "bg-theme-primary text-white"
+                : "bg-theme-card border border-theme text-theme-text hover:border-theme-primary"
+            }`}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t("mediuxPage.browseImportTab", "Browse & Import")}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("saved")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              activeTab === "saved"
+                ? "bg-theme-primary text-white"
+                : "bg-theme-card border border-theme text-theme-muted hover:text-theme-text"
+            }`}
+          >
+            {t("mediuxPage.savedSetsTab", "Active & Saved")} ({stats.total})
+          </button>
+        </div>
+      </WorkspaceHeader>
+
+      {activeTab === "browser" && (
+        <MediuxSetBrowser
+          metadata={selectedMediaMeta}
+          initialMode={browserInitialMode}
+          initialYamlText={browserInitialYaml}
+          initialSavedSetId={browserSavedSetId}
+          initialTitle={browserTitle}
+          onSavedSetChange={() => fetchSavedSets()}
+          headerSlot={libraryPickerSlot}
+          autoFetchTrigger={autoFetchTrigger}
+        />
+      )}
 
       {activeTab === "saved" && (
         <div className="space-y-4">
           {/* Filter Bar */}
-          <WorkspaceCard padding="sm">
+          <div className="bg-theme-card rounded-xl shadow-sm border border-theme p-3.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 text-theme-muted absolute left-3 top-1/2 -translate-y-1/2" />
@@ -329,16 +451,16 @@ export default function MediuxPage() {
                 {t("common.refresh", "Refresh")}
               </button>
             </div>
-          </WorkspaceCard>
+          </div>
 
           {/* Saved Sets Grid */}
           {loadingSets ? (
-            <WorkspaceCard padding="md" className="flex items-center justify-center py-12 text-theme-muted text-sm gap-2">
+            <div className="bg-theme-card rounded-xl shadow-sm border border-theme flex items-center justify-center py-12 text-theme-muted text-sm gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />
               {t("common.loading", "Loading...")}
-            </WorkspaceCard>
+            </div>
           ) : savedSets.length === 0 ? (
-            <WorkspaceCard padding="md" className="text-center py-12 space-y-3">
+            <div className="bg-theme-card rounded-xl shadow-sm border border-theme text-center py-12 px-4 space-y-3">
               <Layers className="w-10 h-10 text-theme-muted mx-auto opacity-60" />
               <div className="space-y-1">
                 <p className="text-sm font-medium text-theme-text">
@@ -359,7 +481,7 @@ export default function MediuxPage() {
                 <Plus className="w-4 h-4" />
                 {t("mediuxPage.browseImportTab", "Browse & Import")}
               </button>
-            </WorkspaceCard>
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {savedSets.map((entry) => {
@@ -369,8 +491,11 @@ export default function MediuxPage() {
                 const isApplied = entry.status === "applied";
                 const counts = entry.counts || {};
                 return (
-                  <WorkspaceCard key={entry.id} padding="sm" className="flex flex-col justify-between gap-3">
-                    <div className="flex gap-3">
+                  <div
+                    key={entry.id}
+                    className="bg-theme-card rounded-xl shadow-sm border border-theme p-3.5 flex flex-col justify-between gap-3 min-w-0"
+                  >
+                    <div className="flex gap-3 min-w-0">
                       <div className="w-20 shrink-0 aspect-[2/3] bg-theme-bg rounded-md overflow-hidden border border-theme flex items-center justify-center">
                         {thumbItem?.url ? (
                           <img
@@ -505,130 +630,11 @@ export default function MediuxPage() {
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  </WorkspaceCard>
+                  </div>
                 );
               })}
             </div>
           )}
-        </div>
-      )}
-
-      {activeTab === "browser" && (
-        <div className="space-y-4">
-          {/* Quick Library Media Picker */}
-          <WorkspaceCard padding="sm" className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-xs font-semibold text-theme-text">
-                  {t("mediuxPage.pickerTitle", "Pick Movie or Show from Library (Optional)")}
-                </h3>
-                <p className="text-[11px] text-theme-muted">
-                  {t(
-                    "mediuxPage.pickerHint",
-                    "Select an exported library item to auto-fill Library, Folder Name, and TMDB ID, or enter them manually below."
-                  )}
-                </p>
-              </div>
-              {selectedMediaMeta.folder_name && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedMediaMeta({
-                      tmdb_id: "",
-                      media_type: "movie",
-                      library_name: "",
-                      folder_name: "",
-                      title: "",
-                    })
-                  }
-                  className="text-xs text-theme-muted hover:text-theme-text flex items-center gap-1"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  {t("common.clear", "Clear selection")}
-                </button>
-              )}
-            </div>
-
-            <div className="relative">
-              <Search className="w-4 h-4 text-theme-muted absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={libQuery}
-                onChange={(e) => setLibQuery(e.target.value)}
-                placeholder={t(
-                  "mediuxPage.pickerSearch",
-                  "Filter Plex / Jellyfin / Emby library items by title, folder, or TMDB ID..."
-                )}
-                className="w-full pl-9 pr-3 py-1.5 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text"
-              />
-            </div>
-
-            {loadingLibItems ? (
-              <div className="flex items-center gap-2 text-xs text-theme-muted py-1">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                {t("common.loading", "Loading...")}
-              </div>
-            ) : libItems.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
-                {libItems.map((item) => {
-                  const isActive =
-                    selectedMediaMeta.folder_name === item.folder_name &&
-                    selectedMediaMeta.library_name === item.library_name;
-                  return (
-                    <button
-                      key={`${item.library_name}-${item.folder_name}`}
-                      type="button"
-                      onClick={() =>
-                        setSelectedMediaMeta({
-                          tmdb_id: item.tmdb_id || "",
-                          media_type: item.media_type === "tv" ? "tv" : "movie",
-                          library_name: item.library_name || "",
-                          folder_name: item.folder_name || "",
-                          title: item.title || "",
-                        })
-                      }
-                      className={`px-2.5 py-1 rounded-md border text-xs flex items-center gap-1.5 transition-colors ${
-                        isActive
-                          ? "bg-theme-primary text-white border-theme-primary"
-                          : "bg-theme-bg border-theme text-theme-text hover:border-theme-primary"
-                      }`}
-                    >
-                      {item.media_type === "tv" ? (
-                        <Tv className="w-3 h-3 shrink-0" />
-                      ) : (
-                        <Film className="w-3 h-3 shrink-0" />
-                      )}
-                      <span className="truncate max-w-[200px]">
-                        {item.title}
-                        {item.year ? ` (${item.year})` : ""}
-                      </span>
-                      {item.library_name && (
-                        <span className="text-[10px] opacity-75">[{item.library_name}]</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-[11px] text-theme-muted">
-                {t(
-                  "mediuxPage.noLibraryExport",
-                  "No matching items in Media Server Export cache — you can enter Library, Folder Name, and TMDB ID directly below."
-                )}
-              </p>
-            )}
-          </WorkspaceCard>
-
-          <WorkspaceCard padding="md">
-            <MediuxSetBrowser
-              metadata={selectedMediaMeta}
-              initialMode={browserInitialMode}
-              initialYamlText={browserInitialYaml}
-              initialSavedSetId={browserSavedSetId}
-              initialTitle={browserTitle}
-              onSavedSetChange={() => fetchSavedSets()}
-            />
-          </WorkspaceCard>
         </div>
       )}
 
@@ -722,6 +728,6 @@ export default function MediuxPage() {
         confirmText={t("common.delete", "Delete")}
         type="warning"
       />
-    </WorkspaceShell>
+    </div>
   );
 }
