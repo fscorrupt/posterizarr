@@ -3011,11 +3011,11 @@ def build_overlay_layers_for_item(
             badge_dir = overlays_dir / "assets" / "resolution"
             selected_asset = variables.get(f"file_{tier}")
             fallback_artwork = None
+            engine = _get_overlay_config_engine(overlays_dir)
             if selected_asset:
                 asset_path = Path(str(selected_asset))
-                artwork = asset_path if asset_path.is_absolute() else overlays_dir / "assets" / asset_path
+                artwork = engine.resolve_image_path(str(selected_asset)) or (asset_path if asset_path.is_absolute() else overlays_dir / "assets" / asset_path)
             else:
-                engine = _get_overlay_config_engine(overlays_dir)
                 base_artwork = engine.resolve_image_path(f"resolution/{tier}.png") or badge_dir / f"{tier}.png"
                 if variant:
                     artwork = engine.resolve_image_path(f"resolution/{tier}{variant}.png")
@@ -3026,7 +3026,7 @@ def build_overlay_layers_for_item(
                 else:
                     artwork = base_artwork
             res_layer = {
-                "name": "resolution", "type": "image", "image_path": str(artwork), "scale_height": int(variables.get("scale_height", 55)),
+                "name": "resolution", "type": "image", "image_path": str(artwork),
                 "horizontal_align": variables.get("horizontal_align") or variables.get("horizontal_position") or "left",
                 "vertical_align": variables.get("vertical_align") or variables.get("vertical_position") or "top",
                 "horizontal_offset": int(variables.get("horizontal_offset", 15)), "vertical_offset": int(variables.get("vertical_offset", 15)),
@@ -3037,6 +3037,11 @@ def build_overlay_layers_for_item(
                 "back_padding": int(variables.get("back_padding", 0)),
                 "fit_to_box": True,
             }
+            explicit_scale_height = variables.get("scale_height")
+            if explicit_scale_height is not None:
+                res_layer["scale_height"] = int(explicit_scale_height)
+            elif not selected_asset:
+                res_layer["scale_height"] = 55
             if fallback_artwork and str(fallback_artwork) != str(artwork):
                 res_layer["fallback_image_path"] = str(fallback_artwork)
             native_rating_layers.append(res_layer)

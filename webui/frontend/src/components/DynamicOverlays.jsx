@@ -4559,7 +4559,7 @@ export default function DynamicOverlays() {
           ...(offsets.status.font ? { font: offsets.status.font } : {})
         };
       }
-      if (previewResolution && previewResolution !== "None") {
+      if (previewResolution && previewResolution !== "None" && (!configuredPreviewBadges || configuredPreviewBadges.resolution?.enabled)) {
         const isLandscape = isLandscapeFormat(previewTemplate);
         const isBanner = !isLandscape && (offsets.resolution?.mode || resolutionMode) === "banner";
         layoutPayload.resolution = isBanner
@@ -4791,6 +4791,12 @@ export default function DynamicOverlays() {
     return getAssetPreviewFormats(effectiveLib ? (isTv ? "show" : "movie") : undefined);
   };
 
+  const libraryHasCustomYamlFiles = (lib) => Boolean(
+    lib?.preserved_overlay_files?.some(
+      (entry) => entry?.rule && typeof entry.rule.file === "string" && entry.rule.file.trim()
+    )
+  );
+
   const syncPreviewWithLibraryAndFormat = (libName, targetFormat, configOverride = null) => {
     setPreviewSprites(null);
     setRenderedPreviewUrl("");
@@ -4898,7 +4904,7 @@ export default function DynamicOverlays() {
         setPreviewResolution("");
       }
     } else {
-      setPreviewResolution("");
+      setPreviewResolution(libraryHasCustomYamlFiles(curLib) ? "4K" : "");
     }
 
     // 2. STATUS BANNER (SHOW POSTER ONLY)
@@ -5299,6 +5305,8 @@ export default function DynamicOverlays() {
   const previewLibrary = visualConfig?.libraries?.[selectedSaveLibrary];
   const configuredPreviewBadges = previewLibrary ? getConfiguredPreviewBadges(previewLibrary, previewTemplate) : null;
   const isPreviewControlConfigured = key => !configuredPreviewBadges || Boolean(configuredPreviewBadges[key]?.enabled);
+  const hasCustomYamlPreview = libraryHasCustomYamlFiles(previewLibrary);
+  const isBuiltInResolutionConfigured = isPreviewControlConfigured("resolution");
 
   const fontParams = [
     `&rating_mode=${previewRatingMode}`,
@@ -9755,10 +9763,15 @@ export default function DynamicOverlays() {
               </div>
 
               {/* Resolution Badge */}
-              <div hidden={!isPreviewControlConfigured("resolution")} className="space-y-1.5 p-3 rounded-xl bg-theme-hover/20 border border-theme">
+              <div hidden={!isBuiltInResolutionConfigured && !hasCustomYamlPreview} className="space-y-1.5 p-3 rounded-xl bg-theme-hover/20 border border-theme">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-theme-text flex items-center gap-1.5">
                     <span>Resolution Badge</span>
+                    {!isBuiltInResolutionConfigured && hasCustomYamlPreview && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-theme-hover border border-theme text-theme-muted">
+                        Custom YAML sample
+                      </span>
+                    )}
                   </label>
                   <span className="text-[11px] font-mono text-theme-muted">{previewResolution || "None"}</span>
                 </div>
@@ -9777,7 +9790,7 @@ export default function DynamicOverlays() {
                     </button>
                   ))}
                 </div>
-                {previewResolution && (
+                {isBuiltInResolutionConfigured && previewResolution && (
                   <>
                     {!isLandscapeFormat(previewTemplate) && (
                       <div className="pt-2 flex items-center justify-between border-t border-theme/40">
@@ -11074,14 +11087,16 @@ export default function DynamicOverlays() {
                     ))}
                     {previewSprites?.template_type === previewTemplate && previewSprites.sprites.map((sprite) => {
                       const bounds = getBadgeBounds(sprite.key);
+                      const isCustomYamlSprite = String(sprite.key || "").startsWith("custom:");
+                      const customSpriteName = isCustomYamlSprite ? sprite.key.slice(7) : "";
                       return (
                         <div key={sprite.key} data-preview-badge={sprite.key}
-                          onPointerDown={(event) => { setSelectedBadge(sprite.key); handlePointerDown(sprite.key, event); }}
+                          onPointerDown={isCustomYamlSprite ? undefined : (event) => { setSelectedBadge(sprite.key); handlePointerDown(sprite.key, event); }}
                           onPointerEnter={() => setHoveredBadge(sprite.key)}
                           onPointerLeave={() => setHoveredBadge(null)}
-                          className={`absolute z-20 cursor-move touch-none ${draggingItem === sprite.key ? "outline outline-1 outline-emerald-400" : ""}`}
-                          aria-label={`Move ${BADGE_NAMES[sprite.key] || sprite.key}`}
-                          title={BADGE_NAMES[sprite.key] || sprite.key}
+                          className={`absolute z-20 ${isCustomYamlSprite ? "cursor-default" : "cursor-move touch-none"} ${draggingItem === sprite.key ? "outline outline-1 outline-emerald-400" : ""}`}
+                          aria-label={isCustomYamlSprite ? `Custom YAML: ${customSpriteName} (positioned in YAML)` : `Move ${BADGE_NAMES[sprite.key] || sprite.key}`}
+                          title={isCustomYamlSprite ? `Custom YAML: ${customSpriteName} (positioned in YAML)` : (BADGE_NAMES[sprite.key] || sprite.key)}
                           style={{ left: `${bounds.leftPct}%`, top: `${bounds.topPct}%`, width: `${bounds.w / bounds.canvasW * 100}%`, height: `${bounds.h / bounds.canvasH * 100}%` }}>
                         </div>
                       );

@@ -269,6 +269,18 @@ def build_preview_layers(options, placements, library_rules, overlays_dir, build
     status = str(options.get("status_label") or "").lower().replace(" series", "").strip()
     is_backdrop = template in ("backdrop", "background")
     is_aggregated_parent_preview = bool(options.get("languages") and not episode and (show or is_backdrop))
+    has_custom_file_rules = any(
+        isinstance(rule, dict)
+        and bool(rule.get("file"))
+        and not any(
+            managed in str(rule.get("file") or "").lower()
+            for managed in ("overlays_movies.yml", "overlays_tv.yml")
+        )
+        for rule in (library_rules or [])
+    )
+    sample_resolution = options.get("resolution")
+    if has_custom_file_rules and ("resolution" not in options or sample_resolution is None):
+        sample_resolution = "4K"
     try:
         imdb_sample = f"{float(options.get('rating')):.1f}"
     except (TypeError, ValueError):
@@ -290,7 +302,7 @@ def build_preview_layers(options, placements, library_rules, overlays_dir, build
         } if options.get("rating") else None,
         "runtime_mins": runtime_mins, "status": status,
         "last_episode_air_date": date.today().isoformat() if status == "airing" else None,
-        "resolution": options.get("resolution"),
+        "resolution": sample_resolution,
         "languages": [language_base_code(code) or code.strip().lower() for code in str(options.get("languages") or "").split(",") if code.strip()],
         "audio_languages": [language_base_code(code) or code.strip().lower() for code in str(options.get("languages") or "").split(",") if code.strip()],
         "audio_language_tags": [tag for tag in (normalize_language_tag(code) for code in str(options.get("languages") or "").split(",") if code.strip()) if tag],
@@ -438,10 +450,17 @@ def build_preview_layers(options, placements, library_rules, overlays_dir, build
     if anime_layer:
         layers = [layer for layer in layers if preview_layer_key(layer) != "anime"]
         layers.append(anime_layer)
-    counts = Counter(preview_layer_key(layer) for layer in layers)
+    counts = Counter(
+        f"custom:{layer.get('name') or 'overlay'}" if layer.get("_custom_file_rule") else preview_layer_key(layer)
+        for layer in layers
+    )
     result = []
     for original in layers:
         layer = dict(original)
+        if layer.get("_custom_file_rule"):
+            layer["preview_key"] = f"custom:{layer.get('name') or 'overlay'}"
+            result.append(layer)
+            continue
         key = preview_layer_key(layer)
         if key in defaults and key not in placements:
             if key not in ("ribbon", "mediastinger") or library_rules is None or key in options:

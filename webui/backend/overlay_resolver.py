@@ -3594,7 +3594,19 @@ class OverlayConfigEngine:
 
         is_ribbon_subpath = p_str.replace("\\", "/").lower().startswith("ribbon/")
         if ("/" in p_str or "\\" in p_str) and not os.path.isabs(p_str):
-            rel_posix = p_str.replace("\\", "/")
+            rel_posix = p_str.replace("\\", "/").lstrip("/")
+            if rel_posix.lower().startswith("overlayfiles/"):
+                for cr in self.candidate_roots:
+                    overlayfiles_root = (cr / "Overlayfiles").resolve()
+                    cand_root = (cr / rel_posix).resolve()
+                    if cand_root.is_relative_to(overlayfiles_root) and cand_root.is_file():
+                        return cand_root
+                dyn_prefix = "overlayfiles/dynamic_overlays/"
+                if rel_posix.lower().startswith(dyn_prefix):
+                    overlays_root = self.overlays_dir.resolve()
+                    cand_dyn = (self.overlays_dir / rel_posix[len(dyn_prefix):]).resolve()
+                    if cand_dyn.is_relative_to(overlays_root) and cand_dyn.is_file():
+                        return cand_dyn
             rel_parent = str(PurePosixPath(rel_posix).parent)
             rel_name = PurePosixPath(rel_posix).name.lower()
             for base_asset_dir in self.candidate_asset_dirs:
@@ -4139,6 +4151,10 @@ class OverlayConfigEngine:
                     or "commonsense" in str(rule_entry.get("file", "")).lower()
                     or "commonsense" in str(file_vars.get("default", "")).lower()
                 )
+                is_custom_file_rule = bool(rule_entry.get("file")) and not any(
+                    managed in str(rule_entry.get("file") or "").lower()
+                    for managed in ("overlays_movies.yml", "overlays_tv.yml")
+                )
 
                 mapping_name = f"{ov_key}"
                 resolved_ov = {
@@ -4174,6 +4190,7 @@ class OverlayConfigEngine:
                     "scale_height": _clean_int(ov_data.get("scale_height")),
                     "_audio_lang_targets": audio_targets,
                     "_subtitle_lang_targets": subtitle_targets,
+                    "_custom_file_rule": is_custom_file_rule,
                 }
 
                 if (
@@ -4951,7 +4968,7 @@ class OverlayConfigEngine:
                     strk_w = 2
                     strk_col = strk_col or "#000000D0"
 
-            return {
+            text_layer = {
                 "name": ov.get("mapping_name", name_str),
                 "type": "text",
                 "text": rendered_text,
@@ -4974,6 +4991,9 @@ class OverlayConfigEngine:
                 "addon_position": ov.get("addon_position"),
                 "addon_offset": int(ov.get("addon_offset") or 0),
             }
+            if ov.get("_custom_file_rule"):
+                text_layer["_custom_file_rule"] = True
+            return text_layer
         else:
             if not image_path:
                 return None
@@ -4996,6 +5016,8 @@ class OverlayConfigEngine:
                 "back_padding": int(ov.get("back_padding") or 0),
                 "back_align": ov.get("back_align", "center"),
             }
+            if ov.get("_custom_file_rule"):
+                image_layer["_custom_file_rule"] = True
             if name_str.strip().lower() in ("4k", "1080p", "720p", "576p", "480p", "resolution"):
                 image_layer["fit_to_box"] = True
             return image_layer
