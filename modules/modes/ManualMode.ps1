@@ -881,7 +881,7 @@
 
             if ($SkippingText -eq 'false' -and ($isLogo -or $AddText -eq 'true' -or $AddSeasonText -eq 'true' -or $AddTitleCardEPTitleText -eq 'true' -or $AddTitleCardEPText -eq 'true' -or $AddCollectionText -eq 'true' -or $AddBackgroundText -eq 'true') -and -not [string]::IsNullOrWhiteSpace($joinedTitle)) {
                 $joinedTitle = $joinedTitle -replace '„', '"' -replace '”', '"' -replace '“', '"' -replace '"', '''' -replace '“', '''' -replace '”', '''' -replace '„', '''' -replace '`', ''
-                if ($AddShowTitletoSeason -eq 'true' -and $SeasonPoster) {
+                if ($AddShowTitletoSeason -eq 'true' -and $SeasonPoster -and -not $isLogo) {
                     $ShowjoinedTitle = $ShowjoinedTitle -replace '„', '"' -replace '”', '"' -replace '“', '"' -replace '"', '''' -replace '“', '''' -replace '”', '''' -replace '„', '''' -replace '`', ''
                     # Loop through each symbol and replace it with a newline
                     if ($NewLineOnSpecificSymbols -eq 'true') {
@@ -1052,6 +1052,8 @@
                     if ($AddShowTitletoSeason -eq 'true') {
                         if ($isLogo) {
                             # Logo Logic
+                            $_chkLogo = if ($LogoImage -and (Test-Path $LogoImage)) { $LogoImage } elseif ($LogoSource -and (Test-Path $LogoSource)) { $LogoSource } else { $null }
+                            $colorEffect = Get-LogoColorEffect -ImagePath $_chkLogo
                             if ($Titletext -match "(?i)\.svg") {
                                 Write-Entry -Subtext "Detected SVG. Applying High-Res settings for Show Logo on Season." -Path $global:configLogging -Color Cyan -log Info
                                 $ShowOnSeasonArguments = "`"$PosterImage`" -colorspace sRGB ( -background none -density 300 `"$LogoSource`" $colorEffect -resize `"$ShowOnSeasonboxsize`" `) -gravity `"$ShowOnSeasontextgravity`" -geometry +0+`"$ShowOnSeasontext_offset`" -quality $global:outputQuality -composite `"$PosterImage`""
@@ -1494,12 +1496,14 @@
         $seconds = $executionTime.Seconds
         $FormattedTimespawn = $hours.ToString() + "h " + $minutes.ToString() + "m " + $seconds.ToString() + "s "
 
+        $csvTitleBase = if ($isLogo) { ($FolderName -replace '\s*\(\d{4}\).*$', '').Trim() } else { $Titletext }
         $CSVtemp = New-Object psobject
-        $CSVtemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $(if ($SeasonPoster) { "$Titletext | Season $global:SeasonNumber" } Elseif ($TitleCard) { "S$($global:SeasonNumber.PadLeft(2, '0'))E$($global:EpisodeNumber.PadLeft(2, '0')) | $Titletext" } Else { $Titletext })
+        $CSVtemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $(if ($SeasonPoster) { "$csvTitleBase | Season $global:SeasonNumber" } Elseif ($TitleCard) { "S$($global:SeasonNumber.PadLeft(2, '0'))E$($global:EpisodeNumber.PadLeft(2, '0')) | $csvTitleBase" } Else { $csvTitleBase })
         $CSVtemp | Add-Member -MemberType NoteProperty -Name "Type" -Value $PosterType
         $CSVtemp | Add-Member -MemberType NoteProperty -Name "Rootfolder" -Value $FolderName
         $CSVtemp | Add-Member -MemberType NoteProperty -Name "LibraryName" -Value $LibraryName
         $CSVtemp | Add-Member -MemberType NoteProperty -Name "Language" -Value $(if ($env:POSTERIZARR_TITLE_REGENERATION -eq '1') { 'Textless' } else { 'false' })
+        $CSVtemp | Add-Member -MemberType NoteProperty -Name "Logo Source" -Value $(if ($isLogo) { $Titletext } else { 'false' })
         $CSVtemp | Add-Member -MemberType NoteProperty -Name "Fallback" -Value 'false'
         $CSVtemp | Add-Member -MemberType NoteProperty -Name "TextTruncated" -Value $(if ($global:IsTruncated) { 'true' } else { 'false' })
         $CSVtemp | Add-Member -MemberType NoteProperty -Name "Download Source" -Value $PicturePath

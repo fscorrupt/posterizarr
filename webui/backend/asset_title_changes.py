@@ -493,12 +493,20 @@ class AssetTitleChanges:
                     logger.warning("[TitleChanges] Cannot recreate %s (%s): the original image was taken from a media server and may contain overlays; a provider original is required.", path.name, library_name)
                 requires_review = prior.get("requires_review", not baseline or _same_title_snapshot(baseline[1], titles, media_type))
                 poster_type = "titlecard" if media_type == "episode" else ("season" if media_type == "season" else "poster")
+                raw_logo_source = str(record.get("LogoSource") or "").strip()
+                logo_source = (
+                    raw_logo_source
+                    if raw_logo_source.lower() not in ("", "false", "none", "null")
+                    and raw_logo_source.lower().startswith(("http://", "https://"))
+                    else ""
+                )
                 job = {"server_key": server_key, "server_type": server_type,
                              "server_url": server_url.rstrip("/"),
                              "item_id": str(item["id"]), "asset_path": str(path), "titles": titles,
                              "source": source, "library": library_name,
                              "provider_ids": item.get("provider_ids") or {},
                              "source_textless": str(record.get("Language") or "").casefold() == "textless",
+                             "logo_source": logo_source,
                              "folder": str(record["Rootfolder"]), "media_type": media_type,
                              "parent_id": str(item.get("parent_id") or item["id"]),
                              "poster_type": poster_type,

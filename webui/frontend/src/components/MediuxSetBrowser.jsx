@@ -735,7 +735,7 @@ export default function MediuxSetBrowser({
                 rows={5}
                 value={yamlText}
                 onChange={(e) => setYamlText(e.target.value)}
-                placeholder={`603:\n  url_poster: https://api.mediux.pro/assets/...\n  url_background: https://api.mediux.pro/assets/...\n  url_square_art: https://api.mediux.pro/assets/...`}
+                placeholder={`movie-603:\n  url_poster: https://img.mediux.io/assets/jpg/...\n  url_background: https://img.mediux.io/assets/jpg/...\n  url_square_art: https://img.mediux.io/assets/jpg/...`}
                 className="w-full px-2.5 py-2 bg-theme-bg border border-theme rounded-lg text-xs font-mono text-theme-text"
               />
 

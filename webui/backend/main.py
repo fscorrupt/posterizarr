@@ -2720,7 +2720,7 @@ class FanartValidationRequest(BaseModel):
 
 
 class MediuxValidationRequest(BaseModel):
-    api_key: str
+    api_key: str = ""
 
 
 class MediuxSetsRequest(BaseModel):
@@ -4729,7 +4729,7 @@ def _resolve_mediux_filenames(item: MediuxApplyItem) -> List[str]:
 
 @app.post("/api/validate/mediux")
 async def validate_mediux(request: MediuxValidationRequest):
-    """Validate personal MediUX API key via GET /users/me."""
+    """Check MediUX Public API reachability or validate an optional OAuth token."""
     return await mediux_client.check_key(request.api_key)
 
 
@@ -4737,14 +4737,6 @@ async def validate_mediux(request: MediuxValidationRequest):
 async def get_mediux_sets(request: MediuxSetsRequest):
     """Fetch MediUX artwork sets for a TMDB movie or TV show ID."""
     api_key = get_mediux_api_key()
-    if not api_key:
-        return {
-            "success": True,
-            "enabled": False,
-            "cached": False,
-            "sets": [],
-            "message": "MediUX API key is not configured.",
-        }
     try:
         result = await mediux_client.get_sets(
             tmdb_id=request.tmdb_id,
@@ -4771,9 +4763,10 @@ async def proxy_mediux_image(url: str = Query(..., description="MediUX asset URL
     api_key = get_mediux_api_key()
     try:
         content = await mediux_client.download_mediux_image(url, api_key=api_key)
+        media_type = mediux_client.detect_image_media_type(url, content)
         return Response(
             content=content,
-            media_type="image/jpeg",
+            media_type=media_type,
             headers={"Cache-Control": "public, max-age=3600"},
         )
     except ValueError as exc:
@@ -17076,10 +17069,30 @@ async def regenerate_asset_title(job, manual=False):
                 epTitleName=job["title"], episodeNumber=str(job.get("episode") if job.get("episode") is not None else ""),
             )
         elif media_type == "season":
+            season_num = job.get("season")
+            season_title = str(job.get("title") or "").strip()
+            show_title = str(job.get("parent_title") or "").strip()
+            if not show_title:
+                folder_clean = str(job.get("folder") or "").strip()
+                folder_match = re.match(r"^([^()]+)\s*\(\d{4}\)", folder_clean)
+                show_title = folder_match.group(1).strip() if folder_match else folder_clean
+            use_logo = str(_read_config_value("PrerequisitePart", "UseLogo", "false")).strip().lower() == "true"
+            logo_source = str(job.get("logo_source") or "").strip()
+            season_titletext = (
+                logo_source
+                if (use_logo and logo_source and is_safe_url(logo_source, allow_private=False, allow_loopback=False))
+                else show_title
+            )
+            if season_num is not None and season_title:
+                season_poster_name = f"Season {season_num} | {season_title}"
+            elif season_num is not None:
+                season_poster_name = f"Season {season_num}"
+            else:
+                season_poster_name = season_title
             request = ManualModeRequest(
-                picturePath=source, titletext=job.get("title") or job.get("parent_title"),
+                picturePath=source, titletext=season_titletext,
                 folderName=job["folder"], libraryName=job["library"], posterType="season",
-                mediaType="tv", seasonPosterName=str(job.get("season") if job.get("season") is not None else ""),
+                mediaType="tv", seasonPosterName=season_poster_name,
             )
         elif media_type == "show":
             request = ManualModeRequest(

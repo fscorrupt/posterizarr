@@ -37,7 +37,7 @@ function SendMessage {
             elseif ($DLSource -match 'thetvdb\.com') { $providerName = "TVDB" }
             elseif ($DLSource -match 'fanart\.tv') { $providerName = "Fanart" }
             elseif ($DLSource -match 'theposterdb\.com') { $providerName = "TPDb" }
-            elseif ($DLSource -match 'mediux\.pro') { $providerName = "MediUX" }
+            elseif ($DLSource -match 'mediux\.(pro|io)') { $providerName = "MediUX" }
             elseif ($DLSource -match 'imdb\.com') { $providerName = "IMDb" }
         }
         $fieldList.Add([PSCustomObject]@{ name = "Provider Source"; value = $providerName; inline = $true })
@@ -46,7 +46,7 @@ function SendMessage {
         $fieldList.Add([PSCustomObject]@{ name = "Fav Url"; value = $favurl; inline = $true })
 
         $isLocalUrl = $true
-        if ($DLSource -match 'tmdb\.org|thetvdb\.com|fanart\.tv|theposterdb\.com|mediux\.pro|imdb\.com') {
+        if ($DLSource -match 'tmdb\.org|thetvdb\.com|fanart\.tv|theposterdb\.com|mediux\.(pro|io)|imdb\.com') {
             $isLocalUrl = $false
         }
 

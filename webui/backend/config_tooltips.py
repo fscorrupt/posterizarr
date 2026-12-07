@@ -345,7 +345,7 @@ CONFIG_TOOLTIPS = {
     "SquareArtTextOffset": "Text box vertical offset on Square Art (e.g. +180).",
     "SquareArtLineSpacing": "Line spacing for Square Art title text.",
     "SquareArtTextGravity": "Text alignment within the Square Art text box (Default: south).",
-    "MediuxAPIKey": "Optional personal MediUX API key (leave empty to disable MediUX Set Browser API queries; YAML Importer works without a key).",
+    "MediuxAPIKey": "Optional personal MediUX token (leave empty — MediUX v2 public API at api.mediux.io works anonymously without a key).",
 }
 
 def get_tooltip(key):

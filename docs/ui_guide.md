@@ -137,8 +137,8 @@ Server Export browses cached metadata records. Choose **Asset Management > MediU
 (`/mediux`) to keep a persistent library of saved Kometa/MediUX YAMLs and see
 which MediUX set is currently active on each movie or show, or open the
 **MediUX Sets** tab directly inside any gallery asset's **Replace** modal. Both
-workflows support live MediUX API browsing (requires `MediuxAPIKey`) and the
-keyless **YAML Importer**, saving to `manualassets` by default for Posterizarr
+workflows support live MediUX Public API (`api.mediux.io`) browsing without requiring an API key as well as the
+**YAML Importer**, saving to `manualassets` by default for Posterizarr
 processing, or via the direct-to-`assets` checkbox (adds the `created with
 posterizarr` EXIF/comment tag and saves to `assets` for Dynamic Overlays when
 enabled, or pushes directly to the Media Server when Dynamic Overlays is off).
