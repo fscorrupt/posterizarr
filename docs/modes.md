@@ -280,7 +280,7 @@ docker exec -it posterizarr pwsh /app/Posterizarr.ps1 -Manual -PicturePath "/pat
 
 !!! note
     Any season name ending in 0 or 00 (e.g., "Season 0", "Staffel 00") or matching a keyword like "Specials" will be handled as a Specials season.
-    If you want to add Custom Text to Season poster please enter it via prefix `Title | Season 01` in `-SeasonPosterName`
+    If you want to add Custom Text to Season poster please enter it via `Season 01 | Title` or `Title | Season 01` in `-SeasonPosterName`
 
 To create a poster for a specific season of a TV show, use the -SeasonPoster switch and provide the season name:
 

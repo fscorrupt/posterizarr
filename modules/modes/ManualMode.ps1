@@ -28,6 +28,205 @@
     # Regex to find "Specials" keywords or the numbers 0/00
     $specialsPattern = '^(?:Specials|Extras|Spéciaux|[Ss]pezial.*|0{1,2}|[Ss]eason ?0{1,2})$' # Add any other language keywords here
 
+    # Reset per-run season parsing globals
+    $global:ExtractedTitle = $null
+    $global:HasExplicitCustomSeasonTitle = $false
+    $global:IsSpecialsSeason = $false
+    $global:SeasonNumber = $null
+    $global:seasontmp = $null
+
+    function Resolve-ManualSeasonInput {
+        <#
+        .SYNOPSIS
+        Parses a manual season poster name (including pipe-delimited custom titles) into season number, specials flag, and display text.
+        #>
+        param(
+            [string]$InputName,
+            [string]$FallbackPicturePath = "",
+            [string]$SeasonOverridePrefix = "",
+            [string]$SpecialOverrideLabel = ""
+        )
+
+        $normalizeSeasonNum = {
+            param([string]$RawDigits)
+            $n = $RawDigits.TrimStart('0')
+            if ($n -eq '') { '0' } else { $n }
+        }
+
+        $specialsKeywordRegex = '^(?:Specials|Extras|Sp[eé]ciaux|Spezial.*|Sonderfolgen|Especiales|Speciali|Especiais)$'
+        $escapedSpecialLabel = if (-not [string]::IsNullOrWhiteSpace($SpecialOverrideLabel)) {
+            [regex]::Escape($SpecialOverrideLabel.Trim())
+        } else {
+            $null
+        }
+        $escapedSeasonPrefix = if (-not [string]::IsNullOrWhiteSpace($SeasonOverridePrefix)) {
+            [regex]::Escape($SeasonOverridePrefix.Trim())
+        } else {
+            $null
+        }
+        $tier2PrefixPattern = if ($escapedSeasonPrefix) {
+            "^(?:Staffel|Saison|Stagione|Temporada|$escapedSeasonPrefix)[\s_-]*(\d+)$"
+        } else {
+            '^(?:Staffel|Saison|Stagione|Temporada)[\s_-]*(\d+)$'
+        }
+        $leadingPrefixPattern = if ($escapedSeasonPrefix) {
+            "^(?:Season|Staffel|Saison|Stagione|Temporada|$escapedSeasonPrefix)[\s_-]*(\d+)\b"
+        } else {
+            '^(?:Season|Staffel|Saison|Stagione|Temporada)[\s_-]*(\d+)\b'
+        }
+
+        $classifyToken = {
+            param([string]$Token)
+            $t = if ($null -eq $Token) { '' } else { $Token.Trim() }
+            if ($t -eq '') { return $null }
+
+            # Tier 1: Explicit Season / S prefix or Specials keyword / override label
+            if ($t -match '^(?:Season|S)[\s_-]*(\d+)$') {
+                $num = & $normalizeSeasonNum $Matches[1]
+                return [PSCustomObject]@{ Tier = 1; SeasonNumber = $num; IsSpecials = ($num -eq '0') }
+            }
+            if ($t -match $specialsKeywordRegex -or ($escapedSpecialLabel -and $t -match "^$escapedSpecialLabel$")) {
+                return [PSCustomObject]@{ Tier = 1; SeasonNumber = '0'; IsSpecials = $true }
+            }
+
+            # Tier 2: Localized season prefixes or configured SeasonOverrideText
+            if ($t -match $tier2PrefixPattern) {
+                $num = & $normalizeSeasonNum $Matches[1]
+                return [PSCustomObject]@{ Tier = 2; SeasonNumber = $num; IsSpecials = ($num -eq '0') }
+            }
+
+            # Tier 3: Bare digits
+            if ($t -match '^(\d+)$') {
+                $num = & $normalizeSeasonNum $Matches[1]
+                return [PSCustomObject]@{ Tier = 3; SeasonNumber = $num; IsSpecials = ($num -eq '0') }
+            }
+
+            return $null
+        }
+
+        $trimmed = if ($null -eq $InputName) { '' } else { $InputName.Trim() }
+
+        # Case 1: Pipe-delimited input (supports both "Season X | Custom" and "Custom | Season X")
+        if ($trimmed -like '*|*') {
+            $parts = $trimmed -split '\|'
+            $firstPart = $parts[0].Trim()
+            $restAfterFirst = ($parts[1..($parts.Length - 1)] -join '|').Trim()
+            $lastPart = $parts[$parts.Length - 1].Trim()
+            $restBeforeLast = ($parts[0..($parts.Length - 2)] -join '|').Trim()
+
+            $firstMatch = & $classifyToken $firstPart
+            $lastMatch = & $classifyToken $lastPart
+
+            $chosenSide = $null
+            $chosenMatch = $null
+
+            if ($firstMatch -and $lastMatch) {
+                if ($firstMatch.Tier -le $lastMatch.Tier) {
+                    $chosenSide = 'first'
+                    $chosenMatch = $firstMatch
+                } else {
+                    $chosenSide = 'last'
+                    $chosenMatch = $lastMatch
+                }
+            }
+            elseif ($firstMatch) {
+                $chosenSide = 'first'
+                $chosenMatch = $firstMatch
+            }
+            elseif ($lastMatch) {
+                $chosenSide = 'last'
+                $chosenMatch = $lastMatch
+            }
+            else {
+                if ($firstPart -match '(\d+)$') {
+                    $num = & $normalizeSeasonNum $Matches[1]
+                    $chosenSide = 'first'
+                    $chosenMatch = [PSCustomObject]@{ Tier = 4; SeasonNumber = $num; IsSpecials = ($num -eq '0') }
+                }
+                elseif ($lastPart -match '(\d+)$') {
+                    $num = & $normalizeSeasonNum $Matches[1]
+                    $chosenSide = 'last'
+                    $chosenMatch = [PSCustomObject]@{ Tier = 4; SeasonNumber = $num; IsSpecials = ($num -eq '0') }
+                }
+            }
+
+            if ($chosenMatch) {
+                if ($chosenSide -eq 'first') {
+                    $customTitle = $restAfterFirst
+                    $chosenTokenText = $firstPart
+                } else {
+                    $customTitle = $restBeforeLast
+                    $chosenTokenText = $lastPart
+                }
+
+                $hasCustom = -not [string]::IsNullOrWhiteSpace($customTitle)
+                return [PSCustomObject]@{
+                    Matched                = $true
+                    SeasonNumber           = $chosenMatch.SeasonNumber
+                    IsSpecials             = $chosenMatch.IsSpecials
+                    ExtractedTitle         = if ($hasCustom) { $customTitle } else { $chosenTokenText }
+                    HasExplicitCustomTitle = $hasCustom
+                }
+            }
+        }
+
+        # Case 2: Non-pipe input (or pipe input with no season token on either side)
+        if ($trimmed -ne '') {
+            if ($trimmed -match $specialsKeywordRegex -or ($escapedSpecialLabel -and $trimmed -match "^$escapedSpecialLabel$") -or $trimmed -match '(?<!\d)0{1,2}$') {
+                return [PSCustomObject]@{
+                    Matched                = $true
+                    SeasonNumber           = '0'
+                    IsSpecials             = $true
+                    ExtractedTitle         = $trimmed
+                    HasExplicitCustomTitle = $false
+                }
+            }
+            if ($trimmed -match '(\d+)$') {
+                $num = & $normalizeSeasonNum $Matches[1]
+                return [PSCustomObject]@{
+                    Matched                = $true
+                    SeasonNumber           = $num
+                    IsSpecials             = ($num -eq '0')
+                    ExtractedTitle         = $trimmed
+                    HasExplicitCustomTitle = $false
+                }
+            }
+            if ($trimmed -match $leadingPrefixPattern) {
+                $num = & $normalizeSeasonNum $Matches[1]
+                return [PSCustomObject]@{
+                    Matched                = $true
+                    SeasonNumber           = $num
+                    IsSpecials             = ($num -eq '0')
+                    ExtractedTitle         = $trimmed
+                    HasExplicitCustomTitle = $true
+                }
+            }
+        }
+
+        # Case 3: Local season filename fallback (e.g. AssetReplacer replacing Season02.jpg with pure custom text)
+        if (-not [string]::IsNullOrWhiteSpace($FallbackPicturePath) -and $FallbackPicturePath -notmatch '^(?i)https?://') {
+            $baseName = [System.IO.Path]::GetFileName($FallbackPicturePath)
+            if ($baseName -match '(?i)^(?:.+_)?Season(\d+)\.(?:jpg|jpeg|png|webp)$') {
+                $num = & $normalizeSeasonNum $Matches[1]
+                return [PSCustomObject]@{
+                    Matched                = $true
+                    SeasonNumber           = $num
+                    IsSpecials             = ($num -eq '0')
+                    ExtractedTitle         = $trimmed
+                    HasExplicitCustomTitle = (-not [string]::IsNullOrWhiteSpace($trimmed))
+                }
+            }
+        }
+
+        return [PSCustomObject]@{
+            Matched                = $false
+            SeasonNumber           = $null
+            IsSpecials             = $false
+            ExtractedTitle         = $trimmed
+            HasExplicitCustomTitle = $false
+        }
+    }
+
     if ([string]::IsNullOrEmpty($PicturePath)) {
         $TriggeredViaCli = 'true'
         $PicturePath = Read-Host "Enter local path or url to source picture"
@@ -134,32 +333,29 @@
             $PosterType = "Season"
             if ([string]::IsNullOrEmpty($SeasonPosterName)) {
                 $SeasonPosterName = Read-Host "Enter Season Name"
-                if ($SeasonPosterName -match $ExtractedTitleRegex) {
-                    $global:ExtractedTitle = $Matches[1]
-                }
             }
-            if ($SeasonPosterName -match $seasonNumberPattern) {
-                $global:SeasonNumber = $Matches[1]
+            $seasonParse = Resolve-ManualSeasonInput -InputName $SeasonPosterName -FallbackPicturePath $PicturePath -SeasonOverridePrefix $SeasonOverrideText -SpecialOverrideLabel $SpecialSeasonOverrideText
+            if ($seasonParse.Matched) {
+                $global:SeasonNumber = $seasonParse.SeasonNumber
                 $global:seasontmp = "Season" + $global:SeasonNumber.PadLeft(2, '0')
-                if ($SeasonPosterName -match $ExtractedTitleRegex) {
-                    $global:ExtractedTitle = $Matches[1]
-                }
-            }
-            Elseif ($SeasonPosterName -match $specialsPattern) {
-                $global:SeasonNumber = "0"
-                $global:seasontmp = "Season00"
-                if ($SeasonPosterName -match $ExtractedTitleRegex) {
-                    $global:ExtractedTitle = $Matches[1]
-                }
+                $global:ExtractedTitle = $seasonParse.ExtractedTitle
+                $global:HasExplicitCustomSeasonTitle = $seasonParse.HasExplicitCustomTitle
+                $global:IsSpecialsSeason = $seasonParse.IsSpecials
             }
             Else {
                 Write-Entry -Subtext "Could not match Season name..." -Path $global:configLogging -Color Yellow -log Warning
                 if ($TriggeredViaCli -eq 'true') {
                     $seasontemp = Read-Host "Please enter Season Name for the local file (eq. Season 0 or Season 1....)"
                 }
-                if ($seasontemp -match $seasonNumberPattern) {
-                    $global:SeasonNumber = $Matches[1]
+                $fallbackParse = Resolve-ManualSeasonInput -InputName $seasontemp -SeasonOverridePrefix $SeasonOverrideText -SpecialOverrideLabel $SpecialSeasonOverrideText
+                if ($fallbackParse.Matched) {
+                    $global:SeasonNumber = $fallbackParse.SeasonNumber
                     $global:seasontmp = "Season" + $global:SeasonNumber.PadLeft(2, '0')
+                    $global:IsSpecialsSeason = $fallbackParse.IsSpecials
+                    if (-not [string]::IsNullOrWhiteSpace($SeasonPosterName)) {
+                        $global:ExtractedTitle = $SeasonPosterName.Trim()
+                        $global:HasExplicitCustomSeasonTitle = $true
+                    }
                 }
                 else {
                     Write-Entry -Subtext "Invalid season format. Please enter something like Season00 or Season01." -Path $global:configLogging -Color Yellow -log Warning
@@ -202,13 +398,10 @@
             if ($EPTitleName -eq $null) { $EPTitleName = Read-Host "Enter Episode Title Name" }
             if ([string]::IsNullOrEmpty($EpisodeNumber)) { $EpisodeNumber = Read-Host "Enter Episode Number (eq. 1)" }
             if ([string]::IsNullOrEmpty($SeasonPosterName)) { $SeasonPosterName = Read-Host "Enter Season Number (eq. 1)" }
-            if ($SeasonPosterName -match $seasonNumberPattern) {
-                $global:SeasonNumber = $Matches[1]
+            $titleCardSeasonParse = Resolve-ManualSeasonInput -InputName $SeasonPosterName -SeasonOverridePrefix $SeasonOverrideText -SpecialOverrideLabel $SpecialSeasonOverrideText
+            if ($titleCardSeasonParse.Matched) {
+                $global:SeasonNumber = $titleCardSeasonParse.SeasonNumber
                 $global:seasontmp = "S" + $global:SeasonNumber.PadLeft(2, '0')
-            }
-            if ($SeasonPosterName -match $specialsPattern) {
-                $global:SeasonNumber = "0"
-                $global:seasontmp = "S00"
             }
             if ($EpisodeNumber -match '(\d+)') {
                 $global:EpisodeNumber = $Matches[1]
@@ -242,32 +435,29 @@
             $PosterType = "Season"
             if ([string]::IsNullOrEmpty($SeasonPosterName)) {
                 $SeasonPosterName = Read-Host "Enter Season Name"
-                if ($SeasonPosterName -match $ExtractedTitleRegex) {
-                    $global:ExtractedTitle = $Matches[1]
-                }
             }
-            if ($SeasonPosterName -match $seasonNumberPattern) {
-                $global:SeasonNumber = $Matches[1]
+            $seasonParse = Resolve-ManualSeasonInput -InputName $SeasonPosterName -FallbackPicturePath $PicturePath -SeasonOverridePrefix $SeasonOverrideText -SpecialOverrideLabel $SpecialSeasonOverrideText
+            if ($seasonParse.Matched) {
+                $global:SeasonNumber = $seasonParse.SeasonNumber
                 $global:seasontmp = "Season" + $global:SeasonNumber.PadLeft(2, '0')
-                if ($SeasonPosterName -match $ExtractedTitleRegex) {
-                    $global:ExtractedTitle = $Matches[1]
-                }
-            }
-            Elseif ($SeasonPosterName -match $specialsPattern) {
-                $global:SeasonNumber = "0"
-                $global:seasontmp = "Season00"
-                if ($SeasonPosterName -match $ExtractedTitleRegex) {
-                    $global:ExtractedTitle = $Matches[1]
-                }
+                $global:ExtractedTitle = $seasonParse.ExtractedTitle
+                $global:HasExplicitCustomSeasonTitle = $seasonParse.HasExplicitCustomTitle
+                $global:IsSpecialsSeason = $seasonParse.IsSpecials
             }
             Else {
                 Write-Entry -Subtext "Could not match Season name..." -Path $global:configLogging -Color Yellow -log Warning
                 if ($TriggeredViaCli -eq 'true') {
                     $seasontemp = Read-Host "Please enter Season Name for the local file (eq. Season 0 or Season 1....)"
                 }
-                if ($seasontemp -match $seasonNumberPattern) {
-                    $global:SeasonNumber = $Matches[1]
+                $fallbackParse = Resolve-ManualSeasonInput -InputName $seasontemp -SeasonOverridePrefix $SeasonOverrideText -SpecialOverrideLabel $SpecialSeasonOverrideText
+                if ($fallbackParse.Matched) {
+                    $global:SeasonNumber = $fallbackParse.SeasonNumber
                     $global:seasontmp = "Season" + $global:SeasonNumber.PadLeft(2, '0')
+                    $global:IsSpecialsSeason = $fallbackParse.IsSpecials
+                    if (-not [string]::IsNullOrWhiteSpace($SeasonPosterName)) {
+                        $global:ExtractedTitle = $SeasonPosterName.Trim()
+                        $global:HasExplicitCustomSeasonTitle = $true
+                    }
                 }
                 else {
                     Write-Entry -Subtext "Invalid season format. Please enter something like Season00 or Season01." -Path $global:configLogging -Color Yellow -log Warning
@@ -307,13 +497,10 @@
             if ($EPTitleName -eq $null) { $EPTitleName = Read-Host "Enter Episode Title Name" }
             if ([string]::IsNullOrEmpty($EpisodeNumber)) { $EpisodeNumber = Read-Host "Enter Episode Number (eq. 1)" }
             if ([string]::IsNullOrEmpty($SeasonPosterName)) { $SeasonPosterName = Read-Host "Enter Season Number (eq. 1)" }
-            if ($SeasonPosterName -match $seasonNumberPattern) {
-                $global:SeasonNumber = $Matches[1]
+            $titleCardSeasonParse = Resolve-ManualSeasonInput -InputName $SeasonPosterName -SeasonOverridePrefix $SeasonOverrideText -SpecialOverrideLabel $SpecialSeasonOverrideText
+            if ($titleCardSeasonParse.Matched) {
+                $global:SeasonNumber = $titleCardSeasonParse.SeasonNumber
                 $global:seasontmp = "S" + $global:SeasonNumber.PadLeft(2, '0')
-            }
-            if ($SeasonPosterName -match $specialsPattern) {
-                $global:SeasonNumber = "0"
-                $global:seasontmp = "S00"
             }
             if ($EpisodeNumber -match '(\d+)') {
                 $global:EpisodeNumber = $Matches[1]
@@ -370,21 +557,28 @@
             $seasonNum = if ($null -ne $global:SeasonNumber -and $global:SeasonNumber -ne "") {
                 [string]$global:SeasonNumber
             } elseif ($SeasonPosterName -match '(\d+)') {
-                [string][int]$Matches[1]
+                $rawNum = $Matches[1].TrimStart('0')
+                if ($rawNum -eq '') { '0' } else { $rawNum }
             } else {
                 $null
             }
-            $isSpecials = ($seasonNum -eq '0' -or $seasonNum -eq '00' -or $SeasonPosterName -match $specialsPattern)
+            $isSpecials = ($seasonNum -eq '0' -or $seasonNum -eq '00' -or $global:IsSpecialsSeason -eq $true)
+
+            if ($isSpecials) {
+                $global:SeasonNumber = "0"
+                $global:seasontmp = "Season00"
+            }
 
             # Determine base season title text
-            if ($isSpecials) {
+            if ($global:HasExplicitCustomSeasonTitle -and -not [string]::IsNullOrWhiteSpace($global:ExtractedTitle)) {
+                $computedSeasonTitle = $global:ExtractedTitle
+            }
+            elseif ($isSpecials) {
                 $computedSeasonTitle = if (-not [string]::IsNullOrWhiteSpace($SpecialSeasonOverrideText)) {
                     $SpecialSeasonOverrideText
                 } else {
                     "Specials"
                 }
-                $global:SeasonNumber = "0"
-                $global:seasontmp = "Season00"
             }
             elseif ($OverrideSeasonName -eq 'true' -or $OverrideSeasonName -eq $true -or [string]::IsNullOrWhiteSpace($SeasonPosterName) -or $SeasonPosterName -match '^\d+$') {
                 $prefix = if (-not [string]::IsNullOrWhiteSpace($SeasonOverrideText)) {
@@ -415,7 +609,7 @@
                 $joinedTitle = ""
                 $ShowjoinedTitle = ""
             }
-            elseif ($MainPSBoundParameters.ContainsKey('Titletext') -and -not [string]::IsNullOrWhiteSpace($Titletext) -and $AddShowTitletoSeason -ne 'true') {
+            elseif ($MainPSBoundParameters.ContainsKey('Titletext') -and -not [string]::IsNullOrWhiteSpace($Titletext) -and $AddShowTitletoSeason -ne 'true' -and -not $global:HasExplicitCustomSeasonTitle) {
                 $computedSeasonTitle = $Titletext
                 if ($SeasonfontAllCaps -eq 'true' -or ($SeasonfontAllCaps -ne 'false' -and $fontAllCaps -eq 'true')) {
                     $joinedTitle = $computedSeasonTitle.ToUpper()
@@ -433,11 +627,16 @@
                     $joinedTitle = $computedSeasonTitle
                 }
 
-                if ($ShowOnSeasonfontAllCaps -eq 'true') {
-                    $ShowjoinedTitle = $titletext.ToUpper()
+                if ($AddShowTitletoSeason -eq 'true') {
+                    if ($ShowOnSeasonfontAllCaps -eq 'true') {
+                        $ShowjoinedTitle = $titletext.ToUpper()
+                    }
+                    else {
+                        $ShowjoinedTitle = $titletext
+                    }
                 }
                 else {
-                    $ShowjoinedTitle = $titletext
+                    $ShowjoinedTitle = ""
                 }
             }
         }
