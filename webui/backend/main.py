@@ -4791,8 +4791,8 @@ async def parse_mediux_yaml_endpoint(request: MediuxParseYamlRequest):
         raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
 
 
-@app.post("/api/mediux/parse-zip")
-async def parse_mediux_zip_endpoint(file: UploadFile = File(...)):
+@app.post("/api/tpdb/parse-zip")
+async def parse_tpdb_zip_endpoint(file: UploadFile = File(...)):
     """Stage and parse an uploaded TPDb / artwork set ZIP archive into previewable sets."""
     raw_bytes = await file.read(tpdb_zip_importer.MAX_ZIP_UPLOAD_BYTES + 1)
     if len(raw_bytes) > tpdb_zip_importer.MAX_ZIP_UPLOAD_BYTES:
@@ -4810,9 +4810,9 @@ async def parse_mediux_zip_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-@app.get("/api/mediux/zip-image/{import_id}/{item_id}")
-async def serve_staged_zip_image(import_id: str, item_id: str):
-    """Serve a preview image extracted from a staged ZIP import."""
+@app.get("/api/tpdb/zip-image/{import_id}/{item_id}")
+async def serve_tpdb_zip_image(import_id: str, item_id: str):
+    """Serve a preview image extracted from a staged TPDb ZIP import."""
     try:
         content, media_type = await asyncio.to_thread(
             tpdb_zip_importer.read_staged_image_by_ids, import_id, item_id
@@ -4826,6 +4826,45 @@ async def serve_staged_zip_image(import_id: str, item_id: str):
         raise HTTPException(status_code=400, detail=str(exc))
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.post("/api/tpdb/apply-zip")
+async def apply_tpdb_zip_set(request: MediuxApplySetRequest):
+    """Apply selected items from a staged TPDb / artwork ZIP import."""
+    request.source = "tpdb_zip"
+    return await apply_mediux_set(request)
+
+
+@app.get("/api/tpdb/history")
+async def list_tpdb_history(
+    search: str = Query("", description="Search TPDb ZIP import history"),
+    library: str = Query("", description="Filter by library name"),
+):
+    """List previously applied TPDb / ZIP imports."""
+    store = _get_mediux_store()
+    all_tpdb = store.list_sets(source="tpdb_zip")
+    filtered = store.list_sets(search=search, library=library, source="tpdb_zip")
+    libraries = sorted({s["library_name"] for s in all_tpdb if s.get("library_name")})
+    return {
+        "success": True,
+        "sets": filtered,
+        "stats": {
+            "total": len(all_tpdb),
+            "libraries": libraries,
+        },
+    }
+
+
+@app.delete("/api/tpdb/history/{record_id}")
+async def delete_tpdb_history_entry(record_id: int):
+    """Delete a TPDb ZIP import history record."""
+    store = _get_mediux_store()
+    existing = store.get_set(record_id)
+    if existing is None or existing.get("source") != "tpdb_zip":
+        raise HTTPException(status_code=404, detail="TPDb ZIP import record not found")
+    if not store.delete_set(record_id):
+        raise HTTPException(status_code=404, detail="TPDb ZIP import record not found")
+    return {"success": True, "deleted_id": record_id}
 
 
 def _is_dynamic_overlays_enabled() -> bool:
@@ -5340,8 +5379,15 @@ async def list_mediux_saved_sets(
 ):
     """List saved MediUX YAMLs and active per-item sets."""
     store = _get_mediux_store()
-    all_sets = store.list_sets()
-    filtered = store.list_sets(search=search, library=library, source=source, status=status)
+    exclude_src = "" if (source or "").strip().lower() == "tpdb_zip" else "tpdb_zip"
+    all_sets = store.list_sets(exclude_source=exclude_src)
+    filtered = store.list_sets(
+        search=search,
+        library=library,
+        source=source,
+        status=status,
+        exclude_source=exclude_src,
+    )
     libraries = sorted({s["library_name"] for s in all_sets if s.get("library_name")})
     applied_count = sum(1 for s in all_sets if s.get("status") == "applied")
     draft_count = sum(1 for s in all_sets if s.get("status") != "applied")
@@ -5460,6 +5506,7 @@ async def delete_mediux_saved_set(record_id: int):
     return {"success": True}
 
 
+@app.get("/api/tpdb/library-items")
 @app.get("/api/mediux/library-items")
 async def search_mediux_library_items(
     q: str = Query("", description="Filter by title or folder name"),
@@ -5537,6 +5584,7 @@ async def search_mediux_library_items(
     }
 
 
+@app.get("/api/tpdb/local-assets")
 @app.get("/api/mediux/local-assets")
 async def get_mediux_local_assets(
     library_name: str = Query("", description="Library folder name"),

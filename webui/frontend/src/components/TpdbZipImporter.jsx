@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Link } from "react-router-dom";
 import {
   Archive,
   Upload,
@@ -194,7 +193,7 @@ export default function TpdbZipImporter({
           library_name: cleanLib,
           folder_name: cleanFolder,
         });
-        const res = await fetch(`${API_URL}/mediux/local-assets?${params.toString()}`);
+        const res = await fetch(`${API_URL}/tpdb/local-assets?${params.toString()}`);
         const data = await res.json();
         const nextStems = new Set(res.ok && data.success ? data.stems || [] : []);
         setLocalAssetStems(nextStems);
@@ -489,6 +488,8 @@ export default function TpdbZipImporter({
           >
             <input
               ref={zipInputRef}
+              id="tpdb-zip-file-input"
+              name="tpdbZipFile"
               type="file"
               accept=".zip,application/zip"
               className="hidden"
@@ -525,6 +526,8 @@ export default function TpdbZipImporter({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input
+              id="tpdb-target-library"
+              name="tpdbTargetLibrary"
               type="text"
               value={libraryNameInput}
               onChange={(e) => setLibraryNameInput(e.target.value)}
@@ -532,6 +535,8 @@ export default function TpdbZipImporter({
               className="w-full min-w-0 px-2.5 py-1.5 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text"
             />
             <input
+              id="tpdb-target-folder"
+              name="tpdbTargetFolder"
               type="text"
               value={folderNameInput}
               onChange={(e) => setFolderNameInput(e.target.value)}
@@ -552,17 +557,6 @@ export default function TpdbZipImporter({
               </span>
             </div>
           )}
-
-          <p className="text-[11px] text-theme-muted leading-relaxed">
-            {t(
-              "tpdb.mediuxCrossTip",
-              "Note: Many TPDb sets include posters & seasons only while creators host episode titlecards on "
-            )}
-            <Link to="/mediux" className="text-theme-primary hover:underline font-medium">
-              MediUX Sets
-            </Link>
-            .
-          </p>
 
           {zipWarnings.length > 0 && (
             <div className="text-xs text-amber-300 space-y-0.5">
@@ -671,7 +665,7 @@ export default function TpdbZipImporter({
                     </h4>
                     <p className="text-xs text-theme-muted">
                       by {activeSet.creator} • {selectedItems.length} / {activeSet.items?.length || 0}{" "}
-                      {t("mediux.selected", "selected")}
+                      {t("tpdb.selected", "selected")}
                     </p>
                   </div>
 
@@ -680,10 +674,10 @@ export default function TpdbZipImporter({
                       <button
                         type="button"
                         onClick={selectExistingVisible}
-                        title={t("mediux.selectExistingHint", "Select only items that already exist under /assets")}
+                        title={t("tpdb.selectExistingHint", "Select only items that already exist under /assets")}
                         className="px-2 py-1 rounded bg-theme-bg border border-emerald-500/40 text-emerald-300 hover:border-emerald-400"
                       >
-                        {t("mediux.selectExisting", "In /assets")} ({visibleExistingCount})
+                        {t("tpdb.selectExisting", "In /assets")} ({visibleExistingCount})
                       </button>
                     )}
                     <button
@@ -785,6 +779,8 @@ export default function TpdbZipImporter({
               <div className="border-t border-theme pt-3 space-y-2.5">
                 <label className="flex items-start gap-2 cursor-pointer select-none px-3 py-2 rounded-lg border border-theme bg-theme-bg text-xs min-w-0">
                   <input
+                    id="tpdb-direct-to-assets"
+                    name="tpdbDirectToAssets"
                     type="checkbox"
                     checked={directToAssets}
                     onChange={(e) => setDirectToAssets(e.target.checked)}
@@ -794,27 +790,27 @@ export default function TpdbZipImporter({
                     <span className="font-medium text-theme-text block">
                       {dynamicOverlaysEnabled
                         ? t(
-                            "mediux.directToAssetsDynamicLabel",
+                            "tpdb.directToAssetsDynamicLabel",
                             "Save directly to assets (for Dynamic Overlays)"
                           )
                         : t(
-                            "mediux.directToAssetsPushLabel",
+                            "tpdb.directToAssetsPushLabel",
                             "Save directly to assets & push to Media Server"
                           )}
                     </span>
                     <span className="text-[11px] text-theme-muted block leading-snug">
                       {!directToAssets
                         ? t(
-                            "mediux.defaultManualHint",
+                            "tpdb.defaultManualHint",
                             "Default: saves raw artwork to manualassets for Posterizarr processing."
                           )
                         : dynamicOverlaysEnabled
                           ? t(
-                              "mediux.directDynamicHint",
+                              "tpdb.directDynamicHint",
                               "Adds 'created with posterizarr' EXIF/comment tag in assets; Dynamic Overlays handles overlays & sync."
                             )
                           : t(
-                              "mediux.directPushHint",
+                              "tpdb.directPushHint",
                               "Adds 'created with posterizarr' EXIF/comment tag in assets and pushes directly to configured Media Server."
                             )}
                     </span>
@@ -832,7 +828,7 @@ export default function TpdbZipImporter({
                   ) : (
                     <Download className="w-4 h-4" />
                   )}
-                  {t("mediux.applySelected", {
+                  {t("tpdb.applySelected", {
                     count: selectedItems.length,
                     defaultValue: `Apply Selected (${selectedItems.length})`,
                   })}

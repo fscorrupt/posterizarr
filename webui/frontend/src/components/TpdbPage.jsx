@@ -63,7 +63,8 @@ export default function TpdbPage() {
       const params = new URLSearchParams();
       if (searchFilter.trim()) params.set("search", searchFilter.trim());
       if (libraryFilter) params.set("library", libraryFilter);
-      const res = await fetch(`${API_URL}/tpdb/history?${params.toString()}`);
+      const qs = params.toString();
+      const res = await fetch(qs ? `${API_URL}/tpdb/history?${qs}` : `${API_URL}/tpdb/history`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       setHistorySets(data.sets || []);
@@ -88,7 +89,7 @@ export default function TpdbPage() {
       const params = new URLSearchParams();
       if (queryText.trim()) params.set("q", queryText.trim());
       params.set("limit", "24");
-      const res = await fetch(`${API_URL}/mediux/library-items?${params.toString()}`);
+      const res = await fetch(`${API_URL}/tpdb/library-items?${params.toString()}`);
       const data = await res.json();
       if (res.ok && data.success) {
         setLibItems(data.items || []);
@@ -150,6 +151,8 @@ export default function TpdbPage() {
       <div className="relative">
         <Search className="w-3.5 h-3.5 text-theme-muted absolute left-2.5 top-1/2 -translate-y-1/2" />
         <input
+          id="tpdb-library-picker-search"
+          name="tpdbLibraryPickerSearch"
           type="text"
           value={libQuery}
           onChange={(e) => setLibQuery(e.target.value)}
@@ -267,6 +270,8 @@ export default function TpdbPage() {
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 text-theme-muted absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
+                  id="tpdb-history-search"
+                  name="tpdbHistorySearch"
                   type="text"
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
@@ -279,11 +284,13 @@ export default function TpdbPage() {
               </div>
 
               <select
+                id="tpdb-history-library-filter"
+                name="tpdbHistoryLibraryFilter"
                 value={libraryFilter}
                 onChange={(e) => setLibraryFilter(e.target.value)}
                 className="px-2.5 py-1.5 bg-theme-bg border border-theme rounded-lg text-xs text-theme-text"
               >
-                <option value="">{t("mediuxPage.allLibraries", "All Libraries")}</option>
+                <option value="">{t("tpdbPage.allLibraries", "All Libraries")}</option>
                 {libraryOptions.map((lib) => (
                   <option key={lib} value={lib}>
                     {lib}
