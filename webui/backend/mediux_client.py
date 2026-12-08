@@ -1378,6 +1378,7 @@ class MediuxStore:
         library: str = "",
         source: str = "",
         status: str = "",
+        exclude_source: str = "",
     ) -> List[Dict[str, Any]]:
         clauses: List[str] = []
         params: List[Any] = []
@@ -1388,6 +1389,9 @@ class MediuxStore:
         if (source or "").strip():
             clauses.append("LOWER(source) = LOWER(?)")
             params.append(source.strip())
+        if (exclude_source or "").strip():
+            clauses.append("LOWER(source) != LOWER(?)")
+            params.append(exclude_source.strip())
         if (status or "").strip():
             clauses.append("LOWER(status) = LOWER(?)")
             params.append(status.strip())

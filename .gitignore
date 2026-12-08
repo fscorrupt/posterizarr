@@ -109,3 +109,4 @@ webui/backend/test_plex_custom_agent_compat.py
 webui/backend/test_square_art_compat.py
 webui/backend/test_mediux_client.py
 webui/backend/test_jellyfin_auth_headers.py
+webui/backend/test_tpdb_zip_importer.py

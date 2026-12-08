@@ -103,6 +103,11 @@ try:
 except ImportError:
     import mediux_client
 
+try:
+    from . import tpdb_zip_importer
+except ImportError:
+    import tpdb_zip_importer
+
 # Check if running in Docker
 IS_DOCKER = (
     os.path.exists("/.dockerenv")
@@ -4786,6 +4791,43 @@ async def parse_mediux_yaml_endpoint(request: MediuxParseYamlRequest):
         raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
 
 
+@app.post("/api/mediux/parse-zip")
+async def parse_mediux_zip_endpoint(file: UploadFile = File(...)):
+    """Stage and parse an uploaded TPDb / artwork set ZIP archive into previewable sets."""
+    raw_bytes = await file.read(tpdb_zip_importer.MAX_ZIP_UPLOAD_BYTES + 1)
+    if len(raw_bytes) > tpdb_zip_importer.MAX_ZIP_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"ZIP archive exceeds maximum size of {tpdb_zip_importer.MAX_ZIP_UPLOAD_BYTES // (1024 * 1024)} MB.",
+        )
+    try:
+        return await asyncio.to_thread(
+            tpdb_zip_importer.stage_and_parse_zip,
+            raw_bytes,
+            file.filename or "upload.zip",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/mediux/zip-image/{import_id}/{item_id}")
+async def serve_staged_zip_image(import_id: str, item_id: str):
+    """Serve a preview image extracted from a staged ZIP import."""
+    try:
+        content, media_type = await asyncio.to_thread(
+            tpdb_zip_importer.read_staged_image_by_ids, import_id, item_id
+        )
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={"Cache-Control": "private, max-age=1800"},
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
 def _is_dynamic_overlays_enabled() -> bool:
     try:
         from dynamic_overlays_service import is_dynamic_overlays_enabled
@@ -5073,11 +5115,20 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
     errors: List[Dict[str, str]] = []
 
     for item in request.items:
-        if not mediux_client.is_mediux_image_url(item.url):
-            errors.append({"url": item.url, "error": "Unsupported MediUX asset URL"})
+        is_zip_item = tpdb_zip_importer.is_zip_item_url(item.url)
+        is_mediux_item = mediux_client.is_mediux_image_url(item.url)
+        if not is_zip_item and not is_mediux_item:
+            errors.append({"url": item.url, "error": "Unsupported artwork asset URL"})
             continue
         try:
-            content = await mediux_client.download_mediux_image(item.url, api_key=api_key)
+            if is_zip_item:
+                content, _ = await asyncio.to_thread(
+                    tpdb_zip_importer.read_staged_image, item.url
+                )
+            else:
+                content = await mediux_client.download_mediux_image(
+                    item.url, api_key=api_key
+                )
             if is_direct_assets:
                 content = mediux_client.tag_posterizarr_jpeg(content)
             filenames = _resolve_mediux_filenames(item)
@@ -5176,17 +5227,21 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
                 }
                 for item in request.items
             ]
+            source_val = (
+                request.source
+                or (
+                    "tpdb_zip"
+                    if any(tpdb_zip_importer.is_zip_item_url(i.url) for i in request.items)
+                    else ("mediux_yaml" if (request.yaml_text or "").strip() else "mediux_api")
+                )
+            )
             yaml_snapshot = (request.yaml_text or "").strip()
-            if not yaml_snapshot:
+            if not yaml_snapshot and source_val != "tpdb_zip":
                 yaml_snapshot = mediux_client.generate_kometa_yaml(
                     tmdb_id=request.tmdb_id or "",
                     items=applied_items_dicts,
                     creator=request.creator or "",
                 )
-            source_val = (
-                request.source
-                or ("mediux_yaml" if (request.yaml_text or "").strip() else "mediux_api")
-            )
             title_val = (
                 (request.set_title or "").strip()
                 or folder_clean
@@ -16575,9 +16630,21 @@ async def replace_asset_from_url(
                     status_code=400, detail="Failed to download image from URL"
                 )
         else:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with httpx.AsyncClient(
+                timeout=30.0,
+                follow_redirects=True,
+                headers={"User-Agent": mediux_client.MEDIUX_USER_AGENT},
+            ) as client:
                 response = await client.get(image_url)
                 if response.status_code != 200:
+                    if response.status_code == 403 and (
+                        "theposterdb.com" in image_url.lower()
+                        or response.headers.get("cf-mitigated")
+                    ):
+                        raise HTTPException(
+                            status_code=400,
+                            detail="ThePosterDB / Cloudflare blocked direct server download (HTTP 403). Download the poster or set ZIP in your browser and upload it via the ZIP / File importer instead.",
+                        )
                     raise HTTPException(
                         status_code=400, detail="Failed to download image from URL"
                     )
