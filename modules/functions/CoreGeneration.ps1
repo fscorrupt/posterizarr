@@ -779,7 +779,7 @@ function Invoke-MoviePosterCreation {
 
                                         # Export the array to a CSV file
                                         $movietemp | Export-Csv -Path "$global:ScriptRoot\Logs\ImageChoices.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force -Append
-                                        if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $movietemp.Type -title $movietemp.Title -Lib $movietemp.LibraryName -DLSource $movietemp.'Download Source' -lang $movietemp.Language -favurl $movietemp.'Fav Provider Link' -fallback $movietemp.Fallback -Truncated $movietemp.TextTruncated }
+                                        if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $movietemp.Type -title $movietemp.Title -Lib $movietemp.LibraryName -DLSource $movietemp.'Download Source' -lang $movietemp.Language -favurl $movietemp.'Fav Provider Link' -fallback $movietemp.Fallback -Truncated $movietemp.TextTruncated -ImagePath $(if ($PosterImageoriginal -and (Test-Path -LiteralPath $PosterImageoriginal -PathType Leaf)) { $PosterImageoriginal } else { $PosterImage }) }
                                     }
                                 }
                             }
@@ -1574,7 +1574,7 @@ function Invoke-MoviePosterCreation {
                                         }
                                         # Export the array to a CSV file
                                         $moviebackgroundtemp | Export-Csv -Path "$global:ScriptRoot\Logs\ImageChoices.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force -Append
-                                        if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $moviebackgroundtemp.Type -title $moviebackgroundtemp.Title -Lib $moviebackgroundtemp.LibraryName -DLSource $moviebackgroundtemp.'Download Source' -lang $moviebackgroundtemp.Language -favurl $moviebackgroundtemp.'Fav Provider Link' -fallback $moviebackgroundtemp.Fallback -Truncated $moviebackgroundtemp.TextTruncated }
+                                        if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $moviebackgroundtemp.Type -title $moviebackgroundtemp.Title -Lib $moviebackgroundtemp.LibraryName -DLSource $moviebackgroundtemp.'Download Source' -lang $moviebackgroundtemp.Language -favurl $moviebackgroundtemp.'Fav Provider Link' -fallback $moviebackgroundtemp.Fallback -Truncated $moviebackgroundtemp.TextTruncated -ImagePath $(if ($backgroundImageoriginal -and (Test-Path -LiteralPath $backgroundImageoriginal -PathType Leaf)) { $backgroundImageoriginal } else { $backgroundImage }) }
                                     }
                                 }
                             }
@@ -2515,7 +2515,7 @@ function Invoke-ShowPosterCreation {
                                     }
                                     # Export the array to a CSV file
                                     $showtemp | Export-Csv -Path "$global:ScriptRoot\Logs\ImageChoices.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force -Append
-                                    if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $showtemp.Type -title $showtemp.Title -Lib $showtemp.LibraryName -DLSource $showtemp.'Download Source' -lang $showtemp.Language -favurl $showtemp.'Fav Provider Link' -fallback $showtemp.Fallback -Truncated $showtemp.TextTruncated }
+                                    if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $showtemp.Type -title $showtemp.Title -Lib $showtemp.LibraryName -DLSource $showtemp.'Download Source' -lang $showtemp.Language -favurl $showtemp.'Fav Provider Link' -fallback $showtemp.Fallback -Truncated $showtemp.TextTruncated -ImagePath $(if ($PosterImageoriginal -and (Test-Path -LiteralPath $PosterImageoriginal -PathType Leaf)) { $PosterImageoriginal } else { $PosterImage }) }
                                 }
                             }
                         }
@@ -3355,7 +3355,7 @@ function Invoke-ShowPosterCreation {
                                     }
                                     # Export the array to a CSV file
                                     $showbackgroundtemp | Export-Csv -Path "$global:ScriptRoot\Logs\ImageChoices.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force -Append
-                                    if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $showbackgroundtemp.Type -title $showbackgroundtemp.Title -Lib $showbackgroundtemp.LibraryName -DLSource $showbackgroundtemp.'Download Source' -lang $showbackgroundtemp.Language -favurl $showbackgroundtemp.'Fav Provider Link' -fallback $showbackgroundtemp.Fallback -Truncated $showbackgroundtemp.TextTruncated }
+                                    if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $showbackgroundtemp.Type -title $showbackgroundtemp.Title -Lib $showbackgroundtemp.LibraryName -DLSource $showbackgroundtemp.'Download Source' -lang $showbackgroundtemp.Language -favurl $showbackgroundtemp.'Fav Provider Link' -fallback $showbackgroundtemp.Fallback -Truncated $showbackgroundtemp.TextTruncated -ImagePath $(if ($backgroundImageoriginal -and (Test-Path -LiteralPath $backgroundImageoriginal -PathType Leaf)) { $backgroundImageoriginal } else { $backgroundImage }) }
                                 }
                             }
                         }
@@ -4448,7 +4448,7 @@ function Invoke-ShowPosterCreation {
                                         }
                                         # Export the array to a CSV file
                                         $seasontemp | Export-Csv -Path "$global:ScriptRoot\Logs\ImageChoices.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force -Append
-                                        if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $seasontemp.Type -title $seasontemp.Title -Lib $seasontemp.LibraryName -DLSource $seasontemp.'Download Source' -lang $seasontemp.Language -favurl $seasontemp.'Fav Provider Link' -fallback $seasontemp.Fallback -Truncated $seasontemp.TextTruncated }
+                                        if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $seasontemp.Type -title $seasontemp.Title -Lib $seasontemp.LibraryName -DLSource $seasontemp.'Download Source' -lang $seasontemp.Language -favurl $seasontemp.'Fav Provider Link' -fallback $seasontemp.Fallback -Truncated $seasontemp.TextTruncated -ImagePath $(if ($SeasonImageoriginal -and (Test-Path -LiteralPath $SeasonImageoriginal -PathType Leaf)) { $SeasonImageoriginal } else { $SeasonImage }) }
                                     }
                                 }
                             }
@@ -5327,7 +5327,7 @@ function Invoke-TitleCardCreation {
                                     }
                                     # Export the array to a CSV file
                                     $episodetemp | Export-Csv -Path "$global:ScriptRoot\Logs\ImageChoices.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force -Append
-                                    if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $episodetemp.Type -title $($global:show_name + " | " + $episodetemp.Title) -Lib $episodetemp.LibraryName -DLSource $episodetemp.'Download Source' -lang $episodetemp.Language -favurl $episodetemp.'Fav Provider Link' -fallback $episodetemp.Fallback -Truncated $episodetemp.TextTruncated }
+                                    if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $episodetemp.Type -title $($global:show_name + " | " + $episodetemp.Title) -Lib $episodetemp.LibraryName -DLSource $episodetemp.'Download Source' -lang $episodetemp.Language -favurl $episodetemp.'Fav Provider Link' -fallback $episodetemp.Fallback -Truncated $episodetemp.TextTruncated -ImagePath $(if ($EpisodeImageoriginal -and (Test-Path -LiteralPath $EpisodeImageoriginal -PathType Leaf)) { $EpisodeImageoriginal } else { $EpisodeImage }) }
                                 }
                             }
                         }
@@ -6048,7 +6048,7 @@ function Invoke-TitleCardCreation {
                                     }
                                     # Export the array to a CSV file
                                     $episodetemp | Export-Csv -Path "$global:ScriptRoot\Logs\ImageChoices.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force -Append
-                                    if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $episodetemp.Type -title $($global:show_name + " | " + $episodetemp.Title) -Lib $episodetemp.LibraryName -DLSource $episodetemp.'Download Source' -lang $episodetemp.Language -favurl $episodetemp.'Fav Provider Link' -fallback $episodetemp.Fallback -Truncated $episodetemp.TextTruncated }
+                                    if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $episodetemp.Type -title $($global:show_name + " | " + $episodetemp.Title) -Lib $episodetemp.LibraryName -DLSource $episodetemp.'Download Source' -lang $episodetemp.Language -favurl $episodetemp.'Fav Provider Link' -fallback $episodetemp.Fallback -Truncated $episodetemp.TextTruncated -ImagePath $(if ($EpisodeImageoriginal -and (Test-Path -LiteralPath $EpisodeImageoriginal -PathType Leaf)) { $EpisodeImageoriginal } else { $EpisodeImage }) }
                                 }
                             }
                         }
@@ -6837,7 +6837,7 @@ function Invoke-TitleCardCreation {
                                                         }
                                                         # Export the array to a CSV file
                                                         $episodetemp | Export-Csv -Path "$global:ScriptRoot\Logs\ImageChoices.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force -Append
-                                                        if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $episodetemp.Type -title $($global:show_name + " | " + $episodetemp.Title) -Lib $episodetemp.LibraryName -DLSource $episodetemp.'Download Source' -lang $episodetemp.Language -favurl $episodetemp.'Fav Provider Link' -fallback $episodetemp.Fallback -Truncated $episodetemp.TextTruncated }
+                                                        if ($Mode -in @('tautulli', 'arr')) { SendMessage -type $episodetemp.Type -title $($global:show_name + " | " + $episodetemp.Title) -Lib $episodetemp.LibraryName -DLSource $episodetemp.'Download Source' -lang $episodetemp.Language -favurl $episodetemp.'Fav Provider Link' -fallback $episodetemp.Fallback -Truncated $episodetemp.TextTruncated -ImagePath $(if ($EpisodeImageoriginal -and (Test-Path -LiteralPath $EpisodeImageoriginal -PathType Leaf)) { $EpisodeImageoriginal } else { $EpisodeImage }) }
                                                     }
                                                 }
                                             }

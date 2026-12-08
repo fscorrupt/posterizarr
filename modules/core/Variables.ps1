@@ -230,7 +230,7 @@ if ($global:UseUptimeKuma -eq 'true') {
     $global:UptimeKumaUrl = "$($config.Notification.UptimeKumaUrl)".Trim().Trim('"', "'")
 }
 
-if ($env:POWERSHELL_DISTRIBUTION_CHANNEL -like 'PSDocker*') {
+if (Test-AppriseAvailable) {
     $global:NotifyUrl = $config.Notification.AppriseUrl
     if ($global:NotifyUrl -eq 'discord://{WebhookID}/{WebhookToken}/' -and $global:SendNotification -eq 'true') {
         # Try the normal discord url

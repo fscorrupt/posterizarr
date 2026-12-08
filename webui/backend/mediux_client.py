@@ -173,7 +173,7 @@ def detect_image_media_type(url: str, content: bytes = b"") -> str:
 
 
 class MediuxCache:
-    """SQLite-backed 24-hour cache for MediUX GraphQL responses."""
+    """SQLite-backed 24-hour cache for MediUX REST responses and ETag HTTP validators."""
 
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
@@ -190,6 +190,16 @@ class MediuxCache:
                 """
                 CREATE TABLE IF NOT EXISTS mediux_cache (
                     cache_key TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at REAL NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS mediux_http_cache (
+                    url TEXT PRIMARY KEY,
+                    etag TEXT NOT NULL,
                     payload TEXT NOT NULL,
                     updated_at REAL NOT NULL
                 )
@@ -231,10 +241,51 @@ class MediuxCache:
             )
             conn.commit()
 
+    def get_http(self, url: str) -> Optional[Tuple[str, Any]]:
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT etag, payload FROM mediux_http_cache WHERE url = ?",
+                (url,),
+            ).fetchone()
+            if not row:
+                return None
+            etag, payload_str = row
+            clean_etag = str(etag or "").strip()
+            if not clean_etag:
+                return None
+            try:
+                parsed = json.loads(payload_str)
+            except Exception:
+                conn.execute("DELETE FROM mediux_http_cache WHERE url = ?", (url,))
+                conn.commit()
+                return None
+            return clean_etag, parsed
+
+    def set_http(self, url: str, etag: str, payload: Any) -> None:
+        clean_etag = str(etag or "").strip()
+        if not clean_etag:
+            return
+        serialized = json.dumps(payload)
+        now = time.time()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO mediux_http_cache (url, etag, payload, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(url) DO UPDATE SET
+                    etag = excluded.etag,
+                    payload = excluded.payload,
+                    updated_at = excluded.updated_at
+                """,
+                (url, clean_etag, serialized, now),
+            )
+            conn.commit()
+
     def invalidate(self, cache_key: Optional[str] = None) -> None:
         with self._lock, self._connect() as conn:
             if cache_key is None:
                 conn.execute("DELETE FROM mediux_cache")
+                conn.execute("DELETE FROM mediux_http_cache")
             else:
                 conn.execute(
                     "DELETE FROM mediux_cache WHERE cache_key = ?", (cache_key,)
@@ -285,6 +336,39 @@ async def _request_with_retry(
         await asyncio.sleep(delay)
     assert last_response is not None
     return last_response
+
+
+async def _fetch_json_with_etag(
+    url: str,
+    *,
+    headers: Optional[Dict[str, str]] = None,
+    cache: Optional[MediuxCache] = None,
+    timeout: float = 20.0,
+) -> Tuple[int, Optional[Any]]:
+    """Fetch JSON over GET using cached ETag / If-None-Match when available."""
+    req_headers = dict(headers or {})
+    cached_http = cache.get_http(url) if cache is not None else None
+    if cached_http is not None:
+        req_headers["If-None-Match"] = cached_http[0]
+
+    resp = await _request_with_retry("GET", url, headers=req_headers, timeout=timeout)
+    if resp.status_code == 304 and cached_http is not None:
+        new_etag = str(resp.headers.get("ETag") or "").strip()
+        if new_etag and new_etag != cached_http[0] and cache is not None:
+            cache.set_http(url, new_etag, cached_http[1])
+        return 200, cached_http[1]
+
+    if resp.status_code == 200:
+        try:
+            data = resp.json()
+        except Exception:
+            return 200, None
+        resp_etag = str(resp.headers.get("ETag") or "").strip()
+        if cache is not None and resp_etag and data is not None:
+            cache.set_http(url, resp_etag, data)
+        return 200, data
+
+    return resp.status_code, None
 
 
 async def check_key(api_key: str = "") -> Dict[str, Any]:
@@ -799,17 +883,18 @@ async def get_sets(
 
     # Step 2: Fetch set summary list
     sets_list_url = f"{MEDIUX_API_BASE_URL}/{entity_resource}/{canonical_id}/sets"
-    list_resp = await _request_with_retry("GET", sets_list_url, headers=headers, timeout=20.0)
-    if list_resp.status_code == 404:
+    list_status, list_body = await _fetch_json_with_etag(
+        sets_list_url, headers=headers, cache=cache, timeout=20.0
+    )
+    if list_status == 404:
         if cache is not None:
             cache.set(cache_key, [])
         return {"enabled": True, "cached": False, "sets": []}
-    if list_resp.status_code != 200:
+    if list_status != 200 or list_body is None:
         raise RuntimeError(
-            f"MediUX sets list request failed with HTTP {list_resp.status_code}"
+            f"MediUX sets list request failed with HTTP {list_status}"
         )
 
-    list_body = list_resp.json()
     raw_summaries = (list_body.get("data") if isinstance(list_body, dict) else None) or []
     summaries = [s for s in raw_summaries if isinstance(s, dict) and s.get("id") is not None]
     summaries.sort(
@@ -827,16 +912,14 @@ async def get_sets(
         detail_url = f"{MEDIUX_API_BASE_URL}/{set_resource}/{set_id}"
         async with sem:
             try:
-                resp = await _request_with_retry("GET", detail_url, headers=headers, timeout=25.0)
+                detail_status, detail_body = await _fetch_json_with_etag(
+                    detail_url, headers=headers, cache=cache, timeout=25.0
+                )
             except Exception as exc:
                 logger.warning(f"Failed fetching MediUX set {set_id}: {exc}")
                 return None
-        if resp.status_code != 200:
-            logger.warning(f"MediUX set {set_id} returned HTTP {resp.status_code}; skipping")
-            return None
-        try:
-            detail_body = resp.json()
-        except Exception:
+        if detail_status != 200:
+            logger.warning(f"MediUX set {set_id} returned HTTP {detail_status}; skipping")
             return None
         detail_data = detail_body.get("data") if isinstance(detail_body, dict) else None
         if not isinstance(detail_data, dict):
