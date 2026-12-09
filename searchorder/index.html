@@ -1873,6 +1873,11 @@ When <code>EnableProviderOrderOverride</code> is <code>true</code>, the specifie
 <td style="text-align: left;">TMDB, TVDB, PLEX</td>
 <td style="text-align: left;">FANART and IMDB do not support Title Cards and will be skipped. PLEX is <strong>not</strong> used for Textless assets (<code>xx</code>).</td>
 </tr>
+<tr>
+<td style="text-align: left;"><strong>Movie &amp; Show Square Art</strong></td>
+<td style="text-align: left;">FANART, TVDB, TMDB, PLEX</td>
+<td style="text-align: left;">In <code>NativeFirst</code> mode: checks Fanart (<code>moviesquare</code>/<code>tvsquare</code>) and TVDB (<code>Icon</code>/1:1) first, then falls back to Backdrop and Poster 1:1 crops via <code>ProviderOrder</code>. In <code>BackdropCropOnly</code> mode: crops textless Backdrops/Posters directly.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="fallback-flagging">Fallback Flagging</h3>

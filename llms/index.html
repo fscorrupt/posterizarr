@@ -2280,6 +2280,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#15-squareartoverlaypart" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        15. <code>SquareArtOverlayPart</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#15-titlecardoverlaypart" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3067,6 +3078,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#15-squareartoverlaypart" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        15. <code>SquareArtOverlayPart</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#15-titlecardoverlaypart" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3710,7 +3732,9 @@ do not send it the Jellyfin/Emby parameter.</p>
 <li><code>4KDoViTC</code> / <code>4KHDR10TC</code> / <code>4KDoViHDR10TC</code> (str): HDR badges for title cards (supports HDR10 and HDR10+).</li>
 <li><code>UsePosterResolutionOverlays</code> / <code>UseBackgroundResolutionOverlays</code> / <code>UseTCResolutionOverlays</code> (bool): Apply resolution-specific overlays.</li>
 <li><code>LibraryFolders</code> (bool): Structure output by library folders (Kometa style).</li>
-<li><code>Posters</code> / <code>SeasonPosters</code> / <code>BackgroundPosters</code> / <code>TitleCards</code> (bool): Enable generation per asset category.</li>
+<li><code>Posters</code> / <code>SeasonPosters</code> / <code>BackgroundPosters</code> / <code>TitleCards</code> / <code>SquareArt</code> (bool): Enable generation per asset category (<code>SquareArt</code> defaults to <code>false</code>).</li>
+<li><code>SquareArtFileName</code> (str) &amp; <code>SquareArtSourceMode</code> (str): Output filename (<code>squareArt.jpg</code>, <code>square.jpg</code>, <code>backgroundSquare.jpg</code>, <code>all</code>) and source strategy (<code>NativeFirst</code> vs. <code>BackdropCropOnly</code>).</li>
+<li><code>PreferredSquareArtLanguageOrder</code> (array) &amp; <code>UseSquareLogo</code> (bool): Square Art language fallback and clearlogo/clearart toggle.</li>
 <li><code>NewLineOnSpecificSymbols</code> (bool) &amp; <code>NewLineSymbols</code> (array): Insert newlines at symbols (e.g. <code>[" - "]</code>).</li>
 <li><code>SymbolsToKeepOnNewLine</code> (array): Symbols retained after line break.</li>
 <li><code>NewLineOnSpecificWords</code> (bool) &amp; <code>NewLineWords</code> (object): Word-specific hyphenation mappings.</li>
@@ -3771,6 +3795,10 @@ do not send it the Jellyfin/Emby parameter.</p>
 <h3 id="14-backgroundoverlaypart">14. <code>BackgroundOverlayPart</code></h3>
 <ul>
 <li>Compositing, typography, and border settings for 3840x2160 backgrounds.</li>
+</ul>
+<h3 id="15-squareartoverlaypart">15. <code>SquareArtOverlayPart</code></h3>
+<ul>
+<li>Compositing, typography, stroke, and border settings for 2000x2000 1:1 Square Art (<code>minPointSize: 70</code>, <code>maxPointSize: 220</code>, <code>MaxWidth: 1800</code>, <code>MaxHeight: 450</code>, <code>text_offset: "+180"</code>).</li>
 </ul>
 <h3 id="15-titlecardoverlaypart">15. <code>TitleCardOverlayPart</code></h3>
 <ul>
