@@ -5226,8 +5226,8 @@ async def apply_mediux_set(request: MediuxApplySetRequest):
                 except Exception:
                     pass
         except Exception as exc:
-            logger.warning(f"Failed applying MediUX item {item.url}: {exc}")
-            errors.append({"url": item.url, "error": str(exc)})
+            logger.warning(f"Failed applying artwork item {item.url}: {exc}")
+            errors.append({"url": item.url, "error": "Failed to process artwork asset"})
 
     if saved_files or removed_from_assets:
         asset_cache["last_scanned"] = 0
@@ -16678,16 +16678,40 @@ async def replace_asset_from_url(
                     status_code=400, detail="Failed to download image from URL"
                 )
         else:
+            current_url = image_url
             async with httpx.AsyncClient(
                 timeout=30.0,
-                follow_redirects=True,
+                follow_redirects=False,
                 headers={"User-Agent": mediux_client.MEDIUX_USER_AGENT},
             ) as client:
-                response = await client.get(image_url)
-                if response.status_code != 200:
-                    if response.status_code == 403 and (
-                        "theposterdb.com" in image_url.lower()
-                        or response.headers.get("cf-mitigated")
+                response = None
+                for _ in range(4):
+                    response = await client.get(current_url)
+                    if response.status_code in (301, 302, 303, 307, 308):
+                        location = (response.headers.get("location") or "").strip()
+                        if not location:
+                            break
+                        next_url = urllib.parse.urljoin(current_url, location)
+                        if not is_safe_url(next_url, allow_private=True):
+                            logger.warning(f"SSRF attempt blocked on redirect target: {next_url}")
+                            raise HTTPException(
+                                status_code=400, detail="Invalid or unsafe image URL"
+                            )
+                        current_url = next_url
+                        continue
+                    break
+
+                if response is None or response.status_code != 200:
+                    parsed_target = urllib.parse.urlparse(current_url)
+                    target_host = (parsed_target.hostname or "").lower()
+                    is_theposterdb_host = (
+                        target_host == "theposterdb.com"
+                        or target_host.endswith(".theposterdb.com")
+                    )
+                    if (
+                        response is not None
+                        and response.status_code == 403
+                        and (is_theposterdb_host or response.headers.get("cf-mitigated"))
                     ):
                         raise HTTPException(
                             status_code=400,
