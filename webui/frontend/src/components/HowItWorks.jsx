@@ -104,6 +104,11 @@ function HowItWorks() {
       title: t("howItWorks.assetTypes.titleCards.title"),
       description: t("howItWorks.assetTypes.titleCards.description"),
     },
+    {
+      icon: Layout,
+      title: t("howItWorks.assetTypes.squareArt.title"),
+      description: t("howItWorks.assetTypes.squareArt.description"),
+    },
   ];
 
   const keyFeatures = [
@@ -224,7 +229,7 @@ function HowItWorks() {
           {t("howItWorks.assetTypes.title")}
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {supportedTypes.map((type, index) => {
             const Icon = type.icon;
             return (

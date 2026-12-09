@@ -30,6 +30,8 @@ import Dashboard from "./components/Dashboard";
 import GalleryHub from "./components/GalleryHub";
 import AssetsManager from "./components/AssetsManager";
 import ManualAssets from "./components/ManualAssets";
+import MediuxPage from "./components/MediuxPage";
+import TpdbPage from "./components/TpdbPage";
 import AssetTitleReviewPage from "./components/AssetTitleReviewPage";
 import About from "./components/About";
 import HowItWorks from "./components/HowItWorks";
@@ -364,6 +366,8 @@ function AppContent() {
                 <Route path="/scheduler" element={<SchedulerSettings />} />
                 <Route path="/assets-manager" element={<AssetsManager />} />
                 <Route path="/manual-assets" element={<ManualAssets />} />
+                <Route path="/mediux" element={<MediuxPage />} />
+                <Route path="/tpdb-import" element={<TpdbPage />} />
                 <Route path="/asset-title-review" element={<AssetTitleReviewPage />} />
                 {/* Route for Backup Assets - pointing to GalleryHub which handles the rendering */}
                 <Route path="/asset-backups" element={<GalleryHub />} />
@@ -429,6 +433,10 @@ function AppContent() {
                 <Route
                   path="/config/backgrounds"
                   element={<ConfigEditor tab="Backgrounds" />}
+                />
+                <Route
+                  path="/config/squareart"
+                  element={<ConfigEditor tab="Square Art" />}
                 />
                 <Route
                   path="/config/titlecards"

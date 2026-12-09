@@ -512,14 +512,11 @@
             $global:UseClearart = 'false'
 
             # Extract IDs from GUIDs
-            if ($mediaItem.Guid) {
-                foreach ($guidNode in $mediaItem.Guid) {
-                    $guid = $guidNode.id
-                    if ($guid -match 'tmdb://(\d+)') { $global:tmdbid = $matches[1] }
-                    if ($guid -match 'tvdb://(\d+)') { $global:tvdbid = $matches[1] }
-                    if ($guid -match 'imdb://(tt\d+)') { $global:imdbid = $matches[1] }
-                }
-            }
+            $logoFallbackPath = if ($mediaItem.Location) { ($mediaItem.Location.path | Select-Object -First 1) } elseif ($mediaItem.Media) { ($mediaItem.Media.Part.file | Select-Object -First 1) } else { $null }
+            $extIds = Get-PlexExternalIds -ItemNode $mediaItem -FallbackPath $logoFallbackPath
+            $global:tmdbid = $extIds.TmdbId
+            $global:tvdbid = $extIds.TvdbId
+            $global:imdbid = $extIds.ImdbId
 
             if (-not $global:tmdbid -and -not $global:tvdbid -and -not $global:imdbid) {
                 Write-Entry -Subtext "[$title] Could not extract any IDs from Plex GUIDs." -Path $global:configLogging -Color Yellow -log Warning

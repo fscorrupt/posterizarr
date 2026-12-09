@@ -43,6 +43,7 @@ While the provider list is evaluated sequentially, some providers do not support
 | **Show Poster & Background** | TMDB, FANART, TVDB, PLEX | PLEX is **not** used for Textless assets (`xx`). |
 | **Show Season Poster** | TMDB, FANART, TVDB, PLEX | PLEX is **not** used for Textless assets (`xx`). |
 | **Title Cards** | TMDB, TVDB, PLEX | FANART and IMDB do not support Title Cards and will be skipped. PLEX is **not** used for Textless assets (`xx`). |
+| **Movie & Show Square Art** | FANART, TVDB, TMDB, PLEX | In `NativeFirst` mode: checks Fanart (`moviesquare`/`tvsquare`) and TVDB (`Icon`/1:1) first, then falls back to Backdrop and Poster 1:1 crops via `ProviderOrder`. In `BackdropCropOnly` mode: crops textless Backdrops/Posters directly. |
 
 ### Fallback Flagging
 If an asset is found on a provider that is **not** the first provider in your prioritized list, it will be flagged as a **Fallback** (`Fallback = true`) in the Action Center CSV output.

@@ -151,6 +151,7 @@ may require adapter updates.
         - Note: In initial setup and movie-only or TMDb-exclusive setups, supplying TVDb is entirely optional.
     - `tmdbtoken`: Your TMDB API Read Access Token (Free and instant to generate; recommended primary metadata source).
     - `FanartTvAPIKey`: Your Fanart personal API key (Optional supplementary provider for logos and backgrounds).
+    - `MediuxAPIKey`: Optional personal MediUX token (`""` by default). Note: MediUX's v2 Public API (`api.mediux.io`) works anonymously without an API key, so both the **MediUX Sets** browser and the **YAML Importer** work out of the box.
     - `PlexToken`: Your Plex token (Leave empty if not applicable).
     - `JellyfinAPIKey`: Your Jellyfin API key. (You can create an API key from inside Jellyfin at Settings > Advanced > Api Keys.)
     - `EmbyAPIKey`: Your Emby API key. (You can create an API key from inside Emby at Settings > Advanced > Api Keys.)
@@ -194,6 +195,7 @@ may require adapter updates.
         - If you set it to `xx` you tell the script it should only search for textless, posters with text will be skipped.
     - `PreferredTCLanguageOrder`: Specify language preferences for TCs. Default is `PleaseFillMe` ( It will take your poster lang order / `xx` is Textless). Example configurations can be found in the config file. 2-digit language codes can be found here: [ISO 3166-1 Lang Codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
         - If you set it to `xx` you tell the script it should only search for textless, posters with text will be skipped.
+    - `PreferredSquareArtLanguageOrder`: Specify language preferences for Square Art. Default is `PleaseFillMe` (inherits `PreferredLanguageOrder`; `xx` is Textless). Example configurations can be found in the config file. 2-digit language codes can be found here: [ISO 3166-1 Lang Codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
     - `LogoLanguageOrder`: Specify language preferences for Logos. Default is `en,de`. Example configurations can be found in the config file. 2-digit language codes can be found here: [ISO 3166-1 Lang Codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
     - `LibraryLanguageOverrides`: Override the language order and provider order on a per-library basis, for libraries where the server-wide settings don't fit (e.g. a single French or German library on an otherwise English server). Keyed by exact media server library name; each entry sets one `PreferredLanguageOrder` that can be applied to that library's posters, season posters and backgrounds using the `ApplyTo` flags. You can also define an optional separate `PreferredBackgroundLanguageOrder` (e.g. textless `xx` first) by enabling `EnableBackgroundLanguageOrderOverride`. Title cards keep their own textless-first (`xx`) lead automatically unless the override itself already starts with `xx`. You can also configure a specific `ProviderOrder` for the library by setting `EnableProviderOrderOverride` to `true`. Libraries not listed here are unaffected and keep using the server-wide or media-type settings.
         ```json
@@ -273,6 +275,7 @@ may require adapter updates.
     - `SkipLocalBackgroundTextAdd`: If set to `true`, Posterizarr will skip adding text to the local background poster.
     - `SkipLocalSeasonTextAdd`: If set to `true`, Posterizarr will skip adding text to the local season poster.
     - `SkipLocalTCTextAdd`: If set to `true`, Posterizarr will skip adding text to the local TC.
+    - `SkipLocalSquareArtTextAdd`: If set to `true`, Posterizarr will skip adding text to local/manual Square Art assets. (Default value is: `false`)
     - `SkipAddTextAndOverlay`: If set to `true`, Posterizarr will skip adding text/overlay to the poster if it is flagged as a `Poster with text` by the provider.
     - `SkipAddTextAndBorder`: If set to `true`, Posterizarr will skip adding text/border to the poster if it is flagged as a `Poster with text` by the provider.
     - `FollowSymlink`: If set to `true`, Posterizarr will follow symbolic links in the specified directories during hashtable creation, allowing it to process files and folders pointed to by the symlinks. This is useful if your assets are organized with symlinks instead of duplicating files.
@@ -293,6 +296,7 @@ may require adapter updates.
     - `RTLfont`: RTL Font file name for right-to-left scripts.
     - `backgroundfont`: Background font file name.
     - `titlecardfont`: Title Card font file name.
+    - `squareartfont`: Square Art font file name (falls back to `font` if empty).
     - `overlayfile`: Default poster overlay file name.
     - `showoverlayfile`: Show Overlay file name.
     - `seasonoverlayfile`: Season overlay file name.
@@ -300,12 +304,16 @@ may require adapter updates.
     - `backgroundoverlayfile`: Background overlay file name.
     - `showbackgroundoverlayfile`: Show Background overlay file name.
     - `titlecardoverlayfile` : Title Card overlay file name.
+    - `squareartoverlayfile`: Optional 2000x2000 Square Art overlay PNG file name (leave empty for no overlay).
+    - `showsquareartoverlayfile`: Optional 2000x2000 Show Square Art overlay PNG file name (falls back to `squareartoverlayfile` if empty).
     - `poster4k`: 4K Poster overlay file name. (overlay has to match the Poster dimensions 2000x3000)
     - `Poster1080p` : 1080p Poster overlay file name. (overlay has to match the Poster dimensions 2000x3000)
     - `Background4k`: 4K Background overlay file name. (overlay has to match the Background dimensions 3840x2160)
     - `Background1080p` : 1080p Background overlay file name. (overlay has to match the Background dimensions 3840x2160)
     - `TC4k`: 4K TitleCard overlay file name. (overlay has to match the Poster dimensions 3840x2160)
     - `TC1080p` : 1080p TitleCard overlay file name. (overlay has to match the Poster dimensions 3840x2160)
+    - `SquareArt4k`: Optional 4K Square Art overlay PNG file name (2000x2000).
+    - `SquareArt1080p`: Optional 1080p Square Art overlay PNG file name (2000x2000).
     - `4KDoVi`: Specific overlay for 4K Dolby Vision posters. (2000x3000)
     - `4KHDR10`: Specific overlay for 4K HDR10 & HDR10+ posters. (2000x3000)
     - `4KDoViHDR10`: Specific overlay for 4K DoVi & HDR10/HDR10+ posters. (2000x3000)
@@ -315,12 +323,16 @@ may require adapter updates.
     - `4KDoViTC`: Specific overlay for 4K Dolby Vision TitleCards. (3840x2160)
     - `4KHDR10TC`: Specific overlay for 4K HDR10 & HDR10+ TitleCards. (3840x2160)
     - `4KDoViHDR10TC`: Specific overlay for 4K DoVi & HDR10/HDR10+ TitleCards. (3840x2160)
+    - `4KDoViSquareArt`: Optional overlay for 4K Dolby Vision Square Art (2000x2000).
+    - `4KHDR10SquareArt`: Optional overlay for 4K HDR10 & HDR10+ Square Art (2000x2000).
+    - `4KDoViHDR10SquareArt`: Optional overlay for 4K DoVi & HDR10/HDR10+ Square Art (2000x2000).
     - `UsePosterResolutionOverlays`: Set to `true` to apply specific overlay with resolution for 4k/1080p posters [4K Example](https://github.com/fscorrupt/posterizarr/blob/main/docs/images/poster-4k.png)/[1080p Example](https://github.com/fscorrupt/posterizarr/blob/main/docs/images/poster-1080p.png).
         - if you only want 4k just add your default overlay file also for `Poster1080p`.
     - `UseBackgroundResolutionOverlays`: Set to `true` to apply specific overlay with resolution for 4k/1080p posters [4K Example](https://github.com/fscorrupt/posterizarr/blob/main/docs/images/background-4k.png)/[1080p Example](https://github.com/fscorrupt/posterizarr/blob/main/docs/images/background-1080p.png).
         - if you only want 4k just add your default overlay file also for `Background1080p`.
     - `UseTCResolutionOverlays`: Set to `true` to apply specific overlay with resolution for 4k/1080p posters [4K Example](https://github.com/fscorrupt/posterizarr/blob/main/docs/images/background-4k.png)/[1080p Example](https://github.com/fscorrupt/posterizarr/blob/main/docs/images/background-1080p.png).
         - if you only want 4k - add your default (without an resolution) overlay file for `TC1080p`.
+    - `UseSquareArtResolutionOverlays`: Set to `true` to apply resolution-specific 2000x2000 Square Art overlay files (`SquareArt4k`, `SquareArt1080p`, `4KDoViSquareArt`, `4KHDR10SquareArt`, `4KDoViHDR10SquareArt`). (Default value is: `false`)
     - `LibraryFolders`: Set to `false` for asset structure in one flat folder or `true` to split into library media folders like [Kometa](https://kometa.wiki/en/latest/kometa/guides/assets/#image-asset-directory-guide) needs it.
     - `Posters`: Set to `true` to create movie/show posters.
     - `NewLineOnSpecificSymbols`: Set to `true` to enable automatic insertion of a newline character at each occurrence of specific symbols in `NewLineSymbols` within the title text.
@@ -331,6 +343,9 @@ may require adapter updates.
     - `SeasonPosters`: Set to `true` to also create season posters.
     - `BackgroundPosters`: Set to `true` to also create background posters.
     - `TitleCards` : Set to `true` to also create title cards.
+    - `SquareArt`: Set to `true` to generate 1:1 Square Art (`2000x2000`) for movies and shows, compatible with Plex 1.43+ (`squareArts`) and Kometa asset directories. (Default value is: `false`)
+    - `SquareArtFileName`: Output file name for Square Art in each asset folder (`squareArt.jpg`, `square.jpg`, `backgroundSquare.jpg`, or `all` to write all 3 variants). Default is `squareArt.jpg`.
+    - `SquareArtSourceMode`: Source selection strategy for Square Art: `NativeFirst` (checks Fanart `moviesquare`/`tvsquare` and TVDB `Icon`/1:1 first, then falls back to cropping Backdrops/Posters) or `BackdropCropOnly` (uses textless Backdrop/Poster crops only). Default is `NativeFirst`.
     - `SkipTBA` : If set to `true`, TitleCard creation is skipped when the title starts with a plain `SkipWords` entry or matches a regex entry wrapped in slashes, such as `/^TBA$/`. See the `SkipWords` examples below.
         !!! note "Regex in config.json"
             If you are manually editing `config.json` instead of using the Web UI, you must double-escape any backslashes in your regex (e.g. use `"/\\d+/"` instead of `/\d+/`).
@@ -347,6 +362,7 @@ may require adapter updates.
 
     - `UseLogo` : Set to `true` to apply logos instead of title text to Posters.
     - `UseBGLogo` : Set to `true` to apply logos instead of title text to Backgrounds.
+    - `UseSquareLogo` : Set to `true` to apply logos instead of title text to Square Art. (Default value is: `false`)
     - `UseOriginalTitle`: Set to `true` to use the original title instead of the localized version.
     - `UseClearlogo` : Set to `true` to use `Clearlogo`.
         - `What it is:` A Clearlogo is a transparent PNG image that contains only the title text (logo) of a movie or show - no characters, no background, no extra artwork.
@@ -356,8 +372,8 @@ may require adapter updates.
         - `What it is:` Clearart is a transparent PNG image that contains the logo *plus* additional artwork (e.g., characters or promotional art) - still fully transparent with no background.
         - `Example:` https://artworks.thetvdb.com/banners/v4/movie/165/clearart/61249caa0924f.png
         - `What the setting does:` When set to `true`, the system will use the Clearart image instead of the standard title text.
-    - Clearlogo and Clearart are one choice: exactly one is used when `UseLogo` or `UseBGLogo` is `true`, shared by posters and backgrounds (in the Web UI: **Logo Type**). If logo mode is on with both `false` (e.g. a hand-edited config), Posterizarr uses Clearlogo and logs a warning, because otherwise neither a logo nor the title text would be added.
-    - `LogoTextFallback` : Set to `true` to fallback to `Text` if no logos are found. Only applies while `UseLogo`/`UseBGLogo` is `true`, and only if `AddText` is `true` for that image type.
+    - Clearlogo and Clearart are one choice: exactly one is used when `UseLogo`, `UseBGLogo`, or `UseSquareLogo` is `true`, shared by posters, backgrounds, and square art (in the Web UI: **Logo Type**). If logo mode is on with both `false` (e.g. a hand-edited config), Posterizarr uses Clearlogo and logs a warning, because otherwise neither a logo nor the title text would be added.
+    - `LogoTextFallback` : Set to `true` to fallback to `Text` if no logos are found. Only applies while `UseLogo`/`UseBGLogo`/`UseSquareLogo` is `true`, and only if `AddText` is `true` for that image type.
     - `LogoExifCheck` : Set to `true` to only force replace existing logos in Logo Updater mode if they lack Posterizarr EXIF metadata (e.g. default/unwanted logos selected by Plex). Logos already created/uploaded by Posterizarr are skipped. (Default value is: `false`).
     - `TextlessPosterBypass` : Set to `true` to bypass 'Prefer Textless' and download a standard Text Poster if no logos are found.
     - `ConvertLogoColor` : Set to `true` to transform the fetched logo into a monochrome solid silhouette/flat color.
@@ -372,6 +388,7 @@ may require adapter updates.
     - `DisableOnlinePosterFetch` : Set to `true` to skip online lookups for Posters and use only locally available assets. (Default value is: false).
     - `DisableOnlineBackgroundFetch` : Set to `true` to skip online lookups for Backgrounds and use only locally available assets. (Default value is: false).
     - `DisableOnlineSeasonFetch` : Set to `true` to skip online lookups for Seasons and use only locally available assets. (Default value is: false).
+    - `DisableOnlineSquareArtFetch` : Set to `true` to skip online lookups for Square Art and use only locally available assets. (Default value is: false).
     - `AutoCreateSeasonTemplate` : Set to `true` to automatically create and update `SeasonTemplate` in `ManualAssets` when a TV show poster is downloaded or replaced via AssetReplacer. This enables all seasons of the show to automatically use the show poster as their template. (Default value is: false).
     - `AutoUpdateExistingSeasonPosters` : Used together with `AutoCreateSeasonTemplate`. When set to `true`, replacing or updating a TV show poster also automatically replaces and re-renders all existing season posters for that show. When set to `false`, only the `SeasonTemplate` is updated so existing season posters remain untouched until explicitly replaced. (Default value is: false).
     - `FileTestOnTrigger` : On trigger run, checks whether the file is present locally. If set to $false, the test will be skipped and all images will be overwritten.
@@ -458,6 +475,26 @@ may require adapter updates.
     - `MaxWidth`: Maximum width of text box in background image.
     - `MaxHeight`: Maximum height of text box in background image.
     - `text_offset`: Text box offset from the bottom of the background image.
+    - `lineSpacing`: Adjust the height between lines of text (Default is `0`)
+    - `TextGravity`: Specifies the text alignment within the textbox (Default is `south`)
+
+    #### SquareArtOverlayPart
+
+    - `fontAllCaps`: Set to `true` for all caps text, else `false`. (Default is `true`)
+    - `AddOverlay`: Set to `true` to add the defined Square Art overlay file (if configured). (Default is `true`)
+    - `AddBorder`: Set to `true` to add a border to the 2000x2000 Square Art image. (Default is `true`)
+    - `AddText`: Set to `true` to add text/logo to the Square Art image. (Default is `true`)
+    - `AddTextStroke`: Set to `true` to add stroke to text. (Default is `false`)
+    - `strokecolor`: Color of text stroke. (Default is `black`)
+    - `strokewidth`: Stroke width. (Default is `6`)
+    - `fontcolor`: Color of font text. (Default is `white`)
+    - `bordercolor`: Color of border. (Default is `black`)
+    - `minPointSize`: Minimum size of text in Square Art image. (Default is `70`)
+    - `maxPointSize`: Maximum size of text in Square Art image. (Default is `220`)
+    - `borderwidth`: Border width. (Default is `30`)
+    - `MaxWidth`: Maximum width of text box in Square Art image. (Default is `1800`)
+    - `MaxHeight`: Maximum height of text box in Square Art image. (Default is `450`)
+    - `text_offset`: Text box offset from the bottom of the Square Art image. (Default is `+180`)
     - `lineSpacing`: Adjust the height between lines of text (Default is `0`)
     - `TextGravity`: Specifies the text alignment within the textbox (Default is `south`)
 

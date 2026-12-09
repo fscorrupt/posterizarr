@@ -33,6 +33,8 @@ const TopNavbar = () => {
     "/dynamic-overlays": "dynamicOverlays.title",
     "/assets-manager": "topNavbar.views.assetManager",
     "/asset-title-review": "nav.assetTitleReview",
+    "/mediux": "nav.mediux",
+    "/tpdb-import": "nav.tpdbImport",
     "/blueprints": "topNavbar.views.blueprints",
     "/logs": "topNavbar.views.logs",
     "/image-quarantine": "topNavbar.views.imageQuarantine",

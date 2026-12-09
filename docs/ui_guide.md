@@ -20,7 +20,7 @@ or confirm an upload or cleanup action.
 | **Asset Management** | Expand for artwork galleries, Manual Assets, Backup Assets, Action Center, and Test Gallery. Plex Image Quarantine is available when its Plex cleanup data and configuration make it applicable. |
 | **Auto Triggers** | Configure Tautulli, Sonarr, and Radarr events. Native Webhook setup is recommended; Docker and Windows instructions are retained for legacy arrangements. |
 | **Builders** | Expand for Collection Builder, Logo Builder, Overlay Builder, Dynamic Overlays, and Blueprint Builder. |
-| **Configuration** | Search and edit System, Providers, Media Servers, Global Visuals, Posters, Seasons, Backgrounds, Title Cards, and Collections settings. |
+| **Configuration** | Search and edit System, Providers, Media Servers, Global Visuals, Posters, Seasons, Backgrounds, Square Art, Title Cards, and Collections settings. |
 | **Insights** | Explore run history with date-range filters (`24H`–`ALL`), aspect-aware asset thumbnails, charts, runtime and asset statistics, exports, **System Databases** + read-only **Database Records** browsing, and optional demo data. |
 | **Logs** | Search, filter, download, and gather support logs. |
 | **How It Works / About** | Read the in-app workflow overview, inspect live runtime environment details, copy sanitized System Info, browse inline GitHub release changelogs, and reopen the post-update **What's New** dialog. |
@@ -67,6 +67,8 @@ recommended sequence; [Configuration](configuration.md) explains every field.
 ![Background configuration settings](images/38-config-backgrounds.png)
 
 *Choose **Configuration > Backgrounds** to tune background artwork, text, logos, and processing.*
+
+*Choose **Configuration > Square Art** to enable and customize optional 1:1 (`2000x2000`) Square Art generation for Plex 1.43+ (`squareArts`) and Kometa (`SquareArt = false` by default).*
 
 ![Title Cards configuration settings](images/39-config-title-cards.png)
 
@@ -131,7 +133,16 @@ commands.
 
 The galleries, test output, and server export have different purposes: a gallery
 browses available artwork, Test Gallery shows Testing Mode results, and Media
-Server Export browses cached metadata records. Read the [Action Center guide](action_center.md)
+Server Export browses cached metadata records. Choose **Asset Management > MediUX Sets**
+(`/mediux`) to keep a persistent library of saved Kometa/MediUX YAMLs and see
+which MediUX set is currently active on each movie or show, or open the
+**MediUX Sets** tab directly inside any gallery asset's **Replace** modal. Both
+workflows support live MediUX Public API (`api.mediux.io`) browsing without requiring an API key as well as the
+**YAML Importer**, saving to `manualassets` by default for Posterizarr
+processing, or via the direct-to-`assets` checkbox (adds the `created with
+posterizarr` EXIF/comment tag and saves to `assets` for Dynamic Overlays when
+enabled, or pushes directly to the Media Server when Dynamic Overlays is off).
+Read the [Action Center guide](action_center.md)
 before bulk actions, the [Asset Title Review guide](asset_title_review.md) for
 renamed-title monitoring and rebuilds, and the [Plex Image Cleanup guide](plex_image_cleanup.md)
 before quarantining or removing files.

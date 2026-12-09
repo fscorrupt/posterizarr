@@ -82,6 +82,8 @@ const README_LINKS = {
   "Season Show Title": "https://fscorrupt.github.io/posterizarr/configuration/#showtitleonseasonposterpart",
   "Background Settings": "https://fscorrupt.github.io/posterizarr/configuration/#backgroundoverlaypart",
   "Background Overlays": "https://fscorrupt.github.io/posterizarr/configuration/#backgroundoverlaypart",
+  "Square Art Settings": "https://fscorrupt.github.io/posterizarr/configuration/#squareartoverlaypart",
+  "Square Art Overlays": "https://fscorrupt.github.io/posterizarr/configuration/#squareartoverlaypart",
   "Title Card Settings": "https://fscorrupt.github.io/posterizarr/configuration/#titlecardoverlaypart",
   "Title Card Overlay": "https://fscorrupt.github.io/posterizarr/configuration/#titlecardoverlaypart",
   "Title Card Title Text": "https://fscorrupt.github.io/posterizarr/configuration/#titlecardtitletextpart",
@@ -167,12 +169,13 @@ function ConfigEditor() {
 
   // File Field Definitions
   const OVERLAY_FILE_FIELDS = [
-    "overlayfile", "showoverlayfile", "seasonoverlayfile", "backgroundoverlayfile", "showbackgroundoverlayfile", "titlecardoverlayfile", "collectionoverlayfile",
-    "poster4k", "Poster1080p", "Background4k", "Background1080p", "TC4k", "TC1080p",
+    "overlayfile", "showoverlayfile", "seasonoverlayfile", "backgroundoverlayfile", "showbackgroundoverlayfile", "titlecardoverlayfile", "collectionoverlayfile", "squareartoverlayfile", "showsquareartoverlayfile",
+    "poster4k", "Poster1080p", "Background4k", "Background1080p", "TC4k", "TC1080p", "SquareArt4k", "SquareArt1080p",
     "4KDoVi", "4KHDR10", "4KDoViHDR10", "4KDoViBackground", "4KHDR10Background",
     "4KDoViHDR10Background", "4KDoViTC", "4KHDR10TC", "4KDoViHDR10TC",
+    "4KDoViSquareArt", "4KHDR10SquareArt", "4KDoViHDR10SquareArt",
   ];
-  const FONT_FILE_FIELDS = ["font", "RTLFont", "backgroundfont", "titlecardfont", "collectionfont"];
+  const FONT_FILE_FIELDS = ["font", "RTLFont", "backgroundfont", "titlecardfont", "collectionfont", "squareartfont"];
 
   // Tab Structure
   const tabs = {
@@ -183,6 +186,7 @@ function ConfigEditor() {
     Posters: { groups: ["Poster Settings", "Poster Overlays"], icon: Image, path: "/config/posters" },
     Seasons: { groups: ["Season Settings", "Season Overlays", "Season Show Title"], icon: Library, path: "/config/seasons" },
     Backgrounds: { groups: ["Background Settings", "Background Overlays"], icon: Image, path: "/config/backgrounds" },
+    "Square Art": { groups: ["Square Art Settings", "Square Art Overlays"], icon: Image, path: "/config/squareart" },
     "Title Cards": { groups: ["Title Card Settings", "Title Card Overlay", "Title Card Title Text", "Title Card Episode Text"], icon: Type, path: "/config/titlecards" },
     Collections: { groups: ["Collection Settings", "Collection Poster", "Collection Title"], icon: Library, path: "/config/collections" },
   };
@@ -196,6 +200,7 @@ function ConfigEditor() {
     if (path.includes("/config/posters")) return "Posters";
     if (path.includes("/config/seasons")) return "Seasons";
     if (path.includes("/config/backgrounds")) return "Backgrounds";
+    if (path.includes("/config/squareart")) return "Square Art";
     if (path.includes("/config/titlecards")) return "Title Cards";
     if (path.includes("/config/collections")) return "Collections";
     return "System";
@@ -212,7 +217,7 @@ function ConfigEditor() {
 
     // General Settings
     if (["assetpath", "backuppath", "manualassetpath", "libraryfolders"].some(s => k === s)) return "Paths & Storage";
-    if (["posters", "seasonposters", "backgroundposters", "titlecards"].some(s => k === s)) return "Generators";
+    if (["posters", "seasonposters", "backgroundposters", "titlecards", "squareart", "squareartfilename", "squareartsourcemode"].some(s => k === s)) return "Generators";
     if (["assetcleanup", "followsymlink", "disablehashvalidation", "disableonlineassetfetch", "force_running_deletion", "logoexifcheck"].some(s => k.includes(s))) return "Logic & System";
     if (k.startsWith("skip") || k === "titlecardskipwords") return "Skipping Logic";
 
@@ -1316,6 +1321,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
         if (settingKey === "tmdbtoken") return renderValidate("tmdb", "Enter TMDB Token");
         if (settingKey === "tvdbapi") return renderValidate("tvdb", "Enter TVDB API Key");
         if (settingKey === "FanartTvAPIKey") return renderValidate("fanart", "Enter Fanart API Key");
+        if (settingKey === "MediuxAPIKey") return renderValidate("mediux", "Enter MediUX API Key");
         if (settingKey === "NewLineSymbols" || settingKey === "SymbolsToKeepOnNewLine" || settingKey === "SkipWords" || settingKey === "TitleCardSkipWords") {
             const symbols = Array.isArray(value)
                 ? value
@@ -1488,7 +1494,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
 
         // Standard File/Select/Bool rendering
         // File Uploads
-        if (["overlayfile", "showoverlayfile", "seasonoverlayfile", "backgroundoverlayfile", "showbackgroundoverlayfile", "titlecardoverlayfile", "collectionoverlayfile", "poster4k", "Poster1080p", "Background4k", "Background1080p", "TC4k", "TC1080p", "4KDoVi", "4KHDR10", "4KDoViHDR10", "4KDoViBackground", "4KHDR10Background", "4KDoViHDR10Background", "4KDoViTC", "4KHDR10TC", "4KDoViHDR10TC"].includes(settingKey)) {
+        if (["overlayfile", "showoverlayfile", "seasonoverlayfile", "backgroundoverlayfile", "showbackgroundoverlayfile", "titlecardoverlayfile", "collectionoverlayfile", "squareartoverlayfile", "showsquareartoverlayfile", "poster4k", "Poster1080p", "Background4k", "Background1080p", "TC4k", "TC1080p", "SquareArt4k", "SquareArt1080p", "4KDoVi", "4KHDR10", "4KDoViHDR10", "4KDoViBackground", "4KHDR10Background", "4KDoViHDR10Background", "4KDoViTC", "4KHDR10TC", "4KDoViHDR10TC", "4KDoViSquareArt", "4KHDR10SquareArt", "4KDoViHDR10SquareArt"].includes(settingKey)) {
              return (
                 <div className="space-y-2">
                   <div className="flex gap-2">
@@ -1508,7 +1514,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
                 </div>
             );
         }
-        if (["font", "RTLFont", "backgroundfont", "titlecardfont", "collectionfont"].includes(settingKey)) {
+        if (["font", "RTLFont", "backgroundfont", "titlecardfont", "collectionfont", "squareartfont"].includes(settingKey)) {
              return (
                 <div className="space-y-2">
                   <div className="flex gap-2">
@@ -1544,6 +1550,8 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
         if (settingKey === "FavProvider") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none uppercase`}><option value="tmdb">TMDB</option><option value="tvdb">TVDB</option><option value="fanart">FANART</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "ProviderPriorityMode") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="Simple">Simple (Favorite Provider)</option><option value="Global">Global Custom Order</option><option value="PerMediaType">Per-Media Type Custom Order</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "tmdb_vote_sorting") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="vote_average">Vote Average</option><option value="vote_count">Vote Count</option><option value="primary">Primary (Default TMDB View)</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
+        if (settingKey === "SquareArtFileName") return (<div className="relative"><select value={stringValue || "squareArt.jpg"} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="squareArt.jpg">squareArt.jpg (Plex &amp; Kometa)</option><option value="square.jpg">square.jpg (Plex &amp; Kometa)</option><option value="backgroundSquare.jpg">backgroundSquare.jpg (Plex &amp; Kometa)</option><option value="all">All (squareArt + square + backgroundSquare)</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
+        if (settingKey === "SquareArtSourceMode") return (<div className="relative"><select value={stringValue || "NativeFirst"} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="NativeFirst">Native First (Fanart/TVDB -&gt; Backdrop -&gt; Poster)</option><option value="BackdropCropOnly">Backdrop / Poster Crop Only (Textless)</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "logLevel") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="1">1 - Warning/Error</option><option value="2">2 - Info/Warning/Error (Default)</option><option value="3">3 - Debug/Info/Warning/Error</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey.toLowerCase().includes("gravity")) return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}>{["NorthWest", "North", "NorthEast", "West", "Center", "East", "SouthWest", "South", "SouthEast"].map(opt => (<option key={opt} value={opt.toLowerCase()}>{opt}</option>))}</select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
 
@@ -1650,6 +1658,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
                 {/* Settings that a Global Visuals logo switch overrides: show which applies and link to it. */}
                 {((settingKey === "PosterAddText") || (settingKey === "AddText" && groupName === "PosterOverlayPart")) && titleSourceLine("UseLogo")}
                 {((settingKey === "BackgroundAddText") || (settingKey === "AddText" && groupName === "BackgroundOverlayPart")) && titleSourceLine("UseBGLogo")}
+                {((settingKey === "SquareArtAddText") || (settingKey === "AddText" && groupName === "SquareArtOverlayPart")) && titleSourceLine("UseSquareLogo")}
                 {((settingKey === "ShowTitleAddShowTitletoSeason") || (settingKey === "AddShowTitletoSeason" && groupName === "ShowTitleOnSeasonPosterPart")) && renderDependencyLine(
                     t("configEditor.dependency.seasonShowTitle", { defaultValue: "Show name drawn as: {{style}}. Season posters follow {{parent}} (Global Visuals); there is no separate logo switch for seasons.", style: isTrue(readPrereq("UseLogo")) ? t("configEditor.dependency.styleLogo", { defaultValue: "{{type}} logo", type: logoTypeName }) : t("configEditor.dependency.styleText", { defaultValue: "text" }), parent: getDisplayName("UseLogo") }),
                     "Global Visuals", "UseLogo", !isTrue(value)

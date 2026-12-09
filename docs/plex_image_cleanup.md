@@ -1,13 +1,15 @@
-# Scheduled Plex Image Cleanup
+# Scheduled Plex Image Cleanup (Replaces ImageMaid)
 
 Repeated custom poster/titlecard uploads can leave old, unselected images in Plex's metadata directory. Changing the selected poster does not necessarily remove those files.
+
+Posterizarr's built-in **Plex Image Cleanup** lets you **completely replace a standalone ImageMaid container** for cleaning up unselected Plex metadata uploads — managed directly inside the same Web UI, scheduler, and job-locking system as your artwork and Dynamic Overlays, so cleanup never conflicts with active artwork or overlay runs.
 
 Open **Scheduler** in the Web UI and add a **Plex Image Cleanup** task. Start
 with **Read Only (Report)** enabled, then review the report before choosing a
 quarantine or removal action. Quarantined copies can be reviewed under
 **Asset Management > Plex Image Quarantine**.
 
-Posterizarr provides a separate **Plex Image Cleanup** scheduler task inspired by [ImageMaid](https://github.com/Kometa-Team/ImageMaid), by **meisnate12 and the Kometa Team**. ImageMaid in turn credits **bullmoose20's Plex Bloat Fix**. Selected-artwork protection in this integration adapts ImageMaid's MIT-licensed helpers. This is a limited image-cleanup integration, not the complete ImageMaid application.
+Posterizarr's **Plex Image Cleanup** scheduler task is inspired by [ImageMaid](https://github.com/Kometa-Team/ImageMaid), by **meisnate12 and the Kometa Team** (which in turn credits **bullmoose20's Plex Bloat Fix**), and adapts ImageMaid's MIT-licensed selected-artwork protection helpers. It replaces standalone ImageMaid for unselected Plex upload cleanup, while intentionally focusing solely on metadata `Uploads` rather than clearing `PhotoTranscoder` cache, emptying Plex trash, cleaning bundles, or optimizing Plex databases.
 
 ## Scheduled Or On Demand
 

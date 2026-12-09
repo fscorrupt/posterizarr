@@ -1,3 +1,133 @@
+function Test-AppriseAvailable {
+    return ($env:POWERSHELL_DISTRIBUTION_CHANNEL -like 'PSDocker*') -or [bool](Get-Command apprise -ErrorAction SilentlyContinue)
+}
+
+function Test-DiscordNotifyUrl {
+    param([string]$NotifyUrl)
+    if ([string]::IsNullOrWhiteSpace($NotifyUrl)) {
+        return $false
+    }
+    $trimmed = $NotifyUrl.Trim()
+    if ($trimmed -match '\s') {
+        return $false
+    }
+    return ($trimmed -match '(?i)^(https?://(?:canary\.|ptb\.)?(?:discord|discordapp)\.com/api/webhooks/|discord://)')
+}
+
+function Get-PosterProviderName {
+    param([string]$DLSource)
+    $providerName = "Local / Plex"
+    if (-not [string]::IsNullOrWhiteSpace($DLSource) -and $DLSource -ne 'false') {
+        if ($DLSource -match 'tmdb\.org') { $providerName = "TMDB" }
+        elseif ($DLSource -match 'thetvdb\.com') { $providerName = "TVDB" }
+        elseif ($DLSource -match 'fanart\.tv') { $providerName = "Fanart" }
+        elseif ($DLSource -match 'theposterdb\.com') { $providerName = "TPDb" }
+        elseif ($DLSource -match 'mediux\.(pro|io)') { $providerName = "MediUX" }
+        elseif ($DLSource -match 'imdb\.com') { $providerName = "IMDb" }
+    }
+    return $providerName
+}
+
+function Escape-AppriseMarkdown {
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) {
+        return ""
+    }
+    return [regex]::Replace($Text, '([\\*_`\[\]])', '\$1')
+}
+
+function Send-AppriseNotification {
+    [CmdletBinding()]
+    param(
+        [string]$Title = "Posterizarr",
+        [Parameter(Mandatory)][string]$Body,
+        [ValidateSet('info', 'success', 'warning', 'failure')]
+        [string]$NotificationType = 'success',
+        [string]$AttachPath,
+        [string]$InputFormat = 'markdown'
+    )
+
+    if (-not (Get-Command apprise -ErrorAction SilentlyContinue)) {
+        Write-Entry -Subtext "Apprise CLI not found; skipping Apprise notification." -Path $global:configLogging -Color Yellow -log Warning
+        return $false
+    }
+
+    if ([string]::IsNullOrWhiteSpace($global:NotifyUrl)) {
+        return $false
+    }
+
+    $urls = @($global:NotifyUrl.Trim() -split '\s+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($urls.Count -eq 0) {
+        return $false
+    }
+
+    $resolvedAttach = $null
+    if (-not [string]::IsNullOrWhiteSpace($AttachPath) -and $AttachPath -ne 'false') {
+        if ($AttachPath -match '^https?://') {
+            $resolvedAttach = $AttachPath
+        }
+        elseif (Test-Path -LiteralPath $AttachPath -PathType Leaf) {
+            $fileSize = (Get-Item -LiteralPath $AttachPath).Length
+            if ($fileSize -le 9961472) {
+                $resolvedAttach = $AttachPath
+            }
+            else {
+                Write-Entry -Subtext "Apprise attachment skipped (file exceeds 9.5 MB limit): $AttachPath" -Path $global:configLogging -Color Cyan -log Debug
+            }
+        }
+    }
+
+    $invokeApprise = {
+        param([string]$Attach)
+        $appriseArgs = @(
+            "--notification-type=$NotificationType"
+            "--input-format=$InputFormat"
+            "--title=$Title"
+            "--body=$Body"
+        )
+        if (-not [string]::IsNullOrWhiteSpace($Attach)) {
+            $appriseArgs += "--attach=$Attach"
+        }
+        $appriseArgs += $urls
+
+        $global:LASTEXITCODE = 0
+        $rawOut = & apprise @appriseArgs 2>&1 | Out-String
+        $code = if ($null -ne $LASTEXITCODE) { [int]$LASTEXITCODE } else { 0 }
+        return [PSCustomObject]@{
+            ExitCode = $code
+            Output   = $rawOut.Trim()
+        }
+    }
+
+    $sanitizeOutput = {
+        param([string]$Text)
+        if ([string]::IsNullOrWhiteSpace($Text)) { return "No details returned by apprise." }
+        $safe = $Text
+        foreach ($u in $urls) {
+            if (-not [string]::IsNullOrWhiteSpace($u)) {
+                $safe = $safe.Replace($u, '[REDACTED_URL]')
+            }
+        }
+        return $safe
+    }
+
+    $result = & $invokeApprise $resolvedAttach
+    if ($result.ExitCode -ne 0 -and -not [string]::IsNullOrWhiteSpace($resolvedAttach)) {
+        $sanitizedWarn = & $sanitizeOutput $result.Output
+        Write-Entry -Subtext "Apprise notification with attachment failed (exit code $($result.ExitCode)); retrying without attachment: $sanitizedWarn" -Path $global:configLogging -Color Yellow -log Warning
+        $result = & $invokeApprise $null
+    }
+
+    if ($result.ExitCode -eq 0) {
+        Write-Entry -Subtext "Apprise notification sent successfully." -Path $global:configLogging -Color Green -log Info
+        return $true
+    }
+
+    $sanitizedErr = & $sanitizeOutput $result.Output
+    Write-Entry -Message "Unable to send Apprise notification (exit code $($result.ExitCode)): $sanitizedErr" -Path $global:configLogging -Color Red -log Error
+    return $false
+}
+
 function SendMessage {
     param(
         [string]$type,
@@ -7,7 +137,8 @@ function SendMessage {
         [string]$lang,
         [string]$favurl,
         [string]$fallback,
-        [string]$truncated
+        [string]$truncated,
+        [string]$ImagePath
     )
     function Build-DiscordPayload {
 
@@ -31,22 +162,14 @@ function SendMessage {
 
         $fieldList.Add([PSCustomObject]@{ name = "Library"; value = $Lib; inline = $true })
 
-        $providerName = "Local / Plex"
-        if (-not [string]::IsNullOrWhiteSpace($DLSource) -and $DLSource -ne 'false') {
-            if ($DLSource -match 'tmdb\.org') { $providerName = "TMDB" }
-            elseif ($DLSource -match 'thetvdb\.com') { $providerName = "TVDB" }
-            elseif ($DLSource -match 'fanart\.tv') { $providerName = "Fanart" }
-            elseif ($DLSource -match 'theposterdb\.com') { $providerName = "TPDb" }
-            elseif ($DLSource -match 'mediux\.pro') { $providerName = "MediUX" }
-            elseif ($DLSource -match 'imdb\.com') { $providerName = "IMDb" }
-        }
+        $providerName = Get-PosterProviderName -DLSource $DLSource
         $fieldList.Add([PSCustomObject]@{ name = "Provider Source"; value = $providerName; inline = $true })
 
         # Add the URL. ConvertTo-Json will handle any special characters in $favurl
         $fieldList.Add([PSCustomObject]@{ name = "Fav Url"; value = $favurl; inline = $true })
 
         $isLocalUrl = $true
-        if ($DLSource -match 'tmdb\.org|thetvdb\.com|fanart\.tv|theposterdb\.com|mediux\.pro|imdb\.com') {
+        if ($DLSource -match 'tmdb\.org|thetvdb\.com|fanart\.tv|theposterdb\.com|mediux\.(pro|io)|imdb\.com') {
             $isLocalUrl = $false
         }
 
@@ -84,20 +207,45 @@ function SendMessage {
     if ($global:NotifyUrl -and $global:SendNotification -eq 'true') {
 
         # Handle Discord notifications
-        if ($global:NotifyUrl -like '*discord*') {
+        if (Test-DiscordNotifyUrl -NotifyUrl $global:NotifyUrl) {
             $jsonPayload = Build-DiscordPayload
             $webhookUrl = $global:NotifyUrl -replace '(?i)^discord://(?:[^@/]+@)?(.*)$', 'https://discord.com/api/webhooks/$1'
             Push-ObjectToDiscord -strDiscordWebhook $webhookUrl -objPayload $jsonPayload
         }
 
         # Handle Apprise notifications
-        Elseif ($env:POWERSHELL_DISTRIBUTION_CHANNEL -like 'PSDocker*') {
-            if ($errorCount -ge '1') {
-                apprise --notification-type="failure" --title="Posterizarr" --body="Run took: $FormattedTimespawn`nIt Created '$posterCount' Images`n`nDuring execution '$errorCount' Errors occurred, please check log for detailed description." "$global:NotifyUrl"
+        Elseif (Test-AppriseAvailable) {
+            $isItemError = ([string]::IsNullOrWhiteSpace($DLSource) -or $DLSource -eq 'false')
+            $isWarn = ($fallback -eq 'true' -or $truncated -eq 'true')
+            $notifType = if ($isItemError) { 'failure' } elseif ($isWarn) { 'warning' } else { 'success' }
+            $appriseTitle = if ($isItemError) { "Posterizarr — Recently Added (Error)" } else { "Posterizarr — Recently Added" }
+            $providerName = Get-PosterProviderName -DLSource $DLSource
+
+            $bodyLines = [System.Collections.Generic.List[string]]::new()
+            $bodyLines.Add("**Title:** $(Escape-AppriseMarkdown $title)")
+            $bodyLines.Add("**Type:** $(Escape-AppriseMarkdown $type)")
+            $bodyLines.Add("**Library:** $(Escape-AppriseMarkdown $Lib)")
+            $bodyLines.Add("**Provider:** $(Escape-AppriseMarkdown $providerName)")
+            $bodyLines.Add("**Language:** $(Escape-AppriseMarkdown $lang)")
+            $bodyLines.Add("**Fallback:** $(Escape-AppriseMarkdown $fallback) | **Truncated:** $(Escape-AppriseMarkdown $truncated)")
+            if ($favurl -match '^https?://') {
+                $bodyLines.Add("**Source:** [Open on Provider]($favurl)")
             }
-            Else {
-                apprise --notification-type="success" --title="Posterizarr" --body="Run took: $FormattedTimespawn`nIt Created '$posterCount' Images" "$global:NotifyUrl"
+            if ($isItemError) {
+                $bodyLines.Add("**Status:** Missing artwork or processing error — please check log.")
             }
+
+            $attachCandidate = $null
+            if (-not $isItemError) {
+                if (-not [string]::IsNullOrWhiteSpace($ImagePath) -and (Test-Path -LiteralPath $ImagePath -PathType Leaf) -and (Get-Item -LiteralPath $ImagePath).Length -le 9961472) {
+                    $attachCandidate = $ImagePath
+                }
+                elseif ($DLSource -match '^https?://') {
+                    $attachCandidate = $DLSource
+                }
+            }
+
+            Send-AppriseNotification -Title $appriseTitle -Body ($bodyLines -join "`n") -NotificationType $notifType -AttachPath $attachCandidate | Out-Null
         }
     }
 }
@@ -618,31 +766,86 @@ function Send-SummaryNotification {
         return # Do nothing if notifications are off
     }
 
-    # 1. Handle Apprise (Docker)
-    if ($global:NotifyUrl -notlike '*discord*' -and $env:POWERSHELL_DISTRIBUTION_CHANNEL -like 'PSDocker*') {
-        $body = "Run took: $FormattedTimespawn`nIt Created '$PosterCount' Images"
-
-        if ($ScriptMode -eq 'backup') {
-            $body = "Run took: $FormattedTimespawn`nIt Downloaded '$PosterCount' Images"
-        }
-        if ($ScriptMode -eq 'syncjelly' -or $ScriptMode -eq 'syncemby') {
-            $body = "Run took: $FormattedTimespawn`nIt Synced '$UploadCount' Images"
-        }
-        if ($ScriptMode -eq 'logoupdater') {
-            $body = "Run took: $FormattedTimespawn`nIt Matched '$MatchedCount' and Updated '$UploadCount' Logos"
+    # 1. Handle Apprise (Docker or local CLI)
+    if (-not (Test-DiscordNotifyUrl -NotifyUrl $global:NotifyUrl) -and (Test-AppriseAvailable)) {
+        $appriseTitle = switch ($ScriptMode) {
+            'backup' { "Posterizarr — Backup Run" }
+            { $_ -in @('syncjelly', 'syncemby') } { "Posterizarr — Sync Run" }
+            'testing' { "Posterizarr — Test Run" }
+            { $_ -in @('tautulli', 'arr') } { "Posterizarr — Recently Added Run" }
+            'logoupdater' { "Posterizarr — Logo Updater Run" }
+            Default { "Posterizarr — Run Summary" }
         }
 
-        if ($ErrorCount -ge '1') {
-            apprise --notification-type="failure" --title="Posterizarr" --body="$body`n`nDuring execution '$ErrorCount' Errors occurred, please check log." "$global:NotifyUrl"
+        $notifType = if ($ErrorCount -ge 1) {
+            'failure'
+        }
+        elseif ($FallbackCount -gt 1 -or $PosterUnknownCount -ge 1 -or $TruncatedCount -gt 1) {
+            'warning'
         }
         else {
-            apprise --notification-type="success" --title="Posterizarr" --body="$body" "$global:NotifyUrl"
+            'success'
         }
+
+        $runtimeText = if ([string]::IsNullOrWhiteSpace($FormattedTimespawn)) { 'N/A' } else { Escape-AppriseMarkdown $FormattedTimespawn }
+        $bodyLines = [System.Collections.Generic.List[string]]::new()
+        $bodyLines.Add("**Runtime:** $runtimeText")
+
+        if ($ScriptMode -eq 'logoupdater' -and -not [string]::IsNullOrWhiteSpace($LibName)) {
+            $bodyLines.Add("**Library:** $(Escape-AppriseMarkdown $LibName)")
+        }
+
+        if ($ScriptMode -eq 'backup') {
+            $postersDownloaded = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+            $bodyLines.Add("**Downloaded:** Posters: $postersDownloaded | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
+        }
+        elseif ($ScriptMode -in @('syncjelly', 'syncemby')) {
+            $postersUploaded = [Math]::Max(0, $UploadCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+            $bodyLines.Add("**Uploaded:** Posters: $postersUploaded | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
+        }
+        elseif ($ScriptMode -eq 'logoupdater') {
+            $bodyLines.Add("**Logos:** Matched: $MatchedCount | Updated: $UploadCount")
+        }
+        elseif ($ScriptMode -eq 'testing') {
+            $testPosters = if ($null -ne $posterscount) { $posterscount } else { $PosterCount }
+            $bodyLines.Add("**Assets:** Posters: $testPosters | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
+        }
+        else {
+            $postersCreated = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+            $bodyLines.Add("**Created:** Posters: $postersCreated | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount (Total: $PosterCount)")
+        }
+
+        if ($ScriptMode -eq 'testing') {
+            $bodyLines.Add("**Truncated:** $TruncatedCount")
+        }
+        elseif ($ScriptMode -eq 'logoupdater') {
+            $bodyLines.Add("**Errors:** $ErrorCount")
+        }
+        else {
+            $bodyLines.Add("**Stats:** Errors: $ErrorCount | Fallbacks: $FallbackCount | Textless: $TextlessCount | Truncated: $TruncatedCount | Unknown: $PosterUnknownCount")
+            if (($SkipTBA -eq 'true' -or $SkipJapTitle -eq 'true') -and $ScriptMode -notin @('tautulli', 'arr')) {
+                $bodyLines.Add("**Skipped:** TBA: $SkipTBACount | Jap/Chinese: $SkipJapTitleCount")
+            }
+        }
+
+        if ($AssetCleanup -eq 'true' -and $ScriptMode -notin @('testing', 'backup', 'syncjelly', 'syncemby', 'logoupdater')) {
+            $bodyLines.Add("**Cleanup:** Images: $ImagesCleared | Folders: $PathsCleared | Saved: $(Escape-AppriseMarkdown "$SavedSizeString")")
+        }
+
+        if ($ErrorCount -ge 1) {
+            $bodyLines.Add("During execution $ErrorCount error(s) occurred — please check log.")
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($CurrentScriptVersion)) {
+            $bodyLines.Add("v$CurrentScriptVersion | IM $global:CurrentImagemagickversion")
+        }
+
+        Send-AppriseNotification -Title $appriseTitle -Body ($bodyLines -join "`n") -NotificationType $notifType | Out-Null
         return
     }
 
     # 2. Handle Discord
-    if ($global:NotifyUrl -like '*discord*') {
+    if (Test-DiscordNotifyUrl -NotifyUrl $global:NotifyUrl) {
 
         $desc = "Run took: $FormattedTimespawn"
         if ($ScriptMode -eq 'backup') {

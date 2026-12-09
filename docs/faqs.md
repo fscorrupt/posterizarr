@@ -1,5 +1,15 @@
 # Frequently Asked Questions (FAQs)
 
+## General: Do I still need Kometa or ImageMaid alongside Posterizarr?
+
+**No.** Posterizarr is an all-in-one solution that completely replaces both **Kometa Overlays** and **ImageMaid** in a single container and Web UI — and does so faster:
+
+- **Replaces Kometa Overlays:** Posterizarr's native **[Dynamic Overlays](dynamic_overlays.md)** composites badges (ratings, 4K/HDR ribbons, audio/subtitle flags, runtime, status, studio/network logos, custom PNGs, and more) in memory with Pillow (`PIL`), uses a **SQLite change-detection fingerprint cache** to skip unchanged items, supports an optional **Local IMDb Dataset** to avoid slow per-item API calls, and pushes directly to **Plex, Jellyfin, and Emby** while keeping clean source artwork untouched on disk.
+- **Replaces ImageMaid:** Built-in **[Plex Image Cleanup](plex_image_cleanup.md)** removes old, unselected Plex metadata uploads on a schedule or on demand with **Read Only** reports, **Quarantine** recovery, and selected-artwork protection.
+- **No competing containers:** Artwork generation, Dynamic Overlays, webhooks, and cleanup share one coordinated scheduler and job lock, avoiding overwrite loops.
+
+You only need a separate Kometa instance if you rely on non-overlay Kometa features such as Kometa Collections or metadata builders (see [Optional Kometa Compatibility](kometaintegration.md)).
+
 ## Plex: Secure Connection Issues
 
 **Question:** I changed my Plex server to "Secure connections: Required" and now Posterizarr cannot reconnect. I tried using the server's IP address and port, but it doesn't work. What should I do?

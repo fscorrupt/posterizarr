@@ -65,6 +65,7 @@ from ratings_service import resolve_media_ratings, resolve_season_ratings, build
 from overlay_external_lists import resolve_tmdb_keywords, resolve_external_lists_for_library
 from dynamic_overlays_service import get_dynamic_overlays_settings, season_ratings_enabled_for_library
 from plex_push_service import get_asset_path_from_config
+from plex_guid_utils import extract_plex_guids
 from silo_client import SiloClient, get_silo_credentials
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -266,11 +267,7 @@ async def resolve_episode_overlay_ratings(
             logger.debug("[OverlaySync] Episode metadata unavailable for %s (%s)", episode_id, type(error).__name__)
     if server_type == "plex" and xml_bytes:
         root = fromstring(xml_bytes)
-        for guid in root.findall(".//Guid"):
-            identifier = str(guid.get("id") or "")
-            if identifier.startswith("imdb://"):
-                imdb_id = identifier.removeprefix("imdb://").split("?")[0]
-                break
+        imdb_id = extract_plex_guids(root, recursive=True).get("imdb") or imdb_id
     return await resolve_media_ratings(
         server_type=server_type, item_id=episode_id, title=episode["title"], year=None,
         media_type="episode", imdb_id=imdb_id, tmdb_id=parent_metadata.get("tmdb_id"),
@@ -1057,7 +1054,12 @@ async def fetch_show_episode_stream_data(
                 all_streams.append(summary)
             season_streams[season_number] = aggregate_episode_streams(season_items, language_order)
     elif server_type in ("jellyfin", "emby"):
-        headers = {"X-Emby-Token": credentials.get("api_key"), "Accept": "application/json"}
+        jf_key = credentials.get("api_key") or ""
+        headers = {
+            "X-Emby-Token": jf_key,
+            "Authorization": f'MediaBrowser Token="{jf_key}"',
+            "Accept": "application/json",
+        }
         response = await http_client.get(f"{server_url}/Shows/{item_id}/Seasons?isMissing=false", headers=headers)
         if response.status_code != 200:
             return None
@@ -3009,11 +3011,11 @@ def build_overlay_layers_for_item(
             badge_dir = overlays_dir / "assets" / "resolution"
             selected_asset = variables.get(f"file_{tier}")
             fallback_artwork = None
+            engine = _get_overlay_config_engine(overlays_dir)
             if selected_asset:
                 asset_path = Path(str(selected_asset))
-                artwork = asset_path if asset_path.is_absolute() else overlays_dir / "assets" / asset_path
+                artwork = engine.resolve_image_path(str(selected_asset)) or (asset_path if asset_path.is_absolute() else overlays_dir / "assets" / asset_path)
             else:
-                engine = _get_overlay_config_engine(overlays_dir)
                 base_artwork = engine.resolve_image_path(f"resolution/{tier}.png") or badge_dir / f"{tier}.png"
                 if variant:
                     artwork = engine.resolve_image_path(f"resolution/{tier}{variant}.png")
@@ -3024,7 +3026,7 @@ def build_overlay_layers_for_item(
                 else:
                     artwork = base_artwork
             res_layer = {
-                "name": "resolution", "type": "image", "image_path": str(artwork), "scale_height": int(variables.get("scale_height", 55)),
+                "name": "resolution", "type": "image", "image_path": str(artwork),
                 "horizontal_align": variables.get("horizontal_align") or variables.get("horizontal_position") or "left",
                 "vertical_align": variables.get("vertical_align") or variables.get("vertical_position") or "top",
                 "horizontal_offset": int(variables.get("horizontal_offset", 15)), "vertical_offset": int(variables.get("vertical_offset", 15)),
@@ -3035,6 +3037,11 @@ def build_overlay_layers_for_item(
                 "back_padding": int(variables.get("back_padding", 0)),
                 "fit_to_box": True,
             }
+            explicit_scale_height = variables.get("scale_height")
+            if explicit_scale_height is not None:
+                res_layer["scale_height"] = int(explicit_scale_height)
+            elif not selected_asset:
+                res_layer["scale_height"] = 55
             if fallback_artwork and str(fallback_artwork) != str(artwork):
                 res_layer["fallback_image_path"] = str(fallback_artwork)
             native_rating_layers.append(res_layer)
@@ -4046,17 +4053,10 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
     ed_val = it.get("editionTitle") or it.get("edition") or extract_edition(part_file, rf, t)
     s_up_at = it.get("updatedAt") or it.get("addedAt")
 
-    p_imdb = None
-    p_tmdb = None
-    p_tvdb = None
-    for g_node in it.findall(".//Guid"):
-        gid = g_node.get("id", "")
-        if gid.startswith("imdb://"):
-            p_imdb = gid[7:]
-        elif gid.startswith("tmdb://"):
-            p_tmdb = gid[7:]
-        elif gid.startswith("tvdb://"):
-            p_tvdb = gid[7:]
+    guids = extract_plex_guids(it, recursive=True, fallback_paths=[rf, part_file])
+    p_imdb = guids.get("imdb")
+    p_tmdb = guids.get("tmdb")
+    p_tvdb = guids.get("tvdb")
 
     return {
         "id": rk,
@@ -4279,7 +4279,9 @@ async def search_overlay_sync_items(
         server_url = config["url"]
         excluded = {str(name).casefold() for name in config.get("excluded_libs", [])}
         headers = {"X-Plex-Token": config.get("token") or "", "Accept": "application/xml"} if server_type == "plex" else {
-            "X-Emby-Token": config.get("api_key") or "", "Accept": "application/json",
+            "X-Emby-Token": config.get("api_key") or "",
+            "Authorization": f'MediaBrowser Token="{config.get("api_key") or ""}"',
+            "Accept": "application/json",
         }
         try:
             if server_type == "silo":
@@ -4492,7 +4494,11 @@ async def _fetch_overlay_target_items(
                 response = await http_client.get(
                     f"{server_url}/Items",
                     params={"Ids": item_id, "CollapseBoxSetItems": "false", "Fields": "Path,ProviderIds,ProductionYear,MediaStreams,MediaSources,Width,Height,OfficialRating,CustomRating,RunTimeTicks,Status,Studios,CommunityRating,CriticRating,DateModified,DateCreated"},
-                    headers={"X-Emby-Token": credentials.get("api_key"), "Accept": "application/json"},
+                    headers={
+                        "X-Emby-Token": credentials.get("api_key") or "",
+                        "Authorization": f'MediaBrowser Token="{credentials.get("api_key") or ""}"',
+                        "Accept": "application/json",
+                    },
                 )
                 if response.status_code != 200:
                     write_log(f"  [-] Target '{item_id}' ({library_name}): HTTP {response.status_code}. Skipping.")
@@ -5196,7 +5202,11 @@ async def _run_overlay_sync_task(
                                 location_resp = await http_client.get(
                                     f"{s_url}/Items",
                                     params={"Ids": str(item_id), "CollapseBoxSetItems": "false", "Fields": "Path,ProviderIds,ProductionYear"},
-                                    headers={"X-Emby-Token": creds.get("api_key"), "Accept": "application/json"}
+                                    headers={
+                                        "X-Emby-Token": creds.get("api_key") or "",
+                                        "Authorization": f'MediaBrowser Token="{creds.get("api_key") or ""}"',
+                                        "Accept": "application/json",
+                                    }
                                 )
                                 if location_resp.status_code == 200:
                                     for show_data in location_resp.json().get("Items", []):
@@ -5366,14 +5376,15 @@ async def _run_overlay_sync_task(
                                                 item["studio"] = d_node.get("studio")
                                                 break
 
-                                    # Extract TMDb and IMDb IDs from Guids if not already resolved
-                                    if not item.get("tmdb_id") or not item.get("imdb_id"):
-                                        for g_node in m_root.findall(".//Guid"):
-                                            gid = g_node.get("id", "")
-                                            if gid.startswith("tmdb://") and not item.get("tmdb_id"):
-                                                item["tmdb_id"] = gid[7:]
-                                            elif gid.startswith("imdb://") and not item.get("imdb_id"):
-                                                item["imdb_id"] = gid[7:]
+                                    # Extract TMDb, IMDb, and TVDB IDs from Guids if not already resolved
+                                    if not item.get("tmdb_id") or not item.get("imdb_id") or not item.get("tvdb_id"):
+                                        resolved_guids = extract_plex_guids(m_root, recursive=True)
+                                        if resolved_guids.get("tmdb") and not item.get("tmdb_id"):
+                                            item["tmdb_id"] = resolved_guids["tmdb"]
+                                        if resolved_guids.get("imdb") and not item.get("imdb_id"):
+                                            item["imdb_id"] = resolved_guids["imdb"]
+                                        if resolved_guids.get("tvdb") and not item.get("tvdb_id"):
+                                            item["tvdb_id"] = resolved_guids["tvdb"]
 
                                     if not item.get("status"):
                                         for d_node in m_root.findall(".//Directory"):

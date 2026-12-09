@@ -173,6 +173,24 @@ ORIGINAL_KEYS = {
     "CollectionPosterTextOffset": "text_offset",
     "CollectionPosterLineSpacing": "lineSpacing",
     "CollectionPosterTextGravity": "TextGravity",
+    # SquareArtOverlayPart
+    "SquareArtFontAllCaps": "fontAllCaps",
+    "SquareArtAddOverlay": "AddOverlay",
+    "SquareArtAddBorder": "AddBorder",
+    "SquareArtAddText": "AddText",
+    "SquareArtAddTextStroke": "AddTextStroke",
+    "SquareArtStrokecolor": "strokecolor",
+    "SquareArtStrokewidth": "strokewidth",
+    "SquareArtFontcolor": "fontcolor",
+    "SquareArtBordercolor": "bordercolor",
+    "SquareArtMinPointSize": "minPointSize",
+    "SquareArtMaxPointSize": "maxPointSize",
+    "SquareArtBorderwidth": "borderwidth",
+    "SquareArtMaxWidth": "MaxWidth",
+    "SquareArtMaxHeight": "MaxHeight",
+    "SquareArtTextOffset": "text_offset",
+    "SquareArtLineSpacing": "lineSpacing",
+    "SquareArtTextGravity": "TextGravity",
 }
 
 
@@ -237,6 +255,7 @@ def remove_prefix_with_original_case(flat_key):
         "TitleCardEP",
         "TitleCard",
         "ShowTitle",
+        "SquareArt",
         "Background",
         "Poster",
     ]:
@@ -264,6 +283,7 @@ CONFIG_GROUPS = {
     "tvdbapi": "ApiPart",
     "tmdbtoken": "ApiPart",
     "FanartTvAPIKey": "ApiPart",
+    "MediuxAPIKey": "ApiPart",
     "PlexToken": "ApiPart",
     "FavProvider": "ApiPart",
     "ProviderPriorityMode": "ApiPart",
@@ -284,6 +304,7 @@ CONFIG_GROUPS = {
     "TmdbLanguageMappings": "ApiPart",
     "PreferredBackgroundLanguageOrder": "ApiPart",
     "PreferredTCLanguageOrder": "ApiPart",
+    "PreferredSquareArtLanguageOrder": "ApiPart",
     "LibraryLanguageOverrides": "ApiPart",
     # PlexPart
     "PlexLibstoExclude": "PlexPart",
@@ -405,6 +426,21 @@ CONFIG_GROUPS = {
     "UseOriginalTitle": "PrerequisitePart",
     "telemetry": "PrerequisitePart",
     "ParallelJobs": "PrerequisitePart",
+    "SquareArt": "PrerequisitePart",
+    "SquareArtFileName": "PrerequisitePart",
+    "SquareArtSourceMode": "PrerequisitePart",
+    "UseSquareLogo": "PrerequisitePart",
+    "SkipLocalSquareArtTextAdd": "PrerequisitePart",
+    "DisableOnlineSquareArtFetch": "PrerequisitePart",
+    "squareartfont": "PrerequisitePart",
+    "squareartoverlayfile": "PrerequisitePart",
+    "showsquareartoverlayfile": "PrerequisitePart",
+    "UseSquareArtResolutionOverlays": "PrerequisitePart",
+    "SquareArt4k": "PrerequisitePart",
+    "SquareArt1080p": "PrerequisitePart",
+    "4KDoViSquareArt": "PrerequisitePart",
+    "4KHDR10SquareArt": "PrerequisitePart",
+    "4KDoViHDR10SquareArt": "PrerequisitePart",
     # OverlayPart
     "ImageProcessing": "OverlayPart",
     "outputQuality": "OverlayPart",
@@ -551,6 +587,24 @@ CONFIG_GROUPS = {
     "CollectionPosterTextOffset": "CollectionPosterOverlayPart",
     "CollectionPosterLineSpacing": "CollectionPosterOverlayPart",
     "CollectionPosterTextGravity": "CollectionPosterOverlayPart",
+    # SquareArtOverlayPart
+    "SquareArtFontAllCaps": "SquareArtOverlayPart",
+    "SquareArtAddOverlay": "SquareArtOverlayPart",
+    "SquareArtAddBorder": "SquareArtOverlayPart",
+    "SquareArtAddText": "SquareArtOverlayPart",
+    "SquareArtAddTextStroke": "SquareArtOverlayPart",
+    "SquareArtStrokecolor": "SquareArtOverlayPart",
+    "SquareArtStrokewidth": "SquareArtOverlayPart",
+    "SquareArtFontcolor": "SquareArtOverlayPart",
+    "SquareArtBordercolor": "SquareArtOverlayPart",
+    "SquareArtMinPointSize": "SquareArtOverlayPart",
+    "SquareArtMaxPointSize": "SquareArtOverlayPart",
+    "SquareArtBorderwidth": "SquareArtOverlayPart",
+    "SquareArtMaxWidth": "SquareArtOverlayPart",
+    "SquareArtMaxHeight": "SquareArtOverlayPart",
+    "SquareArtTextOffset": "SquareArtOverlayPart",
+    "SquareArtLineSpacing": "SquareArtOverlayPart",
+    "SquareArtTextGravity": "SquareArtOverlayPart",
 }
 
 
@@ -586,6 +640,7 @@ UI_GROUPS = {
         "tvdbapi",
         "tmdbtoken",
         "FanartTvAPIKey",
+        "MediuxAPIKey",
         "FavProvider",
         "ProviderPriorityMode",
         "ProviderOrder",
@@ -625,6 +680,7 @@ UI_GROUPS = {
         "PreferredSeasonLanguageOrder",
         "PreferredBackgroundLanguageOrder",
         "PreferredTCLanguageOrder",
+        "PreferredSquareArtLanguageOrder",
         "LogoLanguageOrder",
         "TmdbLanguageMappings",
         "LibraryLanguageOverrides",
@@ -645,6 +701,7 @@ UI_GROUPS = {
         "WidthHeightFilter",
         "UseLogo",
         "UseBGLogo",
+        "UseSquareLogo",
         "UseClearlogo",
         "UseClearart",
         "LogoTextFallback",
@@ -779,6 +836,41 @@ UI_GROUPS = {
         "BackgroundStrokewidth",
         "BackgroundLineSpacing",
         "BackgroundTextGravity",
+    ],
+    "Square Art Settings": [
+        "DisableOnlineSquareArtFetch",
+        "SquareArt",
+        "SquareArtFileName",
+        "SquareArtSourceMode",
+        "SkipLocalSquareArtTextAdd",
+        "UseSquareArtResolutionOverlays",
+        "SquareArt4k",
+        "SquareArt1080p",
+        "4KDoViSquareArt",
+        "4KHDR10SquareArt",
+        "4KDoViHDR10SquareArt",
+        "squareartfont",
+        "squareartoverlayfile",
+        "showsquareartoverlayfile",
+    ],
+    "Square Art Overlays": [
+        "SquareArtFontAllCaps",
+        "SquareArtAddOverlay",
+        "SquareArtAddBorder",
+        "SquareArtAddText",
+        "SquareArtFontcolor",
+        "SquareArtBordercolor",
+        "SquareArtMinPointSize",
+        "SquareArtMaxPointSize",
+        "SquareArtBorderwidth",
+        "SquareArtMaxWidth",
+        "SquareArtMaxHeight",
+        "SquareArtTextOffset",
+        "SquareArtAddTextStroke",
+        "SquareArtStrokecolor",
+        "SquareArtStrokewidth",
+        "SquareArtLineSpacing",
+        "SquareArtTextGravity",
     ],
     "Title Card Settings": [
         "DisableOnlineTitleCardFetch",
@@ -949,6 +1041,8 @@ def flatten_config(grouped_config):
                     flat_key = apply_prefix_with_conversion("CollectionTitle", key)
                 elif group_name == "CollectionPosterOverlayPart":
                     flat_key = apply_prefix_with_conversion("CollectionPoster", key)
+                elif group_name == "SquareArtOverlayPart":
+                    flat_key = apply_prefix_with_conversion("SquareArt", key)
                 else:
                     # For simple groups (ApiPart, Notification, WebUI, etc.), use original key
                     flat_key = key
@@ -1039,6 +1133,11 @@ def unflatten_config(flat_config):
             and group_name == "CollectionPosterOverlayPart"
         ):
             storage_key = remove_prefix_with_original_case(key)
+        elif (
+            key.startswith("SquareArt")
+            and group_name == "SquareArtOverlayPart"
+        ):
+            storage_key = remove_prefix_with_original_case(key)
 
         # Convert booleans to strings "true"/"false" for PowerShell script compatibility
         if isinstance(value, bool):
@@ -1064,6 +1163,7 @@ DISPLAY_NAMES = {
     "tvdbapi": "TVDB API Key",
     "tmdbtoken": "TMDB API Token",
     "FanartTvAPIKey": "Fanart.tv API Key",
+    "MediuxAPIKey": "MediUX API Key",
     "PlexToken": "Plex Token",
     "JellyfinAPIKey": "Jellyfin API Key",
     "EmbyAPIKey": "Emby API Key",
@@ -1346,6 +1446,40 @@ DISPLAY_NAMES = {
     "CollectionPosterTextOffset": "Text Offset",
     "CollectionPosterLineSpacing": "Line Spacing",
     "CollectionPosterTextGravity": "Text Gravity",
+    # Square Art Settings & Overlays
+    "PreferredSquareArtLanguageOrder": "Preferred Square Art Language Order",
+    "SquareArt": "Create Square Art",
+    "SquareArtFileName": "Square Art File Name",
+    "SquareArtSourceMode": "Square Art Source Mode",
+    "UseSquareLogo": "Use Logo for Square Art",
+    "SkipLocalSquareArtTextAdd": "Skip Text on Local Square Art",
+    "DisableOnlineSquareArtFetch": "Disable Online Square Art Fetch",
+    "squareartfont": "Square Art Font",
+    "squareartoverlayfile": "Square Art Overlay File",
+    "showsquareartoverlayfile": "Show Square Art Overlay File",
+    "UseSquareArtResolutionOverlays": "Use Square Art Resolution Overlays",
+    "SquareArt4k": "4K Square Art Overlay",
+    "SquareArt1080p": "1080p Square Art Overlay",
+    "4KDoViSquareArt": "4K DoVi Square Art Overlay",
+    "4KHDR10SquareArt": "4K HDR10 Square Art Overlay",
+    "4KDoViHDR10SquareArt": "4K DoVi/HDR10 Square Art Overlay",
+    "SquareArtFontAllCaps": "All Caps Font",
+    "SquareArtAddOverlay": "Add Overlay",
+    "SquareArtAddBorder": "Add Border",
+    "SquareArtAddText": "Add Text",
+    "SquareArtAddTextStroke": "Add Text Stroke",
+    "SquareArtStrokecolor": "Stroke Color",
+    "SquareArtStrokewidth": "Stroke Width",
+    "SquareArtFontcolor": "Font Color",
+    "SquareArtBordercolor": "Border Color",
+    "SquareArtMinPointSize": "Min Font Size",
+    "SquareArtMaxPointSize": "Max Font Size",
+    "SquareArtBorderwidth": "Border Width",
+    "SquareArtMaxWidth": "Max Text Width",
+    "SquareArtMaxHeight": "Max Text Height",
+    "SquareArtTextOffset": "Text Offset",
+    "SquareArtLineSpacing": "Line Spacing",
+    "SquareArtTextGravity": "Text Gravity",
 }
 
 

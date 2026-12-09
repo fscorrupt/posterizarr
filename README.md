@@ -3,9 +3,10 @@
     <img src="docs/images/logo_banner.png" alt="Posterizarr" width="340">
   </a>
 
-  <h3>Automated Artwork &amp; Native Dynamic Overlays for Plex, Jellyfin &amp; Emby</h3>
+  <h3>All-in-One Automated Artwork, Native Dynamic Overlays &amp; Plex Cleanup</h3>
   <p>
-    Generate consistent posters, seasons, backgrounds, title cards, and collections — while keeping your clean source artwork untouched on disk.
+    <strong>Completely replace Kometa Overlays and ImageMaid in one faster app.</strong><br>
+    Generate consistent posters, seasons, backgrounds, title cards, and collections, composite overlays in memory, and clean up unused Plex uploads — while keeping your clean source artwork untouched on disk.
   </p>
 
   <p>
@@ -40,21 +41,40 @@
       Generate matching posters, seasons, title cards, backgrounds, collections, and clearlogos via TMDb, TheTVDB, Fanart.tv, and Plex.
     </td>
     <td width="50%" valign="top">
-      <strong>✨ Native Dynamic Overlays</strong><br>
-      Import Kometa-style YAML, preview badges live, share portable bundles via the <a href="https://github.com/fscorrupt/posterizarr-community">Community Gallery</a>, and composite in memory — no extra container, clean sources untouched.
+      <strong>✨ Native Dynamic Overlays (Replaces Kometa Overlays)</strong><br>
+      A faster, drop-in replacement for <strong>Kometa Overlays</strong>: import Kometa-style YAML or <a href="https://github.com/fscorrupt/posterizarr-community">Community Gallery</a> bundles, preview badges live, and composite in memory with fingerprint caching that skips unchanged items — no extra container, clean sources untouched.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>📺 Plex, Jellyfin &amp; Emby</strong><br>
-      Direct sync, real-time WebSocket plugins with optional Plex Direct Sync, AniMetaFill, Asset Title Review, local IMDb ratings, and Plex Image Cleanup. <em>(Silo: experimental)</em>
+      <strong>📺 Plex, Jellyfin &amp; Emby + Plex Image Cleanup</strong><br>
+      Direct sync, real-time WebSocket plugins with optional Plex Direct Sync, AniMetaFill, Asset Title Review, local IMDb ratings, and built-in <a href="https://fscorrupt.github.io/posterizarr/plex_image_cleanup/">Plex Image Cleanup</a> (replaces standalone <strong>ImageMaid</strong>). <em>(Silo: experimental)</em>
     </td>
     <td width="50%" valign="top">
-      <strong>⚡ Web UI &amp; Automation</strong><br>
-      All-in-one Web UI with guided setup, built-in Scheduler, native Tautulli, Sonarr, and Radarr webhooks, Testing Mode, and safe Dry Run.
+      <strong>⚡ One Container, One Web UI</strong><br>
+      All-in-one Web UI with guided setup, a single coordinated Scheduler (no container overwrite loops), native Tautulli, Sonarr, and Radarr webhooks, Testing Mode, and safe Dry Run.
     </td>
   </tr>
 </table>
+
+<br>
+
+<div align="center">
+  <h3>⚡ All-in-One: Replace Kometa Overlays &amp; ImageMaid</h3>
+  <p>
+    Stop juggling multiple containers, duplicate metadata scans, and competing upload schedules. Posterizarr combines artwork generation, overlays, and Plex upload cleanup in one faster stack.
+  </p>
+</div>
+
+| Workflow | Traditional Multi-Container Stack | Posterizarr (All-in-One) |
+|---|---|---|
+| **Artwork + Overlays** | Separate artwork generator + Kometa Overlays container | **One app &amp; Web UI** — clean artwork + native Dynamic Overlays |
+| **Speed &amp; Efficiency** | Full library scans, disk temp files, per-item API calls | **Faster** — in-memory `PIL` compositing, SQLite fingerprint cache (skips unchanged items), optional local IMDb dataset |
+| **Plex Upload Cleanup** | Separate **ImageMaid** container &amp; schedule | **Built-in Plex Image Cleanup** with Read Only reports, Quarantine &amp; safe job locking |
+| **Media Servers** | Plex-only for Kometa &amp; ImageMaid | **Plex, Jellyfin &amp; Emby** via direct REST APIs |
+| **Scheduling &amp; Safety** | Risk of containers overwriting each other's artwork | **Single coordinated scheduler** — clean `/assets` preserved on disk |
+
+> **Still using Kometa for Collections or Metadata builders?** Posterizarr keeps [optional Kometa compatibility](https://fscorrupt.github.io/posterizarr/kometaintegration/), so you only run Kometa if you need its non-overlay features.
 
 <br>
 

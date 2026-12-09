@@ -273,10 +273,6 @@ function Select-SameLocationMatch {
                         }
                     }
                 }
-                $metadatatemp = $Metadata.MediaContainer.$contentquery.guid.id
-                $tmdbpattern = 'tmdb://(\d+)'
-                $imdbpattern = 'imdb://tt(\d+)'
-                $tvdbpattern = 'tvdb://(\d+)'
                 if ($Metadata.MediaContainer.$contentquery.Location) {
                     $location = $Metadata.MediaContainer.$contentquery.Location.path
                     if ($location) {
@@ -374,17 +370,10 @@ function Select-SameLocationMatch {
                     $SeasonRatingkeys = $SeasonsTemp.ratingKey -join ','
                     $SeasonPosterUrl = ($SeasonsTemp | Where-Object { $_.type -eq "season" }).thumb -join ','
                 }
-                $matchesimdb = [regex]::Matches($metadatatemp, $imdbpattern)
-                $matchestmdb = [regex]::Matches($metadatatemp, $tmdbpattern)
-                $matchestvdb = [regex]::Matches($metadatatemp, $tvdbpattern)
-                if ($matchesimdb.value) { $imdbid = $matchesimdb.value.Replace('imdb://', '') }Else { $imdbid = $null }
-                if ($matchestmdb.value) { $tmdbid = $matchestmdb.value.Replace('tmdb://', '') }Else { $tmdbid = $null }
-                if ($matchestvdb.value) { $tvdbid = $matchestvdb.value.Replace('tvdb://', '') }Else { $tvdbid = $null }
-
-                # check if there are more then 1 entry in id´s
-                if ($tvdbid.count -gt '1') { $tvdbid = $tvdbid[0] }
-                if ($tmdbid.count -gt '1') { $tmdbid = $tmdbid[0] }
-                if ($imdbid.count -gt '1') { $imdbid = $imdbid[0] }
+                $extIds = Get-PlexExternalIds -ItemNode $Metadata.MediaContainer.$contentquery -FallbackPath $location
+                $imdbid = $extIds.ImdbId
+                $tmdbid = $extIds.TmdbId
+                $tvdbid = $extIds.TvdbId
 
                 if ($Metadata.MediaContainer.$contentquery.Label.tag) {
                     $Labels = $($Metadata.MediaContainer.$contentquery.Label.tag -join ',')

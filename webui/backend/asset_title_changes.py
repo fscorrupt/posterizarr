@@ -15,6 +15,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 from defusedxml.ElementTree import fromstring
+from plex_guid_utils import extract_plex_guids
 
 logger = logging.getLogger(__name__)
 
@@ -283,7 +284,14 @@ async def download_media_server_original(job, credentials, destination_dir, conf
     if not server or urlsplit(source).scheme not in ("http", "https") or _origin(source) != _origin(server):
         logger.warning("[TitleChanges] Cannot force recreate %s: the recorded original is not on the configured media server.", name)
         return None
-    headers = {"X-Plex-Token": credentials.get("token") or ""} if job.get("server_type") == "plex" else {"X-Emby-Token": credentials.get("api_key") or ""}
+    if job.get("server_type") == "plex":
+        headers = {"X-Plex-Token": credentials.get("token") or ""}
+    else:
+        api_key = credentials.get("api_key") or ""
+        headers = {
+            "X-Emby-Token": api_key,
+            "Authorization": f'MediaBrowser Token="{api_key}"',
+        }
     try:
         async with httpx.AsyncClient(timeout=30, verify=False, follow_redirects=False) as client:
             response = await client.get(source, headers=headers)
@@ -485,12 +493,20 @@ class AssetTitleChanges:
                     logger.warning("[TitleChanges] Cannot recreate %s (%s): the original image was taken from a media server and may contain overlays; a provider original is required.", path.name, library_name)
                 requires_review = prior.get("requires_review", not baseline or _same_title_snapshot(baseline[1], titles, media_type))
                 poster_type = "titlecard" if media_type == "episode" else ("season" if media_type == "season" else "poster")
+                raw_logo_source = str(record.get("LogoSource") or "").strip()
+                logo_source = (
+                    raw_logo_source
+                    if raw_logo_source.lower() not in ("", "false", "none", "null")
+                    and raw_logo_source.lower().startswith(("http://", "https://"))
+                    else ""
+                )
                 job = {"server_key": server_key, "server_type": server_type,
                              "server_url": server_url.rstrip("/"),
                              "item_id": str(item["id"]), "asset_path": str(path), "titles": titles,
                              "source": source, "library": library_name,
                              "provider_ids": item.get("provider_ids") or {},
                              "source_textless": str(record.get("Language") or "").casefold() == "textless",
+                             "logo_source": logo_source,
                              "folder": str(record["Rootfolder"]), "media_type": media_type,
                              "parent_id": str(item.get("parent_id") or item["id"]),
                              "poster_type": poster_type,
@@ -702,7 +718,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                     for node in page:
                         paths = [loc.get("path") for loc in node.findall("Location") if loc.get("path")]
                         roots = list(dict.fromkeys(p.replace("\\", "/").rstrip("/").split("/")[-1] for p in paths if p.rstrip("/\\")))
-                        identifiers = {guid.get("id", "").split("://")[0]: guid.get("id", "").split("://")[-1] for guid in node.findall("Guid")}
+                        identifiers = extract_plex_guids(node, fallback_paths=roots)
                         items.append({"id": node.get("ratingKey"), "library": name, "type": "movie",
                                       "title": node.get("title", ""), "parent_title": node.get("title", ""),
                                       "parent_id": node.get("ratingKey"),
@@ -768,7 +784,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                     ntype = node.get("type")
                     if ntype == "show" and enabled_types.get("show"):
                         roots = folder_roots.get(node.get("ratingKey"), [])
-                        identifiers = {guid.get("id", "").split("://")[0]: guid.get("id", "").split("://")[-1] for guid in node.findall("Guid")}
+                        identifiers = extract_plex_guids(node, fallback_paths=roots)
                         items.append({"id": node.get("ratingKey"), "library": name, "type": "show",
                                       "title": node.get("title", ""), "parent_title": node.get("title", ""),
                                       "parent_id": node.get("ratingKey"),
@@ -779,7 +795,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                         if parent is None:
                             continue
                         roots = folder_roots.get(parent.get("ratingKey"), [])
-                        identifiers = {guid.get("id", "").split("://")[0]: guid.get("id", "").split("://")[-1] for guid in parent.findall("Guid")}
+                        identifiers = extract_plex_guids(parent, fallback_paths=roots)
                         season_idx = int(node.get("index")) if node.get("index") is not None else None
                         items.append({"id": node.get("ratingKey"), "library": name, "type": "season",
                                       "title": node.get("title", ""), "parent_title": parent.get("title", ""),
@@ -792,7 +808,7 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                         if parent is None:
                             continue
                         roots = folder_roots.get(parent.get("ratingKey"), [])
-                        identifiers = {guid.get("id", "").split("://")[0]: guid.get("id", "").split("://")[-1] for guid in parent.findall("Guid")}
+                        identifiers = extract_plex_guids(parent, fallback_paths=roots)
                         items.append({"id": node.get("ratingKey"), "library": name, "type": "episode",
                                       "title": node.get("title", ""), "parent_title": parent.get("title", ""),
                                       "parent_id": parent.get("ratingKey"),
@@ -801,7 +817,11 @@ async def fetch_title_items(client, server_type, credentials, library="all", ena
                                       "season": int(node.get("parentIndex")) if node.get("parentIndex") is not None else None,
                                       "episode": int(node.get("index")) if node.get("index") is not None else None})
     elif server_type in ("jellyfin", "emby"):
-        headers = {"X-Emby-Token": credentials["api_key"]}
+        api_key = credentials["api_key"]
+        headers = {
+            "X-Emby-Token": api_key,
+            "Authorization": f'MediaBrowser Token="{api_key}"',
+        }
         response = await client.get(url + "/Library/VirtualFolders", headers=headers)
         response.raise_for_status()
         for folder in response.json():
@@ -926,7 +946,10 @@ async def queued_episode_title_is_current(job, config_path):
             title = item.get("title")
         else:
             response = await client.get(f"{server['url']}/Items", params={"Ids": job["item_id"]},
-                                        headers={"X-Emby-Token": server["api_key"]})
+                                        headers={
+                                            "X-Emby-Token": server["api_key"],
+                                            "Authorization": f'MediaBrowser Token="{server["api_key"]}"',
+                                        })
             response.raise_for_status()
             items = [item for item in response.json().get("Items", []) if str(item.get("Id")) == job["item_id"]]
             if len(items) != 1:

@@ -30,6 +30,7 @@ from PIL import Image, ImageDraw, ImageFont
 import httpx
 from urllib.parse import urlparse
 from imdb_dataset import ImdbDataset
+from plex_guid_utils import resolve_tmdb_id_from_tvdb
 
 logger = logging.getLogger("ratings_service")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -2121,7 +2122,35 @@ async def resolve_media_ratings(
             for source, column in EPISODE_RATING_SOURCE_COLUMNS.items()
         )
         missing_dataset_selection = cached and not reuse_partial_cache and cached.get("imdb_rating") is None and "imdb" in (enabled_sources or ["imdb"]) and imdb_dataset.status()["enabled"]
-        if cached and not missing_simkl_selection and not missing_episode_selection and not missing_dataset_selection:
+        mdblist_cache_columns = {
+            "imdb": "imdb_rating",
+            "tmdb": "tmdb_rating",
+            "tomatoes": "rt_critic_rating",
+            "rt_critic": "rt_critic_rating",
+            "tomatoesaudience": "rt_audience_rating",
+            "rt_audience": "rt_audience_rating",
+            "trakt": "trakt_rating",
+            "letterboxd": "letterboxd_rating",
+            "metacritic": "metacritic_rating",
+        }
+        cached_rating_sources = (cached.get("rating_sources") or {}) if cached else {}
+        mdblist_already_used = bool(cached) and (
+            str(cached.get("source") or "").lower() == "mdblist"
+            or "mdblist" in {str(v).lower() for v in cached_rating_sources.values()}
+        )
+        requested_sources = enabled_sources or ["imdb", "tmdb", "tomatoes", "tomatoesaudience"]
+        missing_mdblist_selection = (
+            bool(cached)
+            and not reuse_partial_cache
+            and bool(mdblist_api_key)
+            and media_type != "episode"
+            and not mdblist_already_used
+            and any(
+                source in mdblist_cache_columns and cached.get(mdblist_cache_columns[source]) is None
+                for source in requested_sources
+            )
+        )
+        if cached and not missing_simkl_selection and not missing_episode_selection and not missing_dataset_selection and not missing_mdblist_selection:
             return {
                 "imdb": cached.get("imdb_rating"),
                 "tmdb": cached.get("tmdb_rating"),
@@ -2211,6 +2240,15 @@ async def resolve_media_ratings(
     should_close_client = client is None
 
     try:
+        if media_type in ("movie", "show") and tvdb_id and tmdb_api_key and not tmdb_id:
+            resolved_tmdb, resolved_imdb = await resolve_tmdb_id_from_tvdb(
+                str(tvdb_id), media_type, tmdb_api_key, local_client, fetch_external_ids=not imdb_id
+            )
+            if resolved_tmdb:
+                tmdb_id = int(resolved_tmdb) if resolved_tmdb.isdigit() else resolved_tmdb
+            if resolved_imdb and not imdb_id:
+                imdb_id = resolved_imdb
+
         if media_type == "episode" and tmdb_id and tmdb_api_key and season_number is not None and episode_number is not None:
             needs_episode_details = ("tmdb" in enabled_sources and resolved.get("tmdb") is None) or (
                 not imdb_id and not season_override and (mdblist_api_key or omdb_api_key or imdb_dataset.status()["enabled"])

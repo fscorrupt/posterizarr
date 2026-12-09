@@ -1236,6 +1236,8 @@
     "assetReplacer": "Remplacement de ressource",
     "assetsManager": "Gestionnaire de superposition",
     "manualAssets": "Ressources manuelles",
+    "mediux": "MediUX Sets",
+    "tpdbImport": "TPDb / ZIP Import",
     "generalSettings": "Paramètres généraux",
     "library": "Bibliothèque",
     "notifications": "Notifications",
@@ -1712,6 +1714,10 @@
       "titleCards": {
         "title": "Cartons de titre",
         "description": "Cartons de titre d'épisode en 16:9"
+      },
+      "squareArt": {
+        "title": "Square Art",
+        "description": "Illustrations 1:1 2000x2000 pour Plex 1.43+ et Kometa"
       }
     },
     "features": {

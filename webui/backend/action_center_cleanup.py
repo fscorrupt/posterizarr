@@ -156,7 +156,11 @@ async def fetch_active_rootfolders_from_servers(
             if not srv_cfg.get("enabled") or not srv_cfg.get("url") or not srv_cfg.get("api_key"):
                 continue
             base_url = str(srv_cfg["url"]).rstrip("/")
-            headers = {"X-Emby-Token": srv_cfg["api_key"], "Accept": "application/json"}
+            headers = {
+                "X-Emby-Token": srv_cfg["api_key"],
+                "Authorization": f'MediaBrowser Token="{srv_cfg["api_key"]}"',
+                "Accept": "application/json",
+            }
             excluded = {str(name).strip().lower() for name in (srv_cfg.get("excluded_libs") or []) if name}
             try:
                 vf_resp = await client.get(f"{base_url}/Library/VirtualFolders", headers=headers)

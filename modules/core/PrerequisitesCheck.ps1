@@ -148,10 +148,10 @@ if ($config.PrerequisitePart.backgroundoverlayfile -eq 'backgroundoverlay.png' -
 if ($config.PrerequisitePart.backgroundoverlayfile -eq 'backgroundoverlay-innerglow.png' -or $config.PrerequisitePart.titlecardoverlayfile -eq 'backgroundoverlay-innerglow.png') {
     Test-And-Download -url "https://github.com/fscorrupt/posterizarr/raw/$($Branch)/Overlayfiles/backgroundoverlay-innerglow.png" -destination (Join-Path $global:OverlayPath 'backgroundoverlay-innerglow.png')
 }
-if ($config.PrerequisitePart.font -eq 'Rocky.ttf' -or $config.PrerequisitePart.backgroundfont -eq 'Rocky.ttf' -or $config.PrerequisitePart.titlecardfont -eq 'Rocky.ttf' -or $config.PrerequisitePart.RTLFont -eq 'Rocky.ttf') {
+if ($config.PrerequisitePart.font -eq 'Rocky.ttf' -or $config.PrerequisitePart.backgroundfont -eq 'Rocky.ttf' -or $config.PrerequisitePart.titlecardfont -eq 'Rocky.ttf' -or $config.PrerequisitePart.squareartfont -eq 'Rocky.ttf' -or $config.PrerequisitePart.RTLFont -eq 'Rocky.ttf') {
     Test-And-Download -url "https://github.com/fscorrupt/posterizarr/raw/$($Branch)/Overlayfiles/Rocky.ttf" -destination (Join-Path $global:OverlayPath 'Rocky.ttf')
 }
-if ($config.PrerequisitePart.font -eq 'Colus-Regular.ttf' -or $config.PrerequisitePart.backgroundfont -eq 'Colus-Regular.ttf' -or $config.PrerequisitePart.titlecardfont -eq 'Colus-Regular.ttf' -or $config.PrerequisitePart.RTLFont -eq 'Colus-Regular.ttf') {
+if ($config.PrerequisitePart.font -eq 'Colus-Regular.ttf' -or $config.PrerequisitePart.backgroundfont -eq 'Colus-Regular.ttf' -or $config.PrerequisitePart.titlecardfont -eq 'Colus-Regular.ttf' -or $config.PrerequisitePart.squareartfont -eq 'Colus-Regular.ttf' -or $config.PrerequisitePart.RTLFont -eq 'Colus-Regular.ttf') {
     Test-And-Download -url "https://github.com/fscorrupt/posterizarr/raw/$($Branch)/Overlayfiles/Colus-Regular.ttf" -destination (Join-Path $global:OverlayPath 'Colus-Regular.ttf')
 }
 
@@ -270,7 +270,18 @@ if ($copiedFonts -gt 0 -and $env:POSTERIZARR_NON_ROOT -eq 'TRUE' -and -not $env:
     & fc-cache -fv 1> $null 2> $null
 }
 
-CheckJsonPaths -font "$font" -RTLfont "$RTLfont" -backgroundfont "$backgroundfont" -titlecardfont "$titlecardfont" -Posteroverlay "$DefaultPosteroverlay" -ShowPosteroverlay "$DefaultShowPosteroverlay" -Backgroundoverlay "$DefaultBackgroundoverlay" -ShowBackgroundoverlay "$DefaultShowBackgroundoverlay" -titlecardoverlay "$Defaulttitlecardoverlay" -Collectionoverlay "$collectionoverlay" -Seasonoverlay "$Seasonoverlay" -Posteroverlay4k "$4kposter" -Posteroverlay1080p "$1080pPoster" -Backgroundoverlay4k "$4kBackground" -Backgroundoverlay1080p "$1080pBackground" -TCoverlay4k "$4kTC" -TCoverlay1080p "$1080pTC" -Posteroverlay4KDoVi "$4KDoVi" -Posteroverlay4KHDR10 "$4KHDR10" -Posteroverlay4KDoViHDR10 "$4KDoViHDR10" -Backgroundoverlay4KDoVi "$4KDoViBackground" -Backgroundoverlay4KHDR10 "$4KHDR10Background" -Backgroundoverlay4KDoViHDR10 "$4KDoViHDR10Background" -TCoverlay4KDoVi "$4KDoViTC" -TCoverlay4KHDR10 "$4KHDR10TC" -TCoverlay4KDoViHDR10 "$4KDoViHDR10TC"
+$checkJsonSquareParams = @{}
+if ($global:SquareArt -eq 'true') {
+    $checkJsonSquareParams['squareartfont'] = "$squareartfont"
+    if ($DefaultSquareArtoverlay) { $checkJsonSquareParams['SquareArtoverlay'] = "$DefaultSquareArtoverlay" }
+    if ($DefaultShowSquareArtoverlay) { $checkJsonSquareParams['ShowSquareArtoverlay'] = "$DefaultShowSquareArtoverlay" }
+    if ($4kSquareArt) { $checkJsonSquareParams['SquareArtoverlay4k'] = "$4kSquareArt" }
+    if ($1080pSquareArt) { $checkJsonSquareParams['SquareArtoverlay1080p'] = "$1080pSquareArt" }
+    if ($4KDoViSquareArt) { $checkJsonSquareParams['SquareArtoverlay4KDoVi'] = "$4KDoViSquareArt" }
+    if ($4KHDR10SquareArt) { $checkJsonSquareParams['SquareArtoverlay4KHDR10'] = "$4KHDR10SquareArt" }
+    if ($4KDoViHDR10SquareArt) { $checkJsonSquareParams['SquareArtoverlay4KDoViHDR10'] = "$4KDoViHDR10SquareArt" }
+}
+CheckJsonPaths -font "$font" -RTLfont "$RTLfont" -backgroundfont "$backgroundfont" -titlecardfont "$titlecardfont" -Posteroverlay "$DefaultPosteroverlay" -ShowPosteroverlay "$DefaultShowPosteroverlay" -Backgroundoverlay "$DefaultBackgroundoverlay" -ShowBackgroundoverlay "$DefaultShowBackgroundoverlay" -titlecardoverlay "$Defaulttitlecardoverlay" -Collectionoverlay "$collectionoverlay" -Seasonoverlay "$Seasonoverlay" -Posteroverlay4k "$4kposter" -Posteroverlay1080p "$1080pPoster" -Backgroundoverlay4k "$4kBackground" -Backgroundoverlay1080p "$1080pBackground" -TCoverlay4k "$4kTC" -TCoverlay1080p "$1080pTC" -Posteroverlay4KDoVi "$4KDoVi" -Posteroverlay4KHDR10 "$4KHDR10" -Posteroverlay4KDoViHDR10 "$4KDoViHDR10" -Backgroundoverlay4KDoVi "$4KDoViBackground" -Backgroundoverlay4KHDR10 "$4KHDR10Background" -Backgroundoverlay4KDoViHDR10 "$4KDoViHDR10Background" -TCoverlay4KDoVi "$4KDoViTC" -TCoverlay4KHDR10 "$4KHDR10TC" -TCoverlay4KDoViHDR10 "$4KDoViHDR10TC" @checkJsonSquareParams
 # Plex Headers
 $extraPlexHeaders = @{
     'X-Plex-Container-Size' = '1000'
@@ -299,7 +310,18 @@ if (!$SyncJelly -and !$SyncEmby) {
 }
 # Check overlay artwork for poster, background, and titlecard dimensions
 Write-Entry -Message "Checking size of overlay files..." -Path $global:configLogging -Color White -log Info
-CheckOverlayDimensions -Posteroverlay "$DefaultPosteroverlay" -ShowPosteroverlay "$DefaultShowPosteroverlay" -Backgroundoverlay "$DefaultBackgroundoverlay" -ShowBackgroundoverlay "$DefaultShowBackgroundoverlay" -titlecardoverlay "$Defaulttitlecardoverlay" -PosterSize "$PosterSize" -BackgroundSize "$BackgroundSize" -Collectionoverlay "$collectionoverlay" -Seasonoverlay "$Seasonoverlay" -Posteroverlay4k "$4kposter" -Posteroverlay1080p "$1080pPoster" -Backgroundoverlay4k "$4kBackground" -Backgroundoverlay1080p "$1080pBackground" -TCoverlay4k "$4kTC" -TCoverlay1080p "$1080pTC" -Posteroverlay4KDoVi "$4KDoVi" -Posteroverlay4KHDR10 "$4KHDR10" -Posteroverlay4KDoViHDR10 "$4KDoViHDR10" -Backgroundoverlay4KDoVi "$4KDoViBackground" -Backgroundoverlay4KHDR10 "$4KHDR10Background" -Backgroundoverlay4KDoViHDR10 "$4KDoViHDR10Background" -TCoverlay4KDoVi "$4KDoViTC" -TCoverlay4KHDR10 "$4KHDR10TC" -TCoverlay4KDoViHDR10 "$4KDoViHDR10TC"
+$checkDimSquareParams = @{}
+if ($global:SquareArt -eq 'true') {
+    $checkDimSquareParams['SquareArtSize'] = "$SquareArtSize"
+    if ($DefaultSquareArtoverlay -and (Test-Path -LiteralPath $DefaultSquareArtoverlay)) { $checkDimSquareParams['SquareArtoverlay'] = "$DefaultSquareArtoverlay" }
+    if ($DefaultShowSquareArtoverlay -and (Test-Path -LiteralPath $DefaultShowSquareArtoverlay)) { $checkDimSquareParams['ShowSquareArtoverlay'] = "$DefaultShowSquareArtoverlay" }
+    if ($4kSquareArt -and (Test-Path -LiteralPath $4kSquareArt)) { $checkDimSquareParams['SquareArtoverlay4k'] = "$4kSquareArt" }
+    if ($1080pSquareArt -and (Test-Path -LiteralPath $1080pSquareArt)) { $checkDimSquareParams['SquareArtoverlay1080p'] = "$1080pSquareArt" }
+    if ($4KDoViSquareArt -and (Test-Path -LiteralPath $4KDoViSquareArt)) { $checkDimSquareParams['SquareArtoverlay4KDoVi'] = "$4KDoViSquareArt" }
+    if ($4KHDR10SquareArt -and (Test-Path -LiteralPath $4KHDR10SquareArt)) { $checkDimSquareParams['SquareArtoverlay4KHDR10'] = "$4KHDR10SquareArt" }
+    if ($4KDoViHDR10SquareArt -and (Test-Path -LiteralPath $4KDoViHDR10SquareArt)) { $checkDimSquareParams['SquareArtoverlay4KDoViHDR10'] = "$4KDoViHDR10SquareArt" }
+}
+CheckOverlayDimensions -Posteroverlay "$DefaultPosteroverlay" -ShowPosteroverlay "$DefaultShowPosteroverlay" -Backgroundoverlay "$DefaultBackgroundoverlay" -ShowBackgroundoverlay "$DefaultShowBackgroundoverlay" -titlecardoverlay "$Defaulttitlecardoverlay" -PosterSize "$PosterSize" -BackgroundSize "$BackgroundSize" -Collectionoverlay "$collectionoverlay" -Seasonoverlay "$Seasonoverlay" -Posteroverlay4k "$4kposter" -Posteroverlay1080p "$1080pPoster" -Backgroundoverlay4k "$4kBackground" -Backgroundoverlay1080p "$1080pBackground" -TCoverlay4k "$4kTC" -TCoverlay1080p "$1080pTC" -Posteroverlay4KDoVi "$4KDoVi" -Posteroverlay4KHDR10 "$4KHDR10" -Posteroverlay4KDoViHDR10 "$4KDoViHDR10" -Backgroundoverlay4KDoVi "$4KDoViBackground" -Backgroundoverlay4KHDR10 "$4KHDR10Background" -Backgroundoverlay4KDoViHDR10 "$4KDoViHDR10Background" -TCoverlay4KDoVi "$4KDoViTC" -TCoverlay4KHDR10 "$4KHDR10TC" -TCoverlay4KDoViHDR10 "$4KDoViHDR10TC" @checkDimSquareParams
 
 # Check if the FanartTvAPI module is installed
 $moduleName = "Celerium.FanartTV"
