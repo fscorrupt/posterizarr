@@ -52,7 +52,12 @@ _LEGACY_IMAGE_PATH_RE = re.compile(
     r"^/assets/([A-Za-z0-9][A-Za-z0-9_-]{1,127})(?:\.[A-Za-z0-9]+)?$",
     re.IGNORECASE,
 )
+_MEDIUX_YAML_PATH_RE = re.compile(
+    r"^/(?:show-set|movie-set|collection-set|boxsets)/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\.ya?ml$",
+    re.IGNORECASE,
+)
 _ORIGINAL_RASTER_EXTS = {"jpg", "jpeg", "png", "webp"}
+MAX_MEDIUX_YAML_BYTES = 2 * 1024 * 1024  # 2 MB cap
 
 
 def _is_https_host(url: str, allowed_hosts: set[str]) -> Optional[Tuple[str, str, str]]:
@@ -128,6 +133,56 @@ def auth_headers_for(url: str, api_key: str) -> Dict[str, str]:
     if _is_https_host(url, {MEDIUX_API_HOST}) is None:
         return {}
     return {"Authorization": f"Bearer {key}"}
+
+
+def is_mediux_yaml_url(url: str) -> bool:
+    """Allow strictly HTTPS MediUX live YAML links on api.mediux.io."""
+    if not url or not isinstance(url, str) or "\n" in url or "\r" in url:
+        return False
+    info = _is_https_host(url, {MEDIUX_API_HOST})
+    if info is None:
+        return False
+    _, path, _ = info
+    return bool(_MEDIUX_YAML_PATH_RE.match(path))
+
+
+async def fetch_mediux_yaml_url(url: str, api_key: str = "") -> str:
+    """Safely fetch a live MediUX YAML document from api.mediux.io."""
+    clean_url = str(url or "").strip()
+    if not is_mediux_yaml_url(clean_url):
+        raise ValueError(
+            "Only official MediUX YAML links (https://api.mediux.io/{show-set,movie-set,collection-set,boxsets}/<id>.yaml) are supported."
+        )
+    headers = {
+        "Accept": "application/yaml, text/yaml, text/plain;q=0.9, */*;q=0.5",
+        **auth_headers_for(clean_url, api_key),
+    }
+    response = await _request_with_retry("GET", clean_url, headers=headers, timeout=20.0)
+    if response.status_code != 200:
+        raise RuntimeError(f"Failed to fetch MediUX YAML (HTTP {response.status_code})")
+    if len(response.content) > MAX_MEDIUX_YAML_BYTES:
+        raise ValueError("MediUX YAML exceeds maximum size of 2 MB")
+    text = response.text
+    if not text.strip():
+        raise ValueError("Fetched MediUX YAML is empty")
+    return text
+
+
+async def resolve_mediux_yaml_input(
+    yaml_input: str, api_key: str = ""
+) -> Tuple[str, Optional[str]]:
+    """Resolve either pasted YAML text or a single-line live api.mediux.io/*.yaml URL."""
+    raw = str(yaml_input or "")
+    stripped = raw.strip()
+    if stripped and "\n" not in stripped and "\r" not in stripped and re.match(
+        r"^https?://", stripped, re.IGNORECASE
+    ):
+        if is_mediux_yaml_url(stripped):
+            return await fetch_mediux_yaml_url(stripped, api_key=api_key), stripped
+        raise ValueError(
+            "Only official MediUX YAML links (https://api.mediux.io/{show-set,movie-set,collection-set,boxsets}/<id>.yaml) are supported."
+        )
+    return raw, None
 
 
 def asset_url(
@@ -1017,9 +1072,30 @@ def parse_mediux_yaml(yaml_text: str) -> Dict[str, Any]:
             continue
 
         raw_key = str(entry_id).strip()
-        key_match = re.match(r"^(movie|show|collection)-(.+)$", raw_key, re.IGNORECASE)
+        key_match = re.match(
+            r"^(movie|show|collection)-(.+?)(?:-set-([A-Za-z0-9_-]+))?$",
+            raw_key,
+            re.IGNORECASE,
+        )
         key_prefix = key_match.group(1).lower() if key_match else ""
         clean_entry_id = key_match.group(2).strip() if key_match else raw_key
+        parsed_set_id = (
+            key_match.group(3).strip() if (key_match and key_match.group(3)) else ""
+        )
+
+        match_block = (
+            entry_data.get("match") if isinstance(entry_data.get("match"), dict) else {}
+        )
+        run_def = str(entry_data.get("run_definition") or "").strip().lower()
+        match_title = str(match_block.get("title") or "").strip()
+        match_year = match_block.get("year")
+        mapping_id = match_block.get("mapping_id")
+        if (
+            (not clean_entry_id or not clean_entry_id.isdigit())
+            and mapping_id is not None
+            and str(mapping_id).strip()
+        ):
+            clean_entry_id = str(mapping_id).strip()
 
         items: List[Dict[str, Any]] = []
         poster_count = 0
@@ -1153,11 +1229,44 @@ def parse_mediux_yaml(yaml_text: str) -> Dict[str, Any]:
                             titlecard_count += 1
 
         if items:
-            media_type = "show" if (has_seasons or season_count or titlecard_count or key_prefix == "show") else "movie"
+            media_type = (
+                "show"
+                if (
+                    has_seasons
+                    or season_count
+                    or titlecard_count
+                    or key_prefix == "show"
+                    or run_def == "show"
+                )
+                else "movie"
+            )
+            if len(metadata_map) == 1 and comment_title:
+                entry_title = comment_title
+            elif match_title:
+                base_title = (
+                    f"{match_title} ({match_year})" if match_year else match_title
+                )
+                entry_title = (
+                    f"{base_title} · Set #{parsed_set_id}"
+                    if parsed_set_id
+                    else base_title
+                )
+            else:
+                entry_title = (
+                    f"YAML Set #{parsed_set_id} (ID {clean_entry_id})"
+                    if parsed_set_id
+                    else f"YAML Set (ID {clean_entry_id})"
+                )
+            set_record_id = (
+                f"yaml_{clean_entry_id}_set_{parsed_set_id}"
+                if parsed_set_id
+                else f"yaml_{clean_entry_id}"
+            )
             sets.append(
                 {
-                    "id": f"yaml_{clean_entry_id}",
-                    "title": comment_title or f"YAML Set (ID {clean_entry_id})",
+                    "id": set_record_id,
+                    "set_id": parsed_set_id,
+                    "title": entry_title,
                     "creator": creator,
                     "date_updated": "",
                     "popularity": 0,

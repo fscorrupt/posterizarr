@@ -4792,12 +4792,22 @@ async def proxy_mediux_image(url: str = Query(..., description="MediUX asset URL
 
 @app.post("/api/mediux/parse-yaml")
 async def parse_mediux_yaml_endpoint(request: MediuxParseYamlRequest):
-    """Parse pasted Kometa/MediUX YAML snippets into previewable sets."""
+    """Parse pasted Kometa/MediUX YAML snippets or live api.mediux.io/*.yaml links into previewable sets."""
     try:
-        parsed = mediux_client.parse_mediux_yaml(request.yaml_text)
-        return {"success": True, **parsed}
+        resolved_yaml, source_url = await mediux_client.resolve_mediux_yaml_input(
+            request.yaml_text, api_key=get_mediux_api_key()
+        )
+        parsed = mediux_client.parse_mediux_yaml(resolved_yaml)
+        return {
+            "success": True,
+            **parsed,
+            "resolved_yaml": resolved_yaml,
+            "source_url": source_url,
+        }
     except (ValueError, yaml.YAMLError) as exc:
         raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @app.post("/api/tpdb/parse-zip")
@@ -5420,8 +5430,13 @@ async def create_mediux_saved_set(request: MediuxSavedSetCreateRequest):
             status_code=400, detail="Either yaml_text or items is required"
         )
     try:
+        resolved_yaml_text = request.yaml_text or ""
+        if resolved_yaml_text.strip():
+            resolved_yaml_text, _ = await mediux_client.resolve_mediux_yaml_input(
+                resolved_yaml_text, api_key=get_mediux_api_key()
+            )
         enriched = _enrich_saved_set_fields(
-            yaml_text=request.yaml_text,
+            yaml_text=resolved_yaml_text,
             items=request.items,
             tmdb_id=request.tmdb_id,
             creator=request.creator,
@@ -5430,6 +5445,8 @@ async def create_mediux_saved_set(request: MediuxSavedSetCreateRequest):
         )
     except (ValueError, yaml.YAMLError) as exc:
         raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
     created = _get_mediux_store().save_or_update_set(
         title=enriched["title"] or request.folder_name or "Saved MediUX YAML",
@@ -5461,6 +5478,15 @@ async def update_mediux_saved_set(
     next_yaml = (
         request.yaml_text if request.yaml_text is not None else existing["yaml_text"]
     )
+    if request.yaml_text is not None and request.yaml_text.strip():
+        try:
+            next_yaml, _ = await mediux_client.resolve_mediux_yaml_input(
+                request.yaml_text, api_key=get_mediux_api_key()
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
     next_items = request.items
     if next_items is None:
         if request.yaml_text is not None:

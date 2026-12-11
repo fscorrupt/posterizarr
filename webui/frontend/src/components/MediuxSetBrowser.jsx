@@ -350,7 +350,7 @@ export default function MediuxSetBrowser({
 
   const handleParseYaml = async () => {
     if (!yamlText.trim()) {
-      showError(t("mediux.emptyYaml", "Paste a MediUX / Kometa YAML snippet first."));
+      showError(t("mediux.emptyYaml", "Paste a MediUX / Kometa YAML snippet or live YAML link first."));
       return;
     }
 
@@ -368,17 +368,31 @@ export default function MediuxSetBrowser({
         throw new Error(data.detail || `HTTP ${response.status}`);
       }
 
+      if (data.source_url && data.resolved_yaml) {
+        setYamlText(data.resolved_yaml);
+      }
+
       const parsedSets = data.sets || [];
       setSets(parsedSets);
       setYamlWarnings(data.warnings || []);
       setIsCached(false);
       if (parsedSets.length > 0) {
         selectSetWithDefaults(parsedSets[0]);
+        const totalItems = parsedSets.reduce(
+          (sum, s) => sum + (s.items?.length || 0),
+          0
+        );
         showSuccess(
-          t("mediux.yamlParsed", {
-            count: parsedSets[0].items?.length || 0,
-            defaultValue: `Parsed ${parsedSets[0].items?.length || 0} asset links from YAML`,
-          })
+          parsedSets.length > 1
+            ? t("mediux.yamlParsedMulti", {
+                sets: parsedSets.length,
+                count: totalItems,
+                defaultValue: `Parsed ${parsedSets.length} sets (${totalItems} asset links) from YAML`,
+              })
+            : t("mediux.yamlParsed", {
+                count: parsedSets[0].items?.length || 0,
+                defaultValue: `Parsed ${parsedSets[0].items?.length || 0} asset links from YAML`,
+              })
         );
       } else {
         selectSetWithDefaults(null);
@@ -724,7 +738,7 @@ export default function MediuxSetBrowser({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-medium text-theme-text">
-                  {t("mediux.pasteYamlLabel", "Paste Kometa / MediUX YAML (Copy Links)")}
+                  {t("mediux.pasteYamlLabel", "Paste Kometa / MediUX YAML or Live YAML Link")}
                 </label>
                 <span className="text-[11px] text-theme-muted">
                   {t("mediux.yamlNoKeyHint", "Works without a MediUX API key")}
@@ -735,7 +749,7 @@ export default function MediuxSetBrowser({
                 rows={5}
                 value={yamlText}
                 onChange={(e) => setYamlText(e.target.value)}
-                placeholder={`movie-603:\n  url_poster: https://img.mediux.io/assets/jpg/...\n  url_background: https://img.mediux.io/assets/jpg/...\n  url_square_art: https://img.mediux.io/assets/jpg/...`}
+                placeholder={`https://api.mediux.io/show-set/25368.yaml\n\n# or paste YAML directly:\nmetadata:\n  movie-550-set-52895:\n    url_poster: https://img.mediux.io/assets/jpg/...`}
                 className="w-full px-2.5 py-2 bg-theme-bg border border-theme rounded-lg text-xs font-mono text-theme-text"
               />
 
