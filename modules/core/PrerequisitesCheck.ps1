@@ -46,76 +46,110 @@ if ($ForceRunningDeletion -eq 'true') {
     }
 }
 
-if (Test-Path $CurrentlyRunning) {
+$RunMode = "Normal"
+$runningCreatedMessage = "Posterizarr running file created..."
+
+if ($Tautulli) {
+    $RunMode = "Tautulli"
+    $runningCreatedMessage = "Tautulli Recently Added running file created..."
+}
+Elseif ($ArrTrigger) {
+    $RunMode = "arr"
+    $runningCreatedMessage = "Arr Recently Added running file created..."
+}
+Elseif ($Testing) {
+    $RunMode = "Testing"
+    $runningCreatedMessage = "Testing running file created..."
+}
+Elseif ($Manual) {
+    $RunMode = "Manual"
+    $runningCreatedMessage = "Manual running file created..."
+}
+Elseif ($SyncJelly) {
+    $RunMode = "SyncJelly"
+    $runningCreatedMessage = "SyncJelly running file created..."
+}
+Elseif ($SyncEmby) {
+    $RunMode = "SyncEmby"
+    $runningCreatedMessage = "SyncEmby running file created..."
+}
+Elseif ($SyncSilo) {
+    $RunMode = "syncsilo"
+    $runningCreatedMessage = "Silo mirror running file created..."
+}
+Elseif ($Backup) {
+    $RunMode = "Backup"
+    $runningCreatedMessage = "Backup running file created..."
+}
+Elseif ($PosterReset) {
+    $RunMode = "Reset"
+    $runningCreatedMessage = "Reset running file created..."
+}
+Elseif ($Restore) {
+    $RunMode = "Restore"
+    $runningCreatedMessage = "Restore running file created..."
+}
+Elseif ($LogoUpdater) {
+    $RunMode = "LogoUpdater"
+    $runningCreatedMessage = "LogoUpdater running file created..."
+}
+Elseif ($LogoRevert) {
+    $RunMode = "LogoRevert"
+    $runningCreatedMessage = "LogoRevert running file created..."
+}
+Elseif ($GatherLogs) {
+    $RunMode = "GatherLogs"
+    $runningCreatedMessage = "GatherLogs running file created..."
+}
+
+$runningDir = Split-Path -Parent $CurrentlyRunning
+if ($runningDir -and -not (Test-Path -LiteralPath $runningDir)) {
+    New-Item -ItemType Directory -Path $runningDir -Force | Out-Null
+}
+
+$lockAcquired = $false
+$lockStream = $null
+try {
+    $lockStream = [System.IO.File]::Open($CurrentlyRunning, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+    $lockBytes = [System.Text.Encoding]::UTF8.GetBytes($RunMode)
+    $lockStream.Write($lockBytes, 0, $lockBytes.Length)
+    $lockAcquired = $true
+}
+catch [System.IO.IOException] {
+    $lockAcquired = $false
+}
+finally {
+    if ($null -ne $lockStream) {
+        $lockStream.Dispose()
+    }
+}
+
+if (-not $lockAcquired) {
     Write-Entry -Message "Another Posterizarr instance already running, exiting now..." -Path $global:configLogging -Color Yellow -log Warning
     Write-Entry -Subtext "If its a false positive message you can manually delete the 'Posterizarr.Running' file in temp dir..." -Path $global:configLogging -Color Cyan -log Warning
+    $otherPosterizarrRunning = $false
+    try {
+        $otherPosterizarrRunning = [bool](Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            $_.Id -ne $PID -and $_.ProcessName -match '^(?:pwsh|powershell)$' -and $_.CommandLine -like '*Posterizarr.ps1*'
+        })
+    } catch {
+        $otherPosterizarrRunning = $false
+    }
+    $isManualOrTitleRegen = [bool]($Manual -or $env:POSTERIZARR_TITLE_REGENERATION -eq '1')
     if ($global:UptimeKumaUrl) {
-        Send-UptimeKumaWebhook -status "down" -msg "Another instance running"
+        if ($otherPosterizarrRunning -or $isManualOrTitleRegen) {
+            Write-Entry -Subtext "Skipping Uptime Kuma 'down' webhook (another Posterizarr process is actively running or this is a manual/title-regeneration run)." -Path $global:configLogging -Color Cyan -log Info
+        }
+        else {
+            Send-UptimeKumaWebhook -status "down" -msg "Another instance running"
+        }
     }
+    $global:ExitCode = 75
     $global:ExitRequested = $true
-    Exit
+    return
 }
-Else {
-    $RunMode = "Normal"
 
-    if ($Tautulli) {
-        $RunMode = "Tautulli"
-        Write-Entry -Message "Tautulli Recently Added running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($ArrTrigger) {
-        $RunMode = "arr"
-        Write-Entry -Message "Arr Recently Added running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($Testing) {
-        $RunMode = "Testing"
-        Write-Entry -Message "Testing running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($Manual) {
-        $RunMode = "Manual"
-        Write-Entry -Message "Manual running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($SyncJelly) {
-        $RunMode = "SyncJelly"
-        Write-Entry -Message "SyncJelly running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($SyncEmby) {
-        $RunMode = "SyncEmby"
-        Write-Entry -Message "SyncEmby running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($SyncSilo) {
-        $RunMode = "syncsilo"
-        Write-Entry -Message "Silo mirror running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($Backup) {
-        $RunMode = "Backup"
-        Write-Entry -Message "Backup running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($PosterReset) {
-        $RunMode = "Reset"
-        Write-Entry -Message "Reset running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($Restore) {
-        $RunMode = "Restore"
-        Write-Entry -Message "Restore running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($LogoUpdater) {
-        $RunMode = "LogoUpdater"
-        Write-Entry -Message "LogoUpdater running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($LogoRevert) {
-        $RunMode = "LogoRevert"
-        Write-Entry -Message "LogoRevert running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Elseif ($GatherLogs) {
-        $RunMode = "GatherLogs"
-        Write-Entry -Message "GatherLogs running file created..." -Path $global:configLogging -Color White -log Info
-    }
-    Else {
-        Write-Entry -Message "Posterizarr running file created..." -Path $global:configLogging -Color White -log Info
-    }
-
-    New-Item -Path $CurrentlyRunning -Force -Value $RunMode | Out-Null
-}
+Write-Entry -Message $runningCreatedMessage -Path $global:configLogging -Color White -log Info
 # Delete all files and subfolders within the temp directory, excluding running file and overlay files
 if (Test-Path $TempPath) {
     $excludes = @('Posterizarr.Running', 'font_preview*')

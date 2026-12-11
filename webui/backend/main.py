@@ -17178,7 +17178,7 @@ async def regenerate_asset_title(job, manual=False):
     poster_type = job.get("poster_type", "titlecard")
     if media_type not in ("episode", "season", "show", "movie"):
         return False
-    from asset_title_changes import download_media_server_original, is_media_server_source, logger, title_regeneration_allowed
+    from asset_title_changes import download_media_server_original, episode_title_review, is_media_server_source, logger, title_regeneration_allowed
     from dynamic_overlays_service import get_dynamic_overlays_settings
     from overlay_sync_service import get_server_credentials, is_overlay_sync_running, run_overlay_sync_task, _confirm_plex_titlecard
     from plex_image_cleanup import is_cleanup_running
@@ -17189,7 +17189,32 @@ async def regenerate_asset_title(job, manual=False):
     credentials = get_server_credentials(CONFIG_PATH).get(job["server_type"], {})
     if not credentials.get("enabled") or str(credentials.get("url") or "").rstrip("/") != job["server_url"]:
         return False
-    if RUNNING_FILE.exists() or (current_process and current_process.poll() is None) or is_overlay_sync_running() or is_cleanup_running():
+
+    async def _wait_until_idle(max_wait_seconds=300, poll_interval=2.0):
+        waited = 0.0
+        logged_wait = False
+        while True:
+            busy = (
+                RUNNING_FILE.exists()
+                or (current_process and current_process.poll() is None)
+                or _posterizarr_script_alive()
+                or is_overlay_sync_running()
+                or is_cleanup_running()
+            )
+            if not busy:
+                return True
+            if episode_title_review.cancelled.is_set() or not title_regeneration_allowed(get_dynamic_overlays_settings(), manual=manual):
+                return False
+            if waited >= max_wait_seconds:
+                logger.warning("[TitleChanges] Timed out waiting for active Posterizarr run before recreating %s", Path(job["asset_path"]).name)
+                return False
+            if not logged_wait:
+                logger.info("[TitleChanges] Waiting for active Posterizarr run to finish before recreating %s...", Path(job["asset_path"]).name)
+                logged_wait = True
+            await asyncio.sleep(poll_interval)
+            waited += poll_interval
+
+    if not await _wait_until_idle():
         return False
     target = Path(job["asset_path"]).resolve()
     if not target.is_relative_to(ASSETS_DIR.resolve()) or not target.is_file():
@@ -17257,13 +17282,28 @@ async def regenerate_asset_title(job, manual=False):
         else:
             return False
 
-        with process_lock:
-            if RUNNING_FILE.exists() or (current_process and current_process.poll() is None):
-                return False
-            skip_direct_upload = (not settings.get("enabled", False)) and (not settings.get("title_change_upload_to_server", True))
-            await trigger_manual_run_internal(request, title_regeneration=True, skip_media_server_upload=skip_direct_upload)
-            process = current_process
-        exit_code = await asyncio.to_thread(process.wait)
+        process = None
+        exit_code = None
+        for attempt in range(3):
+            with process_lock:
+                if RUNNING_FILE.exists() or (current_process and current_process.poll() is None) or _posterizarr_script_alive():
+                    process = None
+                else:
+                    skip_direct_upload = (not settings.get("enabled", False)) and (not settings.get("title_change_upload_to_server", True))
+                    await trigger_manual_run_internal(request, title_regeneration=True, skip_media_server_upload=skip_direct_upload)
+                    process = current_process
+            if process is None:
+                if not await _wait_until_idle():
+                    return False
+                continue
+            exit_code = await asyncio.to_thread(process.wait)
+            if exit_code == 75:
+                logger.info("[TitleChanges] Lock contention while recreating %s (attempt %d/3); waiting for active run to finish...", target.name, attempt + 1)
+                if attempt < 2 and await _wait_until_idle():
+                    continue
+            break
+        if process is None:
+            return False
     finally:
         if downloaded_source is not None:
             downloaded_source.unlink(missing_ok=True)
