@@ -219,6 +219,12 @@ Send-PosterizarrTelemetry
 $global:SendNotification = "$($config.Notification.SendNotification)".ToLower()
 $global:UseUptimeKuma = "$($config.Notification.UseUptimeKuma)".ToLower()
 $global:DiscordUserName = $config.Notification.DiscordUserName
+$rawNotificationStyle = "$($config.Notification.NotificationStyle)".Trim().ToLowerInvariant()
+$global:NotificationStyle = if ($rawNotificationStyle -in @('compact', 'detailed')) { $rawNotificationStyle } else { 'compact' }
+$rawAttachImage = "$($config.Notification.AppriseAttachImage)".Trim().ToLowerInvariant()
+$global:AppriseAttachImage = if ($rawAttachImage -in @('true', 'false')) { $rawAttachImage } else { 'true' }
+$rawRecentlyAddedNotification = "$($config.Notification.RecentlyAddedNotification)".Trim().ToLowerInvariant()
+$global:RecentlyAddedNotification = if ($rawRecentlyAddedNotification -in @('per_item', 'summary', 'both')) { $rawRecentlyAddedNotification } else { 'per_item' }
 $global:AgregarrTriggerEnabled = "$($config.Notification.AgregarrTriggerEnabled)".ToLower()
 $global:AgregarrUrl = "$($config.Notification.AgregarrUrl)".TrimEnd('/')
 $global:AgregarrApiKey = "$($config.Notification.AgregarrApiKey)"

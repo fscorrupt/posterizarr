@@ -2978,7 +2978,16 @@ async def get_config(request: Request):
 
         if CONFIG_MAPPER_AVAILABLE:
             flat_config = flatten_config(grouped_config)
-            for key, default in {"UseSilo": "false", "SiloUrl": "", "SiloAPIKey": "", "SiloProfileId": "", "SiloLibstoExclude": []}.items():
+            for key, default in {
+                "UseSilo": "false",
+                "SiloUrl": "",
+                "SiloAPIKey": "",
+                "SiloProfileId": "",
+                "SiloLibstoExclude": [],
+                "NotificationStyle": "compact",
+                "AppriseAttachImage": "true",
+                "RecentlyAddedNotification": "per_item",
+            }.items():
                 flat_config.setdefault(key, default)
             # Never expose basicAuthPassword hash in the returned config
             if "basicAuthPassword" in flat_config:

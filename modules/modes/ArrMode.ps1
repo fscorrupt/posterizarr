@@ -309,6 +309,20 @@
                 Invoke-ShowPosterCreation -entry $entry
             }
         }
+        Sync-GlobalStats
+        if ($global:RecentlyAddedNotification -in @('summary', 'both') -and ($posterCount -gt 0 -or $errorCount -gt 0)) {
+            $siloEndTime = Get-Date
+            $siloExec = New-TimeSpan -Start $startTime -End $siloEndTime
+            $siloRuntime = "$([math]::Floor($siloExec.TotalHours))h $($siloExec.Minutes)m $($siloExec.Seconds)s "
+            $argFallback = 0; $argTextless = 0; $argTruncated = 0
+            if (Test-Path "$global:ScriptRoot\Logs\ImageChoices.csv") {
+                $siloSummary = Import-Csv -LiteralPath "$global:ScriptRoot\Logs\ImageChoices.csv" -Delimiter ';'
+                $argFallback = @($siloSummary | Where-Object Fallback -eq 'true').Count
+                $argTextless = @($siloSummary | Where-Object Language -eq 'Textless').Count
+                $argTruncated = @($siloSummary | Where-Object TextTruncated -eq 'true').Count
+            }
+            Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $siloRuntime -ErrorCount ([int]$errorCount) -FallbackCount $argFallback -TextlessCount $argTextless -TruncatedCount $argTruncated -PosterUnknownCount ([int]$PosterUnknownCount) -SkipTBACount ([int]$SkipTBACount) -SkipJapTitleCount ([int]$SkipJapTitleCount) -PosterCount ([int]$posterCount) -BackgroundCount ([int]$BackgroundCount) -SeasonCount ([int]$SeasonCount) -EpisodeCount ([int]$EpisodeCount)
+        }
     }
     elseif ($UseJellyfin -eq 'true' -or $UseEmby -eq 'true') {
         $PreferredMetadataLanguage = (Invoke-RestMethod -Method Get -Uri "$OtherMediaServerUrl/System/Configuration" -Headers $global:OtherMediaServerHeaders).PreferredMetadataLanguage ?? "en"
@@ -1064,6 +1078,13 @@
         Write-TextSizeCacheSummary
         Write-Entry -Message "Script execution time: $FormattedTimespawn" -Path $global:configLogging -Color White -log Info
 
+        if ($global:RecentlyAddedNotification -in @('summary', 'both') -and ($posterCount -gt 0 -or $errorCount -gt 0)) {
+            $argFallback = if ($FallbackCount -is [array]) { $FallbackCount.count } else { 0 }
+            $argTextless = if ($TextlessCount -is [array]) { $TextlessCount.count } else { 0 }
+            $argTruncated = if ($TextTruncatedCount -is [array]) { $TextTruncatedCount.count } else { 0 }
+            Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $FormattedTimespawn -ErrorCount ([int]$errorCount) -FallbackCount $argFallback -TextlessCount $argTextless -TruncatedCount $argTruncated -PosterUnknownCount ([int]$PosterUnknownCount) -SkipTBACount ([int]$SkipTBACount) -SkipJapTitleCount ([int]$SkipJapTitleCount) -PosterCount ([int]$posterCount) -BackgroundCount ([int]$BackgroundCount) -SeasonCount ([int]$SeasonCount) -EpisodeCount ([int]$EpisodeCount)
+        }
+
         # Calculate Counts
         $CalculatedCount = [Math]::Max(0, $posterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
         # Export json
@@ -1475,7 +1496,12 @@
         Write-Entry -Message "Script execution time: $FormattedTimespawn" -Path $global:configLogging -Color White -log Info
 
         # Send Notification
-        # Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $FormattedTimespawn -ErrorCount $errorCount -FallbackCount $FallbackCount.count -TextlessCount $TextlessCount.count -TruncatedCount $TextTruncatedCount.count -PosterUnknownCount $PosterUnknownCount -SkipTBACount $SkipTBACount -SkipJapTitleCount $SkipJapTitleCount -PosterCount $posterCount -BackgroundCount $BackgroundCount -SeasonCount $SeasonCount -EpisodeCount $EpisodeCount
+        if ($global:RecentlyAddedNotification -in @('summary', 'both') -and ($posterCount -gt 0 -or $errorCount -gt 0)) {
+            $argFallback = if ($FallbackCount -is [array]) { $FallbackCount.count } else { 0 }
+            $argTextless = if ($TextlessCount -is [array]) { $TextlessCount.count } else { 0 }
+            $argTruncated = if ($TextTruncatedCount -is [array]) { $TextTruncatedCount.count } else { 0 }
+            Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $FormattedTimespawn -ErrorCount ([int]$errorCount) -FallbackCount $argFallback -TextlessCount $argTextless -TruncatedCount $argTruncated -PosterUnknownCount ([int]$PosterUnknownCount) -SkipTBACount ([int]$SkipTBACount) -SkipJapTitleCount ([int]$SkipJapTitleCount) -PosterCount ([int]$posterCount) -BackgroundCount ([int]$BackgroundCount) -SeasonCount ([int]$SeasonCount) -EpisodeCount ([int]$EpisodeCount)
+        }
 
         # Calculate Counts
         $CalculatedCount = [Math]::Max(0, $posterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)

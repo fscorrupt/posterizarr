@@ -421,6 +421,13 @@
     Write-TextSizeCacheSummary
     Write-Entry -Message "Script execution time: $FormattedTimespawn" -Path $global:configLogging -Color White -log Info
 
+    if ($global:RecentlyAddedNotification -in @('summary', 'both') -and ($posterCount -gt 0 -or $errorCount -gt 0)) {
+        $argFallback = if ($FallbackCount -is [array]) { $FallbackCount.count } else { 0 }
+        $argTextless = if ($TextlessCount -is [array]) { $TextlessCount.count } else { 0 }
+        $argTruncated = if ($TextTruncatedCount -is [array]) { $TextTruncatedCount.count } else { 0 }
+        Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $FormattedTimespawn -ErrorCount ([int]$errorCount) -FallbackCount $argFallback -TextlessCount $argTextless -TruncatedCount $argTruncated -PosterUnknownCount ([int]$PosterUnknownCount) -SkipTBACount ([int]$SkipTBACount) -SkipJapTitleCount ([int]$SkipJapTitleCount) -PosterCount ([int]$posterCount) -BackgroundCount ([int]$BackgroundCount) -SeasonCount ([int]$SeasonCount) -EpisodeCount ([int]$EpisodeCount)
+    }
+
     # Calculate Counts
     $CalculatedCount = [Math]::Max(0, $posterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
     # Export json
