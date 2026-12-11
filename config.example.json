@@ -134,6 +134,9 @@
   "Notification": {
     "SendNotification": "false",
     "DiscordUserName": "Posterizarr",
+    "NotificationStyle": "compact",
+    "AppriseAttachImage": "true",
+    "RecentlyAddedNotification": "per_item",
     "UseUptimeKuma": "false",
     "AppriseUrl": "discord://{WebhookID}/{WebhookToken}/",
     "Discord": "https://discordapp.com/api/webhooks/{WebhookID}/{WebhookToken}",

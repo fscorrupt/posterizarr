@@ -205,6 +205,9 @@ function SendMessage {
     }
 
     if ($global:NotifyUrl -and $global:SendNotification -eq 'true') {
+        if ($global:RecentlyAddedNotification -eq 'summary') {
+            return
+        }
 
         # Handle Discord notifications
         if (Test-DiscordNotifyUrl -NotifyUrl $global:NotifyUrl) {
@@ -220,23 +223,44 @@ function SendMessage {
             $notifType = if ($isItemError) { 'failure' } elseif ($isWarn) { 'warning' } else { 'success' }
             $appriseTitle = if ($isItemError) { "Posterizarr — Recently Added (Error)" } else { "Posterizarr — Recently Added" }
             $providerName = Get-PosterProviderName -DLSource $DLSource
+            $style = if ($global:NotificationStyle -eq 'detailed') { 'detailed' } else { 'compact' }
 
             $bodyLines = [System.Collections.Generic.List[string]]::new()
-            $bodyLines.Add("**Title:** $(Escape-AppriseMarkdown $title)")
-            $bodyLines.Add("**Type:** $(Escape-AppriseMarkdown $type)")
-            $bodyLines.Add("**Library:** $(Escape-AppriseMarkdown $Lib)")
-            $bodyLines.Add("**Provider:** $(Escape-AppriseMarkdown $providerName)")
-            $bodyLines.Add("**Language:** $(Escape-AppriseMarkdown $lang)")
-            $bodyLines.Add("**Fallback:** $(Escape-AppriseMarkdown $fallback) | **Truncated:** $(Escape-AppriseMarkdown $truncated)")
-            if ($favurl -match '^https?://') {
-                $bodyLines.Add("**Source:** [Open on Provider]($favurl)")
+            if ($style -eq 'detailed') {
+                $bodyLines.Add("**Title:** $(Escape-AppriseMarkdown $title)")
+                $bodyLines.Add("**Type:** $(Escape-AppriseMarkdown $type)")
+                $bodyLines.Add("**Library:** $(Escape-AppriseMarkdown $Lib)")
+                $bodyLines.Add("**Provider:** $(Escape-AppriseMarkdown $providerName)")
+                $bodyLines.Add("**Language:** $(Escape-AppriseMarkdown $lang)")
+                $bodyLines.Add("**Fallback:** $(Escape-AppriseMarkdown $fallback) | **Truncated:** $(Escape-AppriseMarkdown $truncated)")
+                if ($favurl -match '^https?://') {
+                    $bodyLines.Add("**Source:** [Open on Provider]($favurl)")
+                }
+            }
+            else {
+                $bodyLines.Add("**$(Escape-AppriseMarkdown $title)**")
+                $metaParts = @(
+                    $type
+                    $Lib
+                    $providerName
+                    $lang
+                ) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and $_ -ne 'N/A' } | ForEach-Object { Escape-AppriseMarkdown $_ }
+                if ($metaParts.Count -gt 0) {
+                    $bodyLines.Add(($metaParts -join ' • '))
+                }
+                $flags = [System.Collections.Generic.List[string]]::new()
+                if ($fallback -eq 'true') { $flags.Add('Fallback') }
+                if ($truncated -eq 'true') { $flags.Add('Truncated') }
+                if ($flags.Count -gt 0) {
+                    $bodyLines.Add("**Note:** $($flags -join ' | ')")
+                }
             }
             if ($isItemError) {
                 $bodyLines.Add("**Status:** Missing artwork or processing error — please check log.")
             }
 
             $attachCandidate = $null
-            if (-not $isItemError) {
+            if ($global:AppriseAttachImage -ne 'false' -and -not $isItemError) {
                 if (-not [string]::IsNullOrWhiteSpace($ImagePath) -and (Test-Path -LiteralPath $ImagePath -PathType Leaf) -and (Get-Item -LiteralPath $ImagePath).Length -le 9961472) {
                     $attachCandidate = $ImagePath
                 }
@@ -787,6 +811,7 @@ function Send-SummaryNotification {
             'success'
         }
 
+        $style = if ($global:NotificationStyle -eq 'detailed') { 'detailed' } else { 'compact' }
         $runtimeText = if ([string]::IsNullOrWhiteSpace($FormattedTimespawn)) { 'N/A' } else { Escape-AppriseMarkdown $FormattedTimespawn }
         $bodyLines = [System.Collections.Generic.List[string]]::new()
         $bodyLines.Add("**Runtime:** $runtimeText")
@@ -795,49 +820,116 @@ function Send-SummaryNotification {
             $bodyLines.Add("**Library:** $(Escape-AppriseMarkdown $LibName)")
         }
 
-        if ($ScriptMode -eq 'backup') {
-            $postersDownloaded = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
-            $bodyLines.Add("**Downloaded:** Posters: $postersDownloaded | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
-        }
-        elseif ($ScriptMode -in @('syncjelly', 'syncemby')) {
-            $postersUploaded = [Math]::Max(0, $UploadCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
-            $bodyLines.Add("**Uploaded:** Posters: $postersUploaded | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
-        }
-        elseif ($ScriptMode -eq 'logoupdater') {
-            $bodyLines.Add("**Logos:** Matched: $MatchedCount | Updated: $UploadCount")
-        }
-        elseif ($ScriptMode -eq 'testing') {
-            $testPosters = if ($null -ne $posterscount) { $posterscount } else { $PosterCount }
-            $bodyLines.Add("**Assets:** Posters: $testPosters | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
-        }
-        else {
-            $postersCreated = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
-            $bodyLines.Add("**Created:** Posters: $postersCreated | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount (Total: $PosterCount)")
-        }
+        if ($style -eq 'detailed') {
+            if ($ScriptMode -eq 'backup') {
+                $postersDownloaded = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                $bodyLines.Add("**Downloaded:** Posters: $postersDownloaded | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
+            }
+            elseif ($ScriptMode -in @('syncjelly', 'syncemby')) {
+                $postersUploaded = [Math]::Max(0, $UploadCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                $bodyLines.Add("**Uploaded:** Posters: $postersUploaded | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
+            }
+            elseif ($ScriptMode -eq 'logoupdater') {
+                $bodyLines.Add("**Logos:** Matched: $MatchedCount | Updated: $UploadCount")
+            }
+            elseif ($ScriptMode -eq 'testing') {
+                $testPosters = if ($null -ne $posterscount) { $posterscount } else { $PosterCount }
+                $bodyLines.Add("**Assets:** Posters: $testPosters | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount")
+            }
+            else {
+                $postersCreated = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                $bodyLines.Add("**Created:** Posters: $postersCreated | Backgrounds: $BackgroundCount | Seasons: $SeasonCount | TitleCards: $EpisodeCount (Total: $PosterCount)")
+            }
 
-        if ($ScriptMode -eq 'testing') {
-            $bodyLines.Add("**Truncated:** $TruncatedCount")
-        }
-        elseif ($ScriptMode -eq 'logoupdater') {
-            $bodyLines.Add("**Errors:** $ErrorCount")
-        }
-        else {
-            $bodyLines.Add("**Stats:** Errors: $ErrorCount | Fallbacks: $FallbackCount | Textless: $TextlessCount | Truncated: $TruncatedCount | Unknown: $PosterUnknownCount")
-            if (($SkipTBA -eq 'true' -or $SkipJapTitle -eq 'true') -and $ScriptMode -notin @('tautulli', 'arr')) {
-                $bodyLines.Add("**Skipped:** TBA: $SkipTBACount | Jap/Chinese: $SkipJapTitleCount")
+            if ($ScriptMode -eq 'testing') {
+                $bodyLines.Add("**Truncated:** $TruncatedCount")
+            }
+            elseif ($ScriptMode -eq 'logoupdater') {
+                $bodyLines.Add("**Errors:** $ErrorCount")
+            }
+            else {
+                $bodyLines.Add("**Stats:** Errors: $ErrorCount | Fallbacks: $FallbackCount | Textless: $TextlessCount | Truncated: $TruncatedCount | Unknown: $PosterUnknownCount")
+                if (($SkipTBA -eq 'true' -or $SkipJapTitle -eq 'true') -and $ScriptMode -notin @('tautulli', 'arr')) {
+                    $bodyLines.Add("**Skipped:** TBA: $SkipTBACount | Jap/Chinese: $SkipJapTitleCount")
+                }
+            }
+
+            if ($AssetCleanup -eq 'true' -and $ScriptMode -notin @('testing', 'backup', 'syncjelly', 'syncemby', 'logoupdater')) {
+                $bodyLines.Add("**Cleanup:** Images: $ImagesCleared | Folders: $PathsCleared | Saved: $(Escape-AppriseMarkdown "$SavedSizeString")")
+            }
+
+            if ($ErrorCount -ge 1) {
+                $bodyLines.Add("During execution $ErrorCount error(s) occurred — please check log.")
+            }
+
+            if (-not [string]::IsNullOrWhiteSpace($CurrentScriptVersion)) {
+                $bodyLines.Add("v$CurrentScriptVersion | IM $global:CurrentImagemagickversion")
             }
         }
+        else {
+            $formatBreakdown = {
+                param([int]$Posters, [int]$Backgrounds, [int]$Seasons, [int]$TitleCards)
+                $parts = [System.Collections.Generic.List[string]]::new()
+                if ($Posters -gt 0) { $parts.Add("Posters: $Posters") }
+                if ($Backgrounds -gt 0) { $parts.Add("Backgrounds: $Backgrounds") }
+                if ($Seasons -gt 0) { $parts.Add("Seasons: $Seasons") }
+                if ($TitleCards -gt 0) { $parts.Add("TitleCards: $TitleCards") }
+                return ($parts -join ', ')
+            }
 
-        if ($AssetCleanup -eq 'true' -and $ScriptMode -notin @('testing', 'backup', 'syncjelly', 'syncemby', 'logoupdater')) {
-            $bodyLines.Add("**Cleanup:** Images: $ImagesCleared | Folders: $PathsCleared | Saved: $(Escape-AppriseMarkdown "$SavedSizeString")")
-        }
+            if ($ScriptMode -eq 'backup') {
+                $postersDownloaded = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                $breakdown = & $formatBreakdown $postersDownloaded $BackgroundCount $SeasonCount $EpisodeCount
+                $bodyLines.Add($(if ($breakdown) { "**Downloaded:** $PosterCount ($breakdown)" } else { "**Downloaded:** $PosterCount" }))
+            }
+            elseif ($ScriptMode -in @('syncjelly', 'syncemby')) {
+                $postersUploaded = [Math]::Max(0, $UploadCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                $breakdown = & $formatBreakdown $postersUploaded $BackgroundCount $SeasonCount $EpisodeCount
+                $bodyLines.Add($(if ($breakdown) { "**Uploaded:** $UploadCount ($breakdown)" } else { "**Uploaded:** $UploadCount" }))
+            }
+            elseif ($ScriptMode -eq 'logoupdater') {
+                $bodyLines.Add("**Logos:** Matched: $MatchedCount | Updated: $UploadCount")
+            }
+            elseif ($ScriptMode -eq 'testing') {
+                $testPosters = if ($null -ne $posterscount) { [int]$posterscount } else { [int]$PosterCount }
+                $testTotal = $testPosters + $BackgroundCount + $SeasonCount + $EpisodeCount
+                $breakdown = & $formatBreakdown $testPosters $BackgroundCount $SeasonCount $EpisodeCount
+                $bodyLines.Add($(if ($breakdown) { "**Assets:** $testTotal ($breakdown)" } else { "**Assets:** $testTotal" }))
+            }
+            else {
+                $postersCreated = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                $breakdown = & $formatBreakdown $postersCreated $BackgroundCount $SeasonCount $EpisodeCount
+                $bodyLines.Add($(if ($breakdown) { "**Created:** $PosterCount ($breakdown)" } else { "**Created:** $PosterCount" }))
+            }
 
-        if ($ErrorCount -ge 1) {
-            $bodyLines.Add("During execution $ErrorCount error(s) occurred — please check log.")
-        }
+            if ($ScriptMode -eq 'testing') {
+                if ($TruncatedCount -gt 0) {
+                    $bodyLines.Add("**Truncated:** $TruncatedCount")
+                }
+            }
+            elseif ($ScriptMode -eq 'logoupdater') {
+                if ($ErrorCount -gt 0) {
+                    $bodyLines.Add("**Errors:** $ErrorCount")
+                }
+            }
+            else {
+                $issueParts = [System.Collections.Generic.List[string]]::new()
+                if ($ErrorCount -gt 0) { $issueParts.Add("Errors: $ErrorCount") }
+                if ($FallbackCount -gt 0) { $issueParts.Add("Fallbacks: $FallbackCount") }
+                if ($TruncatedCount -gt 0) { $issueParts.Add("Truncated: $TruncatedCount") }
+                if ($PosterUnknownCount -gt 0) { $issueParts.Add("Unknown: $PosterUnknownCount") }
+                if ($issueParts.Count -gt 0) {
+                    $bodyLines.Add("**Issues:** $($issueParts -join ' | ')")
+                }
+            }
 
-        if (-not [string]::IsNullOrWhiteSpace($CurrentScriptVersion)) {
-            $bodyLines.Add("v$CurrentScriptVersion | IM $global:CurrentImagemagickversion")
+            if ($AssetCleanup -eq 'true' -and $ScriptMode -notin @('testing', 'backup', 'syncjelly', 'syncemby', 'logoupdater') -and ($ImagesCleared -gt 0 -or $PathsCleared -gt 0)) {
+                $bodyLines.Add("**Cleanup:** $ImagesCleared images | $PathsCleared folders | Saved: $(Escape-AppriseMarkdown "$SavedSizeString")")
+            }
+
+            if ($ErrorCount -ge 1) {
+                $bodyLines.Add("During execution $ErrorCount error(s) occurred — please check log.")
+            }
         }
 
         Send-AppriseNotification -Title $appriseTitle -Body ($bodyLines -join "`n") -NotificationType $notifType | Out-Null

@@ -23,11 +23,22 @@ import {
 const API_URL = "/api";
 
 let cachedAssets = null;
+let lastCacheBuster = 0;
 
-const buildAssetImageUrl = (asset, cacheBuster) => {
+const THUMBNAIL_PATH_PREFIX_RE =
+  /^\/(poster_assets|manual_poster_assets|backup_assets|test|images)\//;
+
+const getAssetImageVersion = (asset, cacheBuster) =>
+  Math.max(cacheBuster || 0, Math.floor((asset?.modified || 0) * 1000));
+
+const buildAssetThumbnailUrl = (asset, cacheBuster) => {
   if (!asset?.poster_url) return "";
+  const version = getAssetImageVersion(asset, cacheBuster);
+  const cleanPath = asset.poster_url.split("?")[0];
+  if (THUMBNAIL_PATH_PREFIX_RE.test(cleanPath)) {
+    return `/api/thumbnail?path=${encodeURIComponent(cleanPath)}&t=${version}`;
+  }
   const sep = asset.poster_url.includes("?") ? "&" : "?";
-  const version = `${Math.floor(asset.modified || 0)}-${cacheBuster}`;
   return `${asset.poster_url}${sep}t=${version}`;
 };
 
@@ -49,7 +60,12 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
   // Asset replacer state
   const [replacerOpen, setReplacerOpen] = useState(false);
   const [assetToReplace, setAssetToReplace] = useState(null);
-  const [cacheBuster, setCacheBuster] = useState(Date.now());
+  const [cacheBuster, setCacheBuster] = useState(() => lastCacheBuster);
+  const bumpCacheBuster = () => {
+    const now = Date.now();
+    lastCacheBuster = now;
+    setCacheBuster(now);
+  };
   const [failedImageUrls, setFailedImageUrls] = useState(() => new Set());
 
   // Tab filter state
@@ -105,7 +121,7 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
         setTabCounts(data.counts || {});
         setFailedImageUrls(new Set());
         if (forceRefresh) {
-          setCacheBuster(Date.now());
+          bumpCacheBuster();
         }
         onHasAssetsChange?.((data.total_count || 0) > 0 || Boolean(data.counts?.All));
         const requestedParams = new URLSearchParams(requestedQuery);
@@ -178,7 +194,7 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
   useEffect(() => {
     const handleAssetReplaced = () => {
       cachedAssets = null;
-      setCacheBuster(Date.now());
+      bumpCacheBuster();
       fetchRecentAssets(true, { forceRefresh: true });
     };
     window.addEventListener("assetReplaced", handleAssetReplaced);
@@ -464,7 +480,7 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
       ) : (
         <div className="flex gap-2.5 overflow-x-auto pb-1.5 scrollbar-thin scrollbar-thumb-theme-border scrollbar-track-transparent">
           {displayedAssets.map((asset, index) => {
-            const imgSrc = buildAssetImageUrl(asset, cacheBuster);
+            const imgSrc = buildAssetThumbnailUrl(asset, cacheBuster);
             const hasImageError = !imgSrc || failedImageUrls.has(imgSrc);
             const assetKey =
               asset.path ||
@@ -484,6 +500,8 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
                     <img
                       src={imgSrc}
                       alt={asset.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                       onError={() => {
                         setFailedImageUrls((prev) => {
@@ -599,7 +617,7 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
             setAssetToReplace(image);
             setReplacerOpen(true);
           }}
-          cacheBuster={Math.max(cacheBuster, Math.floor((selectedAsset.modified || 0) * 1000))}
+          cacheBuster={getAssetImageVersion(selectedAsset, cacheBuster)}
           formatDisplayPath={(path) => selectedAsset.rootfolder}
           formatTimestamp={() => "Unknown"}
           getTypeColor={getTypeColor}
@@ -616,7 +634,7 @@ function RecentAssets({ refreshTrigger = 0, onHasAssetsChange }) {
           }}
           onSuccess={() => {
             cachedAssets = null;
-            setCacheBuster(Date.now());
+            bumpCacheBuster();
             fetchRecentAssets(true, { forceRefresh: true });
             showSuccess(t("gallery.assetReplaced"));
           }}
