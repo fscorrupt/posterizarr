@@ -2707,8 +2707,34 @@ may require adapter updates.</p>
 <li><code>AddOverlay</code>: Set to <code>true</code> to add the defined TitleCard overlay file to the TitleCard image.</li>
 <li><code>AddBorder</code>: Set to <code>true</code> to add a border to the TitleCard image.</li>
 <li><code>borderwidth</code>: Border width.</li>
+<li><code>bordercolor</code>: Color of border.</li>
+<li><code>EnableSpoilerBlur</code>: Set to <code>true</code> to enable tag-driven ImageMagick spoiler blurring on TitleCard background images for shows carrying a matching Plex <strong>Label</strong> or Jellyfin/Emby <strong>Tag</strong> (default: <code>false</code>). Overlays, borders, and text stay sharp and colored.</li>
+<li><code>SpoilerBlurTags</code>: Case-insensitive exact list of Plex Labels or Jellyfin/Emby Tags on a show that trigger TitleCard spoiler blur (default: <code>["blur_titlecards", "spoilable"]</code>).</li>
+<li><code>SpoilerBlurStrength</code>: Blur intensity for spoiler-blurred TitleCards (default: <code>60</code>, equivalent to TitleCardMaker's <code>0x60</code> profile). Accepts a sigma number (<code>1</code>–<code>200</code>) or <code>radiusxsigma</code> (e.g. <code>0x60</code>).</li>
+<li><code>SpoilerBlurGrayscale</code>: Set to <code>true</code> to desaturate blurred TitleCard backgrounds to grayscale while keeping overlays, borders, and text in full color (default: <code>false</code>).</li>
+<li><code>SpoilerBlurHideTitleText</code>: Set to <code>true</code> to hide the episode title text (<code>TitleCardTitleTextPart</code>) on spoiler-blurred TitleCards while keeping the <code>Season X • Episode Y</code> text visible (default: <code>false</code>).</li>
 <li>
-<p><code>bordercolor</code>: Color of border.</p>
+<p><code>SpoilerBlurSkipDynamicOverlays</code>: Set to <code>true</code> to skip Dynamic Overlays on TitleCards for shows matching a Spoiler Blur tag (default: <code>true</code>). Show, season, and backdrop overlays continue syncing normally.</p>
+<div class="admonition tip">
+<p class="admonition-title">Per-show Spoiler Blur without watched-state polling</p>
+<div class="highlight"><pre><span></span><code>        Add one of the configured `SpoilerBlurTags` (for example `spoilable` or `blur_titlecards`) as a **Label** in Plex or a **Tag** in Jellyfin/Emby on the shows whose TitleCards should stay permanently blurred:
+
+        ```json
+        {
+            "TitleCardOverlayPart": {
+                "EnableSpoilerBlur": "true",
+                "SpoilerBlurTags": ["blur_titlecards", "spoilable"],
+                "SpoilerBlurStrength": "60",
+                "SpoilerBlurGrayscale": "false",
+                "SpoilerBlurHideTitleText": "false",
+                "SpoilerBlurSkipDynamicOverlays": "true"
+            }
+        }
+        ```
+
+        Posterizarr tracks the applied blur signature inside the generated TitleCard metadata, so adding or removing a tag or changing blur settings automatically rebuilds affected TitleCards (including restoring unblurred TitleCards when the tag is removed).
+</code></pre></div>
+</div>
 <ul>
 <li><code>SkipWords</code>: Title prefixes or regex expressions that skip TitleCard generation. <code>SkipTBA</code> must be <code>true</code>. Wrap each regex in <code>/slashes/</code> and add it as a separate list entry. <code>(?i)</code> makes matching case-insensitive.<div class="highlight"><pre><span></span><code>Enter these examples exactly as shown in the Web UI:
 
