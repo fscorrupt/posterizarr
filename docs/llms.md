@@ -593,6 +593,12 @@ The configuration file `config.json` (modeled by `config.example.json`) contains
 - `UseBackgroundAsTitleCard` (bool): Use show background image as base for episode title card.
 - `BackgroundFallback` (bool): Fall back to background if episode thumb is missing.
 - `AddOverlay` (bool), `AddBorder` (bool), `bordercolor` (str), `borderwidth` (str).
+- `EnableSpoilerBlur` (bool): Enable tag-driven spoiler blur on TitleCard backgrounds via show Plex Labels or Jellyfin/Emby Tags.
+- `SpoilerBlurTags` (array): Case-insensitive show Labels/Tags that trigger spoiler blur (`["blur_titlecards", "spoilable"]`).
+- `SpoilerBlurStrength` (str): ImageMagick blur sigma or `radiusxsigma` profile (default `"60"`, matching TCM `0x60`).
+- `SpoilerBlurGrayscale` (bool): Desaturate blurred TitleCard backgrounds to grayscale while keeping overlays/borders/text in color.
+- `SpoilerBlurHideTitleText` (bool): Hide episode title text on spoiler-blurred TitleCards while keeping Season/Episode number text.
+- `SpoilerBlurSkipDynamicOverlays` (bool): Skip Dynamic Overlays on TitleCards for shows matching a Spoiler Blur tag (default `"true"`).
 - `SkipWords` (array): Keywords or regex expressions that trigger title card skipping.
 
 ### 16. `TitleCardTitleTextPart`

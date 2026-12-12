@@ -2987,6 +2987,12 @@ async def get_config(request: Request):
                 "NotificationStyle": "compact",
                 "AppriseAttachImage": "true",
                 "RecentlyAddedNotification": "per_item",
+                "TitleCardEnableSpoilerBlur": "false",
+                "TitleCardSpoilerBlurTags": ["blur_titlecards", "spoilable"],
+                "TitleCardSpoilerBlurStrength": "60",
+                "TitleCardSpoilerBlurGrayscale": "false",
+                "TitleCardSpoilerBlurHideTitleText": "false",
+                "TitleCardSpoilerBlurSkipDynamicOverlays": "true",
             }.items():
                 flat_config.setdefault(key, default)
             # Never expose basicAuthPassword hash in the returned config

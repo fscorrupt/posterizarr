@@ -762,6 +762,7 @@
                     "OtherMediaServerTitleCardUrls"= $OtherMediaServerTitleCardUrls
                     "OtherMediaServerTitleCardTag" = $Thumbs
                     "OtherMediaServerSeasonTag"    = $SeasonEpisodes[0].SeriesPrimaryImageTag
+                    "Labels"                       = $show.Labels
                 }
 
                 # Add the season object to the array
@@ -869,6 +870,7 @@
                     'OtherMediaServerTitleCardUrls'= $data.'OtherMediaServerTitleCardUrls'
                     'OtherMediaServerTitleCardTag' = $data.'OtherMediaServerTitleCardTag'
                     'OtherMediaServerSeasonTag'    = $data.'OtherMediaServerSeasonTag'
+                    'Labels'                       = $data.'Labels'
                 })
         }
 
@@ -1307,6 +1309,7 @@
                     $tempseasondata | Add-Member -MemberType NoteProperty -Name "ShowId" -Value $showentry.Id
                     $tempseasondata | Add-Member -MemberType NoteProperty -Name "Path" -Value $showentry.Path
                     $tempseasondata | Add-Member -MemberType NoteProperty -Name "PlexBackgroundUrl" -Value $showentry.PlexBackgroundUrl
+                    $tempseasondata | Add-Member -MemberType NoteProperty -Name "Labels" -Value $showentry.Labels
                     if ($FileMetadata) {
                         $tempseasondata | Add-Member -MemberType NoteProperty -Name "Resolutions" -Value $Resolution
                     }

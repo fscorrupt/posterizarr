@@ -35,7 +35,7 @@ import traceback
 import uuid
 from pathlib import Path
 from datetime import date, datetime, timezone
-from typing import Optional, Dict, Any, List, Tuple, Union, Callable
+from typing import Optional, Dict, Any, List, Tuple, Union, Callable, Set
 import urllib.parse
 from xml.etree.ElementTree import ParseError, fromstring, tostring
 from PIL import Image, ImageFont
@@ -4058,6 +4058,12 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
     p_tmdb = guids.get("tmdb")
     p_tvdb = guids.get("tvdb")
 
+    labels: List[str] = []
+    for lbl_elem in it.findall("Label"):
+        lbl_tag = (lbl_elem.get("tag") or "").strip()
+        if lbl_tag and lbl_tag not in labels:
+            labels.append(lbl_tag)
+
     return {
         "id": rk,
         "title": t,
@@ -4083,15 +4089,89 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
         **_extract_stream_overlay_metadata(it),
         "imdb_id": p_imdb,
         "tmdb_id": p_tmdb,
-        "tvdb_id": p_tvdb
+        "tvdb_id": p_tvdb,
+        "labels": labels,
     }
 
 
 _JELLYFIN_OVERLAY_ITEM_FIELDS = (
     "MediaStreams,MediaSources,Width,Height,OfficialRating,CustomRating,"
     "RunTimeTicks,Status,ProviderIds,ProductionYear,Studios,CommunityRating,"
-    "CriticRating,DateModified,DateCreated,Path"
+    "CriticRating,DateModified,DateCreated,Path,Tags"
 )
+
+
+def _load_spoiler_blur_config(config_path: Optional[Path]) -> Dict[str, Any]:
+    """Load TitleCard Spoiler Blur settings from config.json (supports grouped and flat layouts)."""
+    default_cfg: Dict[str, Any] = {
+        "enabled": False,
+        "skip_dynamic_overlays": True,
+        "tags": set(),
+    }
+    if not config_path or not config_path.exists():
+        return default_cfg
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            cfg = json.load(f) or {}
+    except Exception:
+        return default_cfg
+
+    tc_part = cfg.get("TitleCardOverlayPart")
+    if not isinstance(tc_part, dict):
+        tc_part = {}
+
+    raw_enabled = tc_part.get("EnableSpoilerBlur")
+    if raw_enabled is None:
+        raw_enabled = cfg.get("TitleCardEnableSpoilerBlur")
+    enabled = str(raw_enabled or "").strip().lower() in ("true", "1", "yes")
+
+    raw_skip = tc_part.get("SpoilerBlurSkipDynamicOverlays")
+    if raw_skip is None:
+        raw_skip = cfg.get("TitleCardSpoilerBlurSkipDynamicOverlays")
+    if raw_skip is None or str(raw_skip).strip() == "":
+        skip_dyn = True
+    else:
+        skip_dyn = str(raw_skip).strip().lower() in ("true", "1", "yes")
+
+    raw_tags = tc_part.get("SpoilerBlurTags")
+    if raw_tags is None:
+        raw_tags = cfg.get("TitleCardSpoilerBlurTags")
+    if raw_tags is None:
+        raw_tags = ["blur_titlecards", "spoilable"]
+    elif isinstance(raw_tags, str):
+        raw_tags = [part for part in raw_tags.split(",")]
+    elif not isinstance(raw_tags, (list, tuple, set)):
+        raw_tags = []
+
+    tags: Set[str] = {
+        str(t).strip().lower()
+        for t in raw_tags
+        if t is not None and str(t).strip()
+    }
+    return {
+        "enabled": enabled,
+        "skip_dynamic_overlays": skip_dyn,
+        "tags": tags,
+    }
+
+
+def _matches_spoiler_blur_tags(item_labels: Any, configured_tags: Set[str]) -> bool:
+    """Case-insensitive exact match of show labels/tags against configured spoiler blur tags."""
+    if not configured_tags or not item_labels:
+        return False
+    if isinstance(item_labels, str):
+        candidates = item_labels.split(",")
+    elif isinstance(item_labels, (list, tuple, set)):
+        candidates = item_labels
+    else:
+        return False
+    for lbl in candidates:
+        if lbl is None:
+            continue
+        norm = str(lbl).strip().lower()
+        if norm and norm in configured_tags:
+            return True
+    return False
 _JELLYFIN_LIBRARY_PAGE_SIZE = 500
 
 
@@ -4258,7 +4338,8 @@ def _parse_jellyfin_item(item_obj: dict, lib_name: str) -> Optional[Dict[str, An
         "has_hdr": item_has_hdr,
         "network": primary_network,
         "networks": studios_list,
-        "studio": primary_network
+        "studio": primary_network,
+        "labels": [str(t).strip() for t in (item_obj.get("Tags") or []) if t is not None and str(t).strip()],
     }
 
 
@@ -4683,6 +4764,7 @@ async def _run_overlay_sync_task(
 
         # 1. Parse credentials
         server_creds = get_server_credentials(config_path)
+        spoiler_blur_cfg = _load_spoiler_blur_config(config_path)
         real_asset_path = server_creds.get("asset_path") or resolve_configured_asset_path(assets_dir)
         write_log(f"Asset Path: '{real_asset_path}' (clean originals)")
         if not real_asset_path.exists():
@@ -5216,6 +5298,10 @@ async def _run_overlay_sync_task(
                             if located_item:
                                 root_f = located_item["root_folder"]
                                 item["root_folder"] = root_f
+                                if located_item.get("labels"):
+                                    item["labels"] = located_item.get("labels", [])
+                                if s_type == "plex":
+                                    item["_labels_loaded"] = True
                                 asset_search = {
                                     "assets_dir": real_asset_path,
                                     "library_name": lib_name,
@@ -6122,6 +6208,38 @@ async def _run_overlay_sync_task(
 
                             has_season_posters = any("season" in fn or "specials" in fn for fn in files_map)
                             has_titlecards = bool(tc_map)
+                            skip_titlecard_overlays_for_spoiler_blur = False
+
+                            if (
+                                has_titlecards
+                                and spoiler_blur_cfg["enabled"]
+                                and spoiler_blur_cfg["skip_dynamic_overlays"]
+                                and spoiler_blur_cfg["tags"]
+                            ):
+                                show_labels = list(item.get("labels") or [])
+                                if s_type == "plex" and not item.get("_labels_loaded"):
+                                    try:
+                                        lbl_resp = await http_client.get(
+                                            f"{s_url}/library/metadata/{item_id}",
+                                            headers={"X-Plex-Token": creds.get("token"), "Accept": "application/xml"},
+                                        )
+                                        if lbl_resp.status_code == 200:
+                                            dir_node = fromstring(lbl_resp.content).find(".//Directory")
+                                            if dir_node is not None:
+                                                show_labels = [
+                                                    el.get("tag").strip()
+                                                    for el in dir_node.findall("Label")
+                                                    if el.get("tag") and el.get("tag").strip()
+                                                ]
+                                                item["labels"] = show_labels
+                                            item["_labels_loaded"] = True
+                                    except Exception as lbl_err:
+                                        logger.debug(f"[OverlaySync] Plex label lookup failed for '{title}': {lbl_err}")
+                                if _matches_spoiler_blur_tags(show_labels, spoiler_blur_cfg["tags"]):
+                                    skip_titlecard_overlays_for_spoiler_blur = True
+                                    write_log(
+                                        f"  [-] {w_tag}Spoiler blur active for '{title}': Skipping Dynamic Overlay badges on Titlecards (clean blurred artwork will still sync)."
+                                    )
 
                             # If no season posters and no titlecards exist on disk for this show, skip all season/episode calls!
                             if not has_season_posters and not has_titlecards:
@@ -6768,7 +6886,7 @@ async def _run_overlay_sync_task(
                                                 and str((rule.get("template_variables") or {}).get("builder_level", "all")).lower() in ("all", "episode")
                                                 and str((rule.get("template_variables") or {}).get("artwork_type", "both")).lower() != "backdrop"
                                             ]
-                                            if episode_rating_rules or (needs_ratings and any(isinstance(rule, dict) and rule.get("file") for rule in lib_rules)):
+                                            if not skip_titlecard_overlays_for_spoiler_blur and (episode_rating_rules or (needs_ratings and any(isinstance(rule, dict) and rule.get("file") for rule in lib_rules))):
                                                 episode_sources = list(dict.fromkeys(
                                                     source for rule in episode_rating_rules
                                                     for source in (rule.get("template_variables") or {}).get("sources", rating_sources)
@@ -6824,9 +6942,12 @@ async def _run_overlay_sync_task(
                                                 if _animetafill_targets_library(lib_name, anim_config) and not has_anime_rule:
                                                     effective_ep_rules.append({"file": "config/anime_overlays.yml"})
 
-                                            ep_layers = build_overlay_layers_for_item(
-                                                ep_meta, effective_ep_rules, overlays_dir, is_landscape=True
-                                            )
+                                            if skip_titlecard_overlays_for_spoiler_blur:
+                                                ep_layers = []
+                                            else:
+                                                ep_layers = build_overlay_layers_for_item(
+                                                    ep_meta, effective_ep_rules, overlays_dir, is_landscape=True
+                                                )
                                             ep_recipe_hash = compute_layers_recipe_hash(ep_layers)
                                             ep_meta_hash = compute_metadata_hash(
                                                 languages=ep_data.get("audio_languages"),

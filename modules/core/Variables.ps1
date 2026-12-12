@@ -747,6 +747,13 @@ $TitleCardborderwidth = $config.TitleCardOverlayPart.borderwidth
 $TitleCardbordercolor = $config.TitleCardOverlayPart.bordercolor
 $BackgroundFallback = "$($config.TitleCardOverlayPart.BackgroundFallback)".ToLower()
 $SkipWords = $config.TitleCardOverlayPart.SkipWords
+$EnableTitleCardSpoilerBlur = if ($null -ne $config.TitleCardOverlayPart.EnableSpoilerBlur -and "$($config.TitleCardOverlayPart.EnableSpoilerBlur)" -ne '') { "$($config.TitleCardOverlayPart.EnableSpoilerBlur)".ToLower() } else { 'false' }
+$TitleCardSpoilerBlurTags = if ($null -ne $config.TitleCardOverlayPart.SpoilerBlurTags) { $config.TitleCardOverlayPart.SpoilerBlurTags } else { @('blur_titlecards', 'spoilable') }
+$TitleCardSpoilerBlurStrength = if ($null -ne $config.TitleCardOverlayPart.SpoilerBlurStrength -and "$($config.TitleCardOverlayPart.SpoilerBlurStrength)" -ne '') { "$($config.TitleCardOverlayPart.SpoilerBlurStrength)" } else { '60' }
+$TitleCardSpoilerBlurGrayscale = if ($null -ne $config.TitleCardOverlayPart.SpoilerBlurGrayscale -and "$($config.TitleCardOverlayPart.SpoilerBlurGrayscale)" -ne '') { "$($config.TitleCardOverlayPart.SpoilerBlurGrayscale)".ToLower() } else { 'false' }
+$TitleCardSpoilerBlurHideTitleText = if ($null -ne $config.TitleCardOverlayPart.SpoilerBlurHideTitleText -and "$($config.TitleCardOverlayPart.SpoilerBlurHideTitleText)" -ne '') { "$($config.TitleCardOverlayPart.SpoilerBlurHideTitleText)".ToLower() } else { 'false' }
+$SpoilerBlurFlagPath = Join-Path -Path $global:ScriptRoot -ChildPath 'state\spoiler_blur_used.flag'
+$HasSpoilerBlurFlag = Test-Path -LiteralPath $SpoilerBlurFlagPath
 
 # Title Card Title Text Part
 $TitleCardEPTitlefontAllCaps = "$($config.TitleCardTitleTextPart.fontAllCaps)".ToLower()

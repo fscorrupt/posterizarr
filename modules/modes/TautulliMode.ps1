@@ -238,6 +238,7 @@
                     $tempseasondata | Add-Member -MemberType NoteProperty -Name "Path" -Value $showentry.Path
                     $tempseasondata | Add-Member -MemberType NoteProperty -Name "PlexBackgroundUrl" -Value $showentry.PlexBackgroundUrl
                 $tempseasondata | Add-Member -MemberType NoteProperty -Name "Resolutions" -Value $Resolution
+                $tempseasondata | Add-Member -MemberType NoteProperty -Name "Labels" -Value $showentry.Labels
                 $Episodedata.Add($tempseasondata)
                 Write-Entry -Subtext "Found [$($tempseasondata.'Show Name')] of type $($tempseasondata.Type) for season $($tempseasondata.'Season Number')" -Path $global:configLogging -Color Cyan -log Debug
             }

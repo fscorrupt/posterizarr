@@ -2588,6 +2588,28 @@
       "styleLogo": "{{type}} logo",
       "styleText": "text"
     },
+    "spoilerBlur": {
+      "tagPlaceholder": "Tag",
+      "noTags": "No tags defined",
+      "addTag": "Add Tag",
+      "tagsHelp": "Case-insensitive match against Plex Labels or Jellyfin/Emby Tags on the show (e.g. blur_titlecards, spoilable).",
+      "fields": {
+        "TitleCardEnableSpoilerBlur": "Enable Spoiler Blur",
+        "TitleCardSpoilerBlurTags": "Spoiler Blur Tags",
+        "TitleCardSpoilerBlurStrength": "Spoiler Blur Strength",
+        "TitleCardSpoilerBlurGrayscale": "Spoiler Blur Grayscale",
+        "TitleCardSpoilerBlurHideTitleText": "Hide Episode Title on Spoiler Blur",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Skip Dynamic Overlays on Spoiler Blur"
+      },
+      "tooltips": {
+        "TitleCardEnableSpoilerBlur": "Enable tag-driven spoiler blur on TitleCard background images for shows carrying a matching Plex Label or Jellyfin/Emby Tag (overlays, borders, and title text remain sharp).",
+        "TitleCardSpoilerBlurTags": "Case-insensitive Plex Labels or Jellyfin/Emby Tags on a show that trigger TitleCard spoiler blur (e.g. blur_titlecards, spoilable).",
+        "TitleCardSpoilerBlurStrength": "ImageMagick blur intensity for spoiler-blurred TitleCards (Default: 60, matching TitleCardMaker's 0x60 profile). Accepts a sigma number (1-200) or radiusxsigma (e.g. 0x60).",
+        "TitleCardSpoilerBlurGrayscale": "Desaturate the blurred TitleCard background image to grayscale while keeping overlays, borders, and episode title text in full color.",
+        "TitleCardSpoilerBlurHideTitleText": "Hide the episode title text on spoiler-blurred TitleCards while keeping the Season/Episode number text visible.",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Skip Dynamic Overlays on TitleCards for shows matching a Spoiler Blur tag so badges (resolution, audio, runtime, etc.) are not rendered onto blurred title cards."
+      }
+    },
     "skipWordsHelp": "Regex supported in /slashes/ (requires SkipTBA).",
     "skipWordsTbaExample": "Matches TBA or tba, including surrounding whitespace.",
     "skipWordsEpisodeExample": "Matches placeholders such as Folge 12, Episode #12 or Episode 12.5.",

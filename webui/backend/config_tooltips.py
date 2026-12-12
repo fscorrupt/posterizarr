@@ -231,6 +231,12 @@ CONFIG_TOOLTIPS = {
     "TitleCardBordercolor": "Color of border on title cards.",
     "TitleCardBorderwidth": "Border width in pixels for title cards.",
     "TitleCardBackgroundFallback": "Set to false if you want to skip Background fallback for TitleCard images if no TitleCard was found.",
+    "TitleCardEnableSpoilerBlur": "Enable tag-driven spoiler blur on TitleCard background images for shows carrying a matching Plex Label or Jellyfin/Emby Tag (overlays, borders, and title text remain sharp).",
+    "TitleCardSpoilerBlurTags": "Case-insensitive Plex Labels or Jellyfin/Emby Tags on a show that trigger TitleCard spoiler blur (e.g. blur_titlecards, spoilable).",
+    "TitleCardSpoilerBlurStrength": "ImageMagick blur intensity for spoiler-blurred TitleCards (Default: 60, matching TitleCardMaker's 0x60 profile). Accepts a sigma number (1-200) or radiusxsigma (e.g. 0x60).",
+    "TitleCardSpoilerBlurGrayscale": "Desaturate the blurred TitleCard background image to grayscale while keeping overlays, borders, and episode title text in full color.",
+    "TitleCardSpoilerBlurHideTitleText": "Hide the episode title text on spoiler-blurred TitleCards while keeping the Season/Episode number text visible.",
+    "TitleCardSpoilerBlurSkipDynamicOverlays": "Skip Dynamic Overlays on TitleCards for shows matching a Spoiler Blur tag so badges (resolution, audio, runtime, etc.) are not rendered onto blurred title cards.",
 
     # TitleCardTitleTextPart
     "TitleCardTitleFontAllCaps": "Set to true for all caps episode title text on title cards, else false.",

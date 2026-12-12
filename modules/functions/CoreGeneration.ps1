@@ -4638,6 +4638,22 @@ function Invoke-TitleCardCreation {
         if ($null -ne $episode."Title") { $global:titles = $episode."Title".Split(";") } else { $global:titles = @() }
         if ($null -ne $episode."PlexTitleCardUrls") { $global:PlexTitleCardUrls = $episode."PlexTitleCardUrls".Split(",") } else { $global:PlexTitleCardUrls = @() }
         if ($null -ne $episode."OtherMediaServerTitleCardUrls") { $global:OtherMediaServerTitleCardUrls = $episode."OtherMediaServerTitleCardUrls".Split(",") } else { $global:OtherMediaServerTitleCardUrls = @() }
+        $applyTitleCardSpoilerBlur = Test-TitleCardSpoilerBlur -EnableSpoilerBlur $EnableTitleCardSpoilerBlur -ItemLabels $episode.Labels -SpoilerBlurTags $TitleCardSpoilerBlurTags
+        $hideTitleCardSpoilerEPTitle = ($applyTitleCardSpoilerBlur -and $TitleCardSpoilerBlurHideTitleText -eq 'true')
+        $titleCardSpoilerBlurSignature = Get-TitleCardSpoilerBlurSignature -ApplySpoilerBlur $applyTitleCardSpoilerBlur -BlurStrength $TitleCardSpoilerBlurStrength -Grayscale $TitleCardSpoilerBlurGrayscale -HideTitleText $TitleCardSpoilerBlurHideTitleText
+        $titleCardComment = if ($titleCardSpoilerBlurSignature) { "created with posterizarr | spoiler_blur:$titleCardSpoilerBlurSignature" } else { 'created with posterizarr' }
+        $titleCardCommentArg = if ($titleCardSpoilerBlurSignature) { " -set `"comment`" `"$titleCardComment`"" } else { '' }
+        $shouldInspectExistingForSpoilerBlur = ($EnableTitleCardSpoilerBlur -eq 'true' -or $HasSpoilerBlurFlag)
+        $titleCardSpoilerBlurSegment = ''
+        $titleCardSpoilerBlurLog = ''
+        if ($applyTitleCardSpoilerBlur) {
+            $blurArgs = Get-TitleCardSpoilerBlurArgs -BlurStrength $TitleCardSpoilerBlurStrength -Grayscale $TitleCardSpoilerBlurGrayscale -TargetSize $BackgroundSize
+            if (-not [string]::IsNullOrWhiteSpace($blurArgs)) {
+                $titleCardSpoilerBlurSegment = " $blurArgs"
+                $titleCardSpoilerBlurLog = if ($TitleCardSpoilerBlurGrayscale -eq 'true') { ' | Applying Spoiler Blur + Grayscale' } else { ' | Applying Spoiler Blur' }
+                Write-Entry -Subtext "Spoiler blur active for '$global:show_name' (matched show label/tag; strength: $TitleCardSpoilerBlurStrength, grayscale: $TitleCardSpoilerBlurGrayscale, hideTitle: $TitleCardSpoilerBlurHideTitleText)" -Path $global:configLogging -Color Cyan -log Info
+            }
+        }
         if ($UseBackgroundAsTitleCard -eq 'true') {
             $global:ImageMagickError = $null
             for ($i = 0; $i -lt $global:episode_numbers.Count; $i++) {
@@ -4769,8 +4785,22 @@ function Invoke-TitleCardCreation {
                 }
                 Else {
                     $checkedItems.Add($hashtestpath)
+                    $needsSpoilerBlurRebuild = $false
+                    $existingTcAssetPath = $null
+                    if ($directoryHashtable.ContainsKey("$hashtestpath") -and $shouldInspectExistingForSpoilerBlur) {
+                        $existingTcAssetPath = Resolve-ExistingTitleCardAssetPath -BasePathWithoutExt $hashtestpath -DefaultPath $EpisodeImageoriginal
+                        $needsSpoilerBlurRebuild = Test-TitleCardNeedsSpoilerBlurRebuild -ExistingPath $existingTcAssetPath -DesiredSignature $titleCardSpoilerBlurSignature -ShouldInspect $true
+                        if ($needsSpoilerBlurRebuild) {
+                            if ($applyTitleCardSpoilerBlur) {
+                                Write-Entry -Subtext "Rebuilding TitleCard for $global:show_name ($global:FileNaming): Spoiler blur tag or settings changed." -Path $global:configLogging -Color Cyan -log Info
+                            }
+                            else {
+                                Write-Entry -Subtext "Rebuilding TitleCard for $global:show_name ($global:FileNaming): Spoiler blur tag removed or disabled — restoring unblurred TitleCard." -Path $global:configLogging -Color Cyan -log Info
+                            }
+                        }
+                    }
 
-                    if ((($Mode -in @('tautulli', 'arr') -or $global:Mode -in @('tautulli', 'arr')) -and "$FileTestOnTrigger".ToLower() -eq 'false') -or (-not $directoryHashtable.ContainsKey("$hashtestpath"))) {
+                    if ((($Mode -in @('tautulli', 'arr') -or $global:Mode -in @('tautulli', 'arr')) -and "$FileTestOnTrigger".ToLower() -eq 'false') -or (-not $directoryHashtable.ContainsKey("$hashtestpath")) -or $needsSpoilerBlurRebuild) {
                         $Arturl = $null
                         if ($global:PlexTitleCardUrl -like "/library/*") {
                             $Arturl = $plexurl + $global:PlexTitleCardUrl
@@ -5034,7 +5064,7 @@ function Invoke-TitleCardCreation {
                                 }
                                 Else {
                                     if (Get-ChildItem -LiteralPath $EpisodeImage -ErrorAction SilentlyContinue) {
-                                        $CommentArguments = "`"$EpisodeImage`" -set `"comment`" `"created with posterizarr`" `"$EpisodeImage`""
+                                        $CommentArguments = "`"$EpisodeImage`" -set `"comment`" `"$titleCardComment`" `"$EpisodeImage`""
                                         $CommentlogEntry = "`"$magick`" $CommentArguments"
                                         $CommentlogEntry | Write-MagickLog
                                         InvokeMagickCommand -Command $magick -Arguments $CommentArguments
@@ -5058,20 +5088,20 @@ function Invoke-TitleCardCreation {
                                             $LocalAddOverlay = $settings.Overlay
                                             # Resize Image to 2000x3000 and apply Border and overlay
                                             if ($LocalAddBorder -eq 'true' -and $LocalAddOverlay -eq 'true') {
-                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`" `"$EpisodeImage`""
-                                                Write-Entry -Subtext "Resizing it | Adding Borders | Adding Overlay" -Path $global:configLogging -Color White -log Info
+                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`"$titleCardCommentArg `"$EpisodeImage`""
+                                                Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Borders | Adding Overlay" -Path $global:configLogging -Color White -log Info
                                             }
                                             elseif ($LocalAddBorder -eq 'true' -and $LocalAddOverlay -eq 'false') {
-                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`" `"$EpisodeImage`""
-                                                Write-Entry -Subtext "Resizing it | Adding Borders" -Path $global:configLogging -Color White -log Info
+                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`"$titleCardCommentArg `"$EpisodeImage`""
+                                                Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Borders" -Path $global:configLogging -Color White -log Info
                                             }
                                             elseif ($LocalAddBorder -eq 'false' -and $LocalAddOverlay -eq 'true') {
-                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite `"$EpisodeImage`""
-                                                Write-Entry -Subtext "Resizing it | Adding Overlay" -Path $global:configLogging -Color White -log Info
+                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
+                                                Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Overlay" -Path $global:configLogging -Color White -log Info
                                             }
                                             else {
-                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$EpisodeImage`""
-                                                Write-Entry -Subtext "Resizing it" -Path $global:configLogging -Color White -log Info
+                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment$titleCardCommentArg `"$EpisodeImage`""
+                                                Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog" -Path $global:configLogging -Color White -log Info
                                             }
                                             $logEntry = "`"$magick`" $Arguments"
                                             $logEntry | Write-MagickLog
@@ -5082,7 +5112,7 @@ function Invoke-TitleCardCreation {
                                             if ($SkippingText -eq 'true') {
                                                 Write-Entry -Subtext "Skipping 'AddText' because poster already has text." -Path $global:configLogging -Color Yellow -log Info
                                             }
-                                            if ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false') {
+                                            if ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false' -and -not $hideTitleCardSpoilerEPTitle) {
                                                 if ($TitleCardEPTitlefontAllCaps -eq 'true') {
                                                     $global:EPTitle = $global:EPTitle.ToUpper()
                                                 }
@@ -5137,16 +5167,19 @@ function Invoke-TitleCardCreation {
                                                     Write-Entry -Subtext ("Optimal font size set to: '{0}' [{1}]" -f $optimalFontSize, $(if ($null -eq $script:CurrentTextSizeSource) { 'calculated' } else { $script:CurrentTextSizeSource })) -Path $global:configLogging -Color White -log Info
                                                     # Add Stroke
                                                     if ($AddTitleCardEPTitleTextStroke -eq 'true') {
-                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPTitleboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlestrokecolor`" -stroke `"$TitleCardEPTitlestrokecolor`" -strokewidth `"$TitleCardEPTitlestrokewidth`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -stroke none -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPTitleboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlestrokecolor`" -stroke `"$TitleCardEPTitlestrokecolor`" -strokewidth `"$TitleCardEPTitlestrokewidth`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -stroke none -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                     }
                                                     Else {
-                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                     }
                                                     Write-Entry -Subtext "Applying EPTitle text: `"$global:EPTitle`"" -Path $global:configLogging -Color White -log Info
                                                     $logEntry = "`"$magick`" $Arguments"
                                                     $logEntry | Write-MagickLog
                                                     InvokeMagickCommand -Command $magick -Arguments $Arguments
                                                 }
+                                            }
+                                            elseif ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false' -and $hideTitleCardSpoilerEPTitle) {
+                                                Write-Entry -Subtext "Skipping episode title text because Spoiler Blur Hide Title Text is enabled." -Path $global:configLogging -Color Cyan -log Info
                                             }
                                             if ($AddTitleCardEPText -eq 'true' -and $SkippingText -eq 'false') {
                                                 if ($TitleCardEPfontAllCaps -eq 'true') {
@@ -5159,10 +5192,10 @@ function Invoke-TitleCardCreation {
                                                     Write-Entry -Subtext ("Optimal font size set to: '{0}' [{1}]" -f $optimalFontSize, $(if ($null -eq $script:CurrentTextSizeSource) { 'calculated' } else { $script:CurrentTextSizeSource })) -Path $global:configLogging -Color White -log Info
                                                     # Add Stroke
                                                     if ($AddTitleCardTextStroke -eq 'true') {
-                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardstrokecolor`" -stroke `"$TitleCardstrokecolor`" -strokewidth `"$TitleCardstrokewidth`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -stroke none -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardstrokecolor`" -stroke `"$TitleCardstrokecolor`" -strokewidth `"$TitleCardstrokewidth`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -stroke none -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                     }
                                                     Else {
-                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                     }
 
                                                     Write-Entry -Subtext "Applying SeasonEPNumber text: `"$global:SeasonEPNumber`"" -Path $global:configLogging -Color White -log Info
@@ -5285,6 +5318,16 @@ function Invoke-TitleCardCreation {
                                             }
                                             # Attempt to move the item
                                             Move-Item -LiteralPath $EpisodeImage -Destination $EpisodeImageoriginal -Force -ErrorAction Stop
+                                            if ($needsSpoilerBlurRebuild -and $existingTcAssetPath -and -not [string]::Equals($existingTcAssetPath, $EpisodeImageoriginal, [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $existingTcAssetPath)) {
+                                                Remove-Item -LiteralPath $existingTcAssetPath -Force -ErrorAction SilentlyContinue
+                                            }
+                                            if ($applyTitleCardSpoilerBlur -and $SpoilerBlurFlagPath -and -not (Test-Path -LiteralPath $SpoilerBlurFlagPath)) {
+                                                $flagParent = Split-Path -Path $SpoilerBlurFlagPath -Parent
+                                                if ($flagParent -and -not (Test-Path -LiteralPath $flagParent)) {
+                                                    New-Item -ItemType Directory -Path $flagParent -Force -ErrorAction SilentlyContinue | Out-Null
+                                                }
+                                                New-Item -ItemType File -Path $SpoilerBlurFlagPath -Force -ErrorAction SilentlyContinue | Out-Null
+                                            }
 
                                             # Log success if move was successful
                                             Write-Entry -Subtext "Added: $EpisodeImageoriginal" -Path $global:configLogging -Color Green -Log Info
@@ -5557,7 +5600,21 @@ function Invoke-TitleCardCreation {
                 }
                 Else {
                     $checkedItems.Add($hashtestpath)
-                    if ((($Mode -in @('tautulli', 'arr') -or $global:Mode -in @('tautulli', 'arr')) -and "$FileTestOnTrigger".ToLower() -eq 'false') -or (-not $directoryHashtable.ContainsKey("$hashtestpath"))) {
+                    $needsSpoilerBlurRebuild = $false
+                    $existingTcAssetPath = $null
+                    if ($directoryHashtable.ContainsKey("$hashtestpath") -and $shouldInspectExistingForSpoilerBlur) {
+                        $existingTcAssetPath = Resolve-ExistingTitleCardAssetPath -BasePathWithoutExt $hashtestpath -DefaultPath $EpisodeImageoriginal
+                        $needsSpoilerBlurRebuild = Test-TitleCardNeedsSpoilerBlurRebuild -ExistingPath $existingTcAssetPath -DesiredSignature $titleCardSpoilerBlurSignature -ShouldInspect $true
+                        if ($needsSpoilerBlurRebuild) {
+                            if ($applyTitleCardSpoilerBlur) {
+                                Write-Entry -Subtext "Rebuilding TitleCard for $global:show_name ($global:FileNaming): Spoiler blur tag or settings changed." -Path $global:configLogging -Color Cyan -log Info
+                            }
+                            else {
+                                Write-Entry -Subtext "Rebuilding TitleCard for $global:show_name ($global:FileNaming): Spoiler blur tag removed or disabled — restoring unblurred TitleCard." -Path $global:configLogging -Color Cyan -log Info
+                            }
+                        }
+                    }
+                    if ((($Mode -in @('tautulli', 'arr') -or $global:Mode -in @('tautulli', 'arr')) -and "$FileTestOnTrigger".ToLower() -eq 'false') -or (-not $directoryHashtable.ContainsKey("$hashtestpath")) -or $needsSpoilerBlurRebuild) {
                         $Arturl = $null
                         if ($global:PlexTitleCardUrl -like "/library/*") {
                             $Arturl = $plexurl + $global:PlexTitleCardUrl
@@ -5756,7 +5813,7 @@ function Invoke-TitleCardCreation {
                                     }
                                 }
                                 if (Get-ChildItem -LiteralPath $EpisodeImage -ErrorAction SilentlyContinue) {
-                                    $CommentArguments = "`"$EpisodeImage`" -set `"comment`" `"created with posterizarr`" `"$EpisodeImage`""
+                                    $CommentArguments = "`"$EpisodeImage`" -set `"comment`" `"$titleCardComment`" `"$EpisodeImage`""
                                     $CommentlogEntry = "`"$magick`" $CommentArguments"
                                     $CommentlogEntry | Write-MagickLog
                                     InvokeMagickCommand -Command $magick -Arguments $CommentArguments
@@ -5780,20 +5837,20 @@ function Invoke-TitleCardCreation {
                                         $LocalAddOverlay = $settings.Overlay
                                         # Resize Image to 2000x3000 and apply Border and overlay
                                         if ($LocalAddBorder -eq 'true' -and $LocalAddOverlay -eq 'true') {
-                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`" `"$EpisodeImage`""
-                                            Write-Entry -Subtext "Resizing it | Adding Borders | Adding Overlay" -Path $global:configLogging -Color White -log Info
+                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`"$titleCardCommentArg `"$EpisodeImage`""
+                                            Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Borders | Adding Overlay" -Path $global:configLogging -Color White -log Info
                                         }
                                         elseif ($LocalAddBorder -eq 'true' -and $LocalAddOverlay -eq 'false') {
-                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`" `"$EpisodeImage`""
-                                            Write-Entry -Subtext "Resizing it | Adding Borders" -Path $global:configLogging -Color White -log Info
+                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`"$titleCardCommentArg `"$EpisodeImage`""
+                                            Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Borders" -Path $global:configLogging -Color White -log Info
                                         }
                                         elseif ($LocalAddBorder -eq 'false' -and $LocalAddOverlay -eq 'true') {
-                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite `"$EpisodeImage`""
-                                            Write-Entry -Subtext "Resizing it | Adding Overlay" -Path $global:configLogging -Color White -log Info
+                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
+                                            Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Overlay" -Path $global:configLogging -Color White -log Info
                                         }
                                         else {
-                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$EpisodeImage`""
-                                            Write-Entry -Subtext "Resizing it" -Path $global:configLogging -Color White -log Info
+                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment$titleCardCommentArg `"$EpisodeImage`""
+                                            Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog" -Path $global:configLogging -Color White -log Info
                                         }
                                         $logEntry = "`"$magick`" $Arguments"
                                         $logEntry | Write-MagickLog
@@ -5804,7 +5861,7 @@ function Invoke-TitleCardCreation {
                                         if ($SkippingText -eq 'true') {
                                             Write-Entry -Subtext "Skipping 'AddText' because poster already has text." -Path $global:configLogging -Color Yellow -log Info
                                         }
-                                        if ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false') {
+                                        if ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false' -and -not $hideTitleCardSpoilerEPTitle) {
                                             if ($TitleCardEPTitlefontAllCaps -eq 'true') {
                                                 $global:EPTitle = $global:EPTitle.ToUpper()
                                             }
@@ -5858,10 +5915,10 @@ function Invoke-TitleCardCreation {
                                                 Write-Entry -Subtext ("Optimal font size set to: '{0}' [{1}]" -f $optimalFontSize, $(if ($null -eq $script:CurrentTextSizeSource) { 'calculated' } else { $script:CurrentTextSizeSource })) -Path $global:configLogging -Color White -log Info
                                                 # Add Stroke
                                                 if ($AddTitleCardEPTitleTextStroke -eq 'true') {
-                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPTitleboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlestrokecolor`" -stroke `"$TitleCardEPTitlestrokecolor`" -strokewidth `"$TitleCardEPTitlestrokewidth`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -stroke none -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPTitleboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlestrokecolor`" -stroke `"$TitleCardEPTitlestrokecolor`" -strokewidth `"$TitleCardEPTitlestrokewidth`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -stroke none -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                 }
                                                 Else {
-                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                 }
 
                                                 Write-Entry -Subtext "Applying EPTitle text: `"$global:EPTitle`"" -Path $global:configLogging -Color White -log Info
@@ -5869,6 +5926,9 @@ function Invoke-TitleCardCreation {
                                                 $logEntry | Write-MagickLog
                                                 InvokeMagickCommand -Command $magick -Arguments $Arguments
                                             }
+                                        }
+                                        elseif ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false' -and $hideTitleCardSpoilerEPTitle) {
+                                            Write-Entry -Subtext "Skipping episode title text because Spoiler Blur Hide Title Text is enabled." -Path $global:configLogging -Color Cyan -log Info
                                         }
                                         if ($AddTitleCardEPText -eq 'true' -and $SkippingText -eq 'false') {
                                             if ($TitleCardEPfontAllCaps -eq 'true') {
@@ -5881,10 +5941,10 @@ function Invoke-TitleCardCreation {
                                                 Write-Entry -Subtext ("Optimal font size set to: '{0}' [{1}]" -f $optimalFontSize, $(if ($null -eq $script:CurrentTextSizeSource) { 'calculated' } else { $script:CurrentTextSizeSource })) -Path $global:configLogging -Color White -log Info
                                                 # Add Stroke
                                                 if ($AddTitleCardTextStroke -eq 'true') {
-                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardstrokecolor`" -stroke `"$TitleCardstrokecolor`" -strokewidth `"$TitleCardstrokewidth`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -stroke none -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardstrokecolor`" -stroke `"$TitleCardstrokecolor`" -strokewidth `"$TitleCardstrokewidth`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -stroke none -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                 }
                                                 Else {
-                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                 }
 
                                                 Write-Entry -Subtext "Applying SeasonEPNumber text: `"$global:SeasonEPNumber`"" -Path $global:configLogging -Color White -log Info
@@ -6006,6 +6066,16 @@ function Invoke-TitleCardCreation {
                                             }
                                             # Attempt to move the item
                                             Move-Item -LiteralPath $EpisodeImage -Destination $EpisodeImageoriginal -Force -ErrorAction Stop
+                                            if ($needsSpoilerBlurRebuild -and $existingTcAssetPath -and -not [string]::Equals($existingTcAssetPath, $EpisodeImageoriginal, [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $existingTcAssetPath)) {
+                                                Remove-Item -LiteralPath $existingTcAssetPath -Force -ErrorAction SilentlyContinue
+                                            }
+                                            if ($applyTitleCardSpoilerBlur -and $SpoilerBlurFlagPath -and -not (Test-Path -LiteralPath $SpoilerBlurFlagPath)) {
+                                                $flagParent = Split-Path -Path $SpoilerBlurFlagPath -Parent
+                                                if ($flagParent -and -not (Test-Path -LiteralPath $flagParent)) {
+                                                    New-Item -ItemType Directory -Path $flagParent -Force -ErrorAction SilentlyContinue | Out-Null
+                                                }
+                                                New-Item -ItemType File -Path $SpoilerBlurFlagPath -Force -ErrorAction SilentlyContinue | Out-Null
+                                            }
 
                                             # Log success if move was successful
                                             Write-Entry -Subtext "Added: $EpisodeImageoriginal" -Path $global:configLogging -Color Green -Log Info

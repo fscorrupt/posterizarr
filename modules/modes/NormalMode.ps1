@@ -570,6 +570,7 @@
                 $tempseasondata | Add-Member -MemberType NoteProperty -Name "OtherMediaServerBackgroundUrl" -Value $showentry.OtherMediaServerBackgroundUrl
                 $tempseasondata | Add-Member -MemberType NoteProperty -Name "PlexBackgroundUrl" -Value $showentry.PlexBackgroundUrl
                 $tempseasondata | Add-Member -MemberType NoteProperty -Name "Resolutions" -Value $Resolution
+                $tempseasondata | Add-Member -MemberType NoteProperty -Name "Labels" -Value $showentry.Labels
                 $global:Episodedata.Add($tempseasondata)
                 Write-Entry -Subtext "  Found [$($tempseasondata.'Show Name')] of type $($tempseasondata.Type) for season $($tempseasondata.'Season Number')" -Path $global:configLogging -Color Cyan -log Debug
                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging -Color Cyan -log Debug
@@ -614,6 +615,7 @@
         $EpisodeDummycsv | Add-Member -MemberType NoteProperty -Name "Episodes" -Value $null
         $EpisodeDummycsv | Add-Member -MemberType NoteProperty -Name "Title" -Value $null
         $EpisodeDummycsv | Add-Member -MemberType NoteProperty -Name "PlexTitleCardUrls" -Value $null
+        $EpisodeDummycsv | Add-Member -MemberType NoteProperty -Name "Labels" -Value $null
 
         $EpisodeDummycsv | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
         Write-Entry -Message "No PlexEpisodeExport.csv found, creating dummy file for you..." -Path $global:configLogging -Color White -log Info
@@ -739,6 +741,9 @@
 
             Invoke-TitleCardCreation -episode $_
         } -ThrottleLimit $(if ($config.PrerequisitePart.ParallelJobs) { $config.PrerequisitePart.ParallelJobs } else { 5 })
+        if ($EnableTitleCardSpoilerBlur -ne 'true' -and $HasSpoilerBlurFlag -and $SpoilerBlurFlagPath -and (Test-Path -LiteralPath $SpoilerBlurFlagPath)) {
+            Remove-Item -LiteralPath $SpoilerBlurFlagPath -Force -ErrorAction SilentlyContinue
+        }
     }
 
     # Asset Cleanup

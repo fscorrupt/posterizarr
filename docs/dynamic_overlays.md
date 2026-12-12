@@ -108,6 +108,9 @@ After the wizard, use this safe setup path:
 | **Media Stinger** | Movies | TMDb keywords (`aftercreditsstinger`, `duringcreditsstinger`) via `default: mediastinger` | Post-/mid-credits scene indicator badge with configurable backdrop color and size. |
 | **Custom PNG Images** | Any Library (Movies, Shows, Seasons, Titlecards, Backdrops) | Custom uploaded PNG/JPG/WebP or **Overlay Builder** PNGs | One-click per-library corner badge or full-poster frame via **+ Add Overlay > Custom PNG Image** without writing YAML. |
 
+!!! note "Spoiler-blurred Title Cards"
+    When `TitleCardOverlayPart.EnableSpoilerBlur` and `SpoilerBlurSkipDynamicOverlays` (default `true`) are enabled, Dynamic Overlays skips rendering overlay badges onto Title Cards for shows carrying a matching Spoiler Blur Plex **Label** or Jellyfin/Emby **Tag** while still syncing the clean blurred artwork to your media server (and automatically restores overlay badges once the tag is removed and the TitleCard is rebuilt unblurred). Show, season, and backdrop overlays for those series continue syncing normally.
+
 ---
 
 ## Web UI Features

@@ -506,6 +506,31 @@ may require adapter updates.
     - `AddBorder`: Set to `true` to add a border to the TitleCard image.
     - `borderwidth`: Border width.
     - `bordercolor`: Color of border.
+    - `EnableSpoilerBlur`: Set to `true` to enable tag-driven ImageMagick spoiler blurring on TitleCard background images for shows carrying a matching Plex **Label** or Jellyfin/Emby **Tag** (default: `false`). Overlays, borders, and text stay sharp and colored.
+    - `SpoilerBlurTags`: Case-insensitive exact list of Plex Labels or Jellyfin/Emby Tags on a show that trigger TitleCard spoiler blur (default: `["blur_titlecards", "spoilable"]`).
+    - `SpoilerBlurStrength`: Blur intensity for spoiler-blurred TitleCards (default: `60`, equivalent to TitleCardMaker's `0x60` profile). Accepts a sigma number (`1`–`200`) or `radiusxsigma` (e.g. `0x60`).
+    - `SpoilerBlurGrayscale`: Set to `true` to desaturate blurred TitleCard backgrounds to grayscale while keeping overlays, borders, and text in full color (default: `false`).
+    - `SpoilerBlurHideTitleText`: Set to `true` to hide the episode title text (`TitleCardTitleTextPart`) on spoiler-blurred TitleCards while keeping the `Season X • Episode Y` text visible (default: `false`).
+    - `SpoilerBlurSkipDynamicOverlays`: Set to `true` to skip Dynamic Overlays on TitleCards for shows matching a Spoiler Blur tag (default: `true`). Show, season, and backdrop overlays continue syncing normally.
+
+        !!! tip "Per-show Spoiler Blur without watched-state polling"
+                        Add one of the configured `SpoilerBlurTags` (for example `spoilable` or `blur_titlecards`) as a **Label** in Plex or a **Tag** in Jellyfin/Emby on the shows whose TitleCards should stay permanently blurred:
+
+                        ```json
+                        {
+                            "TitleCardOverlayPart": {
+                                "EnableSpoilerBlur": "true",
+                                "SpoilerBlurTags": ["blur_titlecards", "spoilable"],
+                                "SpoilerBlurStrength": "60",
+                                "SpoilerBlurGrayscale": "false",
+                                "SpoilerBlurHideTitleText": "false",
+                                "SpoilerBlurSkipDynamicOverlays": "true"
+                            }
+                        }
+                        ```
+
+                        Posterizarr tracks the applied blur signature inside the generated TitleCard metadata, so adding or removing a tag or changing blur settings automatically rebuilds affected TitleCards (including restoring unblurred TitleCards when the tag is removed).
+
         - `SkipWords`: Title prefixes or regex expressions that skip TitleCard generation. `SkipTBA` must be `true`. Wrap each regex in `/slashes/` and add it as a separate list entry. `(?i)` makes matching case-insensitive.
 
                 Enter these examples exactly as shown in the Web UI:

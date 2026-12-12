@@ -628,6 +628,7 @@
                 "Path"                         = $show.Path
                 "OtherMediaServerBackgroundUrl"= $show.OtherMediaServerBackgroundUrl
                 "OtherMediaServerSeasonTag"    = $SeasonEpisodes[0].SeriesPrimaryImageTag
+                "Labels"                       = $show.Labels
             }
 
             # Add the season object to the array
@@ -720,6 +721,7 @@
                 'extraFolder'                  = $data.'extraFolder'
                 'Path'                         = $data.'Path'
                 'OtherMediaServerBackgroundUrl'= $data.'OtherMediaServerBackgroundUrl'
+                'Labels'                       = $data.'Labels'
             })
     }
 
@@ -824,6 +826,9 @@
 
             Invoke-TitleCardCreation -episode $_
         } -ThrottleLimit $(if ($config.PrerequisitePart.ParallelJobs) { $config.PrerequisitePart.ParallelJobs } else { 5 })
+        if ($EnableTitleCardSpoilerBlur -ne 'true' -and $HasSpoilerBlurFlag -and $SpoilerBlurFlagPath -and (Test-Path -LiteralPath $SpoilerBlurFlagPath)) {
+            Remove-Item -LiteralPath $SpoilerBlurFlagPath -Force -ErrorAction SilentlyContinue
+        }
     }
     # Asset Cleanup
     if ($AssetCleanup -eq 'true') {

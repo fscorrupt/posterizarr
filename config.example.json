@@ -378,7 +378,16 @@
     "borderwidth": "30",
     "SkipWords": [
       "TBA"
-    ]
+    ],
+    "EnableSpoilerBlur": "false",
+    "SpoilerBlurTags": [
+      "blur_titlecards",
+      "spoilable"
+    ],
+    "SpoilerBlurStrength": "60",
+    "SpoilerBlurGrayscale": "false",
+    "SpoilerBlurHideTitleText": "false",
+    "SpoilerBlurSkipDynamicOverlays": "true"
   },
   "TitleCardTitleTextPart": {
     "fontAllCaps": "true",

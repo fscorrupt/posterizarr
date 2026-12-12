@@ -2588,6 +2588,28 @@
       "styleLogo": "{{type}}-Logo",
       "styleText": "Text"
     },
+    "spoilerBlur": {
+      "tagPlaceholder": "Tag",
+      "noTags": "Keine Tags definiert",
+      "addTag": "Tag hinzufügen",
+      "tagsHelp": "Groß-/Kleinschreibung wird ignoriert; Abgleich mit Plex-Labels oder Jellyfin/Emby-Tags der Serie (z. B. blur_titlecards, spoilable).",
+      "fields": {
+        "TitleCardEnableSpoilerBlur": "Spoiler-Blur aktivieren",
+        "TitleCardSpoilerBlurTags": "Spoiler-Blur-Tags",
+        "TitleCardSpoilerBlurStrength": "Spoiler-Blur-Stärke",
+        "TitleCardSpoilerBlurGrayscale": "Spoiler-Blur-Graustufen",
+        "TitleCardSpoilerBlurHideTitleText": "Episodentitel bei Spoiler-Blur ausblenden",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Dynamic Overlays bei Spoiler-Blur überspringen"
+      },
+      "tooltips": {
+        "TitleCardEnableSpoilerBlur": "Aktiviert Tag-gesteuerten Spoiler-Blur für TitleCard-Hintergrundbilder bei Serien mit passendem Plex-Label oder Jellyfin/Emby-Tag (Overlays, Rahmen und Text bleiben scharf).",
+        "TitleCardSpoilerBlurTags": "Plex-Labels oder Jellyfin/Emby-Tags auf einer Serie (ohne Beachtung von Groß-/Kleinschreibung), die den Spoiler-Blur für TitleCards auslösen (z. B. blur_titlecards, spoilable).",
+        "TitleCardSpoilerBlurStrength": "ImageMagick-Blur-Stärke für Spoiler-TitleCards (Standard: 60, entspricht dem 0x60-Profil von TitleCardMaker). Akzeptiert einen Sigma-Wert (1-200) oder radiusxsigma (z. B. 0x60).",
+        "TitleCardSpoilerBlurGrayscale": "Entsättigt das geblurrte TitleCard-Hintergrundbild in Graustufen, während Overlays, Rahmen und Text farbig bleiben.",
+        "TitleCardSpoilerBlurHideTitleText": "Blendet den Episodentitel auf Spoiler-geblurrten TitleCards aus, während die Staffel-/Episodennummer weiterhin angezeigt wird.",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Überspringt Dynamic Overlays auf TitleCards von Serien mit aktivem Spoiler-Blur-Tag, damit keine Badges (Auflösung, Audio, Laufzeit usw.) über geblurrte TitleCards gerendert werden."
+      }
+    },
     "skipWordsHelp": "Regex in /Schrägstrichen/ möglich (SkipTBA erforderlich).",
     "skipWordsTbaExample": "Erkennt TBA oder tba, auch mit Leerraum davor oder danach.",
     "skipWordsEpisodeExample": "Erkennt Platzhalter wie Folge 12, Episode #12 oder Episode 12.5.",

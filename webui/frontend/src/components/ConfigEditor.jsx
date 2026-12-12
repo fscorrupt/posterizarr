@@ -468,9 +468,15 @@ function ConfigEditor() {
     setHasUnsavedChanges(true);
   };
 
-    const getDisplayName = (key) => key === "UseSilo" || key.startsWith("Silo")
-        ? t(`silo.fields.${key}`, { defaultValue: displayNames[key] || key })
-        : displayNames[key] ? displayNames[key] : key.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim();
+    const getDisplayName = (key) => {
+        if (key === "UseSilo" || key.startsWith("Silo")) {
+            return t(`silo.fields.${key}`, { defaultValue: displayNames[key] || key });
+        }
+        if (key.startsWith("TitleCard") && key.includes("SpoilerBlur")) {
+            return t(`configEditor.spoilerBlur.fields.${key}`, { defaultValue: displayNames[key] || key });
+        }
+        return displayNames[key] ? displayNames[key] : key.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim();
+    };
 
   // Filtering & Search Logic
 
@@ -647,6 +653,7 @@ function ConfigEditor() {
     if (key === "NewLineWords" && !getValue("NewLineOnSpecificWords")) return true;
     if (key === "TmdbLanguageMappings") return false; // Show it unconditionally or based on TMDB provider
     if (key === "TitleCardSkipWords" && !getValue("SkipTBA")) return true;
+    if (["TitleCardSpoilerBlurTags", "TitleCardSpoilerBlurStrength", "TitleCardSpoilerBlurGrayscale", "TitleCardSpoilerBlurHideTitleText", "TitleCardSpoilerBlurSkipDynamicOverlays"].includes(key) && !getValue("TitleCardEnableSpoilerBlur")) return true;
 
     // Logo Logic
     if (["UseClearlogo", "UseClearart", "LogoTextFallback", "ConvertLogoColor", "TextlessPosterBypass"].includes(key)) {
@@ -1238,7 +1245,9 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
     const value = usingFlatStructure ? config[settingKey] : config[groupName]?.[settingKey];
         const settingTooltip = settingKey === "UseSilo" || settingKey.startsWith("Silo")
             ? t(`silo.tooltips.${settingKey}`, { defaultValue: tooltips[settingKey] || "" })
-            : tooltips[settingKey];
+            : (settingKey.startsWith("TitleCard") && settingKey.includes("SpoilerBlur"))
+                ? t(`configEditor.spoilerBlur.tooltips.${settingKey}`, { defaultValue: tooltips[settingKey] || "" })
+                : tooltips[settingKey];
     const isWide = (settingKey === "NewLineOnSpecificSymbols" && groupName === "Text Formatting") || settingKey.includes("ResolutionOverlays") || settingKey.includes("LibstoExclude") || settingKey === "AgregarrTriggerEnabled";
     const uniqueId = `setting-${groupName}-${settingKey}`;
     const fieldKey = usingFlatStructure ? settingKey : `${groupName}.${settingKey}`;
@@ -1322,11 +1331,12 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
         if (settingKey === "tvdbapi") return renderValidate("tvdb", "Enter TVDB API Key");
         if (settingKey === "FanartTvAPIKey") return renderValidate("fanart", "Enter Fanart API Key");
         if (settingKey === "MediuxAPIKey") return renderValidate("mediux", "Enter MediUX API Key");
-        if (settingKey === "NewLineSymbols" || settingKey === "SymbolsToKeepOnNewLine" || settingKey === "SkipWords" || settingKey === "TitleCardSkipWords") {
+        if (settingKey === "NewLineSymbols" || settingKey === "SymbolsToKeepOnNewLine" || settingKey === "SkipWords" || settingKey === "TitleCardSkipWords" || settingKey === "TitleCardSpoilerBlurTags") {
             const symbols = Array.isArray(value)
                 ? value
                 : (typeof value === "string" && value ? value.split(",") : []);
             const isSkipWord = settingKey === "SkipWords" || settingKey === "TitleCardSkipWords";
+            const isSpoilerBlurTag = settingKey === "TitleCardSpoilerBlurTags";
 
             const handleUpdateSymbol = (index, newValue) => {
                 const newSymbols = [...symbols];
@@ -1355,7 +1365,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
                                     disabled={disabled}
                                     className="max-w-full bg-transparent border-none focus:ring-0 p-0 text-xs font-mono text-theme-primary min-w-[20px]"
                                     style={{ width: `${Math.max(symbol.length, 1) + 0.5}ch` }}
-                                    placeholder={isSkipWord ? "Word" : "⎵"}
+                                    placeholder={isSpoilerBlurTag ? t("configEditor.spoilerBlur.tagPlaceholder", { defaultValue: "Tag" }) : (isSkipWord ? "Word" : "⎵")}
                                 />
                                 {!disabled && (
                                     <button
@@ -1368,18 +1378,18 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
                                 )}
                             </div>
                         ))}
-                        {symbols.length === 0 && <span className="text-xs text-theme-muted italic py-1">{isSkipWord ? "No words defined" : "No symbols defined"}</span>}
+                        {symbols.length === 0 && <span className="text-xs text-theme-muted italic py-1">{isSpoilerBlurTag ? t("configEditor.spoilerBlur.noTags", { defaultValue: "No tags defined" }) : (isSkipWord ? "No words defined" : "No symbols defined")}</span>}
                     </div>
                     {!disabled && (
                         <button
                             onClick={handleAddSymbol}
                             className="flex items-center gap-2 px-3 py-1.5 text-xs bg-theme-bg text-theme-primary border border-theme-primary rounded-lg hover:bg-theme-hover transition-colors"
                         >
-                            <Plus className="w-3 h-3" /> {isSkipWord ? "Add Word" : "Add Symbol"}
+                            <Plus className="w-3 h-3" /> {isSpoilerBlurTag ? t("configEditor.spoilerBlur.addTag", { defaultValue: "Add Tag" }) : (isSkipWord ? "Add Word" : "Add Symbol")}
                         </button>
                     )}
                     <p className="text-[10px] text-theme-muted italic">
-                        {isSkipWord ? t("configEditor.skipWordsHelp") : "Spaces are preserved exactly as typed inside the boxes."}
+                        {isSpoilerBlurTag ? t("configEditor.spoilerBlur.tagsHelp", { defaultValue: "Case-insensitive match against Plex Labels or Jellyfin/Emby Tags on the show (e.g. blur_titlecards, spoilable)." }) : (isSkipWord ? t("configEditor.skipWordsHelp") : "Spaces are preserved exactly as typed inside the boxes.")}
                     </p>
                     {isSkipWord && (
                         <div className="min-w-0 space-y-2 text-[10px] leading-relaxed text-theme-muted">

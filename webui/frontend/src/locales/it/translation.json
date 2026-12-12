@@ -2588,6 +2588,28 @@
       "styleLogo": "logo {{type}}",
       "styleText": "testo"
     },
+    "spoilerBlur": {
+      "tagPlaceholder": "Tag",
+      "noTags": "Nessun tag definito",
+      "addTag": "Aggiungi tag",
+      "tagsHelp": "Corrispondenza senza distinzione tra maiuscole e minuscole con le etichette Plex o i tag Jellyfin/Emby della serie (es. blur_titlecards, spoilable).",
+      "fields": {
+        "TitleCardEnableSpoilerBlur": "Attiva sfocatura anti-spoiler",
+        "TitleCardSpoilerBlurTags": "Tag sfocatura anti-spoiler",
+        "TitleCardSpoilerBlurStrength": "Intensità sfocatura anti-spoiler",
+        "TitleCardSpoilerBlurGrayscale": "Scala di grigi per sfocatura anti-spoiler",
+        "TitleCardSpoilerBlurHideTitleText": "Nascondi titolo episodio con sfocatura",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Salta Dynamic Overlays con sfocatura"
+      },
+      "tooltips": {
+        "TitleCardEnableSpoilerBlur": "Attiva la sfocatura anti-spoiler basata sui tag per l'immagine di sfondo delle TitleCard delle serie con un'etichetta Plex o un tag Jellyfin/Emby corrispondente (overlay, bordi e testo restano nitidi).",
+        "TitleCardSpoilerBlurTags": "Etichette Plex o tag Jellyfin/Emby su una serie (senza distinzione tra maiuscole e minuscole) che attivano la sfocatura anti-spoiler delle TitleCard (es. blur_titlecards, spoilable).",
+        "TitleCardSpoilerBlurStrength": "Intensità della sfocatura ImageMagick per le TitleCard anti-spoiler (predefinito: 60, equivalente al profilo 0x60 di TitleCardMaker). Accetta un valore sigma (1-200) o radiusxsigma (es. 0x60).",
+        "TitleCardSpoilerBlurGrayscale": "Desatura in scala di grigi lo sfondo sfocato della TitleCard mantenendo a colori overlay, bordi e testo.",
+        "TitleCardSpoilerBlurHideTitleText": "Nasconde il titolo dell'episodio sulle TitleCard sfocate mantenendo visibile il numero di Stagione/Episodio.",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Salta i Dynamic Overlays sulle TitleCard delle serie con un tag di sfocatura anti-spoiler per evitare di applicare badge (risoluzione, audio, durata, ecc.) sulle card sfocate."
+      }
+    },
     "skipWordsHelp": "Regex supportate tra /barre/ (richiede SkipTBA).",
     "skipWordsTbaExample": "Riconosce TBA o tba, anche con spazi prima o dopo.",
     "skipWordsEpisodeExample": "Riconosce titoli provvisori come Folge 12, Episode #12 o Episode 12.5.",
