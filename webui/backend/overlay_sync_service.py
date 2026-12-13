@@ -358,6 +358,72 @@ async def _post_artwork_with_retry(
             )
             await asyncio.sleep(delay)
 
+async def clear_emby_jellyfin_backdrops(
+    http_client: httpx.AsyncClient,
+    server_url: str,
+    item_id: str,
+    auth_headers: Dict[str, str],
+    *,
+    item_label: str = "",
+    write_log: Optional[Callable[[str], None]] = None,
+    dry_run: bool = False,
+) -> int:
+    """Delete all existing Emby/Jellyfin Backdrop images (highest index first) so a new upload becomes Backdrop 0."""
+    if _cancel_requested or dry_run:
+        return 0
+    base_url = server_url.rstrip("/")
+    safe_id = urllib.parse.quote(str(item_id), safe="")
+    indices: List[int] = []
+    get_ok = False
+    try:
+        info_resp = await http_client.get(f"{base_url}/Items/{safe_id}/Images", headers=auth_headers)
+        if info_resp.status_code == 200:
+            payload = info_resp.json()
+            if isinstance(payload, list):
+                get_ok = True
+                backdrop_entries = [
+                    img for img in payload
+                    if isinstance(img, dict) and str(img.get("ImageType", "")).lower() == "backdrop"
+                ]
+                seen: Set[int] = set()
+                for seq_idx, img in enumerate(backdrop_entries):
+                    raw_idx = img.get("ImageIndex")
+                    try:
+                        idx = int(raw_idx) if raw_idx is not None else seq_idx
+                    except (TypeError, ValueError):
+                        idx = seq_idx
+                    if idx not in seen:
+                        seen.add(idx)
+                        indices.append(idx)
+                indices.sort(reverse=True)
+    except Exception as exc:
+        logger.debug(f"[OverlaySync] Failed listing existing backdrops for {item_label or item_id}: {exc}")
+
+    if not get_ok:
+        indices = [0]
+
+    deleted = 0
+    for idx in indices:
+        try:
+            del_resp = await http_client.delete(
+                f"{base_url}/Items/{safe_id}/Images/Backdrop/{idx}",
+                headers=auth_headers,
+            )
+            if del_resp.status_code in (200, 204):
+                deleted += 1
+            elif del_resp.status_code != 404:
+                msg = f"Failed deleting existing backdrop #{idx} for {item_label or item_id}: HTTP {del_resp.status_code}"
+                logger.warning(f"[OverlaySync] {msg}")
+                if write_log:
+                    write_log(f"  [!] {msg}")
+        except Exception as exc:
+            msg = f"Error deleting existing backdrop #{idx} for {item_label or item_id}: {exc}"
+            logger.warning(f"[OverlaySync] {msg}")
+            if write_log:
+                write_log(f"  [!] {msg}")
+    return deleted
+
+
 async def _upload_silo_artwork(http_client, credentials, item_id, content, image_type, media_type, write_log, dry_run=False):
     if _cancel_requested:
         return False
@@ -5151,6 +5217,17 @@ async def _run_overlay_sync_task(
                     w_tag = f"[Worker {worker_id}] " if concurrency > 1 else ""
                     item_label = f"Worker {worker_id} | '{title}'" if concurrency > 1 else f"'{title}'"
 
+                    emby_auth_headers = {
+                        "X-Emby-Token": creds.get("api_key"),
+                        "Authorization": f'MediaBrowser Token="{creds.get("api_key")}"',
+                        "Accept": "application/json",
+                    } if s_type in ["jellyfin", "emby"] else None
+                    emby_image_headers = {
+                        "X-Emby-Token": creds.get("api_key"),
+                        "Authorization": f'MediaBrowser Token="{creds.get("api_key")}"',
+                        "Content-Type": "image/jpeg",
+                    } if s_type in ["jellyfin", "emby"] else None
+
                     # 1. Resolve library rules immediately. If not configured, skip right away
                     matched_rule_key, lib_rules = resolve_library_rules(lib_name, m_type, library_rules_map)
                     if matched_rule_key == "none" or not lib_rules:
@@ -5859,12 +5936,12 @@ async def _run_overlay_sync_task(
                                 if composited_jpeg is not None:
                                     if s_type == "plex":
                                         upload_url = f"{s_url}/library/metadata/{item_id}/posters"
-                                        headers = {
+                                        poster_headers = {
                                             "X-Plex-Token": creds.get("token"),
                                             "Content-Type": "image/jpeg"
                                         }
                                         resp = await _post_artwork_with_retry(
-                                            http_client, upload_url, headers=headers, content=composited_jpeg,
+                                            http_client, upload_url, headers=poster_headers, content=composited_jpeg,
                                             item_label=f"{w_tag}Poster '{title}' ({lib_name})", write_log=write_log,
                                             dry_run=dry_run
                                         )
@@ -5875,14 +5952,9 @@ async def _run_overlay_sync_task(
                                         )
                                     elif s_type in ["jellyfin", "emby"]:
                                         upload_url = f"{s_url}/Items/{item_id}/Images/Primary"
-                                        headers = {
-                                            "X-Emby-Token": creds.get("api_key"),
-                                            "Authorization": f'MediaBrowser Token="{creds.get("api_key")}"',
-                                            "Content-Type": "image/jpeg"
-                                        }
                                         b64_img = base64.b64encode(composited_jpeg)
                                         resp = await _post_artwork_with_retry(
-                                            http_client, upload_url, headers=headers, content=b64_img,
+                                            http_client, upload_url, headers=emby_image_headers, content=b64_img,
                                             item_label=f"{w_tag}Poster '{title}' ({lib_name})", write_log=write_log,
                                             dry_run=dry_run
                                         )
@@ -6090,15 +6162,19 @@ async def _run_overlay_sync_task(
                                             http_client, creds, item_id, b_comp, "backdrop", m_type, write_log, dry_run
                                         )
                                     elif s_type in ["jellyfin", "emby"]:
+                                        await clear_emby_jellyfin_backdrops(
+                                            http_client,
+                                            s_url,
+                                            str(item_id),
+                                            emby_auth_headers,
+                                            item_label=f"{w_tag}Background '{title}' ({lib_name})",
+                                            write_log=write_log,
+                                            dry_run=dry_run,
+                                        )
                                         b_url = f"{s_url}/Items/{item_id}/Images/Backdrop"
-                                        b_headers = {
-                                            "X-Emby-Token": creds.get("api_key"),
-                                            "Authorization": f'MediaBrowser Token="{creds.get("api_key")}"',
-                                            "Content-Type": "image/jpeg"
-                                        }
                                         b64_b_comp = base64.b64encode(b_comp)
                                         b_resp = await _post_artwork_with_retry(
-                                            http_client, b_url, headers=b_headers, content=b64_b_comp,
+                                            http_client, b_url, headers=emby_image_headers, content=b64_b_comp,
                                             item_label=f"{w_tag}Background '{title}' ({lib_name})", write_log=write_log,
                                             dry_run=dry_run
                                         )
@@ -6290,7 +6366,7 @@ async def _run_overlay_sync_task(
                             elif show_stream_data is None and s_type in ["jellyfin", "emby"]:
                                 em_s_resp = await http_client.get(
                                     f"{s_url}/Shows/{item_id}/Seasons?isMissing=false",
-                                    headers=headers
+                                    headers=emby_auth_headers
                                 )
                                 if em_s_resp.status_code == 200:
                                     for s_obj in em_s_resp.json().get("Items", []):
@@ -6369,7 +6445,7 @@ async def _run_overlay_sync_task(
                                             season_episode_items = (show_stream_data or {}).get("episodes_by_season", {}).get(str(s_rk))
                                             if season_episode_items is None:
                                                 episode_response = await http_client.get(f"{s_url}/Shows/{item_id}/Episodes",
-                                                    params={"SeasonId": str(s_rk), "isMissing": "false", "Fields": "MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path"}, headers=headers)
+                                                    params={"SeasonId": str(s_rk), "isMissing": "false", "Fields": "MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path"}, headers=emby_auth_headers)
                                                 season_episode_items = [
                                                     ep for ep in episode_response.json().get("Items", [])
                                                     if ep.get("LocationType") != "Virtual" and ep.get("IsVirtualItem") is not True
@@ -6452,7 +6528,7 @@ async def _run_overlay_sync_task(
                                                 s_resp = await _post_artwork_with_retry(
                                                     http_client,
                                                     f"{s_url}/Items/{s_rk}/Images/Primary",
-                                                    headers=headers,
+                                                    headers=emby_image_headers,
                                                     content=b64_s,
                                                     item_label=f"{w_tag}Season '{title} S{s_num:02d}' ({lib_name})",
                                                     write_log=write_log,
@@ -6731,7 +6807,7 @@ async def _run_overlay_sync_task(
                                             if em_episode_items is None:
                                                 em_ep_resp = await http_client.get(
                                                     f"{s_url}/Shows/{item_id}/Episodes?SeasonId={s_rk}&isMissing=false&Fields=MediaStreams,MediaSources,OfficialRating,RunTimeTicks,Status,ProviderIds,Path",
-                                                    headers=headers
+                                                    headers=emby_auth_headers
                                                 )
                                                 em_episode_items = [
                                                     ep for ep in em_ep_resp.json().get("Items", [])
@@ -7074,7 +7150,7 @@ async def _run_overlay_sync_task(
                                                     tc_resp = await _post_artwork_with_retry(
                                                         http_client,
                                                         f"{s_url}/Items/{ep_rk}/Images/Primary",
-                                                        headers=headers,
+                                                        headers=emby_image_headers,
                                                         content=b64_tc,
                                                         item_label=f"{w_tag}Titlecard '{title} S{s_num:02d}E{ep_num:02d}' ({lib_name})",
                                                         write_log=write_log,

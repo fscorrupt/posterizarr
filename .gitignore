@@ -111,3 +111,4 @@ webui/backend/test_mediux_client.py
 webui/backend/test_jellyfin_auth_headers.py
 webui/backend/test_tpdb_zip_importer.py
 webui/backend/test_spoiler_blur.py
+webui/backend/test_emby_backdrop_and_headers.py

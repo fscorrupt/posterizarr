@@ -107,6 +107,7 @@ function GetPlexArtworkUrl {
 
     Write-Entry -Subtext "Fast-scanning Plex URL for EXIF data..." -Path $global:configLogging -Color Cyan -log Info
 
+    $global:posterurl = $null
     $ExifFound = $false
 
     try {
@@ -141,7 +142,7 @@ function GetPlexArtworkUrl {
         }
         catch {
             Write-Entry -Subtext "Could not download Artwork from plex: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
-            $global:errorCount = Increment-GlobalStat 'errorCount'; return
+            return
         }
     }
 

@@ -321,13 +321,20 @@ function MassDownloadPlexArtwork {
     Write-Entry -Message "Export everything to a csv: $global:ScriptRoot\Logs\PlexLibexport.csv" -Path $global:configLogging -Color White -log Info
 
     # Initialize counter variable
-    $posterCount = 0
-    $SeasonCount = 0
-    $EpisodeCount = 0
-    $BackgroundCount = 0
-    $PosterUnknownCount = 0
-    $SkipTBACount = 0
-    $SkipJapTitleCount = 0
+    $global:posterCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['posterCount'] = 0 }
+    $global:SeasonCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['SeasonCount'] = 0 }
+    $global:EpisodeCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['EpisodeCount'] = 0 }
+    $global:BackgroundCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['BackgroundCount'] = 0 }
+    $global:PosterUnknownCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['PosterUnknownCount'] = 0 }
+    $global:SkipTBACount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['SkipTBACount'] = 0 }
+    $global:SkipJapTitleCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['SkipJapTitleCount'] = 0 }
 
     # Getting information of all Episodes
     if ($global:TitleCards -eq 'true') {
@@ -1401,9 +1408,9 @@ function MassDownloadPlexArtwork {
     $minutes = $executionTime.Minutes
     $seconds = $executionTime.Seconds
     $FormattedTimespawn = $hours.ToString() + "h " + $minutes.ToString() + "m " + $seconds.ToString() + "s "
-    Write-Entry -Message "Finished, Total images downloaded: $posterCount" -Path $global:configLogging -Color Green -log Info
-    if ($posterCount -ge '1') {
-        Write-Entry -Message "Show/Movie Posters downloaded: $($posterCount-$SeasonCount-$BackgroundCount-$EpisodeCount)| Season images downloaded: $SeasonCount | Background images downloaded: $BackgroundCount | TitleCards downloaded: $EpisodeCount" -Path $global:configLogging -Color Green -log Info
+    Write-Entry -Message "Finished, Total images downloaded: $($global:posterCount)" -Path $global:configLogging -Color Green -log Info
+    if ($global:posterCount -ge 1) {
+        Write-Entry -Message "Show/Movie Posters downloaded: $($global:posterCount - $global:SeasonCount - $global:BackgroundCount - $global:EpisodeCount)| Season images downloaded: $($global:SeasonCount) | Background images downloaded: $($global:BackgroundCount) | TitleCards downloaded: $($global:EpisodeCount)" -Path $global:configLogging -Color Green -log Info
     }
     if ((Test-Path $global:ScriptRoot\Logs\ImageChoices.csv)) {
         Write-Entry -Message "You can find a detailed Summary of image Choices here: $global:ScriptRoot\Logs\ImageChoices.csv" -Path $global:configLogging -Color White -log Info
@@ -1413,7 +1420,7 @@ function MassDownloadPlexArtwork {
         $TextlessCount = @($SummaryCount | Where-Object Language -eq 'Textless')
         $TextTruncatedCount = @($SummaryCount | Where-Object TextTruncated -eq 'true')
         $TextCount = @($SummaryCount | Where-Object Textless -eq 'false')
-        if ($TextlessCount -or $FallbackCount -or $TextCount -or $PosterUnknownCount -or $TextTruncatedCount) {
+        if ($TextlessCount -or $FallbackCount -or $TextCount -or $global:PosterUnknownCount -or $TextTruncatedCount) {
             Write-Entry -Message "This is a subset summary of all image choices from the ImageChoices.csv" -Path $global:configLogging -Color Yellow -log Info
         }
         if ($TextlessCount) {
@@ -1421,20 +1428,20 @@ function MassDownloadPlexArtwork {
         }
         if ($FallbackCount) {
             Write-Entry -Subtext "'$($FallbackCount.count)' times the script took a fallback image" -Path $global:configLogging -Color Yellow -log Info
-            Write-Entry -Subtext "'$($posterCount-$FallbackCount.count)' times the script took the image from fav provider: $global:FavProvider" -Path $global:configLogging -Color Yellow -log Info
+            Write-Entry -Subtext "'$($global:posterCount - $FallbackCount.count)' times the script took the image from fav provider: $global:FavProvider" -Path $global:configLogging -Color Yellow -log Info
         }
         if ($TextCount) {
             Write-Entry -Subtext "'$($TextCount.count)' times the script took an image with Text" -Path $global:configLogging -Color Yellow -log Info
         }
-        if ($PosterUnknownCount -ge '1') {
-            Write-Entry -Subtext "'$PosterUnknownCount' times the script took a season poster where we cannot tell if it has text or not" -Path $global:configLogging -Color Yellow -log Info
+        if ($global:PosterUnknownCount -ge 1) {
+            Write-Entry -Subtext "'$($global:PosterUnknownCount)' times the script took a season poster where we cannot tell if it has text or not" -Path $global:configLogging -Color Yellow -log Info
         }
         if ($TextTruncatedCount) {
             Write-Entry -Subtext "'$($TextTruncatedCount.count)' times the script truncated the text in images" -Path $global:configLogging -Color Yellow -log Info
         }
     }
-    if ($errorCount -ge '1') {
-        Write-Entry -Message "During execution '$errorCount' Errors occurred, please check the log for a detailed description where you see [ERROR-HERE]." -Path $global:configLogging -Color White -log Info
+    if ($global:errorCount -ge 1) {
+        Write-Entry -Message "During execution '$($global:errorCount)' Errors occurred, please check the log for a detailed description where you see [ERROR-HERE]." -Path $global:configLogging -Color White -log Info
     }
     Write-TextSizeCacheSummary
     Write-Entry -Message "Script execution time: $FormattedTimespawn" -Path $global:configLogging -Color White -log Info
@@ -1443,20 +1450,20 @@ function MassDownloadPlexArtwork {
     $argFallback = if ($FallbackCount -is [array]) { $FallbackCount.count } else { 0 }
     $argTextless = if ($TextlessCount -is [array]) { $TextlessCount.count } else { 0 }
     $argTruncated = if ($TextTruncatedCount -is [array]) { $TextTruncatedCount.count } else { 0 }
-    Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $FormattedTimespawn -ErrorCount $errorCount -FallbackCount $argFallback -TextlessCount $argTextless -TruncatedCount $argTruncated -PosterUnknownCount $PosterUnknownCount -PosterCount $posterCount -BackgroundCount $BackgroundCount -SeasonCount $SeasonCount -EpisodeCount $EpisodeCount
+    Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $FormattedTimespawn -ErrorCount $global:errorCount -FallbackCount $argFallback -TextlessCount $argTextless -TruncatedCount $argTruncated -PosterUnknownCount $global:PosterUnknownCount -PosterCount $global:posterCount -BackgroundCount $global:BackgroundCount -SeasonCount $global:SeasonCount -EpisodeCount $global:EpisodeCount
 
     # Calculate Counts
-    $CalculatedCount = [Math]::Max(0, $posterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+    $CalculatedCount = [Math]::Max(0, $global:posterCount - $global:SeasonCount - $global:BackgroundCount - $global:EpisodeCount)
     # Export json
     $jsonObject = [PSCustomObject]@{
         Posters              = if ($CalculatedCount) { $CalculatedCount } Else { 0 }
-        Backgrounds          = if ($BackgroundCount) { $BackgroundCount } Else { 0 }
-        Titlecards           = if ($EpisodeCount) { $EpisodeCount } Else { 0 }
-        Seasons              = if ($SeasonCount) { $SeasonCount } Else { 0 }
+        Backgrounds          = if ($global:BackgroundCount) { $global:BackgroundCount } Else { 0 }
+        Titlecards           = if ($global:EpisodeCount) { $global:EpisodeCount } Else { 0 }
+        Seasons              = if ($global:SeasonCount) { $global:SeasonCount } Else { 0 }
         Collections          = if ($collectionCount) { $collectionCount } Else { 0 }
         Mode                 = $Mode
         Runtime              = $($hours.ToString() + ":" + $minutes.ToString() + ":" + $seconds.ToString())
-        Errors               = if ($errorCount) { $errorCount } Else { 0 }
+        Errors               = if ($global:errorCount) { $global:errorCount } Else { 0 }
         Fallbacks            = if ($FallbackCount) { $FallbackCount } Else { 0 }
         Textless             = if ($TextlessCount) { $TextlessCount } Else { 0 }
         Truncated            = if ($TextTruncatedCount) { $TextTruncatedCount } Else { 0 }
@@ -1512,10 +1519,14 @@ function MassDownloadJellyEmbyArtwork {
 
     $libsResponse = Invoke-RestMethod -Uri "$OtherMediaServerUrl/Library/VirtualFolders" -Headers $global:OtherMediaServerHeaders
 
-    $posterCount = 0
-    $BackgroundCount = 0
-    $SeasonCount = 0
-    $EpisodeCount = 0
+    $global:posterCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['posterCount'] = 0 }
+    $global:BackgroundCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['BackgroundCount'] = 0 }
+    $global:SeasonCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['SeasonCount'] = 0 }
+    $global:EpisodeCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['EpisodeCount'] = 0 }
 
     foreach ($lib in $libsResponse) {
         if ($lib.Name -in $LibsToExclude) { continue }
@@ -1587,6 +1598,8 @@ function MassDownloadJellyEmbyArtwork {
                     if (!(Test-Path -LiteralPath $sDest)) {
                         try {
                             Invoke-WebRequest -Uri "$OtherMediaServerUrl/Items/$($season.Id)/Images/Primary" -OutFile $sDest -ErrorAction SilentlyContinue -WarningAction SilentlyContinue -Headers $global:OtherMediaServerHeaders
+                            $global:SeasonCount = Increment-GlobalStat 'SeasonCount'
+                            $global:posterCount = Increment-GlobalStat 'posterCount'
                             Write-Entry -Subtext "Added: $sDest" -Path $global:configLogging -Color Green -Log Info
                         }
                         catch {
@@ -1628,12 +1641,12 @@ function MassDownloadJellyEmbyArtwork {
     $minutes = $executionTime.Minutes
     $seconds = $executionTime.Seconds
     $FormattedTimespawn = $hours.ToString() + "h " + $minutes.ToString() + "m " + $seconds.ToString() + "s "
-    Write-Entry -Message "Finished, Total images downloaded: $posterCount" -Path $global:configLogging -Color Green -log Info
-    if ($posterCount -ge '1') {
-        Write-Entry -Message "Show/Movie Posters downloaded: $($posterCount-$SeasonCount-$BackgroundCount-$EpisodeCount)| Season images downloaded: $SeasonCount | Background images downloaded: $BackgroundCount | TitleCards downloaded: $EpisodeCount" -Path $global:configLogging -Color Green -log Info
+    Write-Entry -Message "Finished, Total images downloaded: $($global:posterCount)" -Path $global:configLogging -Color Green -log Info
+    if ($global:posterCount -ge 1) {
+        Write-Entry -Message "Show/Movie Posters downloaded: $($global:posterCount - $global:SeasonCount - $global:BackgroundCount - $global:EpisodeCount)| Season images downloaded: $($global:SeasonCount) | Background images downloaded: $($global:BackgroundCount) | TitleCards downloaded: $($global:EpisodeCount)" -Path $global:configLogging -Color Green -log Info
     }
-    if ($errorCount -ge '1') {
-        Write-Entry -Message "During execution '$errorCount' Errors occurred, please check the log for a detailed description where you see [ERROR-HERE]." -Path $global:configLogging -Color White -log Info
+    if ($global:errorCount -ge 1) {
+        Write-Entry -Message "During execution '$($global:errorCount)' Errors occurred, please check the log for a detailed description where you see [ERROR-HERE]." -Path $global:configLogging -Color White -log Info
     }
     Write-TextSizeCacheSummary
     Write-Entry -Message "Script execution time: $FormattedTimespawn" -Path $global:configLogging -Color White -log Info
@@ -1642,20 +1655,20 @@ function MassDownloadJellyEmbyArtwork {
     $argFallback = if ($FallbackCount -is [array]) { $FallbackCount.count } else { 0 }
     $argTextless = if ($TextlessCount -is [array]) { $TextlessCount.count } else { 0 }
     $argTruncated = if ($TextTruncatedCount -is [array]) { $TextTruncatedCount.count } else { 0 }
-    Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $FormattedTimespawn -ErrorCount $errorCount -FallbackCount $argFallback -TextlessCount $argTextless -TruncatedCount $argTruncated -PosterUnknownCount $PosterUnknownCount -PosterCount $posterCount -BackgroundCount $BackgroundCount -SeasonCount $SeasonCount -EpisodeCount $EpisodeCount
+    Send-SummaryNotification -ScriptMode $Mode -FormattedTimespawn $FormattedTimespawn -ErrorCount $global:errorCount -FallbackCount $argFallback -TextlessCount $argTextless -TruncatedCount $argTruncated -PosterUnknownCount $PosterUnknownCount -PosterCount $global:posterCount -BackgroundCount $global:BackgroundCount -SeasonCount $global:SeasonCount -EpisodeCount $global:EpisodeCount
 
     # Calculate Counts
-    $CalculatedCount = [Math]::Max(0, $posterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+    $CalculatedCount = [Math]::Max(0, $global:posterCount - $global:SeasonCount - $global:BackgroundCount - $global:EpisodeCount)
     # Export json
     $jsonObject = [PSCustomObject]@{
         Posters              = if ($CalculatedCount) { $CalculatedCount } Else { 0 }
-        Backgrounds          = if ($BackgroundCount) { $BackgroundCount } Else { 0 }
-        Titlecards           = if ($EpisodeCount) { $EpisodeCount } Else { 0 }
-        Seasons              = if ($SeasonCount) { $SeasonCount } Else { 0 }
+        Backgrounds          = if ($global:BackgroundCount) { $global:BackgroundCount } Else { 0 }
+        Titlecards           = if ($global:EpisodeCount) { $global:EpisodeCount } Else { 0 }
+        Seasons              = if ($global:SeasonCount) { $global:SeasonCount } Else { 0 }
         Collections          = if ($collectionCount) { $collectionCount } Else { 0 }
         Mode                 = $Mode
         Runtime              = $($hours.ToString() + ":" + $minutes.ToString() + ":" + $seconds.ToString())
-        Errors               = if ($errorCount) { $errorCount } Else { 0 }
+        Errors               = if ($global:errorCount) { $global:errorCount } Else { 0 }
         Fallbacks            = if ($FallbackCount) { $FallbackCount } Else { 0 }
         Textless             = if ($TextlessCount) { $TextlessCount } Else { 0 }
         Truncated            = if ($TextTruncatedCount) { $TextTruncatedCount } Else { 0 }
@@ -2013,13 +2026,20 @@ function MassRestorePlexArtwork {
     Write-Entry -Message "Export everything to a csv: $global:ScriptRoot\Logs\PlexLibexport.csv" -Path $global:configLogging -Color White -log Info
 
     # Initialize counter variable
-    $posterCount = 0
-    $SeasonCount = 0
-    $EpisodeCount = 0
-    $BackgroundCount = 0
-    $PosterUnknownCount = 0
-    $SkipTBACount = 0
-    $SkipJapTitleCount = 0
+    $global:posterCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['posterCount'] = 0 }
+    $global:SeasonCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['SeasonCount'] = 0 }
+    $global:EpisodeCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['EpisodeCount'] = 0 }
+    $global:BackgroundCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['BackgroundCount'] = 0 }
+    $global:PosterUnknownCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['PosterUnknownCount'] = 0 }
+    $global:SkipTBACount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['SkipTBACount'] = 0 }
+    $global:SkipJapTitleCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['SkipJapTitleCount'] = 0 }
 
     # Getting information of all Episodes
     if ($global:TitleCards -eq 'true') {
@@ -2295,10 +2315,14 @@ function MassRestoreJellyEmbyArtwork {
 
     $libsResponse = Invoke-RestMethod -Uri "$OtherMediaServerUrl/Library/VirtualFolders" -Headers $global:OtherMediaServerHeaders
 
-    $posterCount = 0
-    $BackgroundCount = 0
-    $SeasonCount = 0
-    $EpisodeCount = 0
+    $global:posterCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['posterCount'] = 0 }
+    $global:BackgroundCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['BackgroundCount'] = 0 }
+    $global:SeasonCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['SeasonCount'] = 0 }
+    $global:EpisodeCount = 0
+    if ($global:runspaceStats) { $global:runspaceStats['EpisodeCount'] = 0 }
 
     foreach ($lib in $libsResponse) {
         if ($lib.Name -in $LibsToExclude) { continue }

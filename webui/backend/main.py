@@ -5049,7 +5049,7 @@ async def _push_mediux_items_to_media_servers(
     push_errors: List[str] = []
 
     try:
-        from overlay_sync_service import get_server_credentials
+        from overlay_sync_service import get_server_credentials, clear_emby_jellyfin_backdrops
         creds = get_server_credentials(CONFIG_PATH)
     except Exception as exc:
         logger.warning(f"[MediUX] Could not load server credentials for push: {exc}")
@@ -5124,6 +5124,11 @@ async def _push_mediux_items_to_media_servers(
             else:
                 for srv_name, srv_creds in other_servers:
                     srv_base = srv_creds["url"].rstrip("/")
+                    srv_auth_headers = {
+                        "X-Emby-Token": srv_creds["api_key"],
+                        "Authorization": f'MediaBrowser Token="{srv_creds["api_key"]}"',
+                        "Accept": "application/json",
+                    }
                     srv_headers = {
                         "X-Emby-Token": srv_creds["api_key"],
                         "Authorization": f'MediaBrowser Token="{srv_creds["api_key"]}"',
@@ -5138,6 +5143,10 @@ async def _push_mediux_items_to_media_servers(
                         else:
                             continue
                         try:
+                            if etype == "backdrop":
+                                await clear_emby_jellyfin_backdrops(
+                                    client, srv_base, str(other_id), srv_auth_headers
+                                )
                             b64_img = b64encode(entry["content"])
                             resp = await client.post(upload_url, headers=srv_headers, content=b64_img)
                             if resp.status_code in (200, 201, 204):
