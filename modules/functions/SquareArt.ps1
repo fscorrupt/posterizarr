@@ -193,9 +193,11 @@ function Invoke-SquareArtCreation {
     $global:TMDBAssetTextLang = $null
     $global:FANARTAssetTextLang = $null
     $global:TVDBAssetTextLang = $null
+    $global:MediuxAssetTextLang = $null
     $global:TMDBAssetChangeUrl = $null
     $global:FANARTAssetChangeUrl = $null
     $global:TVDBAssetChangeUrl = $null
+    $global:MediuxAssetChangeUrl = $null
     $global:ImageMagickError = $null
     $global:TextlessPoster = $null
     $global:PlexartworkDownloaded = $null
@@ -216,17 +218,41 @@ function Invoke-SquareArtCreation {
     else {
         Write-Entry -Message "Start Square Art Search for: $localTitleText ($global:SquareArtSourceMode)" -Path $global:configLogging -Color White -log Info
 
-        # 1. Native Square Art sources (Fanart moviesquare/tvsquare -> TVDB Icon) if NativeFirst
+        # 1. Native Square Art sources (MediUX when enabled + Fanart moviesquare/tvsquare + TVDB Icon) if NativeFirst
         if ($global:SquareArtSourceMode -ne 'BackdropCropOnly') {
-            if ($isMovie) {
-                $global:posterurl = GetFanartMovieSquareArt
-                if (-not $global:posterurl -and $Entry.tvdbid) {
-                    $global:posterurl = GetTVDBMovieSquareArt
+            $mediuxEnabledInSquare = ($global:EffectivePrimaryProvider -eq 'MEDIUX') -or ($global:ProviderOrder -and ($global:ProviderOrder -contains 'MEDIUX'))
+            if ($mediuxEnabledInSquare) {
+                $nativeSeq = if ($global:ProviderOrder -and $global:ProviderOrder.Count -gt 0) { $global:ProviderOrder } else { @('MEDIUX', 'FANART', 'TVDB') }
+                foreach ($prov in $nativeSeq) {
+                    if ($global:posterurl) { break }
+                    switch -Wildcard ($prov) {
+                        'MEDIUX' {
+                            if ($Entry.tmdbid) {
+                                $global:posterurl = if ($isMovie) { GetMediuxMovieSquareArt } else { GetMediuxShowSquareArt }
+                            }
+                        }
+                        'FANART' {
+                            $global:posterurl = if ($isMovie) { GetFanartMovieSquareArt } else { GetFanartShowSquareArt }
+                        }
+                        'TVDB' {
+                            if ($Entry.tvdbid) {
+                                $global:posterurl = if ($isMovie) { GetTVDBMovieSquareArt } else { GetTVDBShowSquareArt }
+                            }
+                        }
+                    }
                 }
-            } else {
-                $global:posterurl = GetFanartShowSquareArt
-                if (-not $global:posterurl -and $Entry.tvdbid) {
-                    $global:posterurl = GetTVDBShowSquareArt
+            }
+            else {
+                if ($isMovie) {
+                    $global:posterurl = GetFanartMovieSquareArt
+                    if (-not $global:posterurl -and $Entry.tvdbid) {
+                        $global:posterurl = GetTVDBMovieSquareArt
+                    }
+                } else {
+                    $global:posterurl = GetFanartShowSquareArt
+                    if (-not $global:posterurl -and $Entry.tvdbid) {
+                        $global:posterurl = GetTVDBShowSquareArt
+                    }
                 }
             }
         }
@@ -265,6 +291,11 @@ function Invoke-SquareArtCreation {
                         }
                         'FANART' {
                             $global:posterurl = if ($isMovie) { GetFanartMovieBackground } else { GetFanartShowBackground }
+                        }
+                        'MEDIUX' {
+                            if ($Entry.tmdbid) {
+                                $global:posterurl = if ($isMovie) { GetMediuxMovieBackground } else { GetMediuxShowBackground }
+                            }
                         }
                         'PLEX' {
                             if ($Entry.PlexBackgroundUrl -like '/library/*') {
@@ -306,6 +337,11 @@ function Invoke-SquareArtCreation {
                     'FANART' {
                         $global:posterurl = if ($isMovie) { GetFanartMoviePoster } else { GetFanartShowPoster }
                     }
+                    'MEDIUX' {
+                        if ($Entry.tmdbid) {
+                            $global:posterurl = if ($isMovie) { GetMediuxMoviePoster } else { GetMediuxShowPoster }
+                        }
+                    }
                     'PLEX' {
                         if ($Entry.PlexPosterUrl -like '/library/*') {
                             GetPlexArtwork -Type " a $MediaType Square Art" -ArtUrl ($PlexUrl + $Entry.PlexPosterUrl) -TempImage $tempSquareImage
@@ -336,6 +372,9 @@ function Invoke-SquareArtCreation {
                 Write-Entry -Subtext "Error downloading Square Art: $statusCode" -Path $global:configLogging -Color Red -log Error
                 $global:errorCount = Increment-GlobalStat 'errorCount'
                 return
+            }
+            if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                $global:AssetTextLang = $global:MediuxAssetTextLang
             }
         }
 

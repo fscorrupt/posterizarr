@@ -9,6 +9,8 @@
     "tmdbtoken": "TMDBTOKEN",
     "FanartTvAPIKey": "FANARTAPIKEY",
     "MediuxAPIKey": "",
+    "MediuxPreferredCreators": [],
+    "MediuxPreferredCreatorsOnly": "false",
     "PlexToken": "",
     "JellyfinAPIKey": "JELLYFINAPIKEY",
     "EmbyAPIKey": "EMBYAPIKEY",

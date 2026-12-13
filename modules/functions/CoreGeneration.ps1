@@ -131,9 +131,11 @@ function Invoke-MoviePosterCreation {
                             $global:TMDBAssetTextLang = $null
                             $global:FANARTAssetTextLang = $null
                             $global:TVDBAssetTextLang = $null
+                            $global:MediuxAssetTextLang = $null
                             $global:TMDBAssetChangeUrl = $null
                             $global:FANARTAssetChangeUrl = $null
                             $global:TVDBAssetChangeUrl = $null
+                            $global:MediuxAssetChangeUrl = $null
                             $global:Fallback = $null
                             $global:IsFallback = $null
                             $global:ImageMagickError = $null
@@ -207,6 +209,7 @@ function Invoke-MoviePosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBMoviePoster } }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBMoviePoster } }
                                         'FANART' { $global:posterurl = GetFanartMoviePoster }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxMoviePoster } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Movie Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                     }
 
@@ -233,6 +236,7 @@ function Invoke-MoviePosterCreation {
                                     'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBMoviePoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartMoviePoster } }
                                     'FANART' { $global:posterurl = GetFanartMoviePoster }
                                     'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBMoviePoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartMoviePoster } }
+                                    'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxMoviePoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBMoviePoster }; if (!$global:posterurl) { $global:posterurl = GetFanartMoviePoster } }
                                     'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Movie Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                     Default { $global:posterurl = GetFanartMoviePoster }
                                 }
@@ -396,6 +400,19 @@ function Invoke-MoviePosterCreation {
                                             $global:AssetTextLang = $global:TVDBAssetTextLang
                                         }
                                         if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
+                                    elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        if ($global:PosterWithText) {
+                                            Write-Entry -Subtext "Downloading Poster with Text from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        }
+                                        Else {
+                                            Write-Entry -Subtext "Downloading Textless Poster from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        }
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                             $global:IsFallback = $true
                                         }
                                     }
@@ -774,6 +791,7 @@ function Invoke-MoviePosterCreation {
                                             'TMDB' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             'FANART' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             'TVDB' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                            'MEDIUX' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             Default { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                         }
 
@@ -808,6 +826,7 @@ function Invoke-MoviePosterCreation {
                                     'TMDB' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     'FANART' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     'TVDB' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                    'MEDIUX' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     Default { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                 }
 
@@ -947,9 +966,11 @@ function Invoke-MoviePosterCreation {
                             $global:TMDBAssetTextLang = $null
                             $global:FANARTAssetTextLang = $null
                             $global:TVDBAssetTextLang = $null
+                            $global:MediuxAssetTextLang = $null
                             $global:TMDBAssetChangeUrl = $null
                             $global:FANARTAssetChangeUrl = $null
                             $global:TVDBAssetChangeUrl = $null
+                            $global:MediuxAssetChangeUrl = $null
                             $global:ImageMagickError = $null
                             $global:TextlessPoster = $null
                             $global:TMDBfallbackposterurl = $null
@@ -1024,6 +1045,7 @@ function Invoke-MoviePosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBMovieBackground } }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBMovieBackground } }
                                         'FANART' { $global:posterurl = GetFanartMovieBackground }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxMovieBackground } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Movie Background' -ArtUrl $Arturl -TempImage $backgroundImage } }
                                     }
 
@@ -1050,6 +1072,7 @@ function Invoke-MoviePosterCreation {
                                     'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBMovieBackground }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartMovieBackground } }
                                     'FANART' { $global:posterurl = GetFanartMovieBackground }
                                     'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBMovieBackground }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartMovieBackground } }
+                                    'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxMovieBackground }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBMovieBackground }; if (!$global:posterurl) { $global:posterurl = GetFanartMovieBackground } }
                                     'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Movie Background' -ArtUrl $Arturl -TempImage $backgroundImage } }
                                     Default { $global:posterurl = GetFanartMovieBackground }
                                 }
@@ -1192,6 +1215,19 @@ function Invoke-MoviePosterCreation {
                                             $global:AssetTextLang = $global:TVDBAssetTextLang
                                         }
                                         if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
+                                    elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        if ($global:PosterWithText) {
+                                            Write-Entry -Subtext "Downloading background with Text from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        }
+                                        Else {
+                                            Write-Entry -Subtext "Downloading Textless background from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        }
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                             $global:IsFallback = $true
                                         }
                                     }
@@ -1570,6 +1606,7 @@ function Invoke-MoviePosterCreation {
                                             'TMDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             'FANART' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             'TVDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                            'MEDIUX' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             Default { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                         }
                                         # Export the array to a CSV file
@@ -1603,6 +1640,7 @@ function Invoke-MoviePosterCreation {
                                     'TMDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     'FANART' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     'TVDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                    'MEDIUX' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     Default { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                 }
 
@@ -1707,6 +1745,7 @@ function Invoke-MoviePosterCreation {
                     'TMDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                     'FANART' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                     'TVDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                    'MEDIUX' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                     Default { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                 }
 
@@ -1750,9 +1789,11 @@ function Invoke-ShowPosterCreation {
                 $global:TMDBAssetTextLang = $null
                 $global:FANARTAssetTextLang = $null
                 $global:TVDBAssetTextLang = $null
+                $global:MediuxAssetTextLang = $null
                 $global:TMDBAssetChangeUrl = $null
                 $global:FANARTAssetChangeUrl = $null
                 $global:TVDBAssetChangeUrl = $null
+                $global:MediuxAssetChangeUrl = $null
                 $global:IsFallback = $null
                 $global:FallbackText = $null
                 $global:Fallback = $null
@@ -1930,6 +1971,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster } }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster } }
                                         'FANART' { $global:posterurl = GetFanartShowPoster }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                     }
 
@@ -1956,6 +1998,7 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
                                 'FANART' { $global:posterurl = GetFanartShowPoster }
                                 'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
+                                'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster } }
                                 'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                 Default { $global:posterurl = GetFanartShowPoster }
                             }
@@ -2105,6 +2148,19 @@ function Invoke-ShowPosterCreation {
                                         $global:AssetTextLang = $global:TVDBAssetTextLang
                                     }
                                     if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                        $global:IsFallback = $true
+                                    }
+                                }
+                                elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                    if ($global:PosterWithText) {
+                                        Write-Entry -Subtext "Downloading Poster with Text from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                    }
+                                    Else {
+                                        Write-Entry -Subtext "Downloading Textless Poster from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                    }
+                                    if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                         $global:IsFallback = $true
                                     }
                                 }
@@ -2511,6 +2567,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         'FANART' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         'TVDB' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                        'MEDIUX' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         Default { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                     }
                                     # Export the array to a CSV file
@@ -2544,6 +2601,7 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 'FANART' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 'TVDB' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                'MEDIUX' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 Default { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                             }
 
@@ -2733,9 +2791,11 @@ function Invoke-ShowPosterCreation {
                         $global:TMDBAssetTextLang = $null
                         $global:FANARTAssetTextLang = $null
                         $global:TVDBAssetTextLang = $null
+                        $global:MediuxAssetTextLang = $null
                         $global:TMDBAssetChangeUrl = $null
                         $global:FANARTAssetChangeUrl = $null
                         $global:TVDBAssetChangeUrl = $null
+                        $global:MediuxAssetChangeUrl = $null
                         $global:TextlessPoster = $null
                         $global:ImageMagickError = $null
                         $global:TMDBfallbackposterurl = $null
@@ -2809,6 +2869,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowBackground } }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowBackground } }
                                         'FANART' { $global:posterurl = GetFanartShowBackground }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowBackground } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Background' -ArtUrl $Arturl -TempImage $backgroundImage } }
                                     }
 
@@ -2835,6 +2896,7 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowBackground }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowBackground } }
                                 'FANART' { $global:posterurl = GetFanartShowBackground }
                                 'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowBackground }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowBackground } }
+                                'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowBackground }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowBackground }; if (!$global:posterurl) { $global:posterurl = GetFanartShowBackground } }
                                 'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Background' -ArtUrl $Arturl -TempImage $backgroundImage } }
                                 Default { $global:posterurl = GetFanartShowBackground }
                             }
@@ -2983,6 +3045,19 @@ function Invoke-ShowPosterCreation {
                                         $global:AssetTextLang = $global:TVDBAssetTextLang
                                     }
                                     if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                        $global:IsFallback = $true
+                                    }
+                                }
+                                elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                    if ($global:PosterWithText) {
+                                        Write-Entry -Subtext "Downloading background with Text from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                    }
+                                    Else {
+                                        Write-Entry -Subtext "Downloading Textless background from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                    }
+                                    if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                         $global:IsFallback = $true
                                     }
                                 }
@@ -3351,6 +3426,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         'FANART' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         'TVDB' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                        'MEDIUX' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         Default { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                     }
                                     # Export the array to a CSV file
@@ -3384,6 +3460,7 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 'FANART' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 'TVDB' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                'MEDIUX' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 Default { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                             }
 
@@ -3465,9 +3542,11 @@ function Invoke-ShowPosterCreation {
                     $global:TMDBAssetTextLang = $null
                     $global:FANARTAssetTextLang = $null
                     $global:TVDBAssetTextLang = $null
+                    $global:MediuxAssetTextLang = $null
                     $global:TMDBAssetChangeUrl = $null
                     $global:FANARTAssetChangeUrl = $null
                     $global:TVDBAssetChangeUrl = $null
+                    $global:MediuxAssetChangeUrl = $null
                     $global:PosterWithText = $null
                     $global:ImageMagickError = $null
                     $global:TextlessPoster = $null
@@ -3500,9 +3579,11 @@ function Invoke-ShowPosterCreation {
                         $global:TMDBAssetTextLang = $null
                         $global:FANARTAssetTextLang = $null
                         $global:TVDBAssetTextLang = $null
+                        $global:MediuxAssetTextLang = $null
                         $global:TMDBAssetChangeUrl = $null
                         $global:FANARTAssetChangeUrl = $null
                         $global:TVDBAssetChangeUrl = $null
+                        $global:MediuxAssetChangeUrl = $null
                         $global:PosterWithText = $null
                         $global:ImageMagickError = $null
                         $global:TMDBSeasonFallback = $null
@@ -3714,6 +3795,7 @@ function Invoke-ShowPosterCreation {
                                             'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBSeasonPoster } }
                                             'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBSeasonPoster } }
                                             'FANART' { $global:posterurl = GetFanartSeasonPoster }
+                                            'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxSeasonPoster } }
                                             'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Season Poster' -ArtUrl $Arturl -TempImage $SeasonImage } }
                                         }
 
@@ -3741,6 +3823,7 @@ function Invoke-ShowPosterCreation {
                                     'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBSeasonPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning } }
                                     'FANART' { $global:posterurl = GetFanartSeasonPoster }
                                     'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBSeasonPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning } }
+                                    'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxSeasonPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBSeasonPoster } }
                                     'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Season Poster' -ArtUrl $Arturl -TempImage $SeasonImage } }
                                     Default { $global:posterurl = GetFanartSeasonPoster }
                                 }
@@ -3789,6 +3872,7 @@ function Invoke-ShowPosterCreation {
                                             'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
                                             'FANART' { $global:posterurl = GetFanartShowPoster }
                                             'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
+                                            'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster } }
                                             'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                             Default { $global:posterurl = GetFanartShowPoster }
                                         }
@@ -3880,6 +3964,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
                                         'FANART' { $global:posterurl = GetFanartShowPoster }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                         Default { $global:posterurl = GetFanartShowPoster }
                                     }
@@ -4009,6 +4094,13 @@ function Invoke-ShowPosterCreation {
                                             Write-Entry -Subtext "Downloading Poster from 'TVDB'" -Path $global:configLogging -Color DarkMagenta -log Info
                                             $global:AssetTextLang = $global:TVDBAssetTextLang
                                             if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                                $global:IsFallback = $true
+                                            }
+                                        }
+                                        elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                            Write-Entry -Subtext "Downloading Poster from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                                 $global:IsFallback = $true
                                             }
                                         }
@@ -4332,6 +4424,13 @@ function Invoke-ShowPosterCreation {
                                                 $global:IsFallback = $true
                                             }
                                         }
+                                        elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                            Write-Entry -Subtext "Downloading Poster from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                $global:IsFallback = $true
+                                            }
+                                        }
                                         elseif ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                             Write-Entry -Subtext "Downloading Poster from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                             if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -4444,6 +4543,7 @@ function Invoke-ShowPosterCreation {
                                             'TMDB' { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Season' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid -SeasonNumber $global:SeasonNumber) }
                                             'FANART' { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Season' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid -SeasonNumber $global:SeasonNumber) }
                                             'TVDB' { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Season' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid -SeasonNumber $global:SeasonNumber) }
+                                            'MEDIUX' { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Season' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid -SeasonNumber $global:SeasonNumber) }
                                             Default { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                         }
                                         # Export the array to a CSV file
@@ -4573,9 +4673,11 @@ function Invoke-TitleCardCreation {
         $global:TMDBAssetTextLang = $null
         $global:FANARTAssetTextLang = $null
         $global:TVDBAssetTextLang = $null
+        $global:MediuxAssetTextLang = $null
         $global:TMDBAssetChangeUrl = $null
         $global:FANARTAssetChangeUrl = $null
         $global:TVDBAssetChangeUrl = $null
+        $global:MediuxAssetChangeUrl = $null
         $global:PosterWithText = $null
         $global:TempImagecopied = $false
         $EpisodeTempImage = $null
@@ -4662,9 +4764,11 @@ function Invoke-TitleCardCreation {
                 $global:TMDBAssetTextLang = $null
                 $global:FANARTAssetTextLang = $null
                 $global:TVDBAssetTextLang = $null
+                $global:MediuxAssetTextLang = $null
                 $global:TMDBAssetChangeUrl = $null
                 $global:FANARTAssetChangeUrl = $null
                 $global:TVDBAssetChangeUrl = $null
+                $global:MediuxAssetChangeUrl = $null
                 $global:PosterWithText = $null
                 $global:Fallback = $null
                 $global:IsFallback = $null
@@ -4862,6 +4966,7 @@ function Invoke-TitleCardCreation {
                                     switch -Wildcard ($provider) {
                                         'TMDB' { if ($episode.tmdbid) { $global:posterurl = GetTMDBTitleCard } }
                                         'TVDB' { if ($episode.tvdbid) { $global:posterurl = GetTVDBTitleCard } }
+                                        'MEDIUX' { if ($episode.tmdbid) { $global:posterurl = GetMediuxTitleCard } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ": `$global:show_name 'Season `$global:season_number - Episode `$global:episodenumber' Title Card" -ArtUrl $ArtUrl -TempImage $EpisodeImage } }
                                     }
                                     if ($global:posterurl -or $global:PlexartworkDownloaded) {
@@ -4873,7 +4978,37 @@ function Invoke-TitleCardCreation {
                                 }
                             }
                             Else {
-                                if ($global:EffectivePrimaryProvider -eq 'TMDB') {
+                                if ($global:EffectivePrimaryProvider -eq 'MEDIUX') {
+                                    if ($episode.tmdbid) {
+                                        $global:posterurl = GetMediuxTitleCard
+                                    }
+                                    if (!$global:posterurl -and $episode.tmdbid) {
+                                        $global:posterurl = GetTMDBShowBackground
+                                    }
+                                    if (!$global:posterurl) {
+                                        $global:posterurl = GetTVDBShowBackground
+                                        if (!$global:posterurl) {
+                                            $global:posterurl = GetFanartShowBackground
+                                        }
+                                    }
+                                    if (!$global:posterurl) {
+                                        $global:IsFallback = $true
+                                        if ($ArtUrl) {
+                                            GetPlexArtwork -Type ": $global:show_name 'Season $global:season_number - Episode $global:episodenumber' Title Card" -ArtUrl $ArtUrl -TempImage $EpisodeImage
+                                        }
+                                        Else {
+                                            Write-Entry -Subtext "Plex TitleCard Url empty, cannot search on plex, likely there is no artwork on plex..." -Path $global:configLogging -Color Yellow -log Warning
+                                        }
+                                        if ($global:tmdbfallbackposterurl) {
+                                            $global:posterurl = $global:tmdbfallbackposterurl
+                                        }
+                                        if (!$global:posterurl) {
+                                            Write-Entry -Subtext "Could not find a TitleCard on any site" -Path $global:configLogging -Color Red -log Error
+                                            $global:IsFallback = $false
+                                        }
+                                    }
+                                }
+                                Elseif ($global:EffectivePrimaryProvider -eq 'TMDB') {
                                     if ($episode.tmdbid) {
                                         $global:posterurl = GetTMDBShowBackground
                                         if (!$global:posterurl) {
@@ -5040,6 +5175,13 @@ function Invoke-TitleCardCreation {
                                             Write-Entry -Subtext "Downloading Title Card from 'TVDB'" -Path $global:configLogging -Color DarkMagenta -log Info
                                             $global:AssetTextLang = $global:TVDBAssetTextLang
                                             if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                                $global:IsFallback = $true
+                                            }
+                                        }
+                                        if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                            Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                                 $global:IsFallback = $true
                                             }
                                         }
@@ -5250,6 +5392,13 @@ function Invoke-TitleCardCreation {
                                             $global:IsFallback = $true
                                         }
                                     }
+                                    if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
                                     if ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                         Write-Entry -Subtext "Downloading Title Card from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                         if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -5366,6 +5515,7 @@ function Invoke-TitleCardCreation {
                                         'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                        'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                     }
                                     # Export the array to a CSV file
@@ -5398,6 +5548,7 @@ function Invoke-TitleCardCreation {
                                     'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                    'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                 }
 
@@ -5485,9 +5636,11 @@ function Invoke-TitleCardCreation {
                 $global:TMDBAssetTextLang = $null
                 $global:FANARTAssetTextLang = $null
                 $global:TVDBAssetTextLang = $null
+                $global:MediuxAssetTextLang = $null
                 $global:TMDBAssetChangeUrl = $null
                 $global:FANARTAssetChangeUrl = $null
                 $global:TVDBAssetChangeUrl = $null
+                $global:MediuxAssetChangeUrl = $null
                 $global:PosterWithText = $null
                 $global:Fallback = $null
                 $global:IsFallback = $null
@@ -5685,6 +5838,14 @@ function Invoke-TitleCardCreation {
                                             }
                                         }
                                     }
+                                    'MEDIUX' {
+                                        if ($episode.tmdbid -and !$global:posterurl -and !$global:PlexartworkDownloaded) {
+                                            $global:posterurl = GetMediuxTitleCard
+                                            if ($global:posterurl -and $global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                $global:IsFallback = $true
+                                            }
+                                        }
+                                    }
                                     'PLEX' {
                                         if ($ArtUrl -and !$global:posterurl -and !$global:PlexartworkDownloaded) {
                                             GetPlexArtwork -Type ": $global:show_name 'Season $global:season_number - Episode $global:episodenumber' Title Card" -ArtUrl $ArtUrl -TempImage $EpisodeImage
@@ -5718,6 +5879,16 @@ function Invoke-TitleCardCreation {
                                             'TVDB' {
                                                 if ($episode.tvdbid -and !$global:posterurl) {
                                                     $global:posterurl = GetTVDBShowBackground
+                                                    if ($global:posterurl) {
+                                                        Write-Entry -Subtext "Using the Show Background Poster as TitleCard Fallback..." -Path $global:configLogging -Color Yellow -log Warning
+                                                        $global:IsFallback = $true
+                                                        $global:FallbackText = 'True-Background'
+                                                    }
+                                                }
+                                            }
+                                            'MEDIUX' {
+                                                if ($episode.tmdbid -and !$global:posterurl) {
+                                                    $global:posterurl = GetMediuxShowBackground
                                                     if ($global:posterurl) {
                                                         Write-Entry -Subtext "Using the Show Background Poster as TitleCard Fallback..." -Path $global:configLogging -Color Yellow -log Warning
                                                         $global:IsFallback = $true
@@ -5802,6 +5973,13 @@ function Invoke-TitleCardCreation {
                                         Write-Entry -Subtext "Downloading Title Card from 'TVDB'" -Path $global:configLogging -Color DarkMagenta -log Info
                                         $global:AssetTextLang = $global:TVDBAssetTextLang
                                         if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
+                                    if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                             $global:IsFallback = $true
                                         }
                                     }
@@ -5998,6 +6176,13 @@ function Invoke-TitleCardCreation {
                                             $global:IsFallback = $true
                                         }
                                     }
+                                    if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
                                     if ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                         Write-Entry -Subtext "Downloading Title Card from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                         if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -6114,6 +6299,7 @@ function Invoke-TitleCardCreation {
                                         'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                        'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                     }
                                     # Export the array to a CSV file
@@ -6146,6 +6332,7 @@ function Invoke-TitleCardCreation {
                                     'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                    'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                 }
 
@@ -6607,6 +6794,13 @@ function Invoke-TitleCardCreation {
                                                                 $global:IsFallback = $true
                                                             }
                                                         }
+                                                        if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                                            Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                                $global:IsFallback = $true
+                                                            }
+                                                        }
                                                         if ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                                             Write-Entry -Subtext "Downloading Title Card from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                                             if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -6797,6 +6991,13 @@ function Invoke-TitleCardCreation {
                                                                 $global:IsFallback = $true
                                                             }
                                                         }
+                                                        if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                                            Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                                $global:IsFallback = $true
+                                                            }
+                                                        }
                                                         if ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                                             Write-Entry -Subtext "Downloading Title Card from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                                             if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -6903,6 +7104,7 @@ function Invoke-TitleCardCreation {
                                                             'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                             'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                             'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                                            'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                             Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                                         }
                                                         # Export the array to a CSV file
@@ -6935,6 +7137,7 @@ function Invoke-TitleCardCreation {
                                                         'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                         'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                         'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                                        'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                         Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                                     }
 

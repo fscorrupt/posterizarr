@@ -2732,6 +2732,12 @@ class MediuxSetsRequest(BaseModel):
     tmdb_id: str
     media_type: str = "movie"
     force_refresh: bool = False
+    only_preferred_creators: Optional[bool] = None
+
+
+class MediuxPreferredCreatorsRequest(BaseModel):
+    creators: List[str] = Field(default_factory=list)
+    only_preferred_creators: Optional[bool] = None
 
 
 class MediuxParseYamlRequest(BaseModel):
@@ -4710,6 +4716,74 @@ def get_mediux_api_key() -> str:
     return str(val or "").strip()
 
 
+def get_mediux_preferred_creators() -> List[str]:
+    val = _read_config_value("ApiPart", "MediuxPreferredCreators", [])
+    return mediux_client.normalize_preferred_creators(val)
+
+
+def set_mediux_preferred_creators(creators: List[str]) -> List[str]:
+    normalized = mediux_client.normalize_preferred_creators(creators)
+    if CONFIG_PATH.exists() or CONFIG_PATH.parent.exists():
+        raw_cfg: Dict[str, Any] = {}
+        if CONFIG_PATH.exists():
+            try:
+                with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    raw_cfg = loaded
+            except Exception as exc:
+                logger.warning(f"Could not read CONFIG_PATH while saving MediuxPreferredCreators: {exc}")
+        api_part = raw_cfg.get("ApiPart")
+        if not isinstance(api_part, dict):
+            api_part = {}
+            raw_cfg["ApiPart"] = api_part
+        api_part["MediuxPreferredCreators"] = normalized
+        CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(raw_cfg, f, indent=2)
+    if CONFIG_DATABASE_AVAILABLE and config_db:
+        try:
+            config_db.set_value("ApiPart", "MediuxPreferredCreators", normalized)
+        except Exception as exc:
+            logger.warning(f"Could not update config_db MediuxPreferredCreators: {exc}")
+    return normalized
+
+
+def get_mediux_preferred_creators_only() -> bool:
+    val = _read_config_value("ApiPart", "MediuxPreferredCreatorsOnly", "false")
+    if isinstance(val, bool):
+        return val
+    return str(val or "false").strip().lower() in ("true", "1", "yes", "on")
+
+
+def set_mediux_preferred_creators_only(enabled: bool) -> bool:
+    flag_str = "true" if enabled else "false"
+    if CONFIG_PATH.exists() or CONFIG_PATH.parent.exists():
+        raw_cfg: Dict[str, Any] = {}
+        if CONFIG_PATH.exists():
+            try:
+                with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    raw_cfg = loaded
+            except Exception as exc:
+                logger.warning(f"Could not read CONFIG_PATH while saving MediuxPreferredCreatorsOnly: {exc}")
+        api_part = raw_cfg.get("ApiPart")
+        if not isinstance(api_part, dict):
+            api_part = {}
+            raw_cfg["ApiPart"] = api_part
+        api_part["MediuxPreferredCreatorsOnly"] = flag_str
+        CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(raw_cfg, f, indent=2)
+    if CONFIG_DATABASE_AVAILABLE and config_db:
+        try:
+            config_db.set_value("ApiPart", "MediuxPreferredCreatorsOnly", flag_str)
+        except Exception as exc:
+            logger.warning(f"Could not update config_db MediuxPreferredCreatorsOnly: {exc}")
+    return bool(enabled)
+
+
 def _get_library_folders_enabled() -> bool:
     val = _read_config_value("PrerequisitePart", "LibraryFolders", "true")
     if isinstance(val, bool):
@@ -4753,10 +4827,42 @@ async def validate_mediux(request: MediuxValidationRequest):
     return await mediux_client.check_key(request.api_key)
 
 
+@app.get("/api/mediux/preferred-creators")
+async def get_mediux_preferred_creators_endpoint():
+    """Return configured ordered list of preferred MediUX creator usernames."""
+    return {
+        "success": True,
+        "creators": get_mediux_preferred_creators(),
+        "only_preferred_creators": get_mediux_preferred_creators_only(),
+    }
+
+
+@app.put("/api/mediux/preferred-creators")
+async def update_mediux_preferred_creators_endpoint(request: MediuxPreferredCreatorsRequest):
+    """Save ordered list of preferred MediUX creator usernames."""
+    saved = set_mediux_preferred_creators(request.creators)
+    only_pref = (
+        set_mediux_preferred_creators_only(bool(request.only_preferred_creators))
+        if request.only_preferred_creators is not None
+        else get_mediux_preferred_creators_only()
+    )
+    return {
+        "success": True,
+        "creators": saved,
+        "only_preferred_creators": only_pref,
+    }
+
+
 @app.post("/api/mediux/sets")
 async def get_mediux_sets(request: MediuxSetsRequest):
     """Fetch MediUX artwork sets for a TMDB movie or TV show ID."""
     api_key = get_mediux_api_key()
+    preferred_creators = get_mediux_preferred_creators()
+    only_preferred = (
+        bool(request.only_preferred_creators)
+        if request.only_preferred_creators is not None
+        else get_mediux_preferred_creators_only()
+    )
     try:
         result = await mediux_client.get_sets(
             tmdb_id=request.tmdb_id,
@@ -4764,6 +4870,8 @@ async def get_mediux_sets(request: MediuxSetsRequest):
             api_key=api_key,
             cache=_get_mediux_cache(),
             force_refresh=request.force_refresh,
+            preferred_creators=preferred_creators,
+            only_preferred_creators=only_preferred,
         )
         return {"success": True, **result}
     except PermissionError as exc:

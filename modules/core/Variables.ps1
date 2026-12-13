@@ -268,6 +268,13 @@ if ($global:tvdbapi -match '#') {
 }
 $global:tmdbtoken = if ($config.ApiPart.tmdbtoken) { $config.ApiPart.tmdbtoken.Trim() } else { $null }
 $FanartTvAPIKey = if ($config.ApiPart.FanartTvAPIKey) { $config.ApiPart.FanartTvAPIKey.Trim() } else { $null }
+$global:MediuxAPIKey = if ($config.ApiPart.MediuxAPIKey) { $config.ApiPart.MediuxAPIKey.Trim() } else { $null }
+$global:MediuxPreferredCreators = if ($null -ne $config.ApiPart.MediuxPreferredCreators) { @($config.ApiPart.MediuxPreferredCreators) } else { @() }
+$global:MediuxPreferredCreatorsOnly = ("$($config.ApiPart.MediuxPreferredCreatorsOnly)".Trim().ToLower() -in @('true', '1', 'yes', 'on'))
+$global:MediuxRunCache = [hashtable]::Synchronized(@{})
+$global:MediuxSelectedSetCache = [hashtable]::Synchronized(@{})
+$global:MediuxAssetTextLang = $null
+$global:MediuxAssetChangeUrl = $null
 $PlexToken = if ($config.ApiPart.PlexToken) { $config.ApiPart.PlexToken.Trim() } else { $null }
 $JellyfinAPIKey = if ($config.ApiPart.JellyfinAPIKey) { $config.ApiPart.JellyfinAPIKey.Trim() } else { $null }
 $EmbyAPIKey = if ($config.ApiPart.EmbyAPIKey) { $config.ApiPart.EmbyAPIKey.Trim() } else { $null }

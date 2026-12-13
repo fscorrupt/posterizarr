@@ -223,6 +223,8 @@ ALLOWED_PREFIXES = [
     "https://www.themoviedb.org",
     "https://fanart.tv",
     "https://www.thetvdb.com",
+    "https://img.mediux.io",
+    "https://mediux.pro",
 ]
 
 conn = sqlite3.connect(db_path)
@@ -284,7 +286,9 @@ conn.close()
         "https://m.media-amazon.com",
         "https://www.themoviedb.org",
         "https://fanart.tv",
-        "https://www.thetvdb.com"
+        "https://www.thetvdb.com",
+        "https://img.mediux.io",
+        "https://mediux.pro"
     )
 
     $csvFiles = Get-ChildItem -Path $stagingDir -Recurse -Filter "ImageChoices.csv" -File

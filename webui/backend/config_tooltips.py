@@ -355,6 +355,8 @@ CONFIG_TOOLTIPS = {
     "SquareArtLineSpacing": "Line spacing for Square Art title text.",
     "SquareArtTextGravity": "Text alignment within the Square Art text box (Default: south).",
     "MediuxAPIKey": "Optional personal MediUX token (leave empty — MediUX v2 public API at api.mediux.io works anonymously without a key).",
+    "MediuxPreferredCreators": "Optional ordered list of preferred MediUX creator usernames (case-insensitive). Matching creators' sets are prioritized first (ahead of the 40-set fetch limit) in this exact order, followed by other sets sorted by popularity. Leave empty for default popularity order.",
+    "MediuxPreferredCreatorsOnly": "When enabled (and MediUX Preferred Creators is not empty), Posterizarr only queries/uses MediUX sets created by users in your Preferred Creators list and skips other creators (falling through to the next provider in Provider Order).",
 }
 
 def get_tooltip(key):

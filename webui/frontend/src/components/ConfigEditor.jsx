@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Settings,
   Database,
   Palette,
@@ -115,6 +116,143 @@ const PasswordInput = ({ value, onChange, disabled, placeholder }) => {
       >
         {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>
+    </div>
+  );
+};
+
+// Ordered Preferred MediUX Creators Editor
+const MediuxPreferredCreatorsEditor = ({ value, onChange, disabled }) => {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState("");
+  const creators = Array.isArray(value)
+    ? value
+    : typeof value === "string" && value
+      ? value.split(/[,\r\n]+/).map((s) => s.trim()).filter(Boolean)
+      : [];
+
+  const addCreators = (rawText) => {
+    const parts = String(rawText || "")
+      .split(/[,\r\n]+/)
+      .map((s) => s.trim().replace(/^@+/, "").trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    const seen = new Set(creators.map((c) => String(c).trim().toLowerCase()));
+    const next = [...creators];
+    for (const part of parts) {
+      const lower = part.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        next.push(part);
+      }
+    }
+    onChange(next);
+    setDraft("");
+  };
+
+  const moveCreator = (index, delta) => {
+    const target = index + delta;
+    if (target < 0 || target >= creators.length) return;
+    const next = [...creators];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    onChange(next);
+  };
+
+  const removeCreator = (index) => {
+    onChange(creators.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className={`space-y-2.5 ${disabled ? "opacity-50" : ""}`}>
+      {!disabled && (
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCreators(draft);
+              }
+            }}
+            placeholder={t("configEditor.mediuxCreators.placeholder", {
+              defaultValue: "Add MediUX username (e.g. DIIIVOY, RedHeadJedi)",
+            })}
+            className="w-full min-w-0 flex-1 px-3 py-2 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:border-theme-primary"
+          />
+          <button
+            type="button"
+            onClick={() => addCreators(draft)}
+            disabled={!draft.trim()}
+            className="px-3 py-2 text-xs font-medium bg-theme-bg text-theme-primary border border-theme-primary rounded-lg hover:bg-theme-hover transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {t("configEditor.mediuxCreators.add", { defaultValue: "Add Creator" })}
+          </button>
+        </div>
+      )}
+
+      <div className="space-y-1.5 p-2.5 bg-theme-bg/50 rounded-lg border border-theme min-h-[48px]">
+        {creators.length === 0 ? (
+          <p className="text-xs text-theme-muted italic py-0.5">
+            {t("configEditor.mediuxCreators.empty", {
+              defaultValue: "Optional — leave empty to sort MediUX sets by popularity only.",
+            })}
+          </p>
+        ) : (
+          creators.map((creator, idx) => (
+            <div
+              key={`${creator.toLowerCase()}-${idx}`}
+              className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-theme-card border border-theme rounded-lg text-xs"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-1.5 py-0.5 rounded bg-theme-primary/15 text-theme-primary font-mono text-[11px] shrink-0">
+                  #{idx + 1}
+                </span>
+                <span className="font-medium text-theme-text truncate">{creator}</span>
+              </div>
+              {!disabled && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => moveCreator(idx, -1)}
+                    disabled={idx === 0}
+                    className="p-1 text-theme-muted hover:text-theme-text disabled:opacity-30"
+                    title={t("common.moveUp", { defaultValue: "Move up" })}
+                  >
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveCreator(idx, 1)}
+                    disabled={idx === creators.length - 1}
+                    className="p-1 text-theme-muted hover:text-theme-text disabled:opacity-30"
+                    title={t("common.moveDown", { defaultValue: "Move down" })}
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeCreator(idx)}
+                    className="p-1 text-theme-muted hover:text-red-500"
+                    title={t("common.remove", { defaultValue: "Remove" })}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      <p className="text-[11px] text-theme-muted">
+        {t("configEditor.mediuxCreators.help", {
+          defaultValue:
+            "Optional priority order (case-insensitive). Matching creators are fetched first ahead of the 40-set cap and shown at the top of the MediUX Set Browser.",
+        })}
+      </p>
     </div>
   );
 };
@@ -1331,6 +1469,15 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
         if (settingKey === "tvdbapi") return renderValidate("tvdb", "Enter TVDB API Key");
         if (settingKey === "FanartTvAPIKey") return renderValidate("fanart", "Enter Fanart API Key");
         if (settingKey === "MediuxAPIKey") return renderValidate("mediux", "Enter MediUX API Key");
+        if (settingKey === "MediuxPreferredCreators") {
+            return (
+                <MediuxPreferredCreatorsEditor
+                    value={value}
+                    onChange={(nextCreators) => updateValue(fieldKey, nextCreators)}
+                    disabled={disabled}
+                />
+            );
+        }
         if (settingKey === "NewLineSymbols" || settingKey === "SymbolsToKeepOnNewLine" || settingKey === "SkipWords" || settingKey === "TitleCardSkipWords" || settingKey === "TitleCardSpoilerBlurTags") {
             const symbols = Array.isArray(value)
                 ? value
@@ -1557,7 +1704,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
             const logoSource = isTrue(readPrereq("UseClearart")) ? "clearart" : "clearlogo";
             return (<div className="relative"><select value={logoSource} onChange={(e) => applyPrereqUpdates({ UseClearlogo: e.target.value === "clearlogo" ? "true" : "false", UseClearart: e.target.value === "clearart" ? "true" : "false" })} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="clearlogo">{t("configEditor.logoSource.clearlogo", { defaultValue: "Clearlogo (title logo only)" })}</option><option value="clearart">{t("configEditor.logoSource.clearart", { defaultValue: "Clearart (logo with artwork)" })}</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         }
-        if (settingKey === "FavProvider") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none uppercase`}><option value="tmdb">TMDB</option><option value="tvdb">TVDB</option><option value="fanart">FANART</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
+        if (settingKey === "FavProvider") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none uppercase`}><option value="tmdb">TMDB</option><option value="tvdb">TVDB</option><option value="fanart">FANART</option><option value="mediux">MEDIUX</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "ProviderPriorityMode") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="Simple">Simple (Favorite Provider)</option><option value="Global">Global Custom Order</option><option value="PerMediaType">Per-Media Type Custom Order</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "tmdb_vote_sorting") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="vote_average">Vote Average</option><option value="vote_count">Vote Count</option><option value="primary">Primary (Default TMDB View)</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "SquareArtFileName") return (<div className="relative"><select value={stringValue || "squareArt.jpg"} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="squareArt.jpg">squareArt.jpg (Plex &amp; Kometa)</option><option value="square.jpg">square.jpg (Plex &amp; Kometa)</option><option value="backgroundSquare.jpg">backgroundSquare.jpg (Plex &amp; Kometa)</option><option value="all">All (squareArt + square + backgroundSquare)</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);

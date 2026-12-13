@@ -2875,6 +2875,7 @@ function Get-FavProviderUrl {
         'TVDB*'   { $global:TVDBAssetChangeUrl }
         'TMDB*'   { $global:TMDBAssetChangeUrl }
         'FANART*' { $global:FANARTAssetChangeUrl }
+        'MEDIUX*' { $global:MediuxAssetChangeUrl }
         Default   { $null }
     }
 
@@ -2898,6 +2899,16 @@ function Get-FavProviderUrl {
                 }
                 else {
                     return "https://thetvdb.com/dereferrer/series/$tvdb"
+                }
+            }
+        }
+        'MEDIUX*' {
+            if ($tmdb) {
+                if ($Type -like 'Movie*') {
+                    return "https://mediux.pro/movies/$tmdb"
+                }
+                else {
+                    return "https://mediux.pro/shows/$tmdb"
                 }
             }
         }

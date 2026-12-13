@@ -408,6 +408,7 @@ if ($global:DisableOnlineAssetFetch -eq 'false' -and !$SyncJelly -and !$SyncEmby
         $checkFanart = $upperActiveProviders -contains 'FANART'
         $checkTMDB   = $upperActiveProviders -contains 'TMDB'
         $checkTVDB   = $upperActiveProviders -contains 'TVDB'
+        $checkMediux = $upperActiveProviders -contains 'MEDIUX'
     } else {
         # In Simple mode, only validate providers that have credentials supplied or are the chosen favorite provider
         $hasFanart = ($null -ne $global:FanartTvAPIKey -and $global:FanartTvAPIKey -ne '' -and $global:FanartTvAPIKey -ne 'FANARTAPIKEY')
@@ -417,6 +418,7 @@ if ($global:DisableOnlineAssetFetch -eq 'false' -and !$SyncJelly -and !$SyncEmby
         $checkFanart = $hasFanart -or ($global:FavProvider -eq 'FANART')
         $checkTMDB   = $hasTMDB -or ($global:FavProvider -eq 'TMDB')
         $checkTVDB   = $hasTVDB -or ($global:FavProvider -eq 'TVDB')
+        $checkMediux = ($global:FavProvider -eq 'MEDIUX')
     }
 
     Write-Entry -Message "Starting Provider Validation..." -Path $global:configLogging -Color White -log Info
@@ -536,6 +538,20 @@ if ($global:DisableOnlineAssetFetch -eq 'false' -and !$SyncJelly -and !$SyncEmby
 
             if ($global:FavProvider -eq 'TVDB') {
                 HandleScriptExit -Message "Could not receive a TVDB Token"
+            }
+        }
+    }
+
+    if ($checkMediux) {
+        Write-Entry -Message "  Validating MediUX API connectivity..." -Path $global:configLogging -Color Yellow -log Info
+        $mediuxCheck = Invoke-MediuxApiRequest -Uri "https://api.mediux.io/config" -TimeoutSec 20
+        if ($mediuxCheck.StatusCode -eq 200) {
+            Write-Entry -Subtext "MediUX API is reachable." -Path $global:configLogging -Color Green -log Info
+        }
+        else {
+            Write-Entry -Subtext "MediUX API check returned HTTP $($mediuxCheck.StatusCode): $($mediuxCheck.Error)" -Path $global:configLogging -Color Yellow -log Warning
+            if ($global:FavProvider -eq 'MEDIUX') {
+                HandleScriptExit -Message "MediUX API is unreachable"
             }
         }
     }

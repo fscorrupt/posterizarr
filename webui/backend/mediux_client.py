@@ -868,15 +868,76 @@ def _normalize_show_set(raw_set: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _sort_sets(sets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    def sort_key(s: Dict[str, Any]) -> Tuple[float, str]:
+def normalize_preferred_creators(creators: Any) -> List[str]:
+    """Normalize an ordered list (or comma/newline string) of MediUX creator usernames."""
+    if creators is None:
+        return []
+    if isinstance(creators, str):
+        raw_items = re.split(r"[,\r\n]+", creators)
+    elif isinstance(creators, (list, tuple)):
+        raw_items = list(creators)
+    else:
+        return []
+
+    normalized: List[str] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        clean = str(item or "").strip().lstrip("@").strip()
+        if not clean:
+            continue
+        lowered = clean.lower()
+        if lowered in seen:
+            continue
+        seen.add(lowered)
+        normalized.append(clean)
+    return normalized
+
+
+def _summary_creator_username(summary: Dict[str, Any]) -> str:
+    if not isinstance(summary, dict):
+        return ""
+    creator_obj = summary.get("creator") if summary.get("creator") is not None else summary.get("user_created")
+    if isinstance(creator_obj, dict):
+        return str(creator_obj.get("username") or "").strip()
+    if isinstance(creator_obj, str):
+        return creator_obj.strip()
+    return ""
+
+
+def _creator_rank(creator: str, preferred_lookup: Dict[str, int]) -> int:
+    clean = str(creator or "").strip().lstrip("@").strip().lower()
+    if not clean or not preferred_lookup:
+        return len(preferred_lookup)
+    return preferred_lookup.get(clean, len(preferred_lookup))
+
+
+def _sort_sets(
+    sets: List[Dict[str, Any]],
+    preferred_creators: Optional[List[str]] = None,
+) -> List[Dict[str, Any]]:
+    pref_list = normalize_preferred_creators(preferred_creators)
+    preferred_lookup = {c.lower(): i for i, c in enumerate(pref_list)}
+
+    def sort_key(s: Dict[str, Any]) -> Tuple[int, float, str]:
+        rank = _creator_rank(str(s.get("creator") or ""), preferred_lookup)
         try:
             pop = float(s.get("popularity") or 0)
         except (TypeError, ValueError):
             pop = 0.0
-        return (-pop, str(s.get("date_updated") or ""))
+        return (rank, -pop, str(s.get("date_updated") or ""))
 
-    return sorted(sets, key=sort_key)
+    annotated: List[Dict[str, Any]] = []
+    for s in sorted(sets, key=sort_key):
+        rank = _creator_rank(str(s.get("creator") or ""), preferred_lookup)
+        is_pref = rank < len(preferred_lookup)
+        annotated.append(
+            {
+                **s,
+                "is_preferred_creator": is_pref,
+                "preferred_creator_rank": (rank + 1) if is_pref else None,
+            }
+        )
+    return annotated
 
 
 async def get_sets(
@@ -885,6 +946,8 @@ async def get_sets(
     api_key: str = "",
     cache: Optional[MediuxCache] = None,
     force_refresh: bool = False,
+    preferred_creators: Optional[List[str]] = None,
+    only_preferred_creators: bool = False,
 ) -> Dict[str, Any]:
     """Fetch MediUX sets for a TMDB movie or show via the anonymous v2 REST API."""
     norm_type = _normalize_media_type(media_type)
@@ -892,14 +955,24 @@ async def get_sets(
     if not clean_tmdb:
         raise ValueError("tmdb_id is required")
 
-    cache_key = f"v2:{norm_type}:{clean_tmdb}"
+    pref_list = normalize_preferred_creators(preferred_creators)
+    preferred_lookup = {c.lower(): i for i, c in enumerate(pref_list)}
+    strict_pref = bool(only_preferred_creators and pref_list)
+    cache_key = (
+        f"v2:{norm_type}:{clean_tmdb}:creators:{','.join(c.lower() for c in pref_list)}"
+        + (":only" if strict_pref else "")
+        if pref_list
+        else f"v2:{norm_type}:{clean_tmdb}"
+    )
     if cache is not None and not force_refresh:
         cached = cache.get(cache_key)
         if cached is not None:
             return {
                 "enabled": True,
                 "cached": True,
-                "sets": cached,
+                "sets": _sort_sets(cached, preferred_creators=pref_list),
+                "preferred_creators": pref_list,
+                "only_preferred_creators": strict_pref,
             }
 
     entity_resource = "movies" if norm_type == "movie" else "shows"
@@ -913,7 +986,13 @@ async def get_sets(
     if lookup_resp.status_code == 404:
         if cache is not None:
             cache.set(cache_key, [])
-        return {"enabled": True, "cached": False, "sets": []}
+        return {
+            "enabled": True,
+            "cached": False,
+            "sets": [],
+            "preferred_creators": pref_list,
+            "only_preferred_creators": strict_pref,
+        }
     elif lookup_resp.status_code in (301, 302, 303, 307, 308):
         loc = str(lookup_resp.headers.get("Location") or "").strip()
         loc_path = urlparse(loc).path.rstrip("/")
@@ -944,7 +1023,13 @@ async def get_sets(
     if list_status == 404:
         if cache is not None:
             cache.set(cache_key, [])
-        return {"enabled": True, "cached": False, "sets": []}
+        return {
+            "enabled": True,
+            "cached": False,
+            "sets": [],
+            "preferred_creators": pref_list,
+            "only_preferred_creators": strict_pref,
+        }
     if list_status != 200 or list_body is None:
         raise RuntimeError(
             f"MediUX sets list request failed with HTTP {list_status}"
@@ -952,8 +1037,25 @@ async def get_sets(
 
     raw_summaries = (list_body.get("data") if isinstance(list_body, dict) else None) or []
     summaries = [s for s in raw_summaries if isinstance(s, dict) and s.get("id") is not None]
+    if strict_pref:
+        summaries = [
+            s
+            for s in summaries
+            if _creator_rank(_summary_creator_username(s), preferred_lookup) < len(preferred_lookup)
+        ]
+        if not summaries:
+            if cache is not None:
+                cache.set(cache_key, [])
+            return {
+                "enabled": True,
+                "cached": False,
+                "sets": [],
+                "preferred_creators": pref_list,
+                "only_preferred_creators": strict_pref,
+            }
     summaries.sort(
         key=lambda s: (
+            _creator_rank(_summary_creator_username(s), preferred_lookup),
             -float(s.get("downloadCount") or 0),
             str(s.get("updatedAt") or ""),
         )
@@ -989,7 +1091,12 @@ async def get_sets(
     detail_results = await asyncio.gather(
         *(_fetch_set_detail(str(summary["id"])) for summary in summaries)
     )
-    sets = _sort_sets([s for s in detail_results if s is not None])
+    sets = _sort_sets(
+        [s for s in detail_results if s is not None],
+        preferred_creators=pref_list,
+    )
+    if strict_pref:
+        sets = [s for s in sets if s.get("is_preferred_creator")]
 
     if cache is not None:
         cache.set(cache_key, sets)
@@ -998,6 +1105,8 @@ async def get_sets(
         "enabled": True,
         "cached": False,
         "sets": sets,
+        "preferred_creators": pref_list,
+        "only_preferred_creators": strict_pref,
     }
 
 
