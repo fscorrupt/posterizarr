@@ -464,3 +464,293 @@ function Get-PlexExternalIds {
         ImdbId = $imdbid
     }
 }
+
+function ConvertTo-NormalizedPlexExternalId {
+    <#
+    .SYNOPSIS
+        Normalizes an external media ID (tvdb, tmdb, imdb) and rejects empty, zero, or boolean switch values.
+    #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateSet('tvdb', 'tmdb', 'imdb')]
+        [string]$Provider,
+
+        $Value
+    )
+
+    if ($null -eq $Value -or $Value -is [bool]) {
+        return $null
+    }
+
+    $trimmed = ([string]$Value).Trim()
+    if ([string]::IsNullOrWhiteSpace($trimmed)) {
+        return $null
+    }
+
+    if ($Provider -eq 'imdb') {
+        if ($trimmed -match '^tt\d+$') {
+            return $trimmed.ToLowerInvariant()
+        }
+        return $null
+    }
+
+    if ($trimmed -match '^\d+$') {
+        $numVal = 0L
+        if ([long]::TryParse($trimmed, [ref]$numVal) -and $numVal -gt 0) {
+            return [string]$numVal
+        }
+    }
+
+    return $null
+}
+
+function Test-PlexExternalIdMatch {
+    <#
+    .SYNOPSIS
+        Checks whether a Plex item node matches supplied external IDs without any conflicting provider IDs.
+    #>
+    param(
+        $ItemNode,
+        $TvdbId = $null,
+        $ImdbId = $null,
+        $TmdbId = $null,
+        [string]$FallbackPath = $null
+    )
+
+    $targetTvdb = ConvertTo-NormalizedPlexExternalId -Provider 'tvdb' -Value $TvdbId
+    $targetImdb = ConvertTo-NormalizedPlexExternalId -Provider 'imdb' -Value $ImdbId
+    $targetTmdb = ConvertTo-NormalizedPlexExternalId -Provider 'tmdb' -Value $TmdbId
+
+    $suppliedCount = 0
+    if ($targetTvdb) { $suppliedCount++ }
+    if ($targetImdb) { $suppliedCount++ }
+    if ($targetTmdb) { $suppliedCount++ }
+
+    $itemIds = Get-PlexExternalIds -ItemNode $ItemNode -FallbackPath $FallbackPath
+    $itemTvdb = ConvertTo-NormalizedPlexExternalId -Provider 'tvdb' -Value $itemIds.TvdbId
+    $itemImdb = ConvertTo-NormalizedPlexExternalId -Provider 'imdb' -Value $itemIds.ImdbId
+    $itemTmdb = ConvertTo-NormalizedPlexExternalId -Provider 'tmdb' -Value $itemIds.TmdbId
+
+    $matchCount = 0
+    $hasConflict = $false
+
+    if ($targetTvdb -and $itemTvdb) {
+        if ($targetTvdb -eq $itemTvdb) { $matchCount++ } else { $hasConflict = $true }
+    }
+    if ($targetImdb -and $itemImdb) {
+        if ($targetImdb -eq $itemImdb) { $matchCount++ } else { $hasConflict = $true }
+    }
+    if ($targetTmdb -and $itemTmdb) {
+        if ($targetTmdb -eq $itemTmdb) { $matchCount++ } else { $hasConflict = $true }
+    }
+
+    return [PSCustomObject]@{
+        IsMatch       = (-not $hasConflict -and $matchCount -gt 0)
+        HasConflict   = $hasConflict
+        MatchCount    = $matchCount
+        SuppliedCount = $suppliedCount
+        ItemIds       = $itemIds
+    }
+}
+
+function Select-PlexCandidateByPath {
+    <#
+    .SYNOPSIS
+        Disambiguates multiple Plex candidates by comparing trailing path segments against the Arr folder path.
+    #>
+    param(
+        [object[]]$Candidates,
+        [Parameter(Mandatory = $true)]
+        [ValidateSet('show', 'movie')]
+        [string]$MediaType,
+        [string]$ArrPath
+    )
+
+    $candidateList = @($Candidates | Where-Object { $null -ne $_ })
+    if ($candidateList.Count -le 1 -or [string]::IsNullOrWhiteSpace($ArrPath)) {
+        return $null
+    }
+
+    $arrSegments = @(($ArrPath.TrimEnd('\', '/') -split '[\\/]+') | Where-Object { $_ })
+    if ($arrSegments.Count -eq 0) {
+        return $null
+    }
+
+    $scored = foreach ($candidate in $candidateList) {
+        $node = if ($candidate.PSObject.Properties['Item'] -and $null -ne $candidate.Item) { $candidate.Item } else { $candidate }
+        $candidateDirs = [System.Collections.Generic.List[string]]::new()
+
+        if ($MediaType -eq 'movie') {
+            foreach ($partFile in @($node.Media.Part.file)) {
+                if (-not [string]::IsNullOrWhiteSpace([string]$partFile)) {
+                    $candidateDirs.Add(([string]$partFile -replace '[\\/][^\\/]*$', ''))
+                }
+            }
+        }
+        else {
+            foreach ($locPath in @($node.Location.path)) {
+                if (-not [string]::IsNullOrWhiteSpace([string]$locPath)) {
+                    $candidateDirs.Add(([string]$locPath).TrimEnd('\', '/'))
+                }
+            }
+            if ($candidateDirs.Count -eq 0) {
+                $rKey = if ($node.PSObject.Properties['ratingKey'] -and -not [string]::IsNullOrWhiteSpace([string]$node.ratingKey)) {
+                    [string]$node.ratingKey
+                } elseif ($candidate.PSObject.Properties['RatingKey'] -and -not [string]::IsNullOrWhiteSpace([string]$candidate.RatingKey)) {
+                    [string]$candidate.RatingKey
+                } else {
+                    $null
+                }
+                if ($rKey -and $rKey -match '^\d+$') {
+                    try {
+                        [xml]$metaXml = (Invoke-PlexWebRequest -Uri "$PlexUrl/library/metadata/$rKey" -Headers $extraPlexHeaders).Content
+                        foreach ($locPath in @($metaXml.MediaContainer.Directory.Location.path)) {
+                            if (-not [string]::IsNullOrWhiteSpace([string]$locPath)) {
+                                $candidateDirs.Add(([string]$locPath).TrimEnd('\', '/'))
+                            }
+                        }
+                    }
+                    catch {
+                        # Ignore metadata fetch errors during tie-breaking
+                    }
+                }
+            }
+        }
+
+        $bestScore = 0
+        foreach ($dirPath in $candidateDirs) {
+            $partSegments = @(($dirPath -split '[\\/]+') | Where-Object { $_ })
+            $score = 0
+            while ($score -lt $arrSegments.Count -and $score -lt $partSegments.Count -and
+                $arrSegments[$arrSegments.Count - 1 - $score] -ieq $partSegments[$partSegments.Count - 1 - $score]) {
+                $score++
+            }
+            if ($score -gt $bestScore) {
+                $bestScore = $score
+            }
+        }
+
+        [PSCustomObject]@{
+            Candidate = $candidate
+            Score     = $bestScore
+        }
+    }
+
+    $topScore = ($scored | Measure-Object -Property Score -Maximum).Maximum
+    if ($null -eq $topScore -or $topScore -le 0) {
+        return $null
+    }
+
+    $topCandidates = @($scored | Where-Object { $_.Score -eq $topScore })
+    if ($topCandidates.Count -eq 1) {
+        return $topCandidates[0].Candidate
+    }
+
+    return $null
+}
+
+function Resolve-PlexItemByExternalIds {
+    <#
+    .SYNOPSIS
+        Enumerates non-excluded Plex sections of a given media type and resolves items matching supplied external IDs without conflicts.
+    #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateSet('show', 'movie')]
+        [string]$MediaType,
+
+        $TvdbId = $null,
+        $ImdbId = $null,
+        $TmdbId = $null,
+        [string]$ArrPath = $null,
+        [string]$Year = $null,
+        [string[]]$ExcludedLibraries = @(),
+        [xml]$SectionsXml = $null
+    )
+
+    $normTvdb = ConvertTo-NormalizedPlexExternalId -Provider 'tvdb' -Value $TvdbId
+    $normImdb = ConvertTo-NormalizedPlexExternalId -Provider 'imdb' -Value $ImdbId
+    $normTmdb = ConvertTo-NormalizedPlexExternalId -Provider 'tmdb' -Value $TmdbId
+
+    if (-not $normTvdb -and -not $normImdb -and -not $normTmdb) {
+        return @()
+    }
+
+    $sectionsSource = $SectionsXml
+    if ($null -eq $sectionsSource) {
+        [xml]$sectionsSource = (Invoke-PlexWebRequest -Uri "$PlexUrl/library/sections" -Headers $extraPlexHeaders).Content
+    }
+
+    $targetSections = @($sectionsSource.MediaContainer.Directory | Where-Object {
+        $null -ne $_ -and $_.type -eq $MediaType -and $_.title -notin $ExcludedLibraries
+    })
+
+    if ($targetSections.Count -eq 0) {
+        return @()
+    }
+
+    $matches = [System.Collections.Generic.List[object]]::new()
+    $pageSize = 2000
+
+    foreach ($section in $targetSections) {
+        $reqHeaders = if ($extraPlexHeaders) { $extraPlexHeaders.Clone() } else { @{} }
+        $reqHeaders['X-Plex-Container-Size'] = [string]$pageSize
+        $start = 0
+
+        do {
+            $reqHeaders['X-Plex-Container-Start'] = [string]$start
+            $safeSectionKey = [uri]::EscapeDataString([string]$section.key)
+            [xml]$sectionXml = (Invoke-PlexWebRequest -Uri "$PlexUrl/library/sections/$safeSectionKey/all?includeGuids=1" -Headers $reqHeaders).Content
+            $pageNodes = if ($MediaType -eq 'movie') { @($sectionXml.MediaContainer.Video) } else { @($sectionXml.MediaContainer.Directory) }
+            $pageNodes = @($pageNodes | Where-Object { $null -ne $_ })
+
+            foreach ($node in $pageNodes) {
+                $fallbackPath = if ($MediaType -eq 'movie') {
+                    @($node.Media.Part.file | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) | Select-Object -First 1
+                } else {
+                    @($node.Location.path | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) | Select-Object -First 1
+                }
+
+                $idCheck = Test-PlexExternalIdMatch -ItemNode $node -TvdbId $normTvdb -ImdbId $normImdb -TmdbId $normTmdb -FallbackPath $fallbackPath
+                if ($idCheck.IsMatch) {
+                    $matches.Add([PSCustomObject]@{
+                        Item                = $node
+                        RatingKey           = [string]$node.ratingKey
+                        Title               = [string]$node.title
+                        Year                = [string]$node.year
+                        LibrarySectionTitle = [string]$section.title
+                        LibrarySectionId    = [string]$section.key
+                        MatchCount          = $idCheck.MatchCount
+                    })
+                }
+            }
+
+            $batchCount = $pageNodes.Count
+            if ($batchCount -le 0) { break }
+            $start += $batchCount
+            $totalSize = if ($sectionXml.MediaContainer.totalSize) { [int]$sectionXml.MediaContainer.totalSize } else { 0 }
+        } while ($totalSize -gt 0 -and $start -lt $totalSize)
+    }
+
+    $resultList = @($matches)
+    if ($resultList.Count -gt 1) {
+        $maxMatchCount = ($resultList | Measure-Object -Property MatchCount -Maximum).Maximum
+        $resultList = @($resultList | Where-Object { $_.MatchCount -eq $maxMatchCount })
+
+        if ($resultList.Count -gt 1 -and -not [string]::IsNullOrWhiteSpace($ArrPath)) {
+            $pathWinner = Select-PlexCandidateByPath -Candidates $resultList -MediaType $MediaType -ArrPath $ArrPath
+            if ($null -ne $pathWinner) {
+                $resultList = @($pathWinner)
+            }
+        }
+
+        if ($resultList.Count -gt 1 -and -not [string]::IsNullOrWhiteSpace($Year)) {
+            $yearFiltered = @($resultList | Where-Object { $_.Year -eq $Year })
+            if ($yearFiltered.Count -gt 0) {
+                $resultList = $yearFiltered
+            }
+        }
+    }
+
+    return @($resultList)
+}

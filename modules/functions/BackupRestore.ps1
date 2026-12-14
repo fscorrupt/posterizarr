@@ -317,7 +317,7 @@ function MassDownloadPlexArtwork {
     $AllShows = $Libraries | Where-Object { $_.'Library Type' -eq 'show' }
     $AllMovies = $Libraries | Where-Object { $_.'Library Type' -eq 'movie' }
     Write-Entry -Subtext "Found '$($Libraries.count)' Items ($($AllMovies.Count) Movies, $($AllShows.Count) Shows)..." -Path $global:configLogging -Color Cyan -log Info
-    $Libraries | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexLibexport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+    $Libraries | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\PlexLibexport.csv" -Delimiter ';' -Encoding UTF8
     Write-Entry -Message "Export everything to a csv: $global:ScriptRoot\Logs\PlexLibexport.csv" -Path $global:configLogging -Color White -log Info
 
     # Initialize counter variable
@@ -427,7 +427,7 @@ function MassDownloadPlexArtwork {
                 Write-Entry -Subtext "Found [$($tempseasondata.'Show Name')] of type $($tempseasondata.Type) for season $($tempseasondata.'Season Number')" -Path $global:configLogging -Color Cyan -log Debug
             }
         }
-        $Episodedata | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+        $Episodedata | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -Delimiter ';' -Encoding UTF8
         if ($Episodedata) {
             Write-Entry -Subtext "Found '$($Episodedata.Episodes.split(',').count)' Episodes..." -Path $global:configLogging -Color Cyan -log Info
         }
@@ -448,7 +448,7 @@ function MassDownloadPlexArtwork {
         $EpisodeDummycsv | Add-Member -MemberType NoteProperty -Name "Title" -Value $null
         $EpisodeDummycsv | Add-Member -MemberType NoteProperty -Name "PlexTitleCardUrls" -Value $null
 
-        $EpisodeDummycsv | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+        $EpisodeDummycsv | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -Delimiter ';' -Encoding UTF8
         Write-Entry -Message "No PlexEpisodeExport.csv found, creating dummy file for you..." -Path $global:configLogging -Color White -log Info
     }
     if (!(Get-ChildItem -LiteralPath "$global:ScriptRoot\Logs\PlexLibexport.csv" -ErrorAction SilentlyContinue -WarningAction SilentlyContinue)) {
@@ -474,7 +474,7 @@ function MassDownloadPlexArtwork {
         $PlexLibDummycsv | Add-Member -MemberType NoteProperty -Name "PlexBackgroundUrl" -Value $null
         $PlexLibDummycsv | Add-Member -MemberType NoteProperty -Name "PlexSeasonUrls" -Value $null
 
-        $PlexLibDummycsv | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexLibexport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+        $PlexLibDummycsv | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\PlexLibexport.csv" -Delimiter ';' -Encoding UTF8
         Write-Entry -Message "No PlexLibexport.csv found, creating dummy file for you..." -Path $global:configLogging -Color White -log Info
     }
     # Store all Files from asset dir in a hashtable
@@ -2022,7 +2022,7 @@ function MassRestorePlexArtwork {
     $AllShows = $Libraries | Where-Object { $_.'Library Type' -eq 'show' }
     $AllMovies = $Libraries | Where-Object { $_.'Library Type' -eq 'movie' }
     Write-Entry -Subtext "Found '$($Libraries.count)' Items ($($AllMovies.Count) Movies, $($AllShows.Count) Shows)..." -Path $global:configLogging -Color Cyan -log Info
-    $Libraries | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexLibexport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+    $Libraries | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\PlexLibexport.csv" -Delimiter ';' -Encoding UTF8
     Write-Entry -Message "Export everything to a csv: $global:ScriptRoot\Logs\PlexLibexport.csv" -Path $global:configLogging -Color White -log Info
 
     # Initialize counter variable
@@ -2132,7 +2132,7 @@ function MassRestorePlexArtwork {
                 Write-Entry -Subtext "Found [$($tempseasondata.'Show Name')] of type $($tempseasondata.Type) for season $($tempseasondata.'Season Number')" -Path $global:configLogging -Color Cyan -log Debug
             }
         }
-        $Episodedata | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+        $Episodedata | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -Delimiter ';' -Encoding UTF8
         if ($Episodedata) {
             Write-Entry -Subtext "Found '$($Episodedata.Episodes.split(',').count)' Episodes..." -Path $global:configLogging -Color Cyan -log Info
         }
@@ -2153,7 +2153,7 @@ function MassRestorePlexArtwork {
         $EpisodeDummycsv | Add-Member -MemberType NoteProperty -Name "Title" -Value $null
         $EpisodeDummycsv | Add-Member -MemberType NoteProperty -Name "PlexTitleCardUrls" -Value $null
 
-        $EpisodeDummycsv | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+        $EpisodeDummycsv | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\PlexEpisodeExport.csv" -Delimiter ';' -Encoding UTF8
         Write-Entry -Message "No PlexEpisodeExport.csv found, creating dummy file for you..." -Path $global:configLogging -Color White -log Info
     }
     if (!(Get-ChildItem -LiteralPath "$global:ScriptRoot\Logs\PlexLibexport.csv" -ErrorAction SilentlyContinue -WarningAction SilentlyContinue)) {
@@ -2179,7 +2179,7 @@ function MassRestorePlexArtwork {
         $PlexLibDummycsv | Add-Member -MemberType NoteProperty -Name "PlexBackgroundUrl" -Value $null
         $PlexLibDummycsv | Add-Member -MemberType NoteProperty -Name "PlexSeasonUrls" -Value $null
 
-        $PlexLibDummycsv | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\PlexLibexport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+        $PlexLibDummycsv | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\PlexLibexport.csv" -Delimiter ';' -Encoding UTF8
         Write-Entry -Message "No PlexLibexport.csv found, creating dummy file for you..." -Path $global:configLogging -Color White -log Info
     }
     # Store all Files from asset dir in a hashtable

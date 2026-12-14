@@ -6,10 +6,12 @@ Handles media library export data (Plex, Jellyfin, Emby) with run history
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from typing import List, Dict, Optional, Set, Tuple
+from typing import List, Dict, Optional, Set, Tuple, Any
 import logging
 import csv
+import io
 import os
+import time
 import threading
 
 logger = logging.getLogger(__name__)
@@ -503,6 +505,132 @@ class MediaExportDatabase:
                         logger.error(f"Rollback failed: {re}")
                 # Don't raise - let the app continue with whatever schema exists
 
+    def _is_within_logs_dir(self, csv_path: Path) -> bool:
+        """Verify csv_path resolves inside LOGS_DIR to reject symlink/path-traversal escapes."""
+        try:
+            logs_root = LOGS_DIR.resolve()
+            resolved_csv = csv_path.resolve()
+            return resolved_csv.is_relative_to(logs_root)
+        except (OSError, RuntimeError) as exc:
+            logger.warning(f"Unable to verify CSV path containment for {csv_path}: {exc}")
+            return False
+
+    def _read_stable_csv_rows(
+        self,
+        csv_path: Path,
+        stability_interval: float = 0.2,
+        stability_timeout: float = 10.0,
+    ) -> Optional[List[Dict[str, str]]]:
+        """Wait until csv_path is stable on disk and structurally complete, then return parsed rows.
+
+        Returns None if the file disappears, remains empty, or stays truncated/malformed,
+        preventing callers from pruning database or Action Center records on a partial export.
+        """
+        deadline = time.monotonic() + stability_timeout
+        last_malformed_sig: Optional[Tuple[int, int, int]] = None
+        unchanged_malformed_attempts = 0
+
+        while True:
+            if not csv_path.exists() or not csv_path.is_file():
+                logger.error(f"CSV file not found or not a regular file: {csv_path}")
+                return None
+
+            try:
+                st_before = csv_path.stat()
+            except OSError as exc:
+                logger.warning(f"Unable to stat {csv_path}: {exc}")
+                return None
+
+            sig_before = (st_before.st_size, st_before.st_mtime_ns, getattr(st_before, "st_ino", 0))
+
+            if st_before.st_size == 0:
+                if time.time() - st_before.st_mtime >= 2.0 or time.monotonic() >= deadline:
+                    logger.warning(f"Skipping empty CSV file: {csv_path}")
+                    return None
+                time.sleep(stability_interval)
+                continue
+
+            if time.time() - st_before.st_mtime < 1.0:
+                time.sleep(stability_interval)
+                try:
+                    st_check = csv_path.stat()
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        return None
+                    continue
+                sig_check = (st_check.st_size, st_check.st_mtime_ns, getattr(st_check, "st_ino", 0))
+                if sig_check != sig_before:
+                    if time.monotonic() >= deadline:
+                        logger.warning(f"CSV file kept changing past timeout, aborting import: {csv_path}")
+                        return None
+                    continue
+
+            try:
+                text = csv_path.read_text(encoding="utf-8-sig")
+                st_after = csv_path.stat()
+            except (OSError, UnicodeDecodeError) as exc:
+                if time.monotonic() >= deadline:
+                    logger.warning(f"Failed reading stable CSV {csv_path}: {exc}")
+                    return None
+                time.sleep(stability_interval)
+                continue
+
+            sig_after = (st_after.st_size, st_after.st_mtime_ns, getattr(st_after, "st_ino", 0))
+            if sig_after != sig_before:
+                if time.monotonic() >= deadline:
+                    logger.warning(f"CSV file changed during read, aborting import: {csv_path}")
+                    return None
+                time.sleep(stability_interval)
+                continue
+
+            lines = text.splitlines()
+            if not lines:
+                if time.monotonic() >= deadline:
+                    logger.warning(f"CSV file has no lines after stability wait: {csv_path}")
+                    return None
+                time.sleep(stability_interval)
+                continue
+
+            delimiter = ";" if ";" in lines[0] else ","
+            is_malformed = False
+            parsed_rows: List[Dict[str, str]] = []
+            try:
+                reader = csv.DictReader(io.StringIO(text), delimiter=delimiter, strict=True)
+                if not reader.fieldnames:
+                    is_malformed = True
+                else:
+                    for row in reader:
+                        if None in row or any(v is None for v in row.values()):
+                            is_malformed = True
+                            break
+                        clean_row: Dict[str, str] = {}
+                        for k, v in row.items():
+                            if isinstance(v, str):
+                                clean_row[k] = v.strip('"').strip()
+                            else:
+                                clean_row[k] = str(v).strip() if v is not None else ""
+                        parsed_rows.append(clean_row)
+            except csv.Error as exc:
+                logger.debug(f"CSV parse validation failed for {csv_path}: {exc}")
+                is_malformed = True
+
+            if not is_malformed:
+                return parsed_rows
+
+            if sig_after == last_malformed_sig:
+                unchanged_malformed_attempts += 1
+            else:
+                last_malformed_sig = sig_after
+                unchanged_malformed_attempts = 0
+
+            if unchanged_malformed_attempts >= 2 or time.monotonic() >= deadline:
+                logger.warning(
+                    f"Incomplete or truncated CSV detected, skipping import to prevent data loss: {csv_path}"
+                )
+                return None
+
+            time.sleep(stability_interval)
+
     def import_library_csv(
         self, csv_path: Path, run_timestamp: Optional[str] = None
     ) -> int:
@@ -526,61 +654,49 @@ class MediaExportDatabase:
         logger.info(f"Importing PlexLibexport.csv: {csv_path}")
         logger.debug(f"Run timestamp: {run_timestamp}")
 
+        rows = self._read_stable_csv_rows(csv_path)
+        if rows is None:
+            return 0
+
         records_to_insert = []
         try:
-            with open(csv_path, "r", encoding="utf-8") as f:
-                # Detect delimiter (semicolon or comma)
-                sample = f.read(1024)
-                f.seek(0)
-                delimiter = ";" if ";" in sample else ","
-
-                reader = csv.DictReader(f, delimiter=delimiter)
-
-                for row in reader:
-                    try:
-                        # Remove quotes from values - handle both string and other types
-                        clean_row = {}
-                        for k, v in row.items():
-                            if isinstance(v, str):
-                                clean_row[k] = v.strip('"').strip()
-                            else:
-                                clean_row[k] = str(v).strip() if v is not None else ""
-
-                        # Skip empty rows (check critical fields)
-                        if not clean_row.get("title") and not clean_row.get(
-                            "ratingKey"
-                        ):
-                            logger.debug("Skipping empty row")
-                            continue
-
-                        records_to_insert.append((
-                            run_timestamp,
-                            clean_row.get("Library Name", ""),
-                            clean_row.get("Library Type", ""),
-                            clean_row.get("Library Language", ""),
-                            clean_row.get("title", ""),
-                            clean_row.get("Resolution", ""),
-                            clean_row.get("originalTitle", ""),
-                            clean_row.get("SeasonNames", ""),
-                            clean_row.get("SeasonNumbers", ""),
-                            clean_row.get("SeasonRatingKeys", ""),
-                            clean_row.get("year", ""),
-                            clean_row.get("tvdbid", ""),
-                            clean_row.get("imdbid", ""),
-                            clean_row.get("tmdbid", ""),
-                            clean_row.get("ratingKey", ""),
-                            clean_row.get("Path", ""),
-                            clean_row.get("RootFoldername", ""),
-                            clean_row.get("extraFolder", ""),
-                            clean_row.get("MultipleVersions", ""),
-                            clean_row.get("PlexPosterUrl", ""),
-                            clean_row.get("PlexBackgroundUrl", ""),
-                            clean_row.get("PlexSeasonUrls", ""),
-                            clean_row.get("Labels", ""),
-                        ))
-                    except Exception as e:
-                        logger.warning(f"Error importing row: {e}")
+            for clean_row in rows:
+                try:
+                    # Skip empty rows (check critical fields)
+                    if not clean_row.get("title") and not clean_row.get(
+                        "ratingKey"
+                    ):
+                        logger.debug("Skipping empty row")
                         continue
+
+                    records_to_insert.append((
+                        run_timestamp,
+                        clean_row.get("Library Name", ""),
+                        clean_row.get("Library Type", ""),
+                        clean_row.get("Library Language", ""),
+                        clean_row.get("title", ""),
+                        clean_row.get("Resolution", ""),
+                        clean_row.get("originalTitle", ""),
+                        clean_row.get("SeasonNames", ""),
+                        clean_row.get("SeasonNumbers", ""),
+                        clean_row.get("SeasonRatingKeys", ""),
+                        clean_row.get("year", ""),
+                        clean_row.get("tvdbid", ""),
+                        clean_row.get("imdbid", ""),
+                        clean_row.get("tmdbid", ""),
+                        clean_row.get("ratingKey", ""),
+                        clean_row.get("Path", ""),
+                        clean_row.get("RootFoldername", ""),
+                        clean_row.get("extraFolder", ""),
+                        clean_row.get("MultipleVersions", ""),
+                        clean_row.get("PlexPosterUrl", ""),
+                        clean_row.get("PlexBackgroundUrl", ""),
+                        clean_row.get("PlexSeasonUrls", ""),
+                        clean_row.get("Labels", ""),
+                    ))
+                except Exception as e:
+                    logger.warning(f"Error importing row: {e}")
+                    continue
 
             # Batch insert all records in one transaction
             if records_to_insert:
@@ -659,50 +775,38 @@ class MediaExportDatabase:
         logger.info(f"Importing PlexEpisodeExport.csv: {csv_path}")
         logger.debug(f"Run timestamp: {run_timestamp}")
 
+        rows = self._read_stable_csv_rows(csv_path)
+        if rows is None:
+            return 0
+
         records_to_insert = []
         try:
-            with open(csv_path, "r", encoding="utf-8") as f:
-                # Detect delimiter (semicolon or comma)
-                sample = f.read(1024)
-                f.seek(0)
-                delimiter = ";" if ";" in sample else ","
-
-                reader = csv.DictReader(f, delimiter=delimiter)
-
-                for row in reader:
-                    try:
-                        # Remove quotes from values - handle both string and other types
-                        clean_row = {}
-                        for k, v in row.items():
-                            if isinstance(v, str):
-                                clean_row[k] = v.strip('"').strip()
-                            else:
-                                clean_row[k] = str(v).strip() if v is not None else ""
-
-                        # Skip empty rows (check critical fields)
-                        if not clean_row.get("Show Name") and not clean_row.get(
-                            "Season Number"
-                        ):
-                            logger.debug("Skipping empty row")
-                            continue
-
-                        records_to_insert.append((
-                            run_timestamp,
-                            clean_row.get("Show Name", ""),
-                            clean_row.get("Type", ""),
-                            clean_row.get("tvdbid", ""),
-                            clean_row.get("tmdbid", ""),
-                            clean_row.get("Library Name", ""),
-                            clean_row.get("Season Number", ""),
-                            clean_row.get("Episodes", ""),
-                            clean_row.get("Title", ""),
-                            clean_row.get("RatingKeys", ""),
-                            clean_row.get("PlexTitleCardUrls", ""),
-                            clean_row.get("Resolutions", ""),
-                        ))
-                    except Exception as e:
-                        logger.warning(f"Error importing row: {e}")
+            for clean_row in rows:
+                try:
+                    # Skip empty rows (check critical fields)
+                    if not clean_row.get("Show Name") and not clean_row.get(
+                        "Season Number"
+                    ):
+                        logger.debug("Skipping empty row")
                         continue
+
+                    records_to_insert.append((
+                        run_timestamp,
+                        clean_row.get("Show Name", ""),
+                        clean_row.get("Type", ""),
+                        clean_row.get("tvdbid", ""),
+                        clean_row.get("tmdbid", ""),
+                        clean_row.get("Library Name", ""),
+                        clean_row.get("Season Number", ""),
+                        clean_row.get("Episodes", ""),
+                        clean_row.get("Title", ""),
+                        clean_row.get("RatingKeys", ""),
+                        clean_row.get("PlexTitleCardUrls", ""),
+                        clean_row.get("Resolutions", ""),
+                    ))
+                except Exception as e:
+                    logger.warning(f"Error importing row: {e}")
+                    continue
 
             # Batch insert all records in one transaction
             if records_to_insert:
@@ -767,54 +871,42 @@ class MediaExportDatabase:
         logger.info(f"Importing OtherMediaServerLibExport.csv: {csv_path}")
         logger.debug(f"Run timestamp: {run_timestamp}")
 
+        rows = self._read_stable_csv_rows(csv_path)
+        if rows is None:
+            return 0
+
         records_to_insert = []
         try:
-            with open(csv_path, "r", encoding="utf-8") as f:
-                # Detect delimiter (semicolon or comma)
-                sample = f.read(1024)
-                f.seek(0)
-                delimiter = ";" if ";" in sample else ","
-
-                reader = csv.DictReader(f, delimiter=delimiter)
-
-                for row in reader:
-                    try:
-                        # Remove quotes from values - handle both string and other types
-                        clean_row = {}
-                        for k, v in row.items():
-                            if isinstance(v, str):
-                                clean_row[k] = v.strip('"').strip()
-                            else:
-                                clean_row[k] = str(v).strip() if v is not None else ""
-
-                        # Skip empty rows (check critical fields)
-                        if not clean_row.get("title") and not clean_row.get("Id"):
-                            logger.debug("Skipping empty row")
-                            continue
-
-                        records_to_insert.append((
-                            run_timestamp,
-                            clean_row.get("Library Name", ""),
-                            clean_row.get("Library Type", ""),
-                            clean_row.get("Library Language", ""),
-                            clean_row.get("Id", ""),
-                            clean_row.get("title", ""),
-                            clean_row.get("originalTitle", ""),
-                            clean_row.get("year", ""),
-                            clean_row.get("Resolution", ""),
-                            clean_row.get("imdbid", ""),
-                            clean_row.get("tmdbid", ""),
-                            clean_row.get("tvdbid", ""),
-                            clean_row.get("Path", ""),
-                            clean_row.get("RootFoldername", ""),
-                            clean_row.get("extraFolder", ""),
-                            clean_row.get("OtherMediaServerPosterUrl", ""),
-                            clean_row.get("OtherMediaServerBackgroundUrl", ""),
-                            clean_row.get("Labels", ""),
-                        ))
-                    except Exception as e:
-                        logger.warning(f"Error importing row: {e}")
+            for clean_row in rows:
+                try:
+                    # Skip empty rows (check critical fields)
+                    if not clean_row.get("title") and not clean_row.get("Id"):
+                        logger.debug("Skipping empty row")
                         continue
+
+                    records_to_insert.append((
+                        run_timestamp,
+                        clean_row.get("Library Name", ""),
+                        clean_row.get("Library Type", ""),
+                        clean_row.get("Library Language", ""),
+                        clean_row.get("Id", ""),
+                        clean_row.get("title", ""),
+                        clean_row.get("originalTitle", ""),
+                        clean_row.get("year", ""),
+                        clean_row.get("Resolution", ""),
+                        clean_row.get("imdbid", ""),
+                        clean_row.get("tmdbid", ""),
+                        clean_row.get("tvdbid", ""),
+                        clean_row.get("Path", ""),
+                        clean_row.get("RootFoldername", ""),
+                        clean_row.get("extraFolder", ""),
+                        clean_row.get("OtherMediaServerPosterUrl", ""),
+                        clean_row.get("OtherMediaServerBackgroundUrl", ""),
+                        clean_row.get("Labels", ""),
+                    ))
+                except Exception as e:
+                    logger.warning(f"Error importing row: {e}")
+                    continue
 
             # Batch insert all records in one transaction
             if records_to_insert:
@@ -892,51 +984,39 @@ class MediaExportDatabase:
         logger.info(f"Importing OtherMediaServerEpisodeExport.csv: {csv_path}")
         logger.debug(f"Run timestamp: {run_timestamp}")
 
+        rows = self._read_stable_csv_rows(csv_path)
+        if rows is None:
+            return 0
+
         records_to_insert = []
         try:
-            with open(csv_path, "r", encoding="utf-8") as f:
-                # Detect delimiter (semicolon or comma)
-                sample = f.read(1024)
-                f.seek(0)
-                delimiter = ";" if ";" in sample else ","
-
-                reader = csv.DictReader(f, delimiter=delimiter)
-
-                for row in reader:
-                    try:
-                        # Remove quotes from values - handle both string and other types
-                        clean_row = {}
-                        for k, v in row.items():
-                            if isinstance(v, str):
-                                clean_row[k] = v.strip('"').strip()
-                            else:
-                                clean_row[k] = str(v).strip() if v is not None else ""
-
-                        # Skip empty rows (check critical fields)
-                        if not clean_row.get("Show Name") and not clean_row.get(
-                            "Season Number"
-                        ):
-                            logger.debug("Skipping empty row")
-                            continue
-
-                        records_to_insert.append((
-                            run_timestamp,
-                            clean_row.get("Show Name", ""),
-                            clean_row.get("Type", ""),
-                            clean_row.get("tvdbid", ""),
-                            clean_row.get("tmdbid", ""),
-                            clean_row.get("imdbid", ""),
-                            clean_row.get("Library Name", ""),
-                            clean_row.get("Season Number", ""),
-                            clean_row.get("Episodes", ""),
-                            clean_row.get("Title", ""),
-                            clean_row.get("RatingKeys", ""),
-                            clean_row.get("OtherMediaServerTitleCardUrls", ""),
-                            clean_row.get("Resolutions", ""),
-                        ))
-                    except Exception as e:
-                        logger.warning(f"Error importing row: {e}")
+            for clean_row in rows:
+                try:
+                    # Skip empty rows (check critical fields)
+                    if not clean_row.get("Show Name") and not clean_row.get(
+                        "Season Number"
+                    ):
+                        logger.debug("Skipping empty row")
                         continue
+
+                    records_to_insert.append((
+                        run_timestamp,
+                        clean_row.get("Show Name", ""),
+                        clean_row.get("Type", ""),
+                        clean_row.get("tvdbid", ""),
+                        clean_row.get("tmdbid", ""),
+                        clean_row.get("imdbid", ""),
+                        clean_row.get("Library Name", ""),
+                        clean_row.get("Season Number", ""),
+                        clean_row.get("Episodes", ""),
+                        clean_row.get("Title", ""),
+                        clean_row.get("RatingKeys", ""),
+                        clean_row.get("OtherMediaServerTitleCardUrls", ""),
+                        clean_row.get("Resolutions", ""),
+                    ))
+                except Exception as e:
+                    logger.warning(f"Error importing row: {e}")
+                    continue
 
             # Batch insert all records in one transaction
             if records_to_insert:
@@ -998,22 +1078,28 @@ class MediaExportDatabase:
         logger.info(f"Starting Plex CSV import, run_timestamp: {results['run_timestamp']}")
 
         if library_csv.exists():
-            try:
-                results["library_count"] = self.import_library_csv(
-                    library_csv, results["run_timestamp"]
-                )
-            except Exception as e:
-                logger.error(f"Error importing PlexLibexport.csv: {e}", exc_info=True)
+            if not self._is_within_logs_dir(library_csv):
+                logger.warning(f"Skipping PlexLibexport.csv outside Logs directory: {library_csv}")
+            else:
+                try:
+                    results["library_count"] = self.import_library_csv(
+                        library_csv, results["run_timestamp"]
+                    )
+                except Exception as e:
+                    logger.error(f"Error importing PlexLibexport.csv: {e}", exc_info=True)
         else:
             logger.warning(f"PlexLibexport.csv not found at {library_csv}")
 
         if episode_csv.exists():
-            try:
-                results["episode_count"] = self.import_episode_csv(
-                    episode_csv, results["run_timestamp"]
-                )
-            except Exception as e:
-                logger.error(f"Error importing PlexEpisodeExport.csv: {e}", exc_info=True)
+            if not self._is_within_logs_dir(episode_csv):
+                logger.warning(f"Skipping PlexEpisodeExport.csv outside Logs directory: {episode_csv}")
+            else:
+                try:
+                    results["episode_count"] = self.import_episode_csv(
+                        episode_csv, results["run_timestamp"]
+                    )
+                except Exception as e:
+                    logger.error(f"Error importing PlexEpisodeExport.csv: {e}", exc_info=True)
         else:
             logger.warning(f"PlexEpisodeExport.csv not found at {episode_csv}")
 
@@ -1375,22 +1461,28 @@ class MediaExportDatabase:
         logger.info(f"Starting OtherMedia CSV import, run_timestamp: {results['run_timestamp']}")
 
         if library_csv.exists():
-            try:
-                results["library_count"] = self.import_other_library_csv(
-                    library_csv, results["run_timestamp"]
-                )
-            except Exception as e:
-                logger.error(f"Error importing OtherMediaServerLibExport.csv: {e}", exc_info=True)
+            if not self._is_within_logs_dir(library_csv):
+                logger.warning(f"Skipping OtherMediaServerLibExport.csv outside Logs directory: {library_csv}")
+            else:
+                try:
+                    results["library_count"] = self.import_other_library_csv(
+                        library_csv, results["run_timestamp"]
+                    )
+                except Exception as e:
+                    logger.error(f"Error importing OtherMediaServerLibExport.csv: {e}", exc_info=True)
         else:
             logger.warning(f"OtherMediaServerLibExport.csv not found at {library_csv}")
 
         if episode_csv.exists():
-            try:
-                results["episode_count"] = self.import_other_episode_csv(
-                    episode_csv, results["run_timestamp"]
-                )
-            except Exception as e:
-                logger.error(f"Error importing OtherMediaServerEpisodeExport.csv: {e}", exc_info=True)
+            if not self._is_within_logs_dir(episode_csv):
+                logger.warning(f"Skipping OtherMediaServerEpisodeExport.csv outside Logs directory: {episode_csv}")
+            else:
+                try:
+                    results["episode_count"] = self.import_other_episode_csv(
+                        episode_csv, results["run_timestamp"]
+                    )
+                except Exception as e:
+                    logger.error(f"Error importing OtherMediaServerEpisodeExport.csv: {e}", exc_info=True)
         else:
             logger.warning(
                 f"OtherMediaServerEpisodeExport.csv not found at {episode_csv}"

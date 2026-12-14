@@ -19639,8 +19639,12 @@ async def arr_webhook(request: Request):
             data_map["arr_series_path"] = series.get("path", "")
 
             # Sonarr webhooks don't always send IMDB/TMDB in the main payload
-            if "imdbId" in series:
+            if series.get("imdbId"):
                 data_map["arr_series_imdb"] = series.get("imdbId")
+            if series.get("tmdbId"):
+                data_map["arr_series_tmdb"] = series.get("tmdbId")
+            if series.get("year"):
+                data_map["arr_sonarr_series_year"] = series.get("year")
 
             # Queue every episode represented by this Sonarr event. Multi-episode
             # files legitimately contain more than one entry here; keeping only
@@ -19683,8 +19687,10 @@ async def arr_webhook(request: Request):
 
             with open(file_path, "w", encoding="utf-8") as f:
                 for key, value in trigger_map.items():
-                    # Write in the format: [key]: value
-                    f.write(f"[{key}]: {value}\n")
+                    # Write in the format: [key]: value (strip CR/LF to prevent line injection)
+                    safe_key = re.sub(r"[\r\n]+", "", str(key))
+                    safe_value = re.sub(r"[\r\n]+", " ", str(value)).strip()
+                    f.write(f"[{safe_key}]: {safe_value}\n")
             created_files.append(str(file_path))
 
         return {

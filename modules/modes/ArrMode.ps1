@@ -120,46 +120,136 @@
             }
             elseif ($UsePlex -eq 'true') {
                 Write-Entry -Message "Using Plex media server" -Path $global:configLogging -Color Green -log Info
-                $searchUrl = "$PlexUrl/search?query=$([uri]::EscapeDataString($seriesTitle))"
+                $seriesTvdbId = $arrTriggers['arr_series_tvdb']
+                $seriesImdbId = $arrTriggers['arr_series_imdb']
+                $seriesTmdbId = $arrTriggers['arr_series_tmdb']
+                $effectiveYear = if ($null -ne $seriesYear -and -not ($seriesYear -is [bool]) -and -not [string]::IsNullOrWhiteSpace([string]$seriesYear)) {
+                    ([string]$seriesYear).Trim()
+                } else { $null }
+                $effectiveArrPath = if ($null -ne $ArrPath -and -not ($ArrPath -is [bool]) -and -not [string]::IsNullOrWhiteSpace([string]$ArrPath)) {
+                    [string]$ArrPath
+                } else { $null }
+                $hasExternalIds = [bool](
+                    (ConvertTo-NormalizedPlexExternalId -Provider 'tvdb' -Value $seriesTvdbId) -or
+                    (ConvertTo-NormalizedPlexExternalId -Provider 'imdb' -Value $seriesImdbId) -or
+                    (ConvertTo-NormalizedPlexExternalId -Provider 'tmdb' -Value $seriesTmdbId)
+                )
+
+                $searchUrl = "$PlexUrl/search?query=$([uri]::EscapeDataString($seriesTitle))&includeGuids=1"
                 [xml]$searchXml = (Invoke-PlexWebRequest -Uri $searchUrl -Headers $extraPlexHeaders).content
-                $shows = $searchXml.MediaContainer.directory | Where-Object { $_.type -eq 'show' }
+                $shows = @($searchXml.MediaContainer.directory | Where-Object { $null -ne $_ -and $_.type -eq 'show' })
+                $validShows = @($shows | Where-Object { $_.librarySectionTitle -notin $LibstoExclude })
 
-                if ($null -eq $shows -or $shows.Count -eq 0) {
-                    Write-Entry -Message "No shows found matching '$seriesTitle'" -Path $global:configLogging -Color Red -log Error
-                    # Clear Running File
-                    HandleScriptExit -Message "No shows found matching '$seriesTitle'"
-                }
-
-                Write-Entry -Message "Found $($shows.Count) show(s) matching '$seriesTitle'" -Path $global:configLogging -Color Cyan -log Info
-                if ($shows.Count -gt 1 -and -not [string]::IsNullOrWhiteSpace($seriesYear)) {
-                    $filteredShows = $shows | Where-Object { $_.year -eq $seriesYear }
-
-                    if ($filteredShows) {
-                        $shows = $filteredShows
-                    }
-                    else {
-                        Write-Entry -Message "Year mismatch ignored: Could not find '$seriesTitle' with year $seriesYear. Defaulting to first result." -Path $global:configLogging -Color Yellow -log Warning
+                if ($validShows.Count -eq 0 -and $seriesTitle -match '^(.*?)\s*\((\d{4})\)\s*$' -and -not [string]::IsNullOrWhiteSpace($Matches[1])) {
+                    $cleanSeriesTitle = $Matches[1].Trim()
+                    if (-not $effectiveYear) { $effectiveYear = $Matches[2] }
+                    $retrySearchUrl = "$PlexUrl/search?query=$([uri]::EscapeDataString($cleanSeriesTitle))&includeGuids=1"
+                    [xml]$retryXml = (Invoke-PlexWebRequest -Uri $retrySearchUrl -Headers $extraPlexHeaders).content
+                    $retryShows = @($retryXml.MediaContainer.directory | Where-Object { $null -ne $_ -and $_.type -eq 'show' })
+                    if ($retryShows.Count -gt 0) {
+                        $shows = $retryShows
+                        $validShows = @($shows | Where-Object { $_.librarySectionTitle -notin $LibstoExclude })
                     }
                 }
 
-                $matchedShow = $shows.Where({ $_.librarySectionTitle -notin $LibstoExclude }, 'First')
+                $hadExcludedOnly = ($shows.Count -gt 0 -and $validShows.Count -eq 0)
+                $matchedShow = $null
+                $Metadata = $null
+                $contentquery = "Directory"
+                $queryKey = $null
 
-                if ($matchedShow) {
-                    $shows = $matchedShow
-                    Write-Entry -Message "Selected show: $($shows.title)" -Path $global:configLogging -Color Green -log Info
+                if ($validShows.Count -gt 0) {
+                    Write-Entry -Message "Found $($validShows.Count) show(s) matching '$seriesTitle'" -Path $global:configLogging -Color Cyan -log Info
 
-                    $contentquery = "Directory"
-                    $queryKey = $shows.RatingKey
+                    if ($hasExternalIds) {
+                        $nonConflicting = [System.Collections.Generic.List[object]]::new()
+                        $idMatched = [System.Collections.Generic.List[object]]::new()
+                        foreach ($cand in $validShows) {
+                            $candFallback = @($cand.Location.path | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) | Select-Object -First 1
+                            $idCheck = Test-PlexExternalIdMatch -ItemNode $cand -TvdbId $seriesTvdbId -ImdbId $seriesImdbId -TmdbId $seriesTmdbId -FallbackPath $candFallback
+                            if (-not $idCheck.HasConflict) {
+                                $nonConflicting.Add([PSCustomObject]@{ Node = $cand; MatchCount = $idCheck.MatchCount; IsMatch = $idCheck.IsMatch })
+                                if ($idCheck.IsMatch) {
+                                    $idMatched.Add([PSCustomObject]@{ Node = $cand; MatchCount = $idCheck.MatchCount })
+                                }
+                            }
+                        }
+                        if ($idMatched.Count -gt 0) {
+                            $maxMatches = ($idMatched | Measure-Object -Property MatchCount -Maximum).Maximum
+                            $validShows = @($idMatched | Where-Object { $_.MatchCount -eq $maxMatches } | ForEach-Object { $_.Node })
+                        } else {
+                            $validShows = @($nonConflicting | ForEach-Object { $_.Node })
+                        }
+                    }
+
+                    if ($validShows.Count -gt 1 -and $effectiveYear) {
+                        $filteredShows = @($validShows | Where-Object { $_.year -eq $effectiveYear })
+                        if ($filteredShows.Count -gt 0) {
+                            $validShows = $filteredShows
+                        }
+                        else {
+                            Write-Entry -Message "Year mismatch ignored: Could not find '$seriesTitle' with year $effectiveYear. Defaulting to first result." -Path $global:configLogging -Color Yellow -log Warning
+                        }
+                    }
+
+                    if ($validShows.Count -gt 1 -and $effectiveArrPath) {
+                        $pathWinner = Select-PlexCandidateByPath -Candidates $validShows -MediaType 'show' -ArrPath $effectiveArrPath
+                        if ($null -ne $pathWinner) {
+                            $validShows = @($pathWinner)
+                            Write-Entry -Message "Multiple matches: selected '$($pathWinner.title)' in library '$($pathWinner.librarySectionTitle)' by Sonarr path." -Path $global:configLogging -Color Cyan -log Info
+                        }
+                    }
+
+                    if ($validShows.Count -gt 0) {
+                        $candidate = $validShows[0]
+                        $candidateKey = [string]$candidate.RatingKey
+                        $candidateMetaUrl = "$PlexUrl/library/metadata/$([uri]::EscapeDataString($candidateKey))"
+                        [xml]$candidateMeta = (Invoke-PlexWebRequest -Uri $candidateMetaUrl -Headers $extraPlexHeaders).content
+
+                        $metaConflict = $false
+                        if ($hasExternalIds -and $candidateMeta.MediaContainer.Directory) {
+                            $metaFallback = @($candidateMeta.MediaContainer.Directory.Location.path | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) | Select-Object -First 1
+                            $metaCheck = Test-PlexExternalIdMatch -ItemNode $candidateMeta.MediaContainer.Directory -TvdbId $seriesTvdbId -ImdbId $seriesImdbId -TmdbId $seriesTmdbId -FallbackPath $metaFallback
+                            if ($metaCheck.HasConflict) {
+                                $metaConflict = $true
+                            }
+                        }
+
+                        if ($metaConflict) {
+                            Write-Entry -Message "Search result '$($candidate.title)' (RatingKey: $candidateKey) conflicts with Sonarr external IDs; trying identity fallback." -Path $global:configLogging -Color Yellow -log Warning
+                        } else {
+                            $matchedShow = $candidate
+                            $Metadata = $candidateMeta
+                            $queryKey = $candidateKey
+                            Write-Entry -Message "Selected show: $($matchedShow.title)" -Path $global:configLogging -Color Green -log Info
+                        }
+                    }
                 }
-                else {
-                    Write-Entry -Message "No valid show found (all matches were in excluded libraries)." -Path $global:configLogging -Color Green -log Info
 
-                    HandleScriptExit -Message "No shows found matching search criteria"
+                if ($null -eq $matchedShow -and $hasExternalIds) {
+                    Write-Entry -Message "Title search returned no valid match for '$seriesTitle'; falling back to Plex external ID lookup..." -Path $global:configLogging -Color Yellow -log Warning
+                    $idMatches = @(Resolve-PlexItemByExternalIds -MediaType 'show' -TvdbId $seriesTvdbId -ImdbId $seriesImdbId -TmdbId $seriesTmdbId -ArrPath $effectiveArrPath -Year $effectiveYear -ExcludedLibraries $LibstoExclude -SectionsXml $Libs)
+                    if ($idMatches.Count -gt 0) {
+                        $matchedShow = $idMatches[0]
+                        $queryKey = [string]$matchedShow.RatingKey
+                        $metadataUrl = "$PlexUrl/library/metadata/$([uri]::EscapeDataString($queryKey))"
+                        [xml]$Metadata = (Invoke-PlexWebRequest -Uri $metadataUrl -Headers $extraPlexHeaders).content
+                        Write-Entry -Message "Selected show via external ID fallback: $($matchedShow.Title) (Library: $($matchedShow.LibrarySectionTitle), RatingKey: $queryKey)" -Path $global:configLogging -Color Green -log Info
+                    }
                 }
 
-                $metadataUrl = "$PlexUrl/library/metadata/$($queryKey)"
-                $seasonUrl = "$PlexUrl/library/metadata/$($queryKey)/children?"
-                [xml]$Metadata = (Invoke-PlexWebRequest -Uri $metadataUrl -Headers $extraPlexHeaders).content
+                if ($null -eq $matchedShow) {
+                    if ($hadExcludedOnly) {
+                        Write-Entry -Message "No valid show found (all matches were in excluded libraries)." -Path $global:configLogging -Color Green -log Info
+                        HandleScriptExit -Message "No shows found matching search criteria"
+                    } else {
+                        Write-Entry -Message "No shows found matching '$seriesTitle'" -Path $global:configLogging -Color Red -log Error
+                        # Clear Running File
+                        HandleScriptExit -Message "No shows found matching '$seriesTitle'"
+                    }
+                }
+
+                $seasonUrl = "$PlexUrl/library/metadata/$([uri]::EscapeDataString([string]$queryKey))/children?"
                 if ($contentquery -eq 'Directory') {
                     [xml]$Seasondata = (Invoke-PlexWebRequest -Uri $seasonUrl -Headers $extraPlexHeaders).content
                 }
@@ -233,67 +323,134 @@
             }
             elseif ($UsePlex -eq 'true') {
                 Write-Entry -Message "Using Plex media server" -Path $global:configLogging -Color Green -log Info
-                $searchUrl = "$PlexUrl/search?query=$([uri]::EscapeDataString($movieTitle))"
+                $movieTmdbId = $arrTriggers['arr_movie_tmdb']
+                $movieImdbId = $arrTriggers['arr_movie_imdb']
+                $movieTvdbId = $arrTriggers['arr_movie_tvdb']
+                $effectiveYear = if ($null -ne $movieYear -and -not ($movieYear -is [bool]) -and -not [string]::IsNullOrWhiteSpace([string]$movieYear)) {
+                    ([string]$movieYear).Trim()
+                } else { $null }
+                $effectiveArrPath = if ($null -ne $ArrPath -and -not ($ArrPath -is [bool]) -and -not [string]::IsNullOrWhiteSpace([string]$ArrPath)) {
+                    [string]$ArrPath
+                } else { $null }
+                $hasExternalIds = [bool](
+                    (ConvertTo-NormalizedPlexExternalId -Provider 'tmdb' -Value $movieTmdbId) -or
+                    (ConvertTo-NormalizedPlexExternalId -Provider 'imdb' -Value $movieImdbId) -or
+                    (ConvertTo-NormalizedPlexExternalId -Provider 'tvdb' -Value $movieTvdbId)
+                )
+
+                $searchUrl = "$PlexUrl/search?query=$([uri]::EscapeDataString($movieTitle))&includeGuids=1"
                 [xml]$searchXml = (Invoke-PlexWebRequest -Uri $searchUrl -Headers $extraPlexHeaders).content
-                $movies = $searchXml.MediaContainer.video | Where-Object { $_.type -eq 'movie' }
+                $movies = @($searchXml.MediaContainer.video | Where-Object { $null -ne $_ -and $_.type -eq 'movie' })
+                $validMovies = @($movies | Where-Object { $_.librarySectionTitle -notin $LibstoExclude })
 
-                if ($null -eq $movies -or $movies.Count -eq 0) {
-                    Write-Entry -Message "No movies found matching '$movieTitle'" -Path $global:configLogging -Color Red -log Error
-                    # Clear Running File
-                    HandleScriptExit -Message "No movies found matching '$movieTitle'"
-                }
-
-                Write-Entry -Message "Found $($movies.Count) movie(s) matching '$movieTitle'" -Path $global:configLogging -Color Cyan -log Info
-                if ($movies.Count -gt 1 -and -not [string]::IsNullOrWhiteSpace($movieYear)) {
-                    $filteredmovies = $movies | Where-Object { $_.year -eq $movieYear }
-
-                    if ($filteredmovies) {
-                        $movies = $filteredmovies
-                    }
-                    else {
-                        Write-Entry -Message "Year mismatch ignored: Could not find '$movieTitle' with year $movieYear. Defaulting to first result." -Path $global:configLogging -Color Yellow -log Warning
+                if ($validMovies.Count -eq 0 -and $movieTitle -match '^(.*?)\s*\((\d{4})\)\s*$' -and -not [string]::IsNullOrWhiteSpace($Matches[1])) {
+                    $cleanMovieTitle = $Matches[1].Trim()
+                    if (-not $effectiveYear) { $effectiveYear = $Matches[2] }
+                    $retrySearchUrl = "$PlexUrl/search?query=$([uri]::EscapeDataString($cleanMovieTitle))&includeGuids=1"
+                    [xml]$retryXml = (Invoke-PlexWebRequest -Uri $retrySearchUrl -Headers $extraPlexHeaders).content
+                    $retryMovies = @($retryXml.MediaContainer.video | Where-Object { $null -ne $_ -and $_.type -eq 'movie' })
+                    if ($retryMovies.Count -gt 0) {
+                        $movies = $retryMovies
+                        $validMovies = @($movies | Where-Object { $_.librarySectionTitle -notin $LibstoExclude })
                     }
                 }
-                # The same movie can exist in several libraries (e.g. Movies + 4K Movies); pick the copy whose file path best matches the Radarr path.
-                if (@($movies).Count -gt 1 -and -not [string]::IsNullOrWhiteSpace($ArrPath)) {
-                    $arrSegments = @(($ArrPath.TrimEnd('\', '/') -split '[\\/]+') | Where-Object { $_ })
-                    $scoredMovies = foreach ($candidate in @($movies)) {
-                        $bestScore = 0
-                        foreach ($partFile in @($candidate.Media.Part.file)) {
-                            if ([string]::IsNullOrWhiteSpace($partFile)) { continue }
-                            $partSegments = @((($partFile -replace '[\\/][^\\/]*$', '') -split '[\\/]+') | Where-Object { $_ })
-                            $score = 0
-                            while ($score -lt $arrSegments.Count -and $score -lt $partSegments.Count -and
-                                $arrSegments[$arrSegments.Count - 1 - $score] -ieq $partSegments[$partSegments.Count - 1 - $score]) {
-                                $score++
+
+                $hadExcludedOnly = ($movies.Count -gt 0 -and $validMovies.Count -eq 0)
+                $matchedMovie = $null
+                $Metadata = $null
+                $contentquery = "video"
+                $queryKey = $null
+
+                if ($validMovies.Count -gt 0) {
+                    Write-Entry -Message "Found $($validMovies.Count) movie(s) matching '$movieTitle'" -Path $global:configLogging -Color Cyan -log Info
+
+                    if ($hasExternalIds) {
+                        $nonConflicting = [System.Collections.Generic.List[object]]::new()
+                        $idMatched = [System.Collections.Generic.List[object]]::new()
+                        foreach ($cand in $validMovies) {
+                            $candFallback = @($cand.Media.Part.file | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) | Select-Object -First 1
+                            $idCheck = Test-PlexExternalIdMatch -ItemNode $cand -TvdbId $movieTvdbId -ImdbId $movieImdbId -TmdbId $movieTmdbId -FallbackPath $candFallback
+                            if (-not $idCheck.HasConflict) {
+                                $nonConflicting.Add([PSCustomObject]@{ Node = $cand; MatchCount = $idCheck.MatchCount; IsMatch = $idCheck.IsMatch })
+                                if ($idCheck.IsMatch) {
+                                    $idMatched.Add([PSCustomObject]@{ Node = $cand; MatchCount = $idCheck.MatchCount })
+                                }
                             }
-                            if ($score -gt $bestScore) { $bestScore = $score }
                         }
-                        [PSCustomObject]@{ Movie = $candidate; Score = $bestScore }
+                        if ($idMatched.Count -gt 0) {
+                            $maxMatches = ($idMatched | Measure-Object -Property MatchCount -Maximum).Maximum
+                            $validMovies = @($idMatched | Where-Object { $_.MatchCount -eq $maxMatches } | ForEach-Object { $_.Node })
+                        } else {
+                            $validMovies = @($nonConflicting | ForEach-Object { $_.Node })
+                        }
                     }
-                    $topScore = ($scoredMovies | Measure-Object -Property Score -Maximum).Maximum
-                    $topMovies = @($scoredMovies | Where-Object { $_.Score -eq $topScore -and $_.Score -gt 0 })
-                    if ($topMovies.Count -eq 1) {
-                        $movies = $topMovies[0].Movie
-                        Write-Entry -Message "Multiple matches: selected '$($movies.title)' in library '$($movies.librarySectionTitle)' by Radarr path." -Path $global:configLogging -Color Cyan -log Info
-                    }
-                }
-                $matchedMovie = $movies.Where({ $_.librarySectionTitle -notin $LibstoExclude }, 'First')
 
-                if ($matchedMovie) {
-                    $movies = $matchedMovie
-                    Write-Entry -Message "Selected movie: $($movies.title)" -Path $global:configLogging -Color Green -log Info
-                    $contentquery = "video"
-                    $queryKey = $movies.RatingKey
+                    if ($validMovies.Count -gt 1 -and $effectiveYear) {
+                        $filteredmovies = @($validMovies | Where-Object { $_.year -eq $effectiveYear })
+                        if ($filteredmovies.Count -gt 0) {
+                            $validMovies = $filteredmovies
+                        }
+                        else {
+                            Write-Entry -Message "Year mismatch ignored: Could not find '$movieTitle' with year $effectiveYear. Defaulting to first result." -Path $global:configLogging -Color Yellow -log Warning
+                        }
+                    }
+
+                    # The same movie can exist in several libraries (e.g. Movies + 4K Movies); pick the copy whose file path best matches the Radarr path.
+                    if ($validMovies.Count -gt 1 -and $effectiveArrPath) {
+                        $pathWinner = Select-PlexCandidateByPath -Candidates $validMovies -MediaType 'movie' -ArrPath $effectiveArrPath
+                        if ($null -ne $pathWinner) {
+                            $validMovies = @($pathWinner)
+                            Write-Entry -Message "Multiple matches: selected '$($pathWinner.title)' in library '$($pathWinner.librarySectionTitle)' by Radarr path." -Path $global:configLogging -Color Cyan -log Info
+                        }
+                    }
+
+                    if ($validMovies.Count -gt 0) {
+                        $candidate = $validMovies[0]
+                        $candidateKey = [string]$candidate.RatingKey
+                        $candidateMetaUrl = "$PlexUrl/library/metadata/$([uri]::EscapeDataString($candidateKey))"
+                        [xml]$candidateMeta = (Invoke-PlexWebRequest -Uri $candidateMetaUrl -Headers $extraPlexHeaders).content
+
+                        $metaConflict = $false
+                        if ($hasExternalIds -and $candidateMeta.MediaContainer.Video) {
+                            $metaFallback = @($candidateMeta.MediaContainer.Video.Media.Part.file | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) | Select-Object -First 1
+                            $metaCheck = Test-PlexExternalIdMatch -ItemNode $candidateMeta.MediaContainer.Video -TvdbId $movieTvdbId -ImdbId $movieImdbId -TmdbId $movieTmdbId -FallbackPath $metaFallback
+                            if ($metaCheck.HasConflict) {
+                                $metaConflict = $true
+                            }
+                        }
+
+                        if ($metaConflict) {
+                            Write-Entry -Message "Search result '$($candidate.title)' (RatingKey: $candidateKey) conflicts with Radarr external IDs; trying identity fallback." -Path $global:configLogging -Color Yellow -log Warning
+                        } else {
+                            $matchedMovie = $candidate
+                            $Metadata = $candidateMeta
+                            $queryKey = $candidateKey
+                            Write-Entry -Message "Selected movie: $($matchedMovie.title)" -Path $global:configLogging -Color Green -log Info
+                        }
+                    }
                 }
-                else {
-                    # This only runs if NO movies passed the filter
-                    Write-Entry -Message "No valid movie found (all matches were in excluded libraries)." -Path $global:configLogging -Color Green -log Info
+
+                if ($null -eq $matchedMovie -and $hasExternalIds) {
+                    Write-Entry -Message "Title search returned no valid match for '$movieTitle'; falling back to Plex external ID lookup..." -Path $global:configLogging -Color Yellow -log Warning
+                    $idMatches = @(Resolve-PlexItemByExternalIds -MediaType 'movie' -TmdbId $movieTmdbId -ImdbId $movieImdbId -TvdbId $movieTvdbId -ArrPath $effectiveArrPath -Year $effectiveYear -ExcludedLibraries $LibstoExclude -SectionsXml $Libs)
+                    if ($idMatches.Count -gt 0) {
+                        $matchedMovie = $idMatches[0]
+                        $queryKey = [string]$matchedMovie.RatingKey
+                        $metadataUrl = "$PlexUrl/library/metadata/$([uri]::EscapeDataString($queryKey))"
+                        [xml]$Metadata = (Invoke-PlexWebRequest -Uri $metadataUrl -Headers $extraPlexHeaders).content
+                        Write-Entry -Message "Selected movie via external ID fallback: $($matchedMovie.Title) (Library: $($matchedMovie.LibrarySectionTitle), RatingKey: $queryKey)" -Path $global:configLogging -Color Green -log Info
+                    }
+                }
+
+                if ($null -eq $matchedMovie) {
+                    if ($hadExcludedOnly) {
+                        Write-Entry -Message "No valid movie found (all matches were in excluded libraries)." -Path $global:configLogging -Color Green -log Info
+                    } else {
+                        Write-Entry -Message "No movies found matching '$movieTitle'" -Path $global:configLogging -Color Red -log Error
+                    }
                     # Clear Running File
                     HandleScriptExit -Message "No movies found matching '$movieTitle'"
                 }
-                $metadataUrl = "$PlexUrl/library/metadata/$($queryKey)"
-                [xml]$Metadata = (Invoke-PlexWebRequest -Uri $metadataUrl -Headers $extraPlexHeaders).content
             }
         }
         default { Write-Entry -Message "Unknown platform: $arrplatform" -Path $global:configLogging -Color Red -log Error }

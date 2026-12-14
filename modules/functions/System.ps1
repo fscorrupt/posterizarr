@@ -1730,3 +1730,62 @@ function CheckCharLimit {
     }
 }
 
+function Export-CsvAtomic {
+    <#
+    .SYNOPSIS
+        Exports pipeline objects to a CSV file atomically using a temporary file and rename.
+    #>
+    [CmdletBinding()]
+    param (
+        [Parameter(ValueFromPipeline = $true)]
+        $InputObject,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [string]$Delimiter = ';',
+
+        [string]$Encoding = 'UTF8'
+    )
+
+    begin {
+        $items = [System.Collections.Generic.List[object]]::new()
+    }
+
+    process {
+        if ($null -ne $InputObject) {
+            $items.Add($InputObject)
+        }
+    }
+
+    end {
+        if ($items.Count -eq 0) {
+            return
+        }
+
+        $resolvedPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+        $parentDir = Split-Path -Path $resolvedPath -Parent
+        if (-not [string]::IsNullOrWhiteSpace($parentDir) -and -not (Test-Path -LiteralPath $parentDir)) {
+            [void](New-Item -Path $parentDir -ItemType Directory -Force)
+        }
+
+        $tmpPath = "$resolvedPath.$PID.$([System.Guid]::NewGuid().ToString('N')).tmp"
+        try {
+            $items | Export-Csv -LiteralPath $tmpPath -NoTypeInformation -Delimiter $Delimiter -Encoding $Encoding -Force
+            try {
+                [System.IO.File]::Move($tmpPath, $resolvedPath, $true)
+            }
+            catch [System.IO.IOException] {
+                Move-Item -LiteralPath $tmpPath -Destination $resolvedPath -Force -ErrorAction Stop
+            }
+        }
+        catch {
+            if (Test-Path -LiteralPath $tmpPath) {
+                Remove-Item -LiteralPath $tmpPath -Force -ErrorAction SilentlyContinue
+            }
+            throw
+        }
+    }
+}
+
+

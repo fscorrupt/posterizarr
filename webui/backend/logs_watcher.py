@@ -92,7 +92,13 @@ class LogsWatcher:
         self.last_csv_sig: Optional[tuple] = None
         self.last_json_imports: Dict[str, float] = {}
         self.last_plex_import: float = 0
+        self._plex_debounce_timer: Optional[threading.Timer] = None
+        self._plex_import_lock = threading.Lock()
+        self.last_plex_csv_sig: Optional[tuple] = None
         self.last_other_media_import: float = 0
+        self._other_media_debounce_timer: Optional[threading.Timer] = None
+        self._other_media_import_lock = threading.Lock()
+        self.last_other_media_csv_sig: Optional[tuple] = None
         self.debounce_seconds = 2  # Wait 2 seconds before re-importing same file
 
         # Polling fallback for Windows/Docker reliability
@@ -274,12 +280,18 @@ class LogsWatcher:
         logger.debug(f"stop() called - current running state: {self.is_running}")
 
         with self.lock:
-            if getattr(self, "_csv_debounce_timer", None):
-                try:
-                    self._csv_debounce_timer.cancel()
-                except Exception:
-                    pass
-                self._csv_debounce_timer = None
+            for timer_attr in (
+                "_csv_debounce_timer",
+                "_plex_debounce_timer",
+                "_other_media_debounce_timer",
+            ):
+                timer = getattr(self, timer_attr, None)
+                if timer:
+                    try:
+                        timer.cancel()
+                    except Exception:
+                        pass
+                    setattr(self, timer_attr, None)
 
         if not self.is_running:
             logger.debug("LogsWatcher is not running, nothing to stop")
@@ -412,15 +424,22 @@ class LogsWatcher:
                     plex_library_csv = self.logs_dir / "PlexLibexport.csv"
                     plex_episode_csv = self.logs_dir / "PlexEpisodeExport.csv"
 
+                    plex_files = [
+                        f for f in (plex_library_csv, plex_episode_csv) if f.exists()
+                    ]
+
                     # Check if at least one Plex CSV exists
-                    if plex_library_csv.exists() or plex_episode_csv.exists():
+                    if plex_files:
                         plex_csv_found = True
-                        # Use the most recent modification time of the two files
+                        sig_parts = []
                         max_mtime = 0
-                        if plex_library_csv.exists():
-                            max_mtime = max(max_mtime, plex_library_csv.stat().st_mtime)
-                        if plex_episode_csv.exists():
-                            max_mtime = max(max_mtime, plex_episode_csv.stat().st_mtime)
+                        for f in plex_files:
+                            st = f.stat()
+                            max_mtime = max(max_mtime, st.st_mtime)
+                            sig_parts.append(
+                                (f.name, st.st_mtime_ns, st.st_size, getattr(st, "st_ino", 0))
+                            )
+                        plex_sig = tuple(sig_parts)
 
                         last_mtime = self.last_file_mtimes.get("plex_csv", 0)
 
@@ -430,7 +449,7 @@ class LogsWatcher:
                             )
 
                         # Only trigger import on MODIFICATION
-                        if last_mtime == 0:
+                        if self.last_plex_csv_sig is None:
                             # First detection - check if files existed at startup
                             if (
                                 "plexlibexport.csv" in self.files_at_startup
@@ -438,7 +457,7 @@ class LogsWatcher:
                             ):
                                 if poll_count % 12 == 1:
                                     logger.debug(
-                                        f"  [SKIP] Plex CSVs existed at startup, recording mtime only"
+                                        f"  [SKIP] Plex CSVs existed at startup, recording signature only"
                                     )
                             else:
                                 # NEW files created after startup
@@ -447,14 +466,18 @@ class LogsWatcher:
                                 )
                                 logger.debug(f"  File mtime: {max_mtime}")
                                 self.on_plex_csv_modified()
-                        elif max_mtime > last_mtime:
+                        elif plex_sig != self.last_plex_csv_sig:
                             logger.info(f"POLLING DETECTED: Plex CSV modification!")
                             logger.debug(f"  Current mtime: {max_mtime}")
                             logger.debug(f"  Last mtime: {last_mtime}")
                             logger.debug(f"  Delta: {max_mtime - last_mtime}s")
                             self.on_plex_csv_modified()
 
+                        self.last_plex_csv_sig = plex_sig
                         self.last_file_mtimes["plex_csv"] = max_mtime
+                    else:
+                        self.last_plex_csv_sig = None
+                        self.last_file_mtimes.pop("plex_csv", None)
 
                     if not plex_csv_found and poll_count % 12 == 1:
                         logger.debug("  Plex CSVs: Not found")
@@ -472,22 +495,24 @@ class LogsWatcher:
                         self.logs_dir / "OtherMediaServerEpisodeExport.csv"
                     )
 
+                    other_media_files = [
+                        f
+                        for f in (other_media_library_csv, other_media_episode_csv)
+                        if f.exists()
+                    ]
+
                     # Check if at least one OtherMedia CSV exists
-                    if (
-                        other_media_library_csv.exists()
-                        or other_media_episode_csv.exists()
-                    ):
+                    if other_media_files:
                         other_media_csv_found = True
-                        # Use the most recent modification time of the two files
+                        sig_parts = []
                         max_mtime = 0
-                        if other_media_library_csv.exists():
-                            max_mtime = max(
-                                max_mtime, other_media_library_csv.stat().st_mtime
+                        for f in other_media_files:
+                            st = f.stat()
+                            max_mtime = max(max_mtime, st.st_mtime)
+                            sig_parts.append(
+                                (f.name, st.st_mtime_ns, st.st_size, getattr(st, "st_ino", 0))
                             )
-                        if other_media_episode_csv.exists():
-                            max_mtime = max(
-                                max_mtime, other_media_episode_csv.stat().st_mtime
-                            )
+                        other_media_sig = tuple(sig_parts)
 
                         last_mtime = self.last_file_mtimes.get("other_media_csv", 0)
 
@@ -497,7 +522,7 @@ class LogsWatcher:
                             )
 
                         # Only trigger import on MODIFICATION
-                        if last_mtime == 0:
+                        if self.last_other_media_csv_sig is None:
                             # First detection - check if files existed at startup
                             if (
                                 "othermediaserverlibexport.csv" in self.files_at_startup
@@ -506,7 +531,7 @@ class LogsWatcher:
                             ):
                                 if poll_count % 12 == 1:
                                     logger.debug(
-                                        f"  [SKIP] OtherMedia CSVs existed at startup, recording mtime only"
+                                        f"  [SKIP] OtherMedia CSVs existed at startup, recording signature only"
                                     )
                             else:
                                 # NEW OtherMedia CSV created after startup - import it!
@@ -515,7 +540,7 @@ class LogsWatcher:
                                 )
                                 logger.debug(f"  File mtime: {max_mtime}")
                                 self.on_other_media_csv_modified()
-                        elif max_mtime > last_mtime:
+                        elif other_media_sig != self.last_other_media_csv_sig:
                             logger.info(
                                 f"POLLING DETECTED: OtherMedia CSV modification!"
                             )
@@ -524,7 +549,11 @@ class LogsWatcher:
                             logger.debug(f"  Delta: {max_mtime - last_mtime}s")
                             self.on_other_media_csv_modified()
 
+                        self.last_other_media_csv_sig = other_media_sig
                         self.last_file_mtimes["other_media_csv"] = max_mtime
+                    else:
+                        self.last_other_media_csv_sig = None
+                        self.last_file_mtimes.pop("other_media_csv", None)
 
                     if not other_media_csv_found and poll_count % 12 == 1:
                         logger.debug("  OtherMedia CSVs: Not found")
@@ -784,8 +813,22 @@ class LogsWatcher:
         finally:
             logger.debug(f"[Thread {thread_id}] CSV import thread finishing")
 
+    def _run_trailing_plex_import(self):
+        """Execute a deferred trailing-edge Plex CSV import after writes settle."""
+        with self.lock:
+            self._plex_debounce_timer = None
+            self.last_plex_import = time.time()
+        self._safe_import_plex()
+
+    def _run_trailing_other_media_import(self):
+        """Execute a deferred trailing-edge OtherMedia CSV import after writes settle."""
+        with self.lock:
+            self._other_media_debounce_timer = None
+            self.last_other_media_import = time.time()
+        self._safe_import_other_media()
+
     def on_plex_csv_modified(self):
-        """Handle Plex CSV modification (both PlexLibexport.csv and PlexEpisodeExport.csv)"""
+        """Handle Plex CSV modification with trailing debounce so writes settle before import."""
         with self.lock:
             current_time = time.time()
             logger.info("=" * 80)
@@ -794,34 +837,22 @@ class LogsWatcher:
             logger.info(f"  Timestamp: {datetime.fromtimestamp(current_time)}")
             logger.debug(f"  on_plex_csv_modified() triggered at {current_time}")
 
-            # Debounce: Skip if we imported recently
-            time_since_last = current_time - self.last_plex_import
-            logger.debug(f"  Last Plex CSV import: {self.last_plex_import}")
-            logger.debug(f"  Time since last import: {time_since_last:.2f}s")
-            logger.debug(f"  Debounce threshold: {self.debounce_seconds}s")
-
-            if time_since_last < self.debounce_seconds:
-                logger.warning(f"DEBOUNCED: Skipping Plex CSV import")
-                logger.debug(
-                    f"  Reason: Last import was {time_since_last:.2f}s ago (need {self.debounce_seconds}s)"
-                )
-                logger.info("=" * 80)
-                return
-
-            self.last_plex_import = current_time
-            logger.info(
-                f"[OK] Debounce check passed (time since last: {time_since_last:.2f}s)"
-            )
+            if getattr(self, "_plex_debounce_timer", None):
+                try:
+                    self._plex_debounce_timer.cancel()
+                except Exception:
+                    pass
+                self._plex_debounce_timer = None
 
             try:
-                logger.info("Triggering Plex CSV import in background thread...")
-                logger.debug("  Creating thread...")
-                thread = threading.Thread(
-                    target=self._safe_import_plex, daemon=True, name="PlexCSVImport"
-                )
-                thread.start()
+                delay = max(0.05, float(self.debounce_seconds))
+                timer = threading.Timer(delay, self._run_trailing_plex_import)
+                timer.daemon = True
+                timer.name = "PlexCSVImport"
+                self._plex_debounce_timer = timer
+                timer.start()
                 logger.info(
-                    f"Plex CSV import thread started: {thread.name} (ID: {thread.ident})"
+                    f"Scheduled trailing Plex CSV import in {delay:.2f}s"
                 )
                 logger.info("=" * 80)
 
@@ -832,7 +863,7 @@ class LogsWatcher:
                 logger.error("=" * 80)
 
     def on_other_media_csv_modified(self):
-        """Handle OtherMediaServer CSV modification (both Library and Episode exports)"""
+        """Handle OtherMediaServer CSV modification with trailing debounce so writes settle before import."""
         with self.lock:
             current_time = time.time()
             logger.info("=" * 80)
@@ -843,36 +874,22 @@ class LogsWatcher:
             logger.info(f"  Timestamp: {datetime.fromtimestamp(current_time)}")
             logger.debug(f"  on_other_media_csv_modified() triggered at {current_time}")
 
-            # Debounce: Skip if we imported recently
-            time_since_last = current_time - self.last_other_media_import
-            logger.debug(f"  Last OtherMedia CSV import: {self.last_other_media_import}")
-            logger.debug(f"  Time since last import: {time_since_last:.2f}s")
-            logger.debug(f"  Debounce threshold: {self.debounce_seconds}s")
-
-            if time_since_last < self.debounce_seconds:
-                logger.warning(f"DEBOUNCED: Skipping OtherMedia CSV import")
-                logger.debug(
-                    f"  Reason: Last import was {time_since_last:.2f}s ago (need {self.debounce_seconds}s)"
-                )
-                logger.info("=" * 80)
-                return
-
-            self.last_other_media_import = current_time
-            logger.info(
-                f"[OK] Debounce check passed (time since last: {time_since_last:.2f}s)"
-            )
+            if getattr(self, "_other_media_debounce_timer", None):
+                try:
+                    self._other_media_debounce_timer.cancel()
+                except Exception:
+                    pass
+                self._other_media_debounce_timer = None
 
             try:
-                logger.info("Triggering OtherMedia CSV import in background thread...")
-                logger.debug("  Creating thread...")
-                thread = threading.Thread(
-                    target=self._safe_import_other_media,
-                    daemon=True,
-                    name="OtherMediaCSVImport",
-                )
-                thread.start()
+                delay = max(0.05, float(self.debounce_seconds))
+                timer = threading.Timer(delay, self._run_trailing_other_media_import)
+                timer.daemon = True
+                timer.name = "OtherMediaCSVImport"
+                self._other_media_debounce_timer = timer
+                timer.start()
                 logger.info(
-                    f"OtherMedia CSV import thread started: {thread.name} (ID: {thread.ident})"
+                    f"Scheduled trailing OtherMedia CSV import in {delay:.2f}s"
                 )
                 logger.info("=" * 80)
 
@@ -892,39 +909,40 @@ class LogsWatcher:
         logger.info(f"  Thread ID: {thread_id}")
         logger.info("=" * 80)
 
-        try:
-            if self.media_export_db:
-                logger.debug(f"[Thread {thread_id}] Calling media_export_db.import_latest_csvs()...")
-                start_time = time.time()
-                results = self.media_export_db.import_latest_csvs()
-                if results.get("library_count", 0) > 0 and self.db is not None:
-                    from action_center_cleanup import prune_action_center_from_export
-                    prune_stats = prune_action_center_from_export(
-                        self.db, self.media_export_db, "plex", results.get("run_timestamp")
-                    )
-                    logger.info(
-                        f"  Pruned stale Action Center records: {prune_stats.get('imagechoices_deleted', 0)} imagechoices, "
-                        f"{prune_stats.get('skipped_deleted', 0)} skipped_items across {prune_stats.get('libraries_checked', 0)} libraries"
-                    )
-                elapsed = time.time() - start_time
+        with self._plex_import_lock:
+            try:
+                if self.media_export_db:
+                    logger.debug(f"[Thread {thread_id}] Calling media_export_db.import_latest_csvs()...")
+                    start_time = time.time()
+                    results = self.media_export_db.import_latest_csvs()
+                    if results.get("library_count", 0) > 0 and self.db is not None:
+                        from action_center_cleanup import prune_action_center_from_export
+                        prune_stats = prune_action_center_from_export(
+                            self.db, self.media_export_db, "plex", results.get("run_timestamp")
+                        )
+                        logger.info(
+                            f"  Pruned stale Action Center records: {prune_stats.get('imagechoices_deleted', 0)} imagechoices, "
+                            f"{prune_stats.get('skipped_deleted', 0)} skipped_items across {prune_stats.get('libraries_checked', 0)} libraries"
+                        )
+                    elapsed = time.time() - start_time
 
-                logger.info("=" * 80)
-                logger.info(f"[SUCCESS] PLEX CSV IMPORT COMPLETED SUCCESSFULLY")
-                logger.info(f"  Thread: {thread_name}")
-                logger.info(f"  Duration: {elapsed:.2f}s")
-                logger.info(f"  Stats: {results['library_count']} libraries, {results['episode_count']} episodes")
-                logger.info("=" * 80)
-            else:
-                logger.error(
-                    f"[Thread {thread_id}] [ERROR] Plex CSV import failed: media_export_db_instance is None"
-                )
+                    logger.info("=" * 80)
+                    logger.info(f"[SUCCESS] PLEX CSV IMPORT COMPLETED SUCCESSFULLY")
+                    logger.info(f"  Thread: {thread_name}")
+                    logger.info(f"  Duration: {elapsed:.2f}s")
+                    logger.info(f"  Stats: {results['library_count']} libraries, {results['episode_count']} episodes")
+                    logger.info("=" * 80)
+                else:
+                    logger.error(
+                        f"[Thread {thread_id}] [ERROR] Plex CSV import failed: media_export_db_instance is None"
+                    )
 
-        except Exception as e:
-            logger.error("=" * 80)
-            logger.error(f"[ERROR] PLEX CSV IMPORT FAILED")
-            logger.error(f"  Thread: {thread_name} (ID: {thread_id})")
-            logger.error(f"  Error: {e}", exc_info=True)
-            logger.error("=" * 80)
+            except Exception as e:
+                logger.error("=" * 80)
+                logger.error(f"[ERROR] PLEX CSV IMPORT FAILED")
+                logger.error(f"  Thread: {thread_name} (ID: {thread_id})")
+                logger.error(f"  Error: {e}", exc_info=True)
+                logger.error("=" * 80)
 
     def _safe_import_other_media(self):
         """Thread-safe OtherMedia CSV import wrapper"""
@@ -936,41 +954,42 @@ class LogsWatcher:
         logger.info(f"  Thread ID: {thread_id}")
         logger.info("=" * 80)
 
-        try:
-            if self.media_export_db:
-                logger.debug(f"[Thread {thread_id}] Calling media_export_db.import_other_latest_csvs()...")
-                start_time = time.time()
-                results = self.media_export_db.import_other_latest_csvs()
-                if results.get("library_count", 0) > 0 and self.db is not None:
-                    from action_center_cleanup import prune_action_center_from_export
-                    prune_stats = prune_action_center_from_export(
-                        self.db, self.media_export_db, "jellyfin", results.get("run_timestamp")
-                    )
-                    logger.info(
-                        f"  Pruned stale Action Center records: {prune_stats.get('imagechoices_deleted', 0)} imagechoices, "
-                        f"{prune_stats.get('skipped_deleted', 0)} skipped_items across {prune_stats.get('libraries_checked', 0)} libraries"
-                    )
-                elapsed = time.time() - start_time
+        with self._other_media_import_lock:
+            try:
+                if self.media_export_db:
+                    logger.debug(f"[Thread {thread_id}] Calling media_export_db.import_other_latest_csvs()...")
+                    start_time = time.time()
+                    results = self.media_export_db.import_other_latest_csvs()
+                    if results.get("library_count", 0) > 0 and self.db is not None:
+                        from action_center_cleanup import prune_action_center_from_export
+                        prune_stats = prune_action_center_from_export(
+                            self.db, self.media_export_db, "jellyfin", results.get("run_timestamp")
+                        )
+                        logger.info(
+                            f"  Pruned stale Action Center records: {prune_stats.get('imagechoices_deleted', 0)} imagechoices, "
+                            f"{prune_stats.get('skipped_deleted', 0)} skipped_items across {prune_stats.get('libraries_checked', 0)} libraries"
+                        )
+                    elapsed = time.time() - start_time
 
-                logger.info("=" * 80)
-                logger.info(f"[SUCCESS] OTHERMEDIA CSV IMPORT COMPLETED SUCCESSFULLY")
-                logger.info(f"  Thread: {thread_name}")
-                logger.info(f"  Duration: {elapsed:.2f}s")
-                logger.info(f"  Stats: {results['library_count']} libraries, {results['episode_count']} episodes")
-                logger.info("=" * 80)
-            else:
-                logger.error(
-                    f"[Thread {thread_id}] [ERROR] OtherMedia CSV import failed: media_export_db_instance is None"
-                )
+                    logger.info("=" * 80)
+                    logger.info(f"[SUCCESS] OTHERMEDIA CSV IMPORT COMPLETED SUCCESSFULLY")
+                    logger.info(f"  Thread: {thread_name}")
+                    logger.info(f"  Duration: {elapsed:.2f}s")
+                    logger.info(f"  Stats: {results['library_count']} libraries, {results['episode_count']} episodes")
+                    logger.info("=" * 80)
+                else:
+                    logger.error(
+                        f"[Thread {thread_id}] [ERROR] OtherMedia CSV import failed: media_export_db_instance is None"
+                    )
 
-        except Exception as e:
-            logger.error("=" * 80)
-            logger.error(f"[ERROR] OTHERMEDIA CSV IMPORT FAILED")
-            logger.error(f"  Thread: {thread_name} (ID: {thread_id})")
-            logger.error(f"  Error: {e}", exc_info=True)
-            logger.error("=" * 80)
-        finally:
-            logger.debug(f"[Thread {thread_id}] OtherMedia CSV import thread finishing")
+            except Exception as e:
+                logger.error("=" * 80)
+                logger.error(f"[ERROR] OTHERMEDIA CSV IMPORT FAILED")
+                logger.error(f"  Thread: {thread_name} (ID: {thread_id})")
+                logger.error(f"  Error: {e}", exc_info=True)
+                logger.error("=" * 80)
+            finally:
+                logger.debug(f"[Thread {thread_id}] OtherMedia CSV import thread finishing")
 
     def _safe_import_runtime(self, json_filename: str):
         """Thread-safe runtime import wrapper"""
@@ -1394,6 +1413,50 @@ class LogsFileHandler(FileSystemEventHandler):
             logger.error(f"[ERROR] ERROR processing file creation event")
             logger.error(f"  Error: {e}", exc_info=True)
             logger.error("=" * 80)
+
+    def on_moved(self, event):
+        """Handle atomic file rename/move events (e.g. .tmp -> .csv)."""
+        if event.is_directory:
+            return
+
+        try:
+            dest_path = Path(event.dest_path)
+            logs_root = self.watcher.logs_dir.resolve()
+            dest_resolved = dest_path.resolve()
+            if dest_resolved.parent != logs_root or not dest_resolved.is_relative_to(logs_root):
+                logger.debug(f"[SKIP] Moved file outside monitored logs dir, ignoring: {dest_path}")
+                return
+
+            filename = dest_resolved.name
+            filename_lower = filename.lower()
+
+            if filename == self.CSV_FILE:
+                logger.info(f"[EVENT] File MOVED: {filename}")
+                self.watcher.on_csv_modified()
+
+            elif filename in (self.PLEX_LIBRARY_CSV, self.PLEX_EPISODE_CSV):
+                logger.info(f"[EVENT] File MOVED: {filename}")
+                self.watcher.on_plex_csv_modified()
+
+            elif filename in (
+                self.OTHER_MEDIA_LIBRARY_CSV,
+                self.OTHER_MEDIA_EPISODE_CSV,
+            ):
+                logger.info(f"[EVENT] File MOVED: {filename}")
+                self.watcher.on_other_media_csv_modified()
+
+            elif filename_lower in self.RUNTIME_JSON_FILES:
+                logger.info(f"[EVENT] File MOVED: {filename}")
+                self.watcher.on_runtime_json_modified(filename)
+
+            else:
+                logger.debug(f"[SKIP] Moved file not monitored, ignoring: {filename}")
+
+        except Exception as e:
+            logger.error(
+                f"[ERROR] Error processing move event for {getattr(event, 'dest_path', event.src_path)}: {e}",
+                exc_info=True,
+            )
 
 
 def create_logs_watcher(
