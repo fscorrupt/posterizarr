@@ -1769,21 +1769,63 @@ function Export-CsvAtomic {
             [void](New-Item -Path $parentDir -ItemType Directory -Force)
         }
 
-        $tmpPath = "$resolvedPath.$PID.$([System.Guid]::NewGuid().ToString('N')).tmp"
+        $uniqueSuffix = "$PID.$([System.Guid]::NewGuid().ToString('N'))"
+        $tmpPath = "$resolvedPath.$uniqueSuffix.tmp"
+        $fileName = [System.IO.Path]::GetFileName($resolvedPath)
+        $metaPath = if ([string]::IsNullOrWhiteSpace($parentDir)) {
+            ".$fileName.meta"
+        } else {
+            [System.IO.Path]::Combine($parentDir, ".$fileName.meta")
+        }
+        $metaTmpPath = "$metaPath.$uniqueSuffix.tmp"
         try {
             $items | Export-Csv -LiteralPath $tmpPath -NoTypeInformation -Delimiter $Delimiter -Encoding $Encoding -Force
+
+            $fileSize = ([System.IO.FileInfo]::new($tmpPath)).Length
+            $sha256 = [System.Security.Cryptography.SHA256]::Create()
+            $stream = $null
+            try {
+                $stream = [System.IO.File]::OpenRead($tmpPath)
+                $hashBytes = $sha256.ComputeHash($stream)
+            }
+            finally {
+                if ($stream) { $stream.Dispose() }
+                $sha256.Dispose()
+            }
+            $sha256Hex = [System.BitConverter]::ToString($hashBytes).Replace('-', '').ToLowerInvariant()
+            $metaJson = [ordered]@{
+                version = 1
+                file    = $fileName
+                size    = $fileSize
+                rows    = $items.Count
+                sha256  = $sha256Hex
+            } | ConvertTo-Json -Compress
+            [System.IO.File]::WriteAllText($metaTmpPath, $metaJson, [System.Text.UTF8Encoding]::new($false))
+
             try {
                 [System.IO.File]::Move($tmpPath, $resolvedPath, $true)
             }
             catch [System.IO.IOException] {
                 Move-Item -LiteralPath $tmpPath -Destination $resolvedPath -Force -ErrorAction Stop
             }
+
+            try {
+                [System.IO.File]::Move($metaTmpPath, $metaPath, $true)
+            }
+            catch [System.IO.IOException] {
+                Move-Item -LiteralPath $metaTmpPath -Destination $metaPath -Force -ErrorAction SilentlyContinue
+            }
+            catch {
+                # Manifest is best-effort; never fail a completed CSV export
+            }
         }
-        catch {
+        finally {
             if (Test-Path -LiteralPath $tmpPath) {
                 Remove-Item -LiteralPath $tmpPath -Force -ErrorAction SilentlyContinue
             }
-            throw
+            if (Test-Path -LiteralPath $metaTmpPath) {
+                Remove-Item -LiteralPath $metaTmpPath -Force -ErrorAction SilentlyContinue
+            }
         }
     }
 }

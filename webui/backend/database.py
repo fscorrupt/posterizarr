@@ -646,6 +646,8 @@ class ImageChoicesDB:
         self,
         active_by_library: Dict[str, Set[str]],
         prune_skipped: bool = False,
+        max_prune_ratio: Optional[float] = None,
+        min_library_items: int = 20,
     ) -> Dict[str, int]:
         """Remove stale Action Center rows whose rootfolder no longer exists in the inspected libraries."""
         normalized: Dict[str, Set[str]] = {}
@@ -662,6 +664,7 @@ class ImageChoicesDB:
 
         imagechoices_deleted = 0
         skipped_deleted = 0
+        libraries_checked = 0
         chunk_size = 500
 
         with self.lock:
@@ -680,9 +683,29 @@ class ImageChoicesDB:
                         """,
                         (lib_norm,),
                     )
+                    rows = cursor.fetchall()
+                    if max_prune_ratio is not None:
+                        total_roots = {str(row["Rootfolder"]).strip().lower() for row in rows}
+                        stale_roots = {r for r in total_roots if r not in active_roots}
+                        if (
+                            len(total_roots) >= min_library_items
+                            and stale_roots
+                            and (len(stale_roots) / len(total_roots)) > max_prune_ratio
+                        ):
+                            logger.warning(
+                                "Skipping automatic Action Center prune for library '%s': %d/%d rootfolders (%.1f%%) missing exceeds safety threshold (%.0f%%).",
+                                lib_norm,
+                                len(stale_roots),
+                                len(total_roots),
+                                (len(stale_roots) / len(total_roots)) * 100.0,
+                                max_prune_ratio * 100.0,
+                            )
+                            continue
+
+                    libraries_checked += 1
                     stale_ids = [
                         row["id"]
-                        for row in cursor.fetchall()
+                        for row in rows
                         if str(row["Rootfolder"]).strip().lower() not in active_roots
                     ]
                     for start in range(0, len(stale_ids), chunk_size):
@@ -716,7 +739,7 @@ class ImageChoicesDB:
                 return {
                     "imagechoices_deleted": imagechoices_deleted,
                     "skipped_deleted": skipped_deleted,
-                    "libraries_checked": len(normalized),
+                    "libraries_checked": libraries_checked,
                 }
             except sqlite3.Error as e:
                 logger.error("Error pruning stale Action Center entries: %s", e)
