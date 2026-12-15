@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -34,6 +36,11 @@ jobs:
 
       - name: Build with Zensical
         run: zensical build --clean
+
+      - name: Generate Posterizarr Wrapped
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python docs/tools/build_wrapped.py --output site/wrapped
 
       - name: Checkout GitHub Pages branch
         uses: actions/checkout@v6

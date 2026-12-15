@@ -1,0 +1,120 @@
+{
+  "years": {
+    "2024": {
+      "era": "The Script Era",
+      "subtitle": "From PlexPosterMaker.ps1 to Posterizarr v1.9",
+      "highlights": [
+        {
+          "title": "Initial Launch & Rename",
+          "detail": "Born in Feb 2024 as PlexPosterMaker.ps1 and evolved into Posterizarr.",
+          "tag": "Origin"
+        },
+        {
+          "title": "Multi-Provider Artwork Engine",
+          "detail": "Added TMDB, TVDB, and Fanart.tv pipelines for posters, backgrounds, seasons, and title cards.",
+          "tag": "Providers"
+        },
+        {
+          "title": "Plex, Jellyfin & Emby Support",
+          "detail": "Expanded beyond Plex to serve Jellyfin and Emby libraries alongside Docker builds.",
+          "tag": "Platforms"
+        },
+        {
+          "title": "83 Releases in Year One",
+          "detail": "Rapid iteration from v1.0 through v1.9.x driven by early community feedback.",
+          "tag": "Velocity"
+        }
+      ]
+    },
+    "2025": {
+      "era": "The WebUI Era",
+      "subtitle": "Posterizarr goes visual with v2.0 & a full Web UI",
+      "highlights": [
+        {
+          "title": "React + FastAPI WebUI Launch",
+          "detail": "Introduced a modern browser interface with live configuration, queues, and asset galleries.",
+          "tag": "WebUI"
+        },
+        {
+          "title": "Scheduler & Run Modes",
+          "detail": "Added automated scheduling, webhooks/auto-triggers, and headless/UI run workflows.",
+          "tag": "Automation"
+        },
+        {
+          "title": "Manual Assets & Backups",
+          "detail": "Built visual poster, season, background, and title card galleries plus backup management.",
+          "tag": "Workflow"
+        },
+        {
+          "title": "132 Releases Across v2.x",
+          "detail": "Shipped v2.0.0, v2.1.0, and v2.2.0 with continuous community-driven refinements.",
+          "tag": "Releases"
+        }
+      ]
+    },
+    "2026": {
+      "era": "The v4 Platform Era",
+      "subtitle": "Modular core, Dynamic Overlays, Action Center & 1,000+ Stars",
+      "highlights": [
+        {
+          "title": "Modular PowerShell Architecture",
+          "detail": "Refactored the core engine into focused modules under modules/ for faster maintenance.",
+          "tag": "Architecture"
+        },
+        {
+          "title": "Dynamic Overlays & Blueprint Builder",
+          "detail": "v3.0 unlocked visual badge layers, live previews, sync caches, and shareable blueprints.",
+          "tag": "v3.0"
+        },
+        {
+          "title": "Action Center & Asset Title Review",
+          "detail": "v4.0 brought unified triage, Silo integration, AniMetaFill, and multi-language UI support.",
+          "tag": "v4.0"
+        },
+        {
+          "title": "1,000+ GitHub Stars & Docs Overhaul",
+          "detail": "Crossed 1,000 stars with 14 contributors and a complete Zensical documentation site.",
+          "tag": "Community"
+        }
+      ],
+      "telemetry": {
+        "source": "hardcoded-2026-snapshot",
+        "totalInstances": 2566,
+        "countryCount": 77,
+        "targets": [
+          { "name": "Plex", "count": 1831, "sharePct": 73.0 },
+          { "name": "Jellyfin", "count": 613, "sharePct": 24.4 },
+          { "name": "Emby", "count": 60, "sharePct": 2.4 },
+          { "name": "Silo", "count": 4, "sharePct": 0.2 }
+        ],
+        "platforms": [
+          { "name": "Docker", "count": 2460, "sharePct": 96.0 },
+          { "name": "Windows", "count": 71, "sharePct": 2.8 },
+          { "name": "Linux", "count": 21, "sharePct": 0.8 },
+          { "name": "macOS", "count": 10, "sharePct": 0.4 }
+        ],
+        "architectures": [
+          { "name": "x64", "count": 706, "sharePct": 97.6 },
+          { "name": "arm64", "count": 17, "sharePct": 2.4 }
+        ],
+        "majorVersions": [
+          { "name": "v4.x", "count": 956, "sharePct": 37.3 },
+          { "name": "v3.x", "count": 1282, "sharePct": 50.0 },
+          { "name": "v2.x", "count": 328, "sharePct": 12.8 }
+        ],
+        "topCountries": [
+          { "name": "United States", "count": 767, "sharePct": 29.9 },
+          { "name": "France", "count": 300, "sharePct": 11.7 },
+          { "name": "Germany", "count": 260, "sharePct": 10.1 },
+          { "name": "United Kingdom", "count": 204, "sharePct": 8.0 },
+          { "name": "Canada", "count": 142, "sharePct": 5.5 },
+          { "name": "Bulgaria", "count": 137, "sharePct": 5.3 },
+          { "name": "Australia", "count": 106, "sharePct": 4.1 },
+          { "name": "Netherlands", "count": 95, "sharePct": 3.7 },
+          { "name": "Sweden", "count": 48, "sharePct": 1.9 },
+          { "name": "Switzerland", "count": 47, "sharePct": 1.8 }
+        ]
+      }
+    }
+  }
+}

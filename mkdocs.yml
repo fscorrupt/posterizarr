@@ -7,6 +7,7 @@ edit_uri: edit/main/docs/
 exclude_docs: |
   /includes/
   /tools/
+  /wrapped/
 
 theme:
   name: material
