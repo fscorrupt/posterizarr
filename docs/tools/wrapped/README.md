@@ -10,8 +10,6 @@ python docs/tools/build_wrapped.py
 
 Then open `docs/wrapped/index.html` directly in your browser (`file://` works with no local server required) or serve `docs/wrapped/`.
 
-The summary slide includes both **Download Animated GIF (Fireworks)** and **PNG Card** exports, generated 100% client-side with no external CDN dependencies.
-
 ### CLI Options
 
 - `--output <dir>` — Target output folder (default: `docs/wrapped`)

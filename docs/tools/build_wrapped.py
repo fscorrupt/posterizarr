@@ -1078,7 +1078,7 @@ def safe_json_for_js(payload: dict[str, Any]) -> str:
 
 def write_output_bundle(payload: dict[str, Any], output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
-    for filename in ["index.html", "wrapped.css", "wrapped.js", "gif-encoder.js", "fx.js"]:
+    for filename in ["index.html", "wrapped.css", "wrapped.js", "fx.js"]:
         src = TEMPLATE_DIR / filename
         if not src.exists():
             raise FileNotFoundError(f"Missing template file: {src}")
