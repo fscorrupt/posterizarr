@@ -11,9 +11,9 @@
   const jumpSummaryEl = document.getElementById("jump-summary");
   const slideCounterEl = document.getElementById("slide-counter");
   const hintTextEl = document.getElementById("hint-text");
+  const footActionEl = document.getElementById("foot-action");
   const navPrevEl = document.getElementById("nav-prev");
   const navNextEl = document.getElementById("nav-next");
-  const tapZonesEl = document.getElementById("tap-zones");
   const toastEl = document.getElementById("toast");
 
   const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -232,6 +232,31 @@
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Daily GHCR Docker pulls">${bars}${labels}</svg>`;
   }
 
+  function buildMiniReleasesSvg(monthlyReleases) {
+    const width = 320;
+    const height = 84;
+    const padTop = 10;
+    const padBottom = 16;
+    const plotH = height - padTop - padBottom;
+    const maxVal = Math.max(1, ...monthlyReleases);
+    const colW = width / 12;
+    const barW = colW * 0.6;
+    const peakIdx = monthlyReleases.indexOf(maxVal);
+    let bars = "";
+    let labels = "";
+    for (let i = 0; i < 12; i += 1) {
+      const val = monthlyReleases[i] || 0;
+      const barH = Math.max(val > 0 ? 3 : 1, (val / maxVal) * plotH);
+      const x = i * colW + (colW - barW) / 2;
+      const y = padTop + (plotH - barH);
+      bars += `<rect class="bar-rect ${i === peakIdx ? "peak" : ""}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="2.5" style="transform-origin:${(x + barW / 2).toFixed(1)}px ${(padTop + plotH).toFixed(1)}px" />`;
+      if (i % 2 === 0) {
+        labels += `<text class="chart-lbl" x="${(x + barW / 2).toFixed(1)}" y="${height - 3}">${MONTH_SHORT[i]}</text>`;
+      }
+    }
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Monthly releases chart">${bars}${labels}</svg>`;
+  }
+
   function buildSlidesForYear(year) {
     const yData = DATA.years[year];
     const g = yData.git;
@@ -250,18 +275,41 @@
       duration: 6200,
       html: `
         <div class="intro-poster-deco" aria-hidden="true"><span></span><span></span><span></span></div>
-        <div class="step"><span class="intro-badge">${esc(yData.era)}</span></div>
-        <div class="step">
-          <div class="intro-year">${esc(year)}</div>
-          <h1 class="title">Posterizarr Wrapped</h1>
-        </div>
-        <p class="subtitle step">${esc(yData.subtitle)}</p>
-        <div class="pill-row step">
-          <span class="pill accent">${esc(tagSpan)}</span>
-          <span class="pill">${fmtNum(g.humanCommits)} commits</span>
-          ${rel.count ? `<span class="pill">${fmtNum(rel.count)} releases</span>` : ""}
-          ${overview.stars >= 1000 && year === DATA.defaultYear ? `<span class="pill up">★ ${fmtNum(overview.stars)} Stars</span>` : ""}
-          ${DATA.docker && DATA.docker.totalPulls && year === DATA.defaultYear ? `<span class="pill accent">🐳 ${esc(DATA.docker.totalPullsFormatted || fmtCompact(DATA.docker.totalPulls))} Docker pulls</span>` : ""}
+        <div class="slide-split">
+          <div class="slide-col">
+            <div class="step"><span class="intro-badge">${esc(yData.era)}</span></div>
+            <div class="step">
+              <div class="intro-year">${esc(year)}</div>
+              <h1 class="title">Posterizarr Wrapped</h1>
+            </div>
+            <p class="subtitle step">${esc(yData.subtitle)}</p>
+            <div class="pill-row step">
+              <span class="pill accent">${esc(tagSpan)}</span>
+              <span class="pill">${fmtNum(g.humanCommits)} commits</span>
+              ${rel.count ? `<span class="pill">${fmtNum(rel.count)} releases</span>` : ""}
+              ${overview.stars >= 1000 && year === DATA.defaultYear ? `<span class="pill up">★ ${fmtNum(overview.stars)} Stars</span>` : ""}
+              ${DATA.docker && DATA.docker.totalPulls && year === DATA.defaultYear ? `<span class="pill accent">🐳 ${esc(DATA.docker.totalPullsFormatted || fmtCompact(DATA.docker.totalPulls))} Docker pulls</span>` : ""}
+            </div>
+          </div>
+          <div class="slide-col">
+            <div class="poster-fan step" aria-hidden="true">
+              <div class="poster-card">
+                <span class="poster-card-k">Velocity</span>
+                <span class="poster-card-v">${fmtNum(g.humanCommits)}</span>
+                <span class="poster-card-s">human commits</span>
+              </div>
+              <div class="poster-card">
+                <span class="poster-card-k">Latest Tag</span>
+                <span class="poster-card-v">v${esc((rel.lastTag || year).replace(/^v/, ""))}</span>
+                <span class="poster-card-s">${fmtNum(rel.count)} releases</span>
+              </div>
+              <div class="poster-card">
+                <span class="poster-card-k">${DATA.docker && year === DATA.defaultYear ? "GHCR Pulls" : "Contributors"}</span>
+                <span class="poster-card-v">${DATA.docker && year === DATA.defaultYear ? esc(DATA.docker.totalPullsFormatted || fmtCompact(DATA.docker.totalPulls)) : fmtNum(g.contributors.total)}</span>
+                <span class="poster-card-s">${DATA.docker && year === DATA.defaultYear ? "total pulls" : "builders"}</span>
+              </div>
+            </div>
+          </div>
         </div>
       `,
     });
@@ -270,29 +318,46 @@
     const botNote = g.botCommits > 0
       ? `Plus ${fmtNum(g.botCommits)} automated CI/manifest commits kept separate.`
       : "100% hand-crafted commits.";
+    const avgPerActiveDay = g.activeDays ? (g.humanCommits / g.activeDays).toFixed(1) : "—";
     slides.push({
       id: "velocity",
       duration: 7200,
       html: `
-        <div class="step"><p class="eyebrow">Development Velocity</p></div>
-        <div class="step">
-          <div class="hero-num" data-count="${g.humanCommits}">0</div>
-          <div class="hero-unit">human commits shipped in ${esc(year)}</div>
-        </div>
-        ${vs ? `<div class="pill-row step">${fmtDeltaPill(vs.commitsDeltaPct, `vs ${vs.prevYear}`)} ${fmtDeltaPill(vs.linesDeltaPct, "code added")}</div>` : ""}
-        <div class="stat-grid step">
-          <div class="card">
-            <div class="card-k">Lines Added</div>
-            <div class="card-v">+${fmtCompact(g.linesAdded)}</div>
-            <div class="card-s">-${fmtCompact(g.linesDeleted)} removed</div>
+        <div class="slide-split">
+          <div class="slide-col">
+            <div class="step"><p class="eyebrow">Development Velocity</p></div>
+            <div class="step">
+              <div class="hero-num" data-count="${g.humanCommits}">0</div>
+              <div class="hero-unit">human commits shipped in ${esc(year)}</div>
+            </div>
+            ${vs ? `<div class="pill-row step">${fmtDeltaPill(vs.commitsDeltaPct, `vs ${vs.prevYear}`)} ${fmtDeltaPill(vs.linesDeltaPct, "code added")}</div>` : ""}
+            <p class="muted-note step">${esc(botNote)}</p>
           </div>
-          <div class="card">
-            <div class="card-k">Active Coding Days</div>
-            <div class="card-v">${fmtNum(g.activeDays)}</div>
-            <div class="card-s">${fmtNum(g.filesTouched)} unique files touched</div>
+          <div class="slide-col">
+            <div class="stat-grid step">
+              <div class="card featured">
+                <div class="card-k">Lines Added</div>
+                <div class="card-v">+${fmtCompact(g.linesAdded)}</div>
+                <div class="card-s">-${fmtCompact(g.linesDeleted)} removed</div>
+              </div>
+              <div class="card">
+                <div class="card-k">Active Coding Days</div>
+                <div class="card-v">${fmtNum(g.activeDays)}</div>
+                <div class="card-s">${esc(avgPerActiveDay)} commits / active day</div>
+              </div>
+              <div class="card">
+                <div class="card-k">Files Touched</div>
+                <div class="card-v">${fmtNum(g.filesTouched)}</div>
+                <div class="card-s">unique paths modified</div>
+              </div>
+              <div class="card">
+                <div class="card-k">Net Growth</div>
+                <div class="card-v">${g.netLines >= 0 ? "+" : ""}${fmtCompact(g.netLines)}</div>
+                <div class="card-s">net lines in ${esc(year)}</div>
+              </div>
+            </div>
           </div>
         </div>
-        <p class="muted-note step">${esc(botNote)}</p>
       `,
     });
 
@@ -302,18 +367,24 @@
       id: "months",
       duration: 7500,
       html: `
-        <div class="step"><p class="eyebrow">Monthly Momentum</p><h2 class="title">${esc(peak.monthName)} was peak Posterizarr</h2></div>
-        <div class="chart-box step">
-          ${buildMonthlySvg(g.monthlyCommits, vs ? vs.prevMonthlyCommits : null, peak.monthIndex)}
-          <div class="legend-row">
-            <span><i class="legend-swatch"></i>${esc(year)} commits</span>
-            ${vs ? `<span><i class="legend-swatch dashed"></i>${esc(vs.prevYear)} pace</span>` : ""}
+        <div class="slide-split">
+          <div class="slide-col">
+            <div class="step"><p class="eyebrow">Monthly Momentum</p><h2 class="title">${esc(peak.monthName)} was peak Posterizarr</h2></div>
+            <div class="card featured step">
+              <div class="card-k">Peak Month</div>
+              <div class="card-v">${esc(peak.monthName)} · ${fmtNum(peak.commits)} commits</div>
+              <div class="card-s">${rel.busiestReleaseMonth ? `Busiest release month: ${esc(rel.busiestReleaseMonth)}` : "Steady shipping across the calendar"}</div>
+            </div>
           </div>
-        </div>
-        <div class="card step">
-          <div class="card-k">Peak Month</div>
-          <div class="card-v">${esc(peak.monthName)} · ${fmtNum(peak.commits)} commits</div>
-          <div class="card-s">${rel.busiestReleaseMonth ? `Busiest release month: ${esc(rel.busiestReleaseMonth)}` : "Steady shipping across the calendar"}</div>
+          <div class="slide-col">
+            <div class="chart-box step">
+              ${buildMonthlySvg(g.monthlyCommits, vs ? vs.prevMonthlyCommits : null, peak.monthIndex)}
+              <div class="legend-row">
+                <span><i class="legend-swatch"></i>${esc(year)} commits</span>
+                ${vs ? `<span><i class="legend-swatch dashed"></i>${esc(vs.prevYear)} pace</span>` : ""}
+              </div>
+            </div>
+          </div>
         </div>
       `,
     });
@@ -322,43 +393,58 @@
     const maxWeek = Math.max(1, ...g.weekdayCommits);
     const peakWeekIdx = g.weekdayCommits.indexOf(maxWeek);
     const peakHrLabel = `${String(g.peakHour).padStart(2, "0")}:00`;
+    const maxHour = Math.max(1, ...(g.hourlyCommits || [1]));
     slides.push({
       id: "rhythm",
       duration: 7500,
       html: `
-        <div class="step"><p class="eyebrow">Builder Rhythm</p><h2 class="title">${esc(g.codingPersona)}</h2></div>
-        <div class="stat-grid step">
-          <div class="card">
-            <div class="card-k">Longest Streak</div>
-            <div class="card-v"><span data-count="${g.longestStreak.days}">0</span> days</div>
-            <div class="card-s">${esc(g.longestStreak.startDate || "")} → ${esc(g.longestStreak.endDate || "")}</div>
-          </div>
-          <div class="card">
-            <div class="card-k">Peak Hour</div>
-            <div class="card-v">${esc(peakHrLabel)}</div>
-            <div class="card-s">${g.nightOwlPct}% late-night (21:00–05:00)</div>
-          </div>
-        </div>
-        <div class="card step">
-          <div class="card-k" style="margin-bottom:0.45em">Commits by Weekday · ${g.weekendSharePct}% on weekends</div>
-          <div class="week-strip">
-            ${g.weekdayCommits.map((cnt, i) => `
-              <div class="week-col">
-                <div class="week-bar-wrap">
-                  <div class="week-bar ${i === peakWeekIdx ? "peak" : ""}" style="--h:${Math.max(8, Math.round((cnt / maxWeek) * 100))}%"></div>
-                </div>
-                <span class="week-lbl">${WEEKDAY_SHORT[i]}</span>
+        <div class="slide-split">
+          <div class="slide-col">
+            <div class="step"><p class="eyebrow">Builder Rhythm</p><h2 class="title">${esc(g.codingPersona)}</h2></div>
+            <div class="stat-grid step">
+              <div class="card featured">
+                <div class="card-k">Longest Streak</div>
+                <div class="card-v"><span data-count="${g.longestStreak.days}">0</span> days</div>
+                <div class="card-s">${esc(g.longestStreak.startDate || "")} → ${esc(g.longestStreak.endDate || "")}</div>
               </div>
-            `).join("")}
+              <div class="card">
+                <div class="card-k">Peak Hour</div>
+                <div class="card-v">${esc(peakHrLabel)}</div>
+                <div class="card-s">${g.nightOwlPct}% late-night (21:00–05:00)</div>
+              </div>
+            </div>
+            ${g.busiestDay && g.busiestDay.date ? `
+              <div class="card step">
+                <div class="card-k">Busiest Single Day · ${esc(g.busiestDay.date)}</div>
+                <div class="card-v">${fmtNum(g.busiestDay.commits)} commits</div>
+                <div class="card-s">${esc(g.busiestDay.sampleSubject || "")}</div>
+              </div>
+            ` : ""}
+          </div>
+          <div class="slide-col">
+            <div class="card step">
+              <div class="card-k" style="margin-bottom:0.45em">Commits by Weekday · ${g.weekendSharePct}% on weekends</div>
+              <div class="week-strip">
+                ${g.weekdayCommits.map((cnt, i) => `
+                  <div class="week-col">
+                    <div class="week-bar-wrap">
+                      <div class="week-bar ${i === peakWeekIdx ? "peak" : ""}" style="--h:${Math.max(8, Math.round((cnt / maxWeek) * 100))}%"></div>
+                    </div>
+                    <span class="week-lbl">${WEEKDAY_SHORT[i]}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+            ${g.hourlyCommits ? `
+              <div class="card step">
+                <div class="card-k" style="margin-bottom:0.4em">24-Hour Clock (00:00 → 23:00)</div>
+                <div class="hour-strip">
+                  ${g.hourlyCommits.map((cnt, hr) => `<div class="hour-bar ${hr === g.peakHour ? "peak" : ""}" style="--h:${Math.max(8, Math.round((cnt / maxHour) * 100))}%" title="${String(hr).padStart(2, "0")}:00 — ${cnt} commits"></div>`).join("")}
+                </div>
+              </div>
+            ` : ""}
           </div>
         </div>
-        ${g.busiestDay && g.busiestDay.date ? `
-          <div class="card step">
-            <div class="card-k">Busiest Single Day · ${esc(g.busiestDay.date)}</div>
-            <div class="card-v">${fmtNum(g.busiestDay.commits)} commits</div>
-            <div class="card-s">${esc(g.busiestDay.sampleSubject || "")}</div>
-          </div>
-        ` : ""}
       `,
     });
 
@@ -371,29 +457,40 @@
         id: "architecture",
         duration: 8000,
         html: `
-          <div class="step"><p class="eyebrow">Where The Work Went</p><h2 class="title">${esc(topSub.label)} led the year</h2></div>
-          <div class="bars-list step">
-            ${g.subsystems.slice(0, 6).map((s) => {
-              const prevShare = prevSubMap[s.id];
-              const prevMarker = prevShare !== undefined
-                ? `<span class="hbar-prev" style="--pw:${Math.min(100, (prevShare / maxShare) * 100).toFixed(1)}%" title="${esc(vs.prevYear)}: ${prevShare}%"></span>`
-                : "";
-              const prevTxt = prevShare !== undefined ? ` (was ${prevShare}%)` : "";
-              return `
-                <div>
-                  <div class="hbar-head">
-                    <span class="hbar-name">${esc(s.label)}</span>
-                    <span class="hbar-meta">${s.sharePct}%${esc(prevTxt)}</span>
-                  </div>
-                  <div class="hbar-track">
-                    <div class="hbar-fill" style="--w:${Math.max(5, (s.sharePct / maxShare) * 100).toFixed(1)}%"></div>
-                    ${prevMarker}
-                  </div>
-                </div>
-              `;
-            }).join("")}
+          <div class="slide-split">
+            <div class="slide-col">
+              <div class="step"><p class="eyebrow">Where The Work Went</p><h2 class="title">${esc(topSub.label)} led the year</h2></div>
+              <div class="card featured step">
+                <div class="card-k">Primary Layer</div>
+                <div class="card-v">${topSub.sharePct}% of file touches</div>
+                <div class="card-s">+${fmtCompact(topSub.linesAdded)} lines added in this layer</div>
+              </div>
+              ${vs ? `<p class="muted-note step">White tick marks show ${esc(vs.prevYear)}'s share for each Posterizarr subsystem.</p>` : ""}
+            </div>
+            <div class="slide-col">
+              <div class="bars-list step">
+                ${g.subsystems.slice(0, 6).map((s) => {
+                  const prevShare = prevSubMap[s.id];
+                  const prevMarker = prevShare !== undefined
+                    ? `<span class="hbar-prev" style="--pw:${Math.min(100, (prevShare / maxShare) * 100).toFixed(1)}%" title="${esc(vs.prevYear)}: ${prevShare}%"></span>`
+                    : "";
+                  const prevTxt = prevShare !== undefined ? ` (was ${prevShare}%)` : "";
+                  return `
+                    <div>
+                      <div class="hbar-head">
+                        <span class="hbar-name">${esc(s.label)}</span>
+                        <span class="hbar-meta">${s.sharePct}%${esc(prevTxt)}</span>
+                      </div>
+                      <div class="hbar-track">
+                        <div class="hbar-fill" style="--w:${Math.max(5, (s.sharePct / maxShare) * 100).toFixed(1)}%"></div>
+                        ${prevMarker}
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
           </div>
-          ${vs ? `<p class="muted-note step">White tick marks show ${esc(vs.prevYear)}'s share for each Posterizarr layer.</p>` : ""}
         `,
       });
     }
@@ -405,29 +502,41 @@
         id: "releases",
         duration: 7200,
         html: `
-          <div class="step"><p class="eyebrow">Release Train</p></div>
-          <div class="step">
-            <div class="hero-num" data-count="${rel.count}">0</div>
-            <div class="hero-unit">versions tagged in ${esc(year)}</div>
+          <div class="slide-split">
+            <div class="slide-col">
+              <div class="step"><p class="eyebrow">Release Train</p></div>
+              <div class="step">
+                <div class="hero-num" data-count="${rel.count}">0</div>
+                <div class="hero-unit">versions tagged in ${esc(year)}</div>
+              </div>
+              <div class="stat-grid step">
+                <div class="card featured">
+                  <div class="card-k">Version Journey</div>
+                  <div class="card-v" style="font-size:1.12em">${esc(rel.firstTag)} → ${esc(rel.lastTag)}</div>
+                  <div class="card-s">${vs && vs.releasesDeltaPct !== null ? `${vs.releasesDeltaPct > 0 ? "+" : ""}${vs.releasesDeltaPct}% vs ${vs.prevYear}` : "Continuous delivery"}</div>
+                </div>
+                <div class="card">
+                  <div class="card-k">Release Cadence</div>
+                  <div class="card-v">${rel.avgDaysBetweenReleases ? `${rel.avgDaysBetweenReleases}d` : "—"}</div>
+                  <div class="card-s">avg days between releases</div>
+                </div>
+              </div>
+            </div>
+            <div class="slide-col">
+              ${majors.length ? `
+                <div class="card step">
+                  <div class="card-k" style="margin-bottom:0.45em">Major & Minor Milestones</div>
+                  <div class="pill-row">${majors.map((tag) => `<span class="pill accent">v${esc(tag.replace(/^v/, ""))}</span>`).join("")}</div>
+                </div>
+              ` : ""}
+              ${rel.monthlyReleases ? `
+                <div class="chart-box step">
+                  ${buildMiniReleasesSvg(rel.monthlyReleases)}
+                  <div class="legend-row"><span><i class="legend-swatch"></i>Releases per month</span></div>
+                </div>
+              ` : ""}
+            </div>
           </div>
-          <div class="stat-grid step">
-            <div class="card">
-              <div class="card-k">Version Journey</div>
-              <div class="card-v" style="font-size:1.12em">${esc(rel.firstTag)} → ${esc(rel.lastTag)}</div>
-              <div class="card-s">${vs && vs.releasesDeltaPct !== null ? `${vs.releasesDeltaPct > 0 ? "+" : ""}${vs.releasesDeltaPct}% vs ${vs.prevYear}` : "Continuous delivery"}</div>
-            </div>
-            <div class="card">
-              <div class="card-k">Release Cadence</div>
-              <div class="card-v">${rel.avgDaysBetweenReleases ? `${rel.avgDaysBetweenReleases}d` : "—"}</div>
-              <div class="card-s">avg days between releases</div>
-            </div>
-          </div>
-          ${majors.length ? `
-            <div class="step">
-              <div class="card-k" style="margin-bottom:0.4em">Major & Minor Milestones</div>
-              <div class="pill-row">${majors.map((tag) => `<span class="pill accent">v${esc(tag.replace(/^v/, ""))}</span>`).join("")}</div>
-            </div>
-          ` : ""}
         `,
       });
     }
@@ -441,23 +550,32 @@
         duration: 8200,
         scrollFit: true,
         html: `
-          <div class="step"><p class="eyebrow">Posterizarr Milestones</p><h2 class="title">What defined ${esc(year)}</h2></div>
-          <div class="milestone-list step">
-            ${highlights.map((h) => `
-              <div class="milestone-item">
-                <div class="milestone-top">
-                  <span class="milestone-title">${esc(h.title)}</span>
-                  <span class="milestone-tag">${esc(h.tag || year)}</span>
+          <div class="slide-split">
+            <div class="slide-col">
+              <div class="step"><p class="eyebrow">Posterizarr Milestones</p><h2 class="title">What defined ${esc(year)}</h2></div>
+              ${themes.length ? `
+                <div class="step">
+                  <div class="card-k" style="margin-bottom:0.4em">Top Focus Areas</div>
+                  <div class="pill-row">
+                    ${themes.map((t) => `<span class="pill accent">${esc(t.label)} · ${t.commits}</span>`).join("")}
+                  </div>
                 </div>
-                <p class="milestone-detail">${esc(h.detail)}</p>
-              </div>
-            `).join("")}
-          </div>
-          ${themes.length ? `
-            <div class="pill-row step">
-              ${themes.map((t) => `<span class="pill">${esc(t.label)} · ${t.commits}</span>`).join("")}
+              ` : ""}
             </div>
-          ` : ""}
+            <div class="slide-col">
+              <div class="milestone-list step">
+                ${highlights.map((h) => `
+                  <div class="milestone-item">
+                    <div class="milestone-top">
+                      <span class="milestone-title">${esc(h.title)}</span>
+                      <span class="milestone-tag">${esc(h.tag || year)}</span>
+                    </div>
+                    <p class="milestone-detail">${esc(h.detail)}</p>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
         `,
       });
     }
@@ -476,27 +594,34 @@
         id: "evolution",
         duration: 7200,
         html: `
-          <div class="step"><p class="eyebrow">Codebase Footprint</p><h2 class="title">How Posterizarr grew</h2></div>
-          <div class="stat-grid step">
-            <div class="card">
-              <div class="card-k">Tracked Files</div>
-              <div class="card-v" data-count="${snap.totalFiles}">0</div>
-              <div class="card-s">${diffLine(snap.totalFiles, prevSnap && prevSnap.totalFiles, "at year end")}</div>
+          <div class="slide-split">
+            <div class="slide-col">
+              <div class="step"><p class="eyebrow">Codebase Footprint</p><h2 class="title">How Posterizarr grew</h2></div>
+              <p class="subtitle step">From a single PowerShell script in early 2024 to a modular core engine, React WebUI, FastAPI backend, and Zensical docs platform.</p>
             </div>
-            <div class="card">
-              <div class="card-k">PowerShell Modules</div>
-              <div class="card-v" data-count="${snap.psModules}">0</div>
-              <div class="card-s">${diffLine(snap.psModules, prevSnap && prevSnap.psModules, "under modules/")}</div>
-            </div>
-            <div class="card">
-              <div class="card-k">WebUI Source Files</div>
-              <div class="card-v" data-count="${snap.frontendComponents}">0</div>
-              <div class="card-s">${diffLine(snap.frontendComponents, prevSnap && prevSnap.frontendComponents, "React components")}</div>
-            </div>
-            <div class="card">
-              <div class="card-k">Docs Pages</div>
-              <div class="card-v" data-count="${snap.docPages}">0</div>
-              <div class="card-s">${diffLine(snap.docPages, prevSnap && prevSnap.docPages, "Markdown guides")}</div>
+            <div class="slide-col">
+              <div class="stat-grid step">
+                <div class="card featured">
+                  <div class="card-k">Tracked Files</div>
+                  <div class="card-v" data-count="${snap.totalFiles}">0</div>
+                  <div class="card-s">${diffLine(snap.totalFiles, prevSnap && prevSnap.totalFiles, "at year end")}</div>
+                </div>
+                <div class="card">
+                  <div class="card-k">PowerShell Modules</div>
+                  <div class="card-v" data-count="${snap.psModules}">0</div>
+                  <div class="card-s">${diffLine(snap.psModules, prevSnap && prevSnap.psModules, "under modules/")}</div>
+                </div>
+                <div class="card">
+                  <div class="card-k">WebUI Source Files</div>
+                  <div class="card-v" data-count="${snap.frontendComponents}">0</div>
+                  <div class="card-s">${diffLine(snap.frontendComponents, prevSnap && prevSnap.frontendComponents, "React components")}</div>
+                </div>
+                <div class="card">
+                  <div class="card-k">Docs Pages</div>
+                  <div class="card-v" data-count="${snap.docPages}">0</div>
+                  <div class="card-s">${diffLine(snap.docPages, prevSnap && prevSnap.docPages, "Markdown guides")}</div>
+                </div>
+              </div>
             </div>
           </div>
         `,
@@ -512,43 +637,49 @@
       duration: 8000,
       scrollFit: true,
       html: `
-        <div class="step"><p class="eyebrow">Community & Contributors</p><h2 class="title">${contrib.total} human contributors</h2></div>
-        <div class="pill-row step">
-          ${contrib.newContributors > 0 ? `<span class="pill up">+${contrib.newContributors} new in ${esc(year)}</span>` : ""}
-          ${overview.stars ? `<span class="pill accent">★ ${fmtNum(overview.stars)} total stars</span>` : ""}
-          ${overview.forks ? `<span class="pill">${fmtNum(overview.forks)} forks</span>` : ""}
-        </div>
-        <div class="bars-list step">
-          ${topContribs.map((c, idx) => {
-            const rankBadge = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
-            return `
-            <div class="contrib-row ${idx === 0 ? "top1" : ""}">
-              <span class="contrib-rank">${rankBadge}</span>
-              <span class="contrib-name">
-                <span>${esc(c.name)}</span>
-                ${c.isNew ? `<em class="new-badge">NEW</em>` : ""}
-              </span>
-              <span class="contrib-val">${fmtNum(c.commits)} (${c.sharePct}%)</span>
+        <div class="slide-split">
+          <div class="slide-col">
+            <div class="step"><p class="eyebrow">Community & Contributors</p><h2 class="title">${contrib.total} human contributors</h2></div>
+            <div class="pill-row step">
+              ${contrib.newContributors > 0 ? `<span class="pill up">+${contrib.newContributors} new in ${esc(year)}</span>` : ""}
+              ${overview.stars ? `<span class="pill accent">★ ${fmtNum(overview.stars)} total stars</span>` : ""}
+              ${overview.forks ? `<span class="pill">${fmtNum(overview.forks)} forks</span>` : ""}
             </div>
-          `;
-          }).join("")}
-        </div>
-        ${hasGhNumbers ? `
-          <div class="stat-grid cols-3 step">
-            <div class="card">
-              <div class="card-k">Stars Gained</div>
-              <div class="card-v">${gh.starsGained != null ? `+${fmtNum(gh.starsGained)}` : "—"}</div>
-            </div>
-            <div class="card">
-              <div class="card-k">Merged PRs</div>
-              <div class="card-v">${gh.mergedPRs != null ? fmtNum(gh.mergedPRs) : "—"}</div>
-            </div>
-            <div class="card">
-              <div class="card-k">Closed Issues</div>
-              <div class="card-v">${gh.closedIssues != null ? fmtNum(gh.closedIssues) : "—"}</div>
+            ${hasGhNumbers ? `
+              <div class="stat-grid cols-3 step">
+                <div class="card">
+                  <div class="card-k">Stars Gained</div>
+                  <div class="card-v">${gh.starsGained != null ? `+${fmtNum(gh.starsGained)}` : "—"}</div>
+                </div>
+                <div class="card">
+                  <div class="card-k">Merged PRs</div>
+                  <div class="card-v">${gh.mergedPRs != null ? fmtNum(gh.mergedPRs) : "—"}</div>
+                </div>
+                <div class="card">
+                  <div class="card-k">Closed Issues</div>
+                  <div class="card-v">${gh.closedIssues != null ? fmtNum(gh.closedIssues) : "—"}</div>
+                </div>
+              </div>
+            ` : ""}
+          </div>
+          <div class="slide-col">
+            <div class="bars-list step">
+              ${topContribs.map((c, idx) => {
+                const rankBadge = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                return `
+                <div class="contrib-row ${idx === 0 ? "top1" : ""}">
+                  <span class="contrib-rank">${rankBadge}</span>
+                  <span class="contrib-name">
+                    <span>${esc(c.name)}</span>
+                    ${c.isNew ? `<em class="new-badge">NEW</em>` : ""}
+                  </span>
+                  <span class="contrib-val">${fmtNum(c.commits)} (${c.sharePct}%)</span>
+                </div>
+              `;
+              }).join("")}
             </div>
           </div>
-        ` : ""}
+        </div>
       `,
     });
 
@@ -561,29 +692,35 @@
         id: "docker",
         duration: 7800,
         html: `
-          <div class="step"><p class="eyebrow">Container Adoption · GHCR</p></div>
-          <div class="step">
-            <div class="hero-num" data-count="${dk.totalPulls}">0</div>
-            <div class="hero-unit">total container pulls (${esc(dk.image || "ghcr.io/fscorrupt/posterizarr")})</div>
+          <div class="slide-split">
+            <div class="slide-col">
+              <div class="step"><p class="eyebrow">Container Adoption · GHCR</p></div>
+              <div class="step">
+                <div class="hero-num" data-count="${dk.totalPulls}">0</div>
+                <div class="hero-unit">total container pulls (${esc(dk.image || "ghcr.io/fscorrupt/posterizarr")})</div>
+              </div>
+              <div class="stat-grid step">
+                <div class="card featured">
+                  <div class="card-k">Recent (${dk.last30dDays || 30}d)</div>
+                  <div class="card-v">${fmtCompact(dk.last30dPulls)}</div>
+                  <div class="card-s">${dk.avgDailyPulls ? `~${fmtNum(dk.avgDailyPulls)} pulls / day` : "Active daily pulls"}</div>
+                </div>
+                <div class="card">
+                  <div class="card-k">Peak Pull Day</div>
+                  <div class="card-v">${dk.peakDay ? fmtNum(dk.peakDay.pulls) : "—"}</div>
+                  <div class="card-s">${dk.peakDay ? esc(dk.peakDay.date) : "Recent window"}</div>
+                </div>
+              </div>
+            </div>
+            <div class="slide-col">
+              ${daily.length ? `
+                <div class="chart-box step">
+                  ${buildDailyPullsSvg(daily, peakDate)}
+                  <div class="legend-row"><span><i class="legend-swatch"></i>Daily GHCR pulls (last ${daily.length}d)</span></div>
+                </div>
+              ` : ""}
+            </div>
           </div>
-          <div class="stat-grid step">
-            <div class="card featured">
-              <div class="card-k">Recent (${dk.last30dDays || 14}d)</div>
-              <div class="card-v">${fmtCompact(dk.last30dPulls)}</div>
-              <div class="card-s">${dk.avgDailyPulls ? `~${fmtNum(dk.avgDailyPulls)} pulls / day` : "Active daily pulls"}</div>
-            </div>
-            <div class="card">
-              <div class="card-k">Peak Pull Day</div>
-              <div class="card-v">${dk.peakDay ? fmtNum(dk.peakDay.pulls) : "—"}</div>
-              <div class="card-s">${dk.peakDay ? esc(dk.peakDay.date) : "Recent window"}</div>
-            </div>
-          </div>
-          ${daily.length ? `
-            <div class="chart-box step">
-              ${buildDailyPullsSvg(daily, peakDate)}
-              <div class="legend-row"><span><i class="legend-swatch"></i>Daily GHCR pulls (last ${daily.length}d)</span></div>
-            </div>
-          ` : ""}
         `,
       });
     }
@@ -601,53 +738,54 @@
         duration: 8400,
         scrollFit: true,
         html: `
-          <div class="step"><p class="eyebrow">Live Community Fleet · Opt-In Telemetry</p></div>
-          <div class="step">
-            <div class="hero-num" data-count="${tel.totalInstances}">0</div>
-            <div class="hero-unit">active instances reporting${tel.countryCount ? ` across ${tel.countryCount} countries` : ""}</div>
-          </div>
-          <div class="pill-row step">
-            ${topPlat ? `<span class="pill accent">${esc(topPlat.name)}${topPlat.sharePct != null ? ` ${topPlat.sharePct}%` : ""}</span>` : ""}
-            ${topArch ? `<span class="pill">${esc(topArch.name)}${topArch.sharePct != null ? ` ${topArch.sharePct}%` : ""}</span>` : ""}
-            ${tel.active30d ? `<span class="pill up">${fmtNum(tel.active30d)} active (30d)</span>` : ""}
-          </div>
-          <div class="bars-list step">
-            ${(tel.targets || []).slice(0, 4).map((t) => `
-              <div>
-                <div class="hbar-head">
-                  <span class="hbar-name">${esc(t.name)}</span>
-                  <span class="hbar-meta">${fmtNum(t.count)}${t.sharePct != null ? ` · ${t.sharePct}%` : ""}</span>
+          <div class="slide-split">
+            <div class="slide-col">
+              <div class="step"><p class="eyebrow">Live Community Fleet · Opt-In Telemetry</p></div>
+              <div class="step">
+                <div class="hero-num" data-count="${tel.totalInstances}">0</div>
+                <div class="hero-unit">active instances reporting${tel.countryCount ? ` across ${tel.countryCount} countries` : ""}</div>
+              </div>
+              <div class="pill-row step">
+                ${topPlat ? `<span class="pill accent">${esc(topPlat.name)}${topPlat.sharePct != null ? ` ${topPlat.sharePct}%` : ""}</span>` : ""}
+                ${topArch ? `<span class="pill">${esc(topArch.name)}${topArch.sharePct != null ? ` ${topArch.sharePct}%` : ""}</span>` : ""}
+                ${tel.active30d ? `<span class="pill up">${fmtNum(tel.active30d)} active (30d)</span>` : ""}
+              </div>
+              ${majorVers.length ? `
+                <div class="step">
+                  <div class="card-k" style="margin-bottom:0.32em">Version Adoption</div>
+                  <div class="pill-row">
+                    ${majorVers.map((v) => `<span class="pill ${v.name === "v4.x" ? "accent" : ""}">${esc(v.name)} · ${v.sharePct}%</span>`).join("")}
+                  </div>
                 </div>
-                <div class="hbar-track"><div class="hbar-fill" style="--w:${Math.max(8, (t.count / maxTarget) * 100).toFixed(1)}%"></div></div>
+              ` : ""}
+            </div>
+            <div class="slide-col">
+              <div class="bars-list step">
+                ${(tel.targets || []).slice(0, 4).map((t) => `
+                  <div>
+                    <div class="hbar-head">
+                      <span class="hbar-name">${esc(t.name)}</span>
+                      <span class="hbar-meta">${fmtNum(t.count)}${t.sharePct != null ? ` · ${t.sharePct}%` : ""}</span>
+                    </div>
+                    <div class="hbar-track"><div class="hbar-fill" style="--w:${Math.max(8, (t.count / maxTarget) * 100).toFixed(1)}%"></div></div>
+                  </div>
+                `).join("")}
               </div>
-            `).join("")}
+              ${countries.length ? `
+                <div class="step">
+                  <div class="card-k" style="margin-bottom:0.32em">Top Countries</div>
+                  <div class="pill-row">
+                    ${countries.map((c) => `<span class="pill country-pill">${COUNTRY_FLAGS[c.name] || "🌍"} ${esc(c.name)} · ${fmtNum(c.count)}</span>`).join("")}
+                  </div>
+                </div>
+              ` : ""}
+            </div>
           </div>
-          ${majorVers.length ? `
-            <div class="step">
-              <div class="card-k" style="margin-bottom:0.32em">Version Adoption</div>
-              <div class="pill-row">
-                ${majorVers.map((v) => `<span class="pill ${v.name === "v4.x" ? "accent" : ""}">${esc(v.name)} · ${v.sharePct}%</span>`).join("")}
-              </div>
-            </div>
-          ` : ""}
-          ${countries.length ? `
-            <div class="step">
-              <div class="card-k" style="margin-bottom:0.32em">Top Countries</div>
-              <div class="pill-row">
-                ${countries.map((c) => `<span class="pill country-pill">${COUNTRY_FLAGS[c.name] || "🌍"} ${esc(c.name)} · ${fmtNum(c.count)}</span>`).join("")}
-              </div>
-            </div>
-          ` : ""}
-          ${!countries.length && tel.topFeatures && tel.topFeatures.length ? `
-            <div class="pill-row step">
-              ${tel.topFeatures.slice(0, 4).map((f) => `<span class="pill accent">${esc(f.name)}${f.pct != null ? ` ${f.pct}%` : ""}</span>`).join("")}
-            </div>
-          ` : ""}
         `,
       });
     }
 
-    // 11. Year-by-Year Comparison
+    // 12. Year-by-Year Comparison
     if (DATA.yearComparison && DATA.yearComparison.length > 1) {
       const rows = DATA.yearComparison;
       const metricBlock = (label, key, formatter = fmtNum) => {
@@ -678,18 +816,25 @@
         duration: 8500,
         scrollFit: true,
         html: `
-          <div class="step"><p class="eyebrow">Year by Year</p><h2 class="title">Posterizarr over time</h2></div>
-          <div class="yoy-table step">
-            ${metricBlock("Human Commits", "humanCommits")}
-            ${metricBlock("Releases Tagged", "releases")}
-            ${metricBlock("Contributors", "contributors")}
-            ${metricBlock("Stars Gained", "starsGained")}
+          <div class="slide-split">
+            <div class="slide-col">
+              <div class="step"><p class="eyebrow">Year by Year</p><h2 class="title">Posterizarr over time</h2></div>
+              <p class="subtitle step">Comparing every year from the initial 2024 script release to the WebUI launch in 2025 and the modular v4 platform in 2026.</p>
+            </div>
+            <div class="slide-col">
+              <div class="yoy-table step">
+                ${metricBlock("Human Commits", "humanCommits")}
+                ${metricBlock("Releases Tagged", "releases")}
+                ${metricBlock("Contributors", "contributors")}
+                ${metricBlock("Codebase Files", "totalFiles")}
+              </div>
+            </div>
           </div>
         `,
       });
     }
 
-    // 12. Summary & Share
+    // 13. Summary & Share
     const topSubLabel = g.subsystems && g.subsystems[0] ? g.subsystems[0].label : "Core Engine";
     const otherYears = DATA.yearsAvailable.filter((y) => y !== year);
     slides.push({
@@ -697,50 +842,57 @@
       duration: 0,
       scrollFit: true,
       html: `
-        <div class="step"><p class="eyebrow">Posterizarr Wrapped ${esc(year)}</p><h2 class="title">${esc(yData.era)}</h2></div>
-        <div class="stat-grid step">
-          <div class="card featured">
-            <div class="card-k">Human Commits</div>
-            <div class="card-v">${fmtNum(g.humanCommits)}</div>
-            <div class="card-s">${vs && vs.commitsDeltaPct !== null ? `${vs.commitsDeltaPct > 0 ? "+" : ""}${vs.commitsDeltaPct}% YoY` : "Year 1"}</div>
-          </div>
-          <div class="card">
-            <div class="card-k">Releases</div>
-            <div class="card-v">${fmtNum(rel.count)}</div>
-            <div class="card-s">${esc(rel.lastTag || "—")}</div>
-          </div>
-          <div class="card">
-            <div class="card-k">Contributors</div>
-            <div class="card-v">${fmtNum(contrib.total)}</div>
-            <div class="card-s">+${fmtNum(contrib.newContributors)} new</div>
-          </div>
-          <div class="card">
-            <div class="card-k">Top Focus</div>
-            <div class="card-v" style="font-size:1.0em">${esc(topSubLabel)}</div>
-            <div class="card-s">${overview.stars ? `★ ${fmtNum(overview.stars)} repo stars` : `${fmtNum(g.activeDays)} active days`}</div>
-          </div>
-        </div>
-        ${(DATA.docker && DATA.docker.totalPulls && year === DATA.defaultYear) || (tel && tel.totalInstances) ? `
-          <div class="pill-row step">
-            ${DATA.docker && DATA.docker.totalPulls && year === DATA.defaultYear ? `<span class="pill accent">🐳 ${esc(DATA.docker.totalPullsFormatted || fmtCompact(DATA.docker.totalPulls))} Docker pulls</span>` : ""}
-            ${tel && tel.totalInstances ? `<span class="pill">🌍 ${fmtNum(tel.totalInstances)} fleet${tel.countryCount ? ` · ${tel.countryCount} countries` : ""}</span>` : ""}
-          </div>
-        ` : ""}
-        <div class="summary-actions interactive-safe step">
-          <button type="button" class="btn-primary btn-gif" id="btn-download-gif">Download Animated GIF (Fireworks)</button>
-          <div class="btn-row">
-            <button type="button" class="btn-secondary" id="btn-download-png">PNG Card</button>
-            <button type="button" class="btn-secondary" id="btn-copy-discord">Copy Summary</button>
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn-secondary" id="btn-replay">Replay Story</button>
-            <button type="button" class="btn-secondary" id="btn-celebrate-again">Fireworks 🎉</button>
-          </div>
-          ${otherYears.length ? `
-            <div class="pill-row" style="justify-content:center; margin-top:0.15em">
-              ${otherYears.map((oy) => `<button type="button" class="yr-btn interactive-safe" data-switch-year="${esc(oy)}" style="border:1px solid rgba(255,255,255,0.14)">View ${esc(oy)}</button>`).join("")}
+        <div class="slide-split">
+          <div class="slide-col">
+            <div class="step"><p class="eyebrow">Posterizarr Wrapped ${esc(year)}</p><h2 class="title">${esc(yData.era)}</h2></div>
+            <div class="stat-grid step">
+              <div class="card featured">
+                <div class="card-k">Human Commits</div>
+                <div class="card-v">${fmtNum(g.humanCommits)}</div>
+                <div class="card-s">${vs && vs.commitsDeltaPct !== null ? `${vs.commitsDeltaPct > 0 ? "+" : ""}${vs.commitsDeltaPct}% YoY` : "Year 1"}</div>
+              </div>
+              <div class="card">
+                <div class="card-k">Releases</div>
+                <div class="card-v">${fmtNum(rel.count)}</div>
+                <div class="card-s">${esc(rel.lastTag || "—")}</div>
+              </div>
+              <div class="card">
+                <div class="card-k">Contributors</div>
+                <div class="card-v">${fmtNum(contrib.total)}</div>
+                <div class="card-s">+${fmtNum(contrib.newContributors)} new</div>
+              </div>
+              <div class="card">
+                <div class="card-k">Top Focus</div>
+                <div class="card-v" style="font-size:1.0em">${esc(topSubLabel)}</div>
+                <div class="card-s">${overview.stars ? `★ ${fmtNum(overview.stars)} repo stars` : `${fmtNum(g.activeDays)} active days`}</div>
+              </div>
             </div>
-          ` : ""}
+            ${(DATA.docker && DATA.docker.totalPulls && year === DATA.defaultYear) || (tel && tel.totalInstances) ? `
+              <div class="pill-row step">
+                ${DATA.docker && DATA.docker.totalPulls && year === DATA.defaultYear ? `<span class="pill accent">🐳 ${esc(DATA.docker.totalPullsFormatted || fmtCompact(DATA.docker.totalPulls))} Docker pulls</span>` : ""}
+                ${tel && tel.totalInstances ? `<span class="pill">🌍 ${fmtNum(tel.totalInstances)} fleet${tel.countryCount ? ` · ${tel.countryCount} countries` : ""}</span>` : ""}
+              </div>
+            ` : ""}
+          </div>
+          <div class="slide-col">
+            <div class="share-panel summary-actions interactive-safe step">
+              <div class="card-k">Share &amp; Export</div>
+              <button type="button" class="btn-primary btn-gif" id="btn-download-gif">Download Full Story (GIF)</button>
+              <div class="btn-row">
+                <button type="button" class="btn-secondary" id="btn-download-png">PNG Card</button>
+                <button type="button" class="btn-secondary" id="btn-copy-discord">Copy Summary</button>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn-secondary" id="btn-replay">Replay Story</button>
+                <button type="button" class="btn-secondary" id="btn-celebrate-again">Fireworks 🎉</button>
+              </div>
+              ${otherYears.length ? `
+                <div class="pill-row" style="justify-content:center; margin-top:0.15em">
+                  ${otherYears.map((oy) => `<button type="button" class="yr-btn interactive-safe" data-switch-year="${esc(oy)}" style="border:1px solid rgba(255,255,255,0.14)">View ${esc(oy)}</button>`).join("")}
+                </div>
+              ` : ""}
+            </div>
+          </div>
         </div>
       `,
     });
@@ -832,7 +984,12 @@
     updatePalette(curSlide.id);
 
     slideCounterEl.textContent = `${slideIndex + 1} / ${activeSlides.length}`;
-    hintTextEl.textContent = curSlide.id === "summary" ? "Share or switch years above" : "Tap or use arrow keys";
+    if (hintTextEl) {
+      hintTextEl.textContent = curSlide.id === "summary" ? "Download GIF/PNG or switch years" : "← → keys · F fireworks";
+    }
+    if (footActionEl) {
+      footActionEl.textContent = curSlide.id === "summary" ? "Copy Summary" : "Share & Export ↗";
+    }
     navPrevEl.disabled = slideIndex === 0;
     navNextEl.disabled = slideIndex === activeSlides.length - 1;
 
@@ -977,6 +1134,92 @@
     ctx.closePath();
   }
 
+  function setFittedFont(ctx, text, maxWidth, startPx, minPx = 11, weight = 800) {
+    let size = startPx;
+    const str = String(text ?? "");
+    while (size > minPx) {
+      ctx.font = `${weight} ${size}px system-ui, -apple-system, sans-serif`;
+      if (ctx.measureText(str).width <= maxWidth) return size;
+      size -= 1;
+    }
+    ctx.font = `${weight} ${minPx}px system-ui, -apple-system, sans-serif`;
+    return minPx;
+  }
+
+  function drawWrappedLines(ctx, text, x, y, maxWidth, lineHeight, maxLines = 2) {
+    const words = String(text ?? "").trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return y;
+    const lines = [];
+    let current = "";
+    for (let i = 0; i < words.length; i += 1) {
+      const candidate = current ? `${current} ${words[i]}` : words[i];
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = words[i];
+        if (lines.length === maxLines - 1) {
+          // Pack remaining words onto last line with ellipsis if needed
+          const rest = words.slice(i).join(" ");
+          let clipped = rest;
+          while (clipped.length > 3 && ctx.measureText(`${clipped}…`).width > maxWidth) {
+            clipped = clipped.slice(0, -1).trimEnd();
+          }
+          lines.push(ctx.measureText(rest).width <= maxWidth ? rest : `${clipped}…`);
+          current = "";
+          break;
+        }
+      }
+    }
+    if (current && lines.length < maxLines) lines.push(current);
+    lines.forEach((ln, idx) => ctx.fillText(ln, x, y + idx * lineHeight));
+    return y + lines.length * lineHeight;
+  }
+
+  function drawCanvasFirework(ctx, cx, cy, bt, sparks, gravity = 46) {
+    if (bt < 0 || bt > 1) return;
+    if (bt < 0.25) {
+      const flashA = (1 - bt / 0.25) * 0.85;
+      const rad = 22 + bt * 150;
+      const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      fg.addColorStop(0, `rgba(255, 248, 220, ${flashA})`);
+      fg.addColorStop(0.5, `rgba(255, 160, 40, ${flashA * 0.45})`);
+      fg.addColorStop(1, "rgba(255, 136, 13, 0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const alpha = Math.pow(1 - bt, 1.25);
+    const tailT = Math.max(0, bt - 0.16);
+    const drag = 1 - bt * 0.34;
+    const tailDrag = 1 - tailT * 0.34;
+    ctx.lineCap = "round";
+
+    for (const sp of sparks) {
+      const sx = cx + Math.cos(sp.ang) * sp.spd * bt * drag;
+      const sy = cy + Math.sin(sp.ang) * sp.spd * bt * drag + gravity * bt * bt;
+      const tx = cx + Math.cos(sp.ang) * sp.spd * tailT * tailDrag;
+      const ty = cy + Math.sin(sp.ang) * sp.spd * tailT * tailDrag + gravity * tailT * tailT;
+
+      ctx.globalAlpha = alpha * 0.65;
+      ctx.strokeStyle = sp.color;
+      ctx.lineWidth = Math.max(1.1, sp.size * 0.9);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = bt < 0.35 ? "#fff8dc" : sp.color;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sp.size * (1 - bt * 0.35), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function downloadShareCardPng() {
     const yData = DATA.years[currentYear];
     const g = yData.git;
@@ -1012,22 +1255,17 @@
     ctx.fillStyle = glow2;
     ctx.fillRect(0, 0, W, H);
 
-    // Decorative golden firework sparks in hero corner
+    // Decorative golden firework burst with radial comet rays in hero corner
     const fxRng = mulberry32(Number(currentYear) * 7919 + 7);
     const fxCx = 860;
-    const fxCy = 290;
-    for (let i = 0; i < 36; i += 1) {
-      const ang = (Math.PI * 2 * i) / 36 + (fxRng() - 0.5) * 0.14;
-      const dist = 42 + fxRng() * 145;
-      const sx = fxCx + Math.cos(ang) * dist;
-      const sy = fxCy + Math.sin(ang) * dist;
-      ctx.globalAlpha = 0.28 + fxRng() * 0.55;
-      ctx.fillStyle = i % 3 === 0 ? "#ffd43b" : i % 3 === 1 ? "#ff880d" : "#fff3bf";
-      ctx.beginPath();
-      ctx.arc(sx, sy, 2 + fxRng() * 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
+    const fxCy = 278;
+    const pngRays = Array.from({ length: 42 }, (_, i) => ({
+      ang: (Math.PI * 2 * i) / 42 + (fxRng() - 0.5) * 0.14,
+      spd: 90 + fxRng() * 140,
+      size: 2.2 + fxRng() * 2.8,
+      color: i % 3 === 0 ? "#ffd43b" : i % 3 === 1 ? "#ff880d" : "#fff3bf",
+    }));
+    drawCanvasFirework(ctx, fxCx, fxCy, 0.42, pngRays, 18);
 
     // Header brand + badge
     ctx.fillStyle = "#ff880d";
@@ -1060,8 +1298,8 @@
     ctx.fillText(String(currentYear), 74, 358);
 
     ctx.fillStyle = "rgba(246, 243, 238, 0.78)";
-    ctx.font = "500 32px system-ui, -apple-system, sans-serif";
-    ctx.fillText(yData.subtitle.slice(0, 58), 76, 418);
+    ctx.font = "500 30px system-ui, -apple-system, sans-serif";
+    drawWrappedLines(ctx, yData.subtitle, 76, 404, 690, 36, 2);
 
     // 2x2 Stat Cards
     const cards = [
@@ -1104,11 +1342,11 @@
       ctx.fillText(c.k, x + 32, y + 52);
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = c.v.length > 14 ? "800 38px system-ui, -apple-system, sans-serif" : "800 58px system-ui, -apple-system, sans-serif";
+      setFittedFont(ctx, c.v, 388, 56, 24, 800);
       ctx.fillText(c.v, x + 32, y + 126);
 
       ctx.fillStyle = "#ffb36d";
-      ctx.font = "600 24px system-ui, -apple-system, sans-serif";
+      setFittedFont(ctx, c.s, 388, 24, 16, 600);
       ctx.fillText(c.s, x + 32, y + 174);
     });
 
@@ -1199,7 +1437,7 @@
     isEncodingGif = true;
     if (gifBtn) {
       gifBtn.disabled = true;
-      gifBtn.textContent = "Encoding GIF… 0%";
+      gifBtn.textContent = "Rendering Reel… 0%";
     }
 
     try {
@@ -1208,12 +1446,13 @@
       const rel = yData.releases;
       const vs = yData.vsPrevYear;
       const overview = DATA.repoOverview || {};
+      const dk = DATA.docker || null;
+      const tel = yData.telemetry || (currentYear === DATA.defaultYear ? DATA.telemetry : null);
       const topSub = g.subsystems && g.subsystems[0] ? g.subsystems[0].label : "Core Engine";
 
-      const W = 540;
-      const H = 675;
-      const TOTAL_FRAMES = 56;
-      const DELAY_CS = 8; // ~12.5 fps -> ~4.5s loop
+      const W = 720;
+      const H = 450;
+      const DELAY_CS = 9; // ~11 fps
 
       const canvas = document.createElement("canvas");
       canvas.width = W;
@@ -1221,302 +1460,1050 @@
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       const encoder = window.PosterizarrGifEncoder.createGifEncoder(W, H, { loop: 0, delayCs: DELAY_CS });
 
-      // Deterministic particles (embers, confetti, and 4 firework bursts)
       const rng = mulberry32(Number(currentYear) * 9973 + 42);
-      const embers = Array.from({ length: 28 }, () => ({
+      const makeBurstSparks = (count, colors, minSpd = 65, maxSpd = 155) => (
+        Array.from({ length: count }, (_, idx) => ({
+          ang: (Math.PI * 2 * idx) / count + (rng() - 0.5) * 0.16,
+          spd: minSpd + rng() * (maxSpd - minSpd),
+          size: 1.6 + rng() * 1.9,
+          color: colors[Math.floor(rng() * colors.length)],
+        }))
+      );
+
+      const embers = Array.from({ length: 30 }, () => ({
         x: rng() * W,
         y: rng() * H,
-        r: 1.0 + rng() * 1.8,
-        speed: 45 + rng() * 65,
+        r: 1.0 + rng() * 1.7,
+        speed: 140 + rng() * 180,
         phase: rng() * Math.PI * 2,
         color: rng() < 0.5 ? "#ffb36d" : "#ffd43b",
       }));
 
       const confettiColors = ["#ff880d", "#ffd43b", "#4ade80", "#38bdf8", "#fb7185", "#ffffff"];
-      const confetti = Array.from({ length: 48 }, () => ({
-        x: 36 + rng() * (W - 72),
-        y0: -30 - rng() * 160,
-        vx: (rng() - 0.5) * 65,
-        vy: 230 + rng() * 180,
-        w: 4 + rng() * 5,
-        h: 2.5 + rng() * 3.5,
+      const confetti = Array.from({ length: 56 }, () => ({
+        x: 24 + rng() * (W - 48),
+        y0: -18 - rng() * 130,
+        vx: (rng() - 0.5) * 90,
+        vy: 230 + rng() * 190,
+        w: 5 + rng() * 5,
+        h: 3 + rng() * 3.5,
         rot0: rng() * Math.PI * 2,
-        vRot: (rng() - 0.5) * 8,
+        vRot: (rng() - 0.5) * 10,
         color: confettiColors[Math.floor(rng() * confettiColors.length)],
-        startT: 0.42 + rng() * 0.22,
+        delay: rng() * 0.35,
       }));
 
-      const burstConfigs = [
-        { cx: W * 0.78, cy: H * 0.22, startT: 0.04, dur: 0.34, colors: ["#ff880d", "#ffd43b", "#fff3bf", "#ffffff"] },
-        { cx: W * 0.24, cy: H * 0.19, startT: 0.28, dur: 0.34, colors: ["#ffb36d", "#ffd43b", "#38bdf8", "#ffffff"] },
-        { cx: W * 0.22, cy: H * 0.24, startT: 0.62, dur: 0.34, colors: ["#ff880d", "#ffd43b", "#fb7185", "#ffffff"] },
-        { cx: W * 0.77, cy: H * 0.20, startT: 0.70, dur: 0.30, colors: ["#ffd43b", "#4ade80", "#ffb36d", "#ffffff"] },
-      ].map((b) => ({
-        ...b,
-        sparks: Array.from({ length: 34 }, (_, idx) => {
-          const ang = (Math.PI * 2 * idx) / 34 + (rng() - 0.5) * 0.15;
-          const spd = 48 + rng() * 98;
-          return {
-            ang,
-            spd,
-            size: 1.4 + rng() * 1.9,
-            color: b.colors[Math.floor(rng() * b.colors.length)],
-          };
-        }),
+      const introSparks1 = makeBurstSparks(38, ["#ff880d", "#ffd43b", "#fff3bf", "#ffffff"], 75, 165);
+      const introSparks2 = makeBurstSparks(34, ["#ffb36d", "#ffd43b", "#38bdf8", "#ffffff"], 65, 145);
+      const relSparks = makeBurstSparks(36, ["#ff880d", "#ffd43b", "#fb7185", "#ffffff"], 65, 145);
+      const finaleSparks1 = makeBurstSparks(42, ["#ff880d", "#ffd43b", "#fff3bf", "#ffffff"], 80, 175);
+      const finaleSparks2 = makeBurstSparks(38, ["#38bdf8", "#4ade80", "#ffd43b", "#ffffff"], 70, 160);
+      const finaleSparks3 = makeBurstSparks(38, ["#fb7185", "#ffb36d", "#ffd43b", "#ffffff"], 70, 155);
+
+      const scenes = activeSlides.map((s) => ({
+        id: s.id,
+        frames: s.id === "summary" ? 16 : 10,
+        holdCs: s.id === "summary" ? 150 : 110,
       }));
+      const totalFrames = scenes.reduce((acc, s) => acc + s.frames, 0);
 
-      const cards = [
-        {
-          k: "HUMAN COMMITS",
-          target: g.humanCommits,
-          fmt: (v) => fmtNum(v),
-          s: vs && vs.commitsDeltaPct !== null ? `${vs.commitsDeltaPct > 0 ? "+" : ""}${vs.commitsDeltaPct}% vs ${vs.prevYear}` : "Year 1",
-          delay: 0.18,
-        },
-        {
-          k: "RELEASES TAGGED",
-          target: rel.count,
-          fmt: (v) => fmtNum(v),
-          s: `${rel.firstTag || "—"} → ${rel.lastTag || "—"}`,
-          delay: 0.26,
-        },
-        {
-          k: "CONTRIBUTORS",
-          target: g.contributors.total,
-          fmt: (v) => fmtNum(v),
-          s: `+${fmtNum(g.contributors.newContributors)} new builders`,
-          delay: 0.34,
-        },
-        {
-          k: "TOP SUBSYSTEM",
-          textVal: topSub.split(" (")[0],
-          s: `Peak: ${g.peakMonth.monthName} (${g.peakMonth.commits})`,
-          delay: 0.42,
-        },
-      ];
+      const yoyRows = (DATA.yearComparison || []).slice(-4);
+      const maxCommitRow = Math.max(1, ...yoyRows.map((r) => r.humanCommits || 0));
+      const maxRelRow = Math.max(1, ...yoyRows.map((r) => r.releases || 0));
+      const maxContribRow = Math.max(1, ...yoyRows.map((r) => r.contributors || 0));
+      const maxFilesRow = Math.max(1, ...yoyRows.map((r) => r.totalFiles || 0));
 
-      const rows = (DATA.yearComparison || []).slice(-4);
-      const maxC = Math.max(1, ...rows.map((r) => r.humanCommits || 0));
+      let globalFrame = 0;
 
-      for (let f = 0; f < TOTAL_FRAMES; f += 1) {
-        const t = f / (TOTAL_FRAMES - 1);
+      for (let sIdx = 0; sIdx < scenes.length; sIdx += 1) {
+        const sc = scenes[sIdx];
+        for (let lf = 0; lf < sc.frames; lf += 1) {
+          const st = sc.frames > 1 ? lf / (sc.frames - 1) : 1;
+          const gt = totalFrames > 1 ? globalFrame / (totalFrames - 1) : 1;
+          const enter = easeOutCubic(Math.min(1, st / 0.3));
+          const animP = easeOutCubic(Math.min(1, st / 0.7));
 
-        // Background
-        const bg = ctx.createLinearGradient(0, 0, W, H);
-        bg.addColorStop(0, "#1c130d");
-        bg.addColorStop(0.5, "#0b0a09");
-        bg.addColorStop(1, "#180d07");
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
+          // Background
+          const bg = ctx.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, "#19120d");
+          bg.addColorStop(0.5, "#0a0908");
+          bg.addColorStop(1, "#140c07");
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, W, H);
 
-        // Drifting glow orbs
-        const ox1 = 90 + Math.sin(t * Math.PI * 2) * 32;
-        const oy1 = 70 + Math.cos(t * Math.PI * 2) * 20;
-        const glow1 = ctx.createRadialGradient(ox1, oy1, 10, ox1, oy1, 280);
-        glow1.addColorStop(0, "rgba(255, 136, 13, 0.36)");
-        glow1.addColorStop(1, "rgba(255, 136, 13, 0)");
-        ctx.fillStyle = glow1;
-        ctx.fillRect(0, 0, W, H);
+          const isCool = sc.id === "docker" || sc.id === "telemetry";
+          const ox1 = 120 + Math.sin(gt * Math.PI * 2) * 45;
+          const oy1 = 75 + Math.cos(gt * Math.PI * 2) * 28;
+          const glow1 = ctx.createRadialGradient(ox1, oy1, 10, ox1, oy1, 320);
+          glow1.addColorStop(0, isCool ? "rgba(56, 189, 248, 0.28)" : "rgba(255, 136, 13, 0.34)");
+          glow1.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = glow1;
+          ctx.fillRect(0, 0, W, H);
 
-        const ox2 = W - 80 + Math.cos(t * Math.PI * 2) * 28;
-        const oy2 = H - 70 + Math.sin(t * Math.PI * 2) * 22;
-        const glow2 = ctx.createRadialGradient(ox2, oy2, 10, ox2, oy2, 260);
-        glow2.addColorStop(0, "rgba(178, 76, 12, 0.38)");
-        glow2.addColorStop(1, "rgba(178, 76, 12, 0)");
-        ctx.fillStyle = glow2;
-        ctx.fillRect(0, 0, W, H);
+          const ox2 = W - 110 + Math.cos(gt * Math.PI * 2) * 40;
+          const oy2 = H - 70 + Math.sin(gt * Math.PI * 2) * 25;
+          const glow2 = ctx.createRadialGradient(ox2, oy2, 10, ox2, oy2, 290);
+          glow2.addColorStop(0, isCool ? "rgba(12, 74, 110, 0.42)" : "rgba(178, 76, 12, 0.34)");
+          glow2.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = glow2;
+          ctx.fillRect(0, 0, W, H);
 
-        // Embers
-        for (const e of embers) {
-          const ey = ((e.y - t * e.speed) % H + H) % H;
-          const ex = e.x + Math.sin(t * Math.PI * 4 + e.phase) * 7;
-          ctx.globalAlpha = 0.28 + 0.25 * Math.sin(t * Math.PI * 6 + e.phase);
-          ctx.fillStyle = e.color;
-          ctx.beginPath();
-          ctx.arc(ex, ey, e.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-
-        // Fireworks behind/around hero
-        for (const b of burstConfigs) {
-          const bt = (t - b.startT) / b.dur;
-          if (bt < 0 || bt > 1) continue;
-          const flashA = bt < 0.22 ? (1 - bt / 0.22) * 0.75 : 0;
-          if (flashA > 0) {
-            const fg = ctx.createRadialGradient(b.cx, b.cy, 0, b.cx, b.cy, 58 * (0.4 + bt * 2));
-            fg.addColorStop(0, `rgba(255, 243, 191, ${flashA})`);
-            fg.addColorStop(1, "rgba(255, 136, 13, 0)");
-            ctx.fillStyle = fg;
+          // Floating embers
+          for (const e of embers) {
+            const ey = ((e.y - gt * e.speed) % H + H) % H;
+            const ex = e.x + Math.sin(gt * Math.PI * 8 + e.phase) * 7;
+            ctx.globalAlpha = 0.25 + 0.28 * Math.sin(gt * Math.PI * 10 + e.phase);
+            ctx.fillStyle = e.color;
             ctx.beginPath();
-            ctx.arc(b.cx, b.cy, 70, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          const alpha = Math.pow(1 - bt, 1.35);
-          for (const sp of b.sparks) {
-            const drag = 1 - bt * 0.35;
-            const sx = b.cx + Math.cos(sp.ang) * sp.spd * bt * drag;
-            const sy = b.cy + Math.sin(sp.ang) * sp.spd * bt * drag + 42 * bt * bt;
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = sp.color;
-            ctx.beginPath();
-            ctx.arc(sx, sy, sp.size * (1 - bt * 0.35), 0, Math.PI * 2);
+            ctx.arc(ex, ey, e.r, 0, Math.PI * 2);
             ctx.fill();
           }
           ctx.globalAlpha = 1;
-        }
 
-        // Brand header
-        ctx.fillStyle = "#ff880d";
-        drawRoundedRect(ctx, 38, 38, 6, 26, 3);
-        ctx.fill();
-        ctx.fillStyle = "#f6f3ee";
-        ctx.font = "800 22px system-ui, -apple-system, sans-serif";
-        ctx.fillText("POSTERIZARR", 54, 59);
+          // Segmented top progress bar matching exact activeSlides count
+          const segGap = 4;
+          const segW = (W - 64 - segGap * (scenes.length - 1)) / scenes.length;
+          for (let pIdx = 0; pIdx < scenes.length; pIdx += 1) {
+            const sx = 32 + pIdx * (segW + segGap);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+            drawRoundedRect(ctx, sx, 16, segW, 3.5, 2);
+            ctx.fill();
+            const fillPct = pIdx < sIdx ? 1 : pIdx === sIdx ? st : 0;
+            if (fillPct > 0) {
+              ctx.fillStyle = pIdx === sIdx ? "#ffb36d" : "#f6f3ee";
+              drawRoundedRect(ctx, sx, 16, Math.max(2, segW * fillPct), 3.5, 2);
+              ctx.fill();
+            }
+          }
 
-        ctx.fillStyle = "rgba(255, 136, 13, 0.2)";
-        drawRoundedRect(ctx, 370, 38, 132, 27, 13.5);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255, 179, 109, 0.55)";
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.fillStyle = "#ffb36d";
-        ctx.font = "700 12px system-ui, -apple-system, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(`WRAPPED ${currentYear}`, 436, 56);
-        ctx.textAlign = "left";
-
-        // Hero Year & Era spring entrance
-        const heroProg = easeOutBack(Math.min(1, t / 0.2));
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, t / 0.12);
-        ctx.translate(38, 152);
-        ctx.scale(0.82 + 0.18 * heroProg, 0.82 + 0.18 * heroProg);
-        ctx.fillStyle = "#ffb36d";
-        ctx.font = "700 13px system-ui, -apple-system, sans-serif";
-        ctx.fillText(yData.era.toUpperCase(), 0, -40);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "900 66px system-ui, -apple-system, sans-serif";
-        ctx.fillText(String(currentYear), -2, 22);
-        ctx.restore();
-
-        ctx.globalAlpha = easeOutCubic(Math.min(1, Math.max(0, (t - 0.08) / 0.16)));
-        ctx.fillStyle = "rgba(246, 243, 238, 0.8)";
-        ctx.font = "500 15px system-ui, -apple-system, sans-serif";
-        ctx.fillText(yData.subtitle.slice(0, 56), 38, 208);
-        ctx.globalAlpha = 1;
-
-        // 2x2 Stat Cards
-        cards.forEach((c, idx) => {
-          const p = easeOutCubic((t - c.delay) / 0.22);
-          if (p <= 0) return;
-          const col = idx % 2;
-          const row = Math.floor(idx / 2);
-          const x = 38 + col * 238;
-          const y = 242 + row * 118 + (1 - p) * 14;
-
-          ctx.save();
-          ctx.globalAlpha = p;
-          ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
-          drawRoundedRect(ctx, x, y, 226, 104, 12);
+          // Brand header
+          ctx.fillStyle = "#ff880d";
+          drawRoundedRect(ctx, 32, 32, 6, 22, 3);
           ctx.fill();
-          ctx.strokeStyle = idx === 0 ? "rgba(255, 179, 109, 0.45)" : "rgba(255, 255, 255, 0.14)";
+          ctx.fillStyle = "#f6f3ee";
+          ctx.font = "800 18px system-ui, -apple-system, sans-serif";
+          ctx.fillText("POSTERIZARR", 46, 50);
+
+          ctx.fillStyle = "rgba(255, 136, 13, 0.2)";
+          drawRoundedRect(ctx, W - 160, 31, 128, 25, 12.5);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255, 179, 109, 0.55)";
           ctx.lineWidth = 1.2;
           ctx.stroke();
-
-          ctx.fillStyle = "rgba(246, 243, 238, 0.58)";
-          ctx.font = "700 11px system-ui, -apple-system, sans-serif";
-          ctx.fillText(c.k, x + 16, y + 26);
-
-          const displayVal = c.textVal
-            ? c.textVal
-            : c.fmt(Math.round(c.target * easeOutCubic((t - c.delay) / 0.28)));
-          ctx.fillStyle = "#ffffff";
-          ctx.font = displayVal.length > 14 ? "800 19px system-ui, -apple-system, sans-serif" : "800 29px system-ui, -apple-system, sans-serif";
-          ctx.fillText(displayVal, x + 16, y + 63);
-
           ctx.fillStyle = "#ffb36d";
-          ctx.font = "600 12px system-ui, -apple-system, sans-serif";
-          ctx.fillText(c.s, x + 16, y + 87);
-          ctx.restore();
-        });
+          ctx.font = "700 11.5px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`WRAPPED ${currentYear}`, W - 96, 47.5);
+          ctx.textAlign = "left";
 
-        // Year-by-Year bars box
-        const yoyAlpha = easeOutCubic((t - 0.44) / 0.16);
-        if (yoyAlpha > 0) {
+          // Scene content
           ctx.save();
-          ctx.globalAlpha = yoyAlpha;
-          ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
-          drawRoundedRect(ctx, 38, 488, 464, 122, 12);
-          ctx.fill();
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-          ctx.lineWidth = 1;
-          ctx.stroke();
+          if (sc.id === "intro") {
+            drawCanvasFirework(ctx, 560, 125, st / 0.72, introSparks1, 42);
+            drawCanvasFirework(ctx, 430, 295, (st - 0.22) / 0.72, introSparks2, 38);
 
-          ctx.fillStyle = "rgba(246, 243, 238, 0.65)";
-          ctx.font = "700 11px system-ui, -apple-system, sans-serif";
-          ctx.fillText("YEAR BY YEAR · HUMAN COMMITS", 54, 512);
+            const pop = easeOutBack(Math.min(1, st / 0.35));
+            ctx.globalAlpha = enter;
 
-          const barGrow = easeOutCubic((t - 0.48) / 0.32);
-          rows.forEach((r, idx) => {
-            const ry = 534 + idx * 21;
-            const isCur = r.year === currentYear;
-            ctx.fillStyle = isCur ? "#ffb36d" : "rgba(246, 243, 238, 0.72)";
-            ctx.font = "800 12px system-ui, -apple-system, sans-serif";
-            ctx.fillText(r.year, 54, ry);
-
-            ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
-            drawRoundedRect(ctx, 100, ry - 9, 310, 9, 4.5);
+            // Era badge
+            ctx.fillStyle = "rgba(255, 136, 13, 0.2)";
+            const eraTxt = yData.era.toUpperCase();
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            const eraW = Math.min(280, ctx.measureText(eraTxt).width + 26);
+            drawRoundedRect(ctx, 36, 86, eraW, 24, 12);
             ctx.fill();
+            ctx.strokeStyle = "rgba(255, 179, 109, 0.5)";
+            ctx.stroke();
+            ctx.fillStyle = "#ffb36d";
+            ctx.fillText(eraTxt, 49, 102);
 
-            const bw = Math.max(8, (r.humanCommits / maxC) * 310 * barGrow);
-            ctx.fillStyle = isCur ? "#ff880d" : "rgba(255, 255, 255, 0.36)";
-            drawRoundedRect(ctx, 100, ry - 9, bw, 9, 4.5);
-            ctx.fill();
+            ctx.save();
+            ctx.translate(36, 186);
+            ctx.scale(0.84 + 0.16 * pop, 0.84 + 0.16 * pop);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "900 76px system-ui, -apple-system, sans-serif";
+            ctx.fillText(String(currentYear), -2, 0);
+            ctx.restore();
+
+            ctx.fillStyle = "#f6f3ee";
+            ctx.font = "700 28px Georgia, serif";
+            ctx.fillText("Posterizarr Wrapped", 36, 224);
+
+            ctx.fillStyle = "rgba(246, 243, 238, 0.82)";
+            ctx.font = "500 14.5px system-ui, -apple-system, sans-serif";
+            drawWrappedLines(ctx, yData.subtitle, 36, 254, 310, 20, 2);
+
+            // Right: 3 tilted showcase cards
+            const fanCards = [
+              { k: "COMMITS", v: fmtNum(g.humanCommits), s: "human commits", ang: -0.07, x: 376, y: 124 },
+              { k: "LATEST TAG", v: `v${(rel.lastTag || currentYear).replace(/^v/, "")}`, s: `${fmtNum(rel.count)} releases`, ang: 0.0, x: 482, y: 112, hi: true },
+              { k: dk && currentYear === DATA.defaultYear ? "GHCR PULLS" : "BUILDERS", v: dk && currentYear === DATA.defaultYear ? (dk.totalPullsFormatted || fmtCompact(dk.totalPulls)) : fmtNum(g.contributors.total), s: dk && currentYear === DATA.defaultYear ? "total pulls" : "contributors", ang: 0.07, x: 588, y: 124 },
+            ];
+            fanCards.forEach((fc, idx) => {
+              const cp = easeOutCubic((st - idx * 0.08) / 0.35);
+              if (cp <= 0) return;
+              ctx.save();
+              ctx.globalAlpha = cp;
+              ctx.translate(fc.x + 48, fc.y + 72 + (1 - cp) * 16);
+              ctx.rotate(fc.ang);
+              ctx.fillStyle = fc.hi ? "rgba(255, 136, 13, 0.22)" : "rgba(255, 255, 255, 0.08)";
+              drawRoundedRect(ctx, -48, -72, 96, 144, 12);
+              ctx.fill();
+              ctx.strokeStyle = fc.hi ? "rgba(255, 212, 59, 0.65)" : "rgba(255, 179, 109, 0.35)";
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+
+              ctx.fillStyle = "#ffb36d";
+              ctx.font = "700 9px system-ui, -apple-system, sans-serif";
+              ctx.fillText(fc.k, -38, -46);
+
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, fc.v, 76, 22, 13, 900);
+              ctx.fillText(fc.v, -38, 6);
+
+              ctx.fillStyle = "rgba(246, 243, 238, 0.78)";
+              setFittedFont(ctx, fc.s, 76, 10.5, 8.5, 600);
+              ctx.fillText(fc.s, -38, 48);
+              ctx.restore();
+            });
+          } else if (sc.id === "velocity") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("DEVELOPMENT VELOCITY", 36, 92);
 
             ctx.fillStyle = "#ffffff";
-            ctx.textAlign = "right";
-            ctx.fillText(fmtNum(Math.round(r.humanCommits * barGrow)), 484, ry);
-            ctx.textAlign = "left";
-          });
-          ctx.restore();
-        }
+            ctx.font = "900 66px system-ui, -apple-system, sans-serif";
+            ctx.fillText(fmtNum(Math.round(g.humanCommits * animP)), 36, 162);
 
-        // Confetti foreground celebration
-        for (const cf of confetti) {
-          if (t < cf.startT) continue;
-          const ct = t - cf.startT;
-          const cy = cf.y0 + cf.vy * ct * 1.9;
-          if (cy < -12 || cy > H + 12) continue;
-          const cx = cf.x + cf.vx * ct + Math.sin(ct * 14 + cf.rot0) * 10;
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.rotate(cf.rot0 + cf.vRot * ct);
-          ctx.scale(1, Math.cos(ct * 18 + cf.rot0));
-          ctx.globalAlpha = 0.92;
-          ctx.fillStyle = cf.color;
-          ctx.fillRect(-cf.w / 2, -cf.h / 2, cf.w, cf.h);
-          ctx.restore();
-        }
+            ctx.fillStyle = "rgba(246, 243, 238, 0.84)";
+            ctx.font = "500 15px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`human commits shipped in ${currentYear}`, 36, 190);
 
-        // Footer
-        ctx.fillStyle = "rgba(246, 243, 238, 0.56)";
-        ctx.font = "600 11px system-ui, -apple-system, sans-serif";
-        const gifTel = yData.telemetry || (currentYear === DATA.defaultYear ? DATA.telemetry : null);
-        const footParts = [`github.com/${DATA.repo}`];
-        if (overview.stars) footParts.push(`★ ${fmtNum(overview.stars)}`);
-        if (DATA.docker && DATA.docker.totalPulls && currentYear === DATA.defaultYear) footParts.push(`${DATA.docker.totalPullsFormatted || fmtCompact(DATA.docker.totalPulls)} pulls`);
-        if (gifTel && gifTel.totalInstances) footParts.push(`${fmtNum(gifTel.totalInstances)} fleet`);
-        ctx.fillText(footParts.join("  ·  "), 38, 643);
+            if (vs && vs.commitsDeltaPct !== null) {
+              const sign = vs.commitsDeltaPct > 0 ? "+" : "";
+              const pillTxt = `${sign}${vs.commitsDeltaPct}% vs ${vs.prevYear}`;
+              ctx.fillStyle = "rgba(74, 222, 128, 0.16)";
+              ctx.font = "700 11.5px system-ui, -apple-system, sans-serif";
+              const pw = ctx.measureText(pillTxt).width + 22;
+              drawRoundedRect(ctx, 36, 210, pw, 24, 12);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
+              ctx.stroke();
+              ctx.fillStyle = "#86efac";
+              ctx.fillText(pillTxt, 47, 226);
+            }
 
-        const imgData = ctx.getImageData(0, 0, W, H);
-        encoder.addFrame(imgData.data, DELAY_CS);
+            const avgDay = g.activeDays ? (g.humanCommits / g.activeDays).toFixed(1) : "—";
+            const vCards = [
+              { k: "LINES ADDED", v: `+${fmtCompact(Math.round(g.linesAdded * animP))}`, s: `-${fmtCompact(g.linesDeleted)} removed` },
+              { k: "ACTIVE CODING DAYS", v: fmtNum(Math.round(g.activeDays * animP)), s: `${avgDay} commits / day` },
+              { k: "FILES TOUCHED", v: fmtNum(Math.round(g.filesTouched * animP)), s: "unique paths modified" },
+              { k: "NET GROWTH", v: `${g.netLines >= 0 ? "+" : ""}${fmtCompact(Math.round(g.netLines * animP))}`, s: `net lines in ${currentYear}` },
+            ];
+            vCards.forEach((vc, idx) => {
+              const x = 356 + (idx % 2) * 168;
+              const y = 96 + Math.floor(idx / 2) * 136;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
+              drawRoundedRect(ctx, x, y, 156, 122, 12);
+              ctx.fill();
+              ctx.strokeStyle = idx === 0 ? "rgba(255, 179, 109, 0.48)" : "rgba(255, 255, 255, 0.14)";
+              ctx.stroke();
+              ctx.fillStyle = "rgba(246, 243, 238, 0.58)";
+              ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+              ctx.fillText(vc.k, x + 14, y + 26);
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, vc.v, 128, 30, 14, 800);
+              ctx.fillText(vc.v, x + 14, y + 72);
+              ctx.fillStyle = "#ffb36d";
+              setFittedFont(ctx, vc.s, 128, 11.5, 9, 600);
+              ctx.fillText(vc.s, x + 14, y + 102);
+            });
+          } else if (sc.id === "months") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("MONTHLY MOMENTUM", 36, 92);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 32px Georgia, serif";
+            drawWrappedLines(ctx, `${g.peakMonth.monthName} was peak Posterizarr`, 36, 134, 290, 38, 2);
 
-        if (f % 2 === 0) {
-          if (gifBtn) {
-            gifBtn.textContent = `Encoding GIF… ${Math.round(((f + 1) / TOTAL_FRAMES) * 100)}%`;
+            ctx.fillStyle = "rgba(255, 136, 13, 0.14)";
+            drawRoundedRect(ctx, 36, 230, 290, 118, 14);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 179, 109, 0.45)";
+            ctx.stroke();
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+            ctx.fillText("PEAK MONTH", 52, 256);
+            ctx.fillStyle = "#ffffff";
+            setFittedFont(ctx, `${g.peakMonth.monthName} · ${fmtNum(g.peakMonth.commits)} commits`, 258, 23, 14, 800);
+            ctx.fillText(`${g.peakMonth.monthName} · ${fmtNum(g.peakMonth.commits)} commits`, 52, 292);
+            ctx.fillStyle = "rgba(246, 243, 238, 0.78)";
+            setFittedFont(ctx, rel.busiestReleaseMonth ? `Busiest release month: ${rel.busiestReleaseMonth}` : "Steady shipping across the year", 258, 12, 9.5, 500);
+            ctx.fillText(rel.busiestReleaseMonth ? `Busiest release month: ${rel.busiestReleaseMonth}` : "Steady shipping across the year", 52, 324);
+
+            ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+            drawRoundedRect(ctx, 348, 86, 336, 286, 14);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+            ctx.stroke();
+
+            const prevM = vs && Array.isArray(vs.prevMonthlyCommits) ? vs.prevMonthlyCommits : null;
+            const mMax = Math.max(1, ...g.monthlyCommits, ...(prevM || [0]));
+            const prevPts = [];
+            for (let m = 0; m < 12; m += 1) {
+              const val = g.monthlyCommits[m] || 0;
+              const bx = 366 + m * 25.5;
+              const bh = Math.max(val > 0 ? 4 : 1, (val / mMax) * 195 * animP);
+              const by = 326 - bh;
+              const isPk = m === g.peakMonth.monthIndex;
+              ctx.fillStyle = isPk ? "#ff880d" : "rgba(255, 255, 255, 0.28)";
+              drawRoundedRect(ctx, bx, by, 17, bh, 4);
+              ctx.fill();
+              if (isPk || m % 2 === 0) {
+                ctx.fillStyle = isPk ? "#ffb36d" : "rgba(246, 243, 238, 0.75)";
+                ctx.font = "700 9px system-ui, -apple-system, sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(String(Math.round(val * animP)), bx + 8.5, by - 5);
+              }
+              ctx.fillStyle = "rgba(246, 243, 238, 0.58)";
+              ctx.font = "600 9px system-ui, -apple-system, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(MONTH_SHORT[m][0], bx + 8.5, 344);
+              ctx.textAlign = "left";
+              if (prevM) {
+                const pv = prevM[m] || 0;
+                prevPts.push([bx + 8.5, 326 - (pv / mMax) * 195]);
+              }
+            }
+            if (prevPts.length) {
+              ctx.save();
+              ctx.globalAlpha = animP * 0.82;
+              ctx.strokeStyle = "#ffb36d";
+              ctx.lineWidth = 2;
+              ctx.setLineDash([4, 3]);
+              ctx.beginPath();
+              prevPts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+              ctx.stroke();
+              ctx.restore();
+            }
+            ctx.fillStyle = "rgba(246, 243, 238, 0.65)";
+            ctx.font = "600 10px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`${currentYear} bars${prevM ? ` · ${vs.prevYear} dashed` : ""}`, 366, 362);
+          } else if (sc.id === "rhythm") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("BUILDER RHYTHM", 36, 90);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 30px Georgia, serif";
+            drawWrappedLines(ctx, g.codingPersona, 36, 128, 290, 34, 2);
+
+            const peakHr = `${String(g.peakHour).padStart(2, "0")}:00`;
+            const rLeft = [
+              { k: "LONGEST STREAK", v: `${Math.round(g.longestStreak.days * animP)} days`, s: `${g.longestStreak.startDate || ""} → ${g.longestStreak.endDate || ""}` },
+              { k: "PEAK HOUR", v: peakHr, s: `${g.nightOwlPct}% late-night (21:00–05:00)` },
+            ];
+            rLeft.forEach((rc, idx) => {
+              const x = 36 + idx * 150;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
+              drawRoundedRect(ctx, x, 174, 140, 90, 12);
+              ctx.fill();
+              ctx.strokeStyle = idx === 0 ? "rgba(255, 179, 109, 0.45)" : "rgba(255, 255, 255, 0.14)";
+              ctx.stroke();
+              ctx.fillStyle = "rgba(246, 243, 238, 0.56)";
+              ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+              ctx.fillText(rc.k, x + 12, 196);
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, rc.v, 116, 22, 13, 800);
+              ctx.fillText(rc.v, x + 12, 226);
+              ctx.fillStyle = "#ffb36d";
+              setFittedFont(ctx, rc.s, 116, 10, 8, 600);
+              ctx.fillText(rc.s, x + 12, 248);
+            });
+
+            if (g.busiestDay && g.busiestDay.date) {
+              ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+              drawRoundedRect(ctx, 36, 276, 290, 92, 12);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+              ctx.stroke();
+              ctx.fillStyle = "rgba(246, 243, 238, 0.56)";
+              ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+              ctx.fillText(`BUSIEST DAY · ${g.busiestDay.date}`, 48, 298);
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "800 22px system-ui, -apple-system, sans-serif";
+              ctx.fillText(`${fmtNum(g.busiestDay.commits)} commits`, 48, 326);
+              ctx.fillStyle = "#ffb36d";
+              setFittedFont(ctx, g.busiestDay.sampleSubject || "", 264, 11, 8.5, 500);
+              ctx.fillText(g.busiestDay.sampleSubject || "", 48, 350);
+            }
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+            drawRoundedRect(ctx, 352, 86, 332, 148, 12);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+            ctx.stroke();
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`WEEKDAYS · ${g.weekendSharePct}% ON WEEKENDS`, 368, 108);
+            const maxWk = Math.max(1, ...g.weekdayCommits);
+            const pkWk = g.weekdayCommits.indexOf(maxWk);
+            g.weekdayCommits.forEach((cnt, idx) => {
+              const wx = 368 + idx * 44;
+              const bh = Math.max(6, (cnt / maxWk) * 76 * animP);
+              ctx.fillStyle = idx === pkWk ? "#ff880d" : "rgba(255, 255, 255, 0.28)";
+              drawRoundedRect(ctx, wx, 204 - bh, 32, bh, 5);
+              ctx.fill();
+              ctx.fillStyle = "rgba(246, 243, 238, 0.65)";
+              ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(WEEKDAY_SHORT[idx], wx + 16, 222);
+              ctx.textAlign = "left";
+            });
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+            drawRoundedRect(ctx, 352, 246, 332, 122, 12);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+            ctx.stroke();
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+            ctx.fillText("24-HOUR CLOCK (00:00 → 23:00)", 368, 268);
+            const hrs = g.hourlyCommits || new Array(24).fill(0);
+            const maxHr = Math.max(1, ...hrs);
+            hrs.forEach((cnt, hr) => {
+              const hx = 368 + hr * 12.6;
+              const bh = Math.max(4, (cnt / maxHr) * 66 * animP);
+              ctx.fillStyle = hr === g.peakHour ? "#ff880d" : "rgba(255, 255, 255, 0.26)";
+              drawRoundedRect(ctx, hx, 350 - bh, 9.5, bh, 2.5);
+              ctx.fill();
+            });
+          } else if (sc.id === "architecture") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("WHERE THE WORK WENT", 36, 92);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 28px Georgia, serif";
+            drawWrappedLines(ctx, `${topSub} led the year`, 36, 130, 290, 34, 2);
+
+            const topObj = (g.subsystems && g.subsystems[0]) || { sharePct: 0, linesAdded: 0 };
+            ctx.fillStyle = "rgba(255, 136, 13, 0.15)";
+            drawRoundedRect(ctx, 36, 218, 290, 114, 14);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 179, 109, 0.45)";
+            ctx.stroke();
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+            ctx.fillText("PRIMARY LAYER", 52, 244);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "800 28px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`${topObj.sharePct}% of touches`, 52, 282);
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`+${fmtCompact(topObj.linesAdded)} lines added`, 52, 310);
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.055)";
+            drawRoundedRect(ctx, 352, 86, 332, 286, 14);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+            ctx.stroke();
+            const subs = (g.subsystems || []).slice(0, 6);
+            const maxS = Math.max(1, ...subs.map((s) => s.sharePct));
+            const prevSubMap = vs ? vs.prevSubsystems || {} : {};
+            subs.forEach((s, idx) => {
+              const sy = 108 + idx * 42;
+              ctx.fillStyle = "#f6f3ee";
+              setFittedFont(ctx, s.label, 200, 12, 9.5, 700);
+              ctx.fillText(s.label, 370, sy + 12);
+              const prevS = prevSubMap[s.id];
+              const meta = prevS !== undefined ? `${(s.sharePct * animP).toFixed(1)}% (was ${prevS}%)` : `${(s.sharePct * animP).toFixed(1)}%`;
+              ctx.fillStyle = "#ffb36d";
+              ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+              ctx.textAlign = "right";
+              ctx.fillText(meta, 666, sy + 12);
+              ctx.textAlign = "left";
+              ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+              drawRoundedRect(ctx, 370, sy + 20, 296, 8, 4);
+              ctx.fill();
+              ctx.fillStyle = idx === 0 ? "#ff880d" : "rgba(255, 179, 109, 0.68)";
+              drawRoundedRect(ctx, 370, sy + 20, Math.max(6, (s.sharePct / maxS) * 296 * animP), 8, 4);
+              ctx.fill();
+              if (prevS !== undefined) {
+                const px = 370 + Math.min(294, (prevS / maxS) * 296);
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(px, sy + 19, 2, 10);
+              }
+            });
+          } else if (sc.id === "releases") {
+            drawCanvasFirework(ctx, 270, 118, (st - 0.1) / 0.85, relSparks, 38);
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("RELEASE TRAIN", 36, 90);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "900 62px system-ui, -apple-system, sans-serif";
+            ctx.fillText(fmtNum(Math.round(rel.count * animP)), 36, 156);
+            ctx.fillStyle = "rgba(246, 243, 238, 0.84)";
+            ctx.font = "500 15px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`versions tagged in ${currentYear}`, 36, 184);
+
+            const rCards = [
+              { k: "VERSION JOURNEY", v: `${rel.firstTag || "—"} → ${rel.lastTag || "—"}`, s: vs && vs.releasesDeltaPct !== null ? `${vs.releasesDeltaPct > 0 ? "+" : ""}${vs.releasesDeltaPct}% vs ${vs.prevYear}` : "Continuous delivery" },
+              { k: "RELEASE CADENCE", v: rel.avgDaysBetweenReleases ? `${rel.avgDaysBetweenReleases}d` : "—", s: "avg days between releases" },
+            ];
+            rCards.forEach((rc, idx) => {
+              const x = 36 + idx * 150;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
+              drawRoundedRect(ctx, x, 212, 140, 102, 12);
+              ctx.fill();
+              ctx.strokeStyle = idx === 0 ? "rgba(255, 179, 109, 0.48)" : "rgba(255, 255, 255, 0.14)";
+              ctx.stroke();
+              ctx.fillStyle = "rgba(246, 243, 238, 0.56)";
+              ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+              ctx.fillText(rc.k, x + 12, 236);
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, rc.v, 116, 22, 12, 800);
+              ctx.fillText(rc.v, x + 12, 268);
+              ctx.fillStyle = "#ffb36d";
+              setFittedFont(ctx, rc.s, 116, 10.5, 8.5, 600);
+              ctx.fillText(rc.s, x + 12, 294);
+            });
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.055)";
+            drawRoundedRect(ctx, 352, 86, 332, 124, 12);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+            ctx.stroke();
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+            ctx.fillText("MAJOR & MINOR MILESTONES", 368, 108);
+            const majors = (rel.majorMinorTags || []).slice(0, 8);
+            let px = 368;
+            let py = 124;
+            majors.forEach((tag) => {
+              const lbl = `v${tag.replace(/^v/, "")}`;
+              ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+              const pw = ctx.measureText(lbl).width + 18;
+              if (px + pw > 668) { px = 368; py += 28; }
+              ctx.fillStyle = "rgba(255, 136, 13, 0.2)";
+              drawRoundedRect(ctx, px, py, pw, 22, 11);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255, 179, 109, 0.5)";
+              ctx.stroke();
+              ctx.fillStyle = "#ffb36d";
+              ctx.fillText(lbl, px + 9, py + 15);
+              px += pw + 6;
+            });
+
+            const mRel = rel.monthlyReleases || new Array(12).fill(0);
+            const mRelMax = Math.max(1, ...mRel);
+            const pkRelIdx = mRel.indexOf(mRelMax);
+            ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+            drawRoundedRect(ctx, 352, 222, 332, 150, 12);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+            ctx.stroke();
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+            ctx.fillText("RELEASES PER MONTH", 368, 244);
+            for (let m = 0; m < 12; m += 1) {
+              const rv = mRel[m] || 0;
+              const bx = 368 + m * 25.2;
+              const bh = Math.max(rv > 0 ? 4 : 1, (rv / mRelMax) * 86 * animP);
+              ctx.fillStyle = m === pkRelIdx ? "#ff880d" : "rgba(255, 255, 255, 0.28)";
+              drawRoundedRect(ctx, bx, 344 - bh, 17, bh, 3.5);
+              ctx.fill();
+              ctx.fillStyle = "rgba(246, 243, 238, 0.58)";
+              ctx.font = "600 9px system-ui, -apple-system, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(MONTH_SHORT[m][0], bx + 8.5, 360);
+              ctx.textAlign = "left";
+            }
+          } else if (sc.id === "milestones") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("POSTERIZARR MILESTONES", 36, 90);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 30px Georgia, serif";
+            ctx.fillText(`What defined ${currentYear}`, 36, 128);
+
+            const themes = (g.themes || []).slice(0, 6);
+            let tx = 36;
+            let ty = 158;
+            themes.forEach((th) => {
+              const lbl = `${th.label} · ${th.commits}`;
+              ctx.font = "700 10.5px system-ui, -apple-system, sans-serif";
+              const pw = Math.min(280, ctx.measureText(lbl).width + 18);
+              if (tx + pw > 316) { tx = 36; ty += 28; }
+              ctx.fillStyle = "rgba(255, 136, 13, 0.18)";
+              drawRoundedRect(ctx, tx, ty, pw, 22, 11);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255, 179, 109, 0.45)";
+              ctx.stroke();
+              ctx.fillStyle = "#ffb36d";
+              ctx.fillText(lbl, tx + 9, ty + 15);
+              tx += pw + 6;
+            });
+
+            const hls = (yData.highlights || []).slice(0, 4);
+            hls.forEach((hl, idx) => {
+              const hx = 340 + (idx % 2) * 176;
+              const hy = 86 + Math.floor(idx / 2) * 144;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
+              drawRoundedRect(ctx, hx, hy, 166, 132, 12);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+              ctx.stroke();
+              ctx.fillStyle = "#ff880d";
+              ctx.fillRect(hx, hy + 10, 3.5, 112);
+
+              ctx.fillStyle = "#ffb36d";
+              ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+              ctx.fillText((hl.tag || currentYear).toUpperCase(), hx + 12, hy + 22);
+
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "700 12.5px system-ui, -apple-system, sans-serif";
+              drawWrappedLines(ctx, hl.title, hx + 12, hy + 42, 142, 15, 2);
+
+              ctx.fillStyle = "rgba(246, 243, 238, 0.78)";
+              ctx.font = "500 10.5px system-ui, -apple-system, sans-serif";
+              drawWrappedLines(ctx, hl.detail, hx + 12, hy + 80, 142, 13.5, 3);
+            });
+          } else if (sc.id === "evolution") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("CODEBASE FOOTPRINT", 36, 92);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 32px Georgia, serif";
+            drawWrappedLines(ctx, "How Posterizarr grew", 36, 132, 280, 36, 2);
+            ctx.fillStyle = "rgba(246, 243, 238, 0.8)";
+            ctx.font = "500 13.5px system-ui, -apple-system, sans-serif";
+            drawWrappedLines(ctx, "From a single PowerShell script in 2024 to a modular core engine, React WebUI, FastAPI backend, and Zensical docs.", 36, 206, 280, 19, 4);
+
+            const snap = g.codebaseSnapshot || { totalFiles: 0, psModules: 0, frontendComponents: 0, docPages: 0 };
+            const prevSnap = vs ? vs.prevCodebaseSnapshot : null;
+            const diffTxt = (curr, prev, fb) => {
+              if (!prev) return fb;
+              const d = curr - prev;
+              return d === 0 ? `same as ${vs.prevYear}` : `${d > 0 ? "+" : ""}${d} vs ${vs.prevYear}`;
+            };
+            const eCards = [
+              { k: "TRACKED FILES", v: fmtNum(Math.round(snap.totalFiles * animP)), s: diffTxt(snap.totalFiles, prevSnap && prevSnap.totalFiles, "at year end") },
+              { k: "POWERSHELL MODULES", v: fmtNum(Math.round(snap.psModules * animP)), s: diffTxt(snap.psModules, prevSnap && prevSnap.psModules, "under modules/") },
+              { k: "WEBUI SOURCE FILES", v: fmtNum(Math.round(snap.frontendComponents * animP)), s: diffTxt(snap.frontendComponents, prevSnap && prevSnap.frontendComponents, "React components") },
+              { k: "DOCS PAGES", v: fmtNum(Math.round(snap.docPages * animP)), s: diffTxt(snap.docPages, prevSnap && prevSnap.docPages, "Markdown guides") },
+            ];
+            eCards.forEach((ec, idx) => {
+              const x = 356 + (idx % 2) * 168;
+              const y = 96 + Math.floor(idx / 2) * 136;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
+              drawRoundedRect(ctx, x, y, 156, 122, 12);
+              ctx.fill();
+              ctx.strokeStyle = idx === 0 ? "rgba(255, 179, 109, 0.48)" : "rgba(255, 255, 255, 0.14)";
+              ctx.stroke();
+              ctx.fillStyle = "rgba(246, 243, 238, 0.58)";
+              ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+              ctx.fillText(ec.k, x + 14, y + 26);
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, ec.v, 128, 34, 16, 800);
+              ctx.fillText(ec.v, x + 14, y + 72);
+              ctx.fillStyle = "#ffb36d";
+              setFittedFont(ctx, ec.s, 128, 11, 8.5, 600);
+              ctx.fillText(ec.s, x + 14, y + 102);
+            });
+          } else if (sc.id === "community") {
+            drawCanvasFirework(ctx, 210, 106, (st - 0.1) / 0.85, introSparks2, 36);
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("COMMUNITY & CONTRIBUTORS", 36, 92);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 32px Georgia, serif";
+            drawWrappedLines(ctx, `${g.contributors.total} human contributors`, 36, 132, 290, 36, 2);
+
+            const gh = yData.github || {};
+            const cCards = [
+              { k: "NEW IN " + currentYear, v: `+${g.contributors.newContributors}` },
+              { k: "MERGED PRS", v: gh.mergedPRs != null ? fmtNum(gh.mergedPRs) : "—" },
+              { k: "CLOSED ISSUES", v: gh.closedIssues != null ? fmtNum(gh.closedIssues) : "—" },
+            ];
+            cCards.forEach((cc, idx) => {
+              const x = 36 + idx * 100;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
+              drawRoundedRect(ctx, x, 218, 92, 84, 10);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+              ctx.stroke();
+              ctx.fillStyle = "rgba(246, 243, 238, 0.56)";
+              ctx.font = "700 8.5px system-ui, -apple-system, sans-serif";
+              ctx.fillText(cc.k, x + 10, 238);
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, cc.v, 72, 22, 12, 800);
+              ctx.fillText(cc.v, x + 10, 276);
+            });
+            if (overview.stars) {
+              ctx.fillStyle = "#ffd43b";
+              ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+              ctx.fillText(`★ ${fmtNum(overview.stars)} total stars · ${fmtNum(overview.forks || 0)} forks`, 36, 332);
+            }
+
+            (g.contributors.topContributors || []).slice(0, 5).forEach((c, idx) => {
+              const cy = 96 + idx * 54;
+              ctx.fillStyle = idx === 0 ? "rgba(255, 136, 13, 0.2)" : "rgba(255, 255, 255, 0.06)";
+              drawRoundedRect(ctx, 356, cy, 328, 44, 10);
+              ctx.fill();
+              ctx.strokeStyle = idx === 0 ? "rgba(255, 179, 109, 0.48)" : "rgba(255, 255, 255, 0.1)";
+              ctx.stroke();
+              ctx.fillStyle = "#ffb36d";
+              ctx.font = "800 13px system-ui, -apple-system, sans-serif";
+              ctx.fillText(`#${idx + 1}`, 372, cy + 27);
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, c.name, 165, 13.5, 10, 700);
+              ctx.fillText(c.name, 404, cy + 27);
+              ctx.fillStyle = "rgba(246, 243, 238, 0.82)";
+              ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+              ctx.textAlign = "right";
+              ctx.fillText(`${fmtNum(c.commits)} (${c.sharePct}%)`, 670, cy + 27);
+              ctx.textAlign = "left";
+            });
+          } else if (sc.id === "docker") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#7dd3fc";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("CONTAINER ADOPTION · GHCR", 36, 92);
+
+            if (dk && dk.totalPulls) {
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, fmtNum(dk.totalPulls), 296, 52, 28, 900);
+              ctx.fillText(fmtNum(Math.round(dk.totalPulls * animP)), 36, 154);
+              ctx.fillStyle = "rgba(246, 243, 238, 0.82)";
+              ctx.font = "500 13px system-ui, -apple-system, sans-serif";
+              ctx.fillText(`total pulls (${dk.image || "ghcr.io/fscorrupt/posterizarr"})`, 36, 180);
+
+              const dCards = [
+                { k: `RECENT (${dk.last30dDays || 30}D)`, v: fmtCompact(dk.last30dPulls), s: dk.avgDailyPulls ? `~${fmtNum(dk.avgDailyPulls)} / day` : "" },
+                { k: "PEAK PULL DAY", v: dk.peakDay ? fmtNum(dk.peakDay.pulls) : "—", s: dk.peakDay ? dk.peakDay.date : "" },
+              ];
+              dCards.forEach((dc, idx) => {
+                const x = 36 + idx * 150;
+                ctx.fillStyle = "rgba(255, 255, 255, 0.065)";
+                drawRoundedRect(ctx, x, 212, 140, 102, 12);
+                ctx.fill();
+                ctx.strokeStyle = idx === 0 ? "rgba(56, 189, 248, 0.45)" : "rgba(255, 255, 255, 0.14)";
+                ctx.stroke();
+                ctx.fillStyle = "rgba(246, 243, 238, 0.56)";
+                ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+                ctx.fillText(dc.k, x + 12, 236);
+                ctx.fillStyle = "#ffffff";
+                setFittedFont(ctx, dc.v, 116, 24, 13, 800);
+                ctx.fillText(dc.v, x + 12, 270);
+                ctx.fillStyle = "#7dd3fc";
+                setFittedFont(ctx, dc.s, 116, 10.5, 8.5, 600);
+                ctx.fillText(dc.s, x + 12, 296);
+              });
+
+              const daily = dk.dailyPulls || [];
+              if (daily.length) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+                drawRoundedRect(ctx, 352, 86, 332, 286, 14);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(56, 189, 248, 0.26)";
+                ctx.stroke();
+                ctx.fillStyle = "#7dd3fc";
+                ctx.font = "700 10.5px system-ui, -apple-system, sans-serif";
+                ctx.fillText(`DAILY GHCR PULLS (LAST ${daily.length}D)`, 370, 112);
+
+                const dMax = Math.max(1, ...daily.map((d) => d.pulls));
+                const stepW = 296 / daily.length;
+                daily.forEach((d, idx) => {
+                  const bh = Math.max(4, (d.pulls / dMax) * 198 * animP);
+                  const bx = 370 + idx * stepW;
+                  const isPk = dk.peakDay && d.date === dk.peakDay.date;
+                  ctx.fillStyle = isPk ? "#ff880d" : "rgba(56, 189, 248, 0.65)";
+                  drawRoundedRect(ctx, bx, 334 - bh, Math.max(4, stepW * 0.68), bh, 3);
+                  ctx.fill();
+                  if (isPk) {
+                    ctx.fillStyle = "#ffb36d";
+                    ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText(fmtCompact(d.pulls), bx + stepW * 0.34, 334 - bh - 6);
+                    ctx.textAlign = "left";
+                  }
+                });
+                ctx.fillStyle = "rgba(246, 243, 238, 0.6)";
+                ctx.font = "600 9.5px system-ui, -apple-system, sans-serif";
+                ctx.fillText(daily[0].date.slice(5), 370, 354);
+                ctx.textAlign = "right";
+                ctx.fillText(daily[daily.length - 1].date.slice(5), 666, 354);
+                ctx.textAlign = "left";
+              }
+            }
+          } else if (sc.id === "telemetry") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("LIVE COMMUNITY FLEET", 36, 92);
+
+            if (tel && tel.totalInstances) {
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "900 60px system-ui, -apple-system, sans-serif";
+              ctx.fillText(fmtNum(Math.round(tel.totalInstances * animP)), 36, 156);
+              ctx.fillStyle = "rgba(246, 243, 238, 0.82)";
+              ctx.font = "500 14px system-ui, -apple-system, sans-serif";
+              ctx.fillText(`active instances across ${tel.countryCount || "70+"} countries`, 36, 182);
+
+              const topPlat = tel.platforms && tel.platforms[0] ? `${tel.platforms[0].name} ${tel.platforms[0].sharePct}%` : "";
+              const topArch = tel.architectures && tel.architectures[0] ? `${tel.architectures[0].name} ${tel.architectures[0].sharePct}%` : "";
+              const mVers = (tel.majorVersions || []).slice(0, 3).map((v) => `${v.name} ${v.sharePct}%`);
+              const pills = [topPlat, topArch, ...mVers].filter(Boolean);
+              let px = 36;
+              let py = 206;
+              pills.forEach((pl, idx) => {
+                ctx.font = "700 10.5px system-ui, -apple-system, sans-serif";
+                const pw = ctx.measureText(pl).width + 18;
+                if (px + pw > 326) { px = 36; py += 28; }
+                ctx.fillStyle = idx === 0 || pl.startsWith("v4") ? "rgba(255, 136, 13, 0.2)" : "rgba(255, 255, 255, 0.08)";
+                drawRoundedRect(ctx, px, py, pw, 22, 11);
+                ctx.fill();
+                ctx.strokeStyle = idx === 0 || pl.startsWith("v4") ? "rgba(255, 179, 109, 0.5)" : "rgba(255, 255, 255, 0.16)";
+                ctx.stroke();
+                ctx.fillStyle = idx === 0 || pl.startsWith("v4") ? "#ffb36d" : "#f6f3ee";
+                ctx.fillText(pl, px + 9, py + 15);
+                px += pw + 6;
+              });
+
+              ctx.fillStyle = "rgba(255, 255, 255, 0.055)";
+              drawRoundedRect(ctx, 352, 86, 332, 286, 14);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+              ctx.stroke();
+              const tMax = Math.max(1, ...(tel.targets || []).map((t) => t.count));
+              (tel.targets || []).slice(0, 4).forEach((tg, idx) => {
+                const ty = 104 + idx * 38;
+                ctx.fillStyle = "#f6f3ee";
+                ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+                ctx.fillText(tg.name, 370, ty + 12);
+                ctx.fillStyle = "#ffb36d";
+                ctx.textAlign = "right";
+                ctx.fillText(`${fmtNum(Math.round(tg.count * animP))} (${tg.sharePct}%)`, 666, ty + 12);
+                ctx.textAlign = "left";
+                ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+                drawRoundedRect(ctx, 370, ty + 19, 296, 8, 4);
+                ctx.fill();
+                ctx.fillStyle = idx === 0 ? "#ff880d" : "rgba(255, 179, 109, 0.68)";
+                drawRoundedRect(ctx, 370, ty + 19, Math.max(6, (tg.count / tMax) * 296 * animP), 8, 4);
+                ctx.fill();
+              });
+
+              const cList = (tel.topCountries || []).slice(0, 6);
+              if (cList.length) {
+                ctx.fillStyle = "rgba(246, 243, 238, 0.58)";
+                ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+                ctx.fillText("TOP COUNTRIES", 370, 276);
+                let cx = 370;
+                let cy = 288;
+                cList.forEach((c) => {
+                  const lbl = `${c.name} ${c.count}`;
+                  ctx.font = "600 10px system-ui, -apple-system, sans-serif";
+                  const cw = ctx.measureText(lbl).width + 16;
+                  if (cx + cw > 668) { cx = 370; cy += 26; }
+                  if (cy <= 342) {
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+                    drawRoundedRect(ctx, cx, cy, cw, 20, 10);
+                    ctx.fill();
+                    ctx.fillStyle = "#f6f3ee";
+                    ctx.fillText(lbl, cx + 8, cy + 14);
+                    cx += cw + 6;
+                  }
+                });
+              }
+            }
+          } else if (sc.id === "years") {
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText("YEAR BY YEAR · POSTERIZARR OVER TIME", 36, 84);
+
+            const blocks = [
+              { title: "HUMAN COMMITS", key: "humanCommits", maxV: maxCommitRow },
+              { title: "RELEASES TAGGED", key: "releases", maxV: maxRelRow },
+              { title: "CONTRIBUTORS", key: "contributors", maxV: maxContribRow },
+              { title: "CODEBASE FILES", key: "totalFiles", maxV: maxFilesRow },
+            ];
+            blocks.forEach((blk, bIdx) => {
+              const bx = 36 + (bIdx % 2) * 332;
+              const by = 104 + Math.floor(bIdx / 2) * 140;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.055)";
+              drawRoundedRect(ctx, bx, by, 316, 126, 12);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+              ctx.stroke();
+
+              ctx.fillStyle = "rgba(246, 243, 238, 0.62)";
+              ctx.font = "700 10.5px system-ui, -apple-system, sans-serif";
+              ctx.fillText(blk.title, bx + 14, by + 22);
+
+              yoyRows.forEach((r, rIdx) => {
+                const ry = by + 46 + rIdx * 24;
+                const val = Number(r[blk.key]) || 0;
+                const isCur = r.year === currentYear;
+                ctx.fillStyle = isCur ? "#ffb36d" : "rgba(246, 243, 238, 0.72)";
+                ctx.font = "800 11.5px system-ui, -apple-system, sans-serif";
+                ctx.fillText(r.year, bx + 14, ry);
+
+                ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+                drawRoundedRect(ctx, bx + 54, ry - 8.5, 194, 8, 4);
+                ctx.fill();
+
+                const bw = Math.max(6, (val / blk.maxV) * 194 * animP);
+                ctx.fillStyle = isCur ? "#ff880d" : "rgba(255, 255, 255, 0.36)";
+                drawRoundedRect(ctx, bx + 54, ry - 8.5, bw, 8, 4);
+                ctx.fill();
+
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "700 11.5px system-ui, -apple-system, sans-serif";
+                ctx.textAlign = "right";
+                ctx.fillText(fmtNum(Math.round(val * animP)), bx + 302, ry);
+                ctx.textAlign = "left";
+              });
+            });
+          } else {
+            // Scene 6: Grand Finale Summary + Fireworks & Confetti
+            drawCanvasFirework(ctx, 185, 108, st / 0.68, finaleSparks1, 44);
+            drawCanvasFirework(ctx, 565, 118, (st - 0.12) / 0.68, finaleSparks2, 42);
+            drawCanvasFirework(ctx, 370, 92, (st - 0.28) / 0.66, finaleSparks3, 40);
+
+            ctx.globalAlpha = enter;
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+            ctx.fillText(yData.era.toUpperCase(), 36, 86);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "900 44px system-ui, -apple-system, sans-serif";
+            ctx.fillText(`Wrapped ${currentYear}`, 36, 132);
+
+            const sumCards = [
+              { k: "HUMAN COMMITS", v: fmtNum(g.humanCommits), s: vs && vs.commitsDeltaPct !== null ? `${vs.commitsDeltaPct > 0 ? "+" : ""}${vs.commitsDeltaPct}% vs ${vs.prevYear}` : "Year 1" },
+              { k: "RELEASES TAGGED", v: fmtNum(rel.count), s: `${rel.firstTag || "—"} → ${rel.lastTag || "—"}` },
+              { k: "CONTRIBUTORS", v: fmtNum(g.contributors.total), s: `+${fmtNum(g.contributors.newContributors)} new builders` },
+              { k: "TOP FOCUS", v: topSub.split(" (")[0], s: `Peak: ${g.peakMonth.monthName} (${g.peakMonth.commits})` },
+            ];
+            sumCards.forEach((c, idx) => {
+              const x = 36 + (idx % 2) * 166;
+              const y = 152 + Math.floor(idx / 2) * 112;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.075)";
+              drawRoundedRect(ctx, x, y, 156, 100, 12);
+              ctx.fill();
+              ctx.strokeStyle = idx === 0 ? "rgba(255, 179, 109, 0.52)" : "rgba(255, 255, 255, 0.15)";
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+
+              ctx.fillStyle = "rgba(246, 243, 238, 0.6)";
+              ctx.font = "700 9.5px system-ui, -apple-system, sans-serif";
+              ctx.fillText(c.k, x + 12, y + 22);
+
+              ctx.fillStyle = "#ffffff";
+              setFittedFont(ctx, c.v, 132, 26, 12, 800);
+              ctx.fillText(c.v, x + 12, y + 56);
+
+              ctx.fillStyle = "#ffb36d";
+              setFittedFont(ctx, c.s, 132, 11, 8.5, 600);
+              ctx.fillText(c.s, x + 12, y + 82);
+            });
+
+            // Right: YoY card + Global reach badge
+            ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+            drawRoundedRect(ctx, 376, 152, 308, 212, 14);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255, 179, 109, 0.28)";
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffb36d";
+            ctx.font = "700 10.5px system-ui, -apple-system, sans-serif";
+            ctx.fillText("YEAR BY YEAR · HUMAN COMMITS", 392, 178);
+
+            yoyRows.forEach((r, rIdx) => {
+              const ry = 206 + rIdx * 28;
+              const isCur = r.year === currentYear;
+              ctx.fillStyle = isCur ? "#ffb36d" : "rgba(246, 243, 238, 0.74)";
+              ctx.font = "800 12px system-ui, -apple-system, sans-serif";
+              ctx.fillText(r.year, 392, ry);
+
+              ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+              drawRoundedRect(ctx, 434, ry - 9, 176, 9, 4.5);
+              ctx.fill();
+
+              const bw = Math.max(8, (r.humanCommits / maxCommitRow) * 176);
+              ctx.fillStyle = isCur ? "#ff880d" : "rgba(255, 255, 255, 0.36)";
+              drawRoundedRect(ctx, 434, ry - 9, bw, 9, 4.5);
+              ctx.fill();
+
+              ctx.fillStyle = "#ffffff";
+              ctx.textAlign = "right";
+              ctx.fillText(fmtNum(r.humanCommits), 668, ry);
+              ctx.textAlign = "left";
+            });
+
+            const reachParts = [];
+            if (overview.stars) reachParts.push(`★ ${fmtNum(overview.stars)} Stars`);
+            if (dk && dk.totalPulls && currentYear === DATA.defaultYear) reachParts.push(`${dk.totalPullsFormatted || fmtCompact(dk.totalPulls)} Pulls`);
+            if (tel && tel.totalInstances) reachParts.push(`${fmtNum(tel.totalInstances)} Fleet`);
+            if (reachParts.length) {
+              ctx.fillStyle = "rgba(255, 136, 13, 0.18)";
+              drawRoundedRect(ctx, 392, 316, 276, 32, 10);
+              ctx.fill();
+              ctx.fillStyle = "#ffd43b";
+              setFittedFont(ctx, reachParts.join("  ·  "), 256, 12, 9.5, 700);
+              ctx.textAlign = "center";
+              ctx.fillText(reachParts.join("  ·  "), 530, 336);
+              ctx.textAlign = "left";
+            }
+
+            // Confetti shower
+            for (const cf of confetti) {
+              if (st < cf.delay) continue;
+              const ct = st - cf.delay;
+              const cy = cf.y0 + cf.vy * ct * 1.45;
+              if (cy < -12 || cy > H + 12) continue;
+              const cx = cf.x + cf.vx * ct + Math.sin(ct * 14 + cf.rot0) * 9;
+              ctx.save();
+              ctx.translate(cx, cy);
+              ctx.rotate(cf.rot0 + cf.vRot * ct);
+              ctx.scale(1, Math.cos(ct * 18 + cf.rot0));
+              ctx.globalAlpha = 0.92;
+              ctx.fillStyle = cf.color;
+              ctx.fillRect(-cf.w / 2, -cf.h / 2, cf.w, cf.h);
+              ctx.restore();
+            }
           }
-          await new Promise((r) => setTimeout(r, 0));
+          ctx.restore();
+
+          // Footer
+          ctx.fillStyle = "rgba(246, 243, 238, 0.6)";
+          const footParts = [`github.com/${DATA.repo}`];
+          if (overview.stars) footParts.push(`★ ${fmtNum(overview.stars)}`);
+          if (dk && dk.totalPulls && currentYear === DATA.defaultYear) footParts.push(`${dk.totalPullsFormatted || fmtCompact(dk.totalPulls)} pulls`);
+          if (tel && tel.totalInstances) footParts.push(`${fmtNum(tel.totalInstances)} fleet`);
+          const footTxt = footParts.join("  ·  ");
+          setFittedFont(ctx, footTxt, W - 72, 11, 9, 600);
+          ctx.fillText(footTxt, 36, H - 18);
+
+          const imgData = ctx.getImageData(0, 0, W, H);
+          const isSceneLast = lf === sc.frames - 1;
+          encoder.addFrame(imgData.data, isSceneLast ? sc.holdCs : DELAY_CS);
+
+          globalFrame += 1;
+          if (globalFrame % 2 === 0) {
+            if (gifBtn) {
+              gifBtn.textContent = `Rendering Slide ${sIdx + 1}/${scenes.length}… ${Math.round((globalFrame / totalFrames) * 100)}%`;
+            }
+            await new Promise((r) => setTimeout(r, 0));
+          }
         }
       }
 
@@ -1528,7 +2515,7 @@
       a.download = `posterizarr-wrapped-${currentYear}.gif`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      showToast("Animated GIF downloaded!");
+      showToast("Full story GIF downloaded!");
     } catch (err) {
       console.error(err);
       showToast("GIF export failed");
@@ -1536,21 +2523,38 @@
       isEncodingGif = false;
       if (gifBtn) {
         gifBtn.disabled = false;
-        gifBtn.textContent = origLabel || "Download Animated GIF (Fireworks)";
+        gifBtn.textContent = origLabel || "Download Full Story (GIF)";
       }
     }
   }
 
-  // Event listeners
-  tapZonesEl.addEventListener("click", (e) => {
-    const zone = e.target.closest("[data-dir]");
-    if (!zone) return;
-    if (zone.dataset.dir === "prev") {
+  // Event listeners — smart non-blocking navigation on slides
+  slidesEl.addEventListener("click", (e) => {
+    if (e.target.closest("button, a, input, select, textarea, [role='button'], .interactive-safe, .summary-actions, .share-panel")) {
+      return;
+    }
+    if (activeSlides[slideIndex] && activeSlides[slideIndex].id === "summary") {
+      return;
+    }
+    const rect = stageEl.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+    if (relX < 0.26) {
       if (slideIndex > 0) goToSlide(slideIndex - 1);
     } else {
       revealAllStepsOrNext();
     }
   });
+
+  if (footActionEl) {
+    footActionEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (activeSlides[slideIndex] && activeSlides[slideIndex].id === "summary") {
+        copyDiscordSummary();
+      } else {
+        goToSlide(activeSlides.length - 1);
+      }
+    });
+  }
 
   navPrevEl.addEventListener("click", () => {
     if (slideIndex > 0) goToSlide(slideIndex - 1);

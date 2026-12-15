@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T07:33:10.979297+00:00",
+  "generatedAt": "2026-12-15T07:54:36.694019+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
@@ -1007,14 +1007,14 @@
         ]
       },
       "git": {
-        "totalCommits": 2431,
-        "humanCommits": 1146,
+        "totalCommits": 2432,
+        "humanCommits": 1147,
         "mergeCommits": 199,
         "botCommits": 1086,
-        "linesAdded": 291297,
+        "linesAdded": 296496,
         "linesDeleted": 147573,
-        "netLines": 143724,
-        "filesTouched": 521,
+        "netLines": 148923,
+        "filesTouched": 530,
         "monthlyCommits": [
           130,
           67,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          43
+          44
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          36501
+          41700
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           226,
-          202,
+          203,
           197,
           228,
           176,
@@ -1067,7 +1067,7 @@
           4,
           9,
           114,
-          149,
+          150,
           148,
           120,
           68,
@@ -1087,7 +1087,7 @@
         "peakHour": 8,
         "nightOwlPct": 5.6,
         "codingPersona": "Early Bird Engineer",
-        "activeDays": 219,
+        "activeDays": 220,
         "longestStreak": {
           "days": 25,
           "startDate": "2026-10-19",
@@ -1104,9 +1104,9 @@
           "subject": "Fix missing Gradient on specific set of settings."
         },
         "lastCommit": {
-          "date": "2026-12-14",
-          "hash": "b9b56ed4",
-          "subject": "Guard stale-data pruning with export verification"
+          "date": "2026-12-15",
+          "hash": "2205afa4",
+          "subject": "Add Posterizarr Wrapped year-in-review"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1116,
+              "commits": 1117,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1180,7 +1180,7 @@
             "label": "WebUI Frontend",
             "touches": 1433,
             "linesAdded": 171294,
-            "sharePct": 32.8
+            "sharePct": 32.7
           },
           {
             "id": "core",
@@ -1199,16 +1199,16 @@
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 625,
-            "linesAdded": 108344,
-            "sharePct": 14.3
+            "touches": 635,
+            "linesAdded": 113543,
+            "sharePct": 14.5
           },
           {
             "id": "other",
             "label": "Config & Other",
-            "touches": 194,
-            "linesAdded": 146952,
-            "sharePct": 4.4
+            "touches": 196,
+            "linesAdded": 152151,
+            "sharePct": 4.5
           },
           {
             "id": "infra",
@@ -1232,7 +1232,7 @@
           },
           {
             "label": "Docs & Guides",
-            "commits": 230
+            "commits": 231
           },
           {
             "label": "Dynamic Overlays",
@@ -1252,7 +1252,7 @@
           },
           {
             "label": "Docker & CI",
-            "commits": 89
+            "commits": 90
           },
           {
             "label": "Plex",
@@ -1260,10 +1260,10 @@
           }
         ],
         "codebaseSnapshot": {
-          "totalFiles": 500,
+          "totalFiles": 509,
           "psModules": 28,
           "frontendComponents": 117,
-          "docPages": 36
+          "docPages": 37
         }
       },
       "releases": {
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 2.2,
-        "commitsDelta": 25,
+        "commitsDeltaPct": 2.3,
+        "commitsDelta": 26,
         "releasesDeltaPct": -48.5,
         "releasesDelta": -64,
         "contributorsDelta": 7,
-        "linesDeltaPct": 14.7,
+        "linesDeltaPct": 16.8,
         "starsDeltaPct": null,
         "prevMonthlyCommits": [
           36,
@@ -1431,16 +1431,16 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1146,
-      "totalCommits": 2431,
-      "linesAdded": 291297,
+      "humanCommits": 1147,
+      "totalCommits": 2432,
+      "linesAdded": 296496,
       "releases": 68,
       "contributors": 12,
-      "activeDays": 219,
+      "activeDays": 220,
       "starsGained": null,
       "mergedPRs": 151,
       "closedIssues": 81,
-      "totalFiles": 500
+      "totalFiles": 509
     }
   ],
   "telemetry": null
