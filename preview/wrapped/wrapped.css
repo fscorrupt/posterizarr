@@ -112,7 +112,7 @@ body {
 #stage {
   position: relative;
   height: var(--H);
-  width: min(100vw, calc(var(--H) * 0.5625));
+  width: 100vw;
   overflow: hidden;
   container-type: size;
   background:
@@ -123,21 +123,24 @@ body {
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-@media (min-width: 640px) and (min-height: 560px) {
-  :root {
-    --H: min(100dvh - 32px, 960px);
-  }
+#stage > * {
+  font-size: clamp(14px, 4.1cqw, 17px);
+}
+
+@media (min-width: 860px) and (min-height: 540px) {
   #stage {
-    border-radius: 22px;
+    width: min(90vw, 1100px);
+    height: min(86dvh, 690px);
+    border-radius: 26px;
+  }
+  #stage > * {
+    font-size: clamp(14.5px, 1.48cqw, 17.5px);
   }
   .side-nav {
     display: flex;
+    width: 48px;
+    height: 48px;
   }
-}
-
-#stage > * {
-  font-size: min(4.1vw, calc(var(--H) * 0.0195));
-  font-size: min(4.1cqw, 1.95cqh);
 }
 
 /* Animated cinema orbs, film grain & live FX canvas */
@@ -358,21 +361,28 @@ body {
 #slides {
   position: absolute;
   inset: 0;
-  z-index: 5;
+  z-index: 6;
+  pointer-events: auto;
 }
 
 .slide {
   position: absolute;
   inset: 0;
-  padding: calc(3.9em + env(safe-area-inset-top)) 1.15em calc(2.4em + env(safe-area-inset-bottom));
+  padding: calc(3.9em + env(safe-area-inset-top)) 1.15em calc(2.7em + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 0.75em;
+  overflow-y: auto;
+  scrollbar-width: none;
   opacity: 0;
   pointer-events: none;
   transform: translateY(10px) scale(0.99);
   transition: opacity 0.36s ease, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.slide::-webkit-scrollbar {
+  display: none;
 }
 
 .slide.active {
@@ -383,12 +393,36 @@ body {
 
 .slide.scroll-fit {
   justify-content: flex-start;
-  overflow-y: auto;
-  scrollbar-width: none;
 }
 
-.slide.scroll-fit::-webkit-scrollbar {
-  display: none;
+.slide-split {
+  display: flex;
+  flex-direction: column;
+  gap: 0.78em;
+  width: 100%;
+}
+
+.slide-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72em;
+  min-width: 0;
+}
+
+@media (min-width: 860px) and (min-height: 540px) {
+  .slide {
+    padding: 4.4em 2.5em 3.1em;
+    justify-content: center;
+  }
+  .slide.scroll-fit {
+    justify-content: center;
+  }
+  .slide-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    gap: 2.2em;
+    align-items: center;
+  }
 }
 
 /* Reveal engine */
@@ -992,9 +1026,97 @@ body {
 .summary-actions {
   display: flex;
   flex-direction: column;
-  gap: 0.48em;
+  gap: 0.52em;
   position: relative;
   z-index: 15;
+}
+
+.share-panel {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 179, 109, 0.28);
+  border-radius: 18px;
+  padding: 1.05em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 40px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65em;
+}
+
+/* Desktop intro poster showcase fan */
+.poster-fan {
+  display: none;
+}
+
+@media (min-width: 860px) and (min-height: 540px) {
+  .poster-fan {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85em;
+    align-items: center;
+    padding: 0.5em 0;
+  }
+  .poster-card {
+    background: linear-gradient(165deg, rgba(255, 136, 13, 0.18), rgba(20, 16, 14, 0.88));
+    border: 1px solid rgba(255, 179, 109, 0.36);
+    border-radius: 16px;
+    padding: 1.15em 0.9em;
+    aspect-ratio: 2 / 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 18px 40px rgba(0, 0, 0, 0.45);
+    transition: transform 0.35s ease;
+  }
+  .poster-card:nth-child(1) { transform: rotate(-4deg) translateY(0.5em); }
+  .poster-card:nth-child(2) { transform: translateY(-0.5em) scale(1.04); border-color: rgba(255, 212, 59, 0.55); }
+  .poster-card:nth-child(3) { transform: rotate(4deg) translateY(0.5em); }
+  .poster-card-k {
+    font-size: 0.66em;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--orange-light);
+    font-weight: 700;
+  }
+  .poster-card-v {
+    font-size: 1.65em;
+    font-weight: 900;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+  .poster-card-s {
+    font-size: 0.72em;
+    color: var(--muted);
+  }
+  .milestone-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6em;
+  }
+  .yoy-table {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6em;
+  }
+}
+
+.hour-strip {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 2px;
+  align-items: end;
+  height: 3.1em;
+}
+
+.hour-bar {
+  width: 100%;
+  height: var(--h, 12%);
+  border-radius: 3px 3px 1px 1px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.hour-bar.peak {
+  background: var(--orange);
+  box-shadow: 0 0 8px rgba(255, 136, 13, 0.65);
 }
 
 .btn-primary,
@@ -1048,19 +1170,6 @@ body {
   transform: translateY(-1px);
 }
 
-/* Tap navigation overlay */
-#tap-zones {
-  position: absolute;
-  inset: 3.8em 0 2.3em;
-  display: grid;
-  grid-template-columns: 28% 72%;
-  z-index: 8;
-}
-
-.slide.on-summary ~ #tap-zones {
-  pointer-events: none;
-}
-
 .interactive-safe {
   position: relative;
   z-index: 14;
@@ -1069,15 +1178,50 @@ body {
 /* Footer */
 #stage-foot {
   position: absolute;
-  bottom: calc(0.55em + env(safe-area-inset-bottom));
-  left: 1.1em;
-  right: 1.1em;
+  bottom: calc(0.6em + env(safe-area-inset-bottom));
+  left: 1.15em;
+  right: 1.15em;
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  font-size: 0.68em;
+  gap: 0.6em;
+  font-size: 0.7em;
   color: var(--faint);
-  z-index: 12;
+  z-index: 20;
   pointer-events: none;
+}
+
+#hint-text {
+  display: none;
+}
+
+@media (min-width: 860px) and (min-height: 540px) {
+  #stage-foot {
+    left: 2.5em;
+    right: 2.5em;
+  }
+  #hint-text {
+    display: inline;
+  }
+}
+
+.foot-btn {
+  pointer-events: auto;
+  border: 1px solid rgba(255, 179, 109, 0.36);
+  background: rgba(255, 136, 13, 0.14);
+  color: var(--orange-light);
+  font: inherit;
+  font-weight: 700;
+  padding: 0.32em 0.8em;
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.foot-btn:hover {
+  background: rgba(255, 136, 13, 0.28);
+  transform: translateY(-1px);
 }
 
 #toast {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T07:37:06.425919+00:00",
+  "generatedAt": "2026-12-15T07:57:15.882303+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2432,
-        "humanCommits": 1147,
+        "totalCommits": 2434,
+        "humanCommits": 1148,
         "mergeCommits": 199,
-        "botCommits": 1086,
-        "linesAdded": 296496,
-        "linesDeleted": 147573,
-        "netLines": 148923,
+        "botCommits": 1087,
+        "linesAdded": 298258,
+        "linesDeleted": 148191,
+        "netLines": 150067,
         "filesTouched": 530,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          44
+          45
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          41700
+          43462
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           226,
-          203,
+          204,
           197,
           228,
           176,
@@ -1067,7 +1067,7 @@
           4,
           9,
           114,
-          150,
+          151,
           148,
           120,
           68,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-15",
-          "hash": "2205afa4",
-          "subject": "Add Posterizarr Wrapped year-in-review"
+          "hash": "0eacf36f",
+          "subject": "Expand Wrapped stories and GIF exports"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1117,
+              "commits": 1118,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1187,7 +1187,7 @@
             "label": "Core Engine (PowerShell)",
             "touches": 1088,
             "linesAdded": 175629,
-            "sharePct": 24.9
+            "sharePct": 24.8
           },
           {
             "id": "backend",
@@ -1199,9 +1199,9 @@
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 635,
-            "linesAdded": 113543,
-            "sharePct": 14.5
+            "touches": 638,
+            "linesAdded": 115305,
+            "sharePct": 14.6
           },
           {
             "id": "other",
@@ -1232,7 +1232,7 @@
           },
           {
             "label": "Docs & Guides",
-            "commits": 231
+            "commits": 232
           },
           {
             "label": "Dynamic Overlays",
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 2.3,
-        "commitsDelta": 26,
+        "commitsDeltaPct": 2.4,
+        "commitsDelta": 27,
         "releasesDeltaPct": -48.5,
         "releasesDelta": -64,
         "contributorsDelta": 7,
-        "linesDeltaPct": 16.8,
+        "linesDeltaPct": 17.5,
         "starsDeltaPct": null,
         "prevMonthlyCommits": [
           36,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1147,
-      "totalCommits": 2432,
-      "linesAdded": 296496,
+      "humanCommits": 1148,
+      "totalCommits": 2434,
+      "linesAdded": 298258,
       "releases": 68,
       "contributors": 12,
       "activeDays": 220,
