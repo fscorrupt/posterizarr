@@ -1142,17 +1142,6 @@ body {
   box-shadow: 0 8px 24px rgba(255, 136, 13, 0.36);
 }
 
-.btn-gif {
-  animation: shimmerText 4s ease-in-out infinite;
-}
-
-.btn-primary:disabled,
-.btn-secondary:disabled {
-  opacity: 0.65;
-  cursor: wait;
-  transform: none;
-}
-
 .btn-secondary {
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.07);
@@ -1203,48 +1192,6 @@ body {
   #hint-text {
     display: inline;
   }
-}
-
-.foot-btn {
-  pointer-events: auto;
-  border: 1px solid rgba(255, 179, 109, 0.36);
-  background: rgba(255, 136, 13, 0.14);
-  color: var(--orange-light);
-  font: inherit;
-  font-weight: 700;
-  padding: 0.32em 0.8em;
-  border-radius: 999px;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-  transition: transform 0.15s ease, background 0.15s ease;
-}
-
-.foot-btn:hover {
-  background: rgba(255, 136, 13, 0.28);
-  transform: translateY(-1px);
-}
-
-#toast {
-  position: absolute;
-  bottom: 2.8em;
-  left: 50%;
-  transform: translateX(-50%) translateY(10px);
-  background: rgba(16, 16, 16, 0.94);
-  border: 1px solid rgba(255, 136, 13, 0.55);
-  color: var(--fg);
-  padding: 0.45em 0.9em;
-  border-radius: 999px;
-  font-size: 0.76em;
-  font-weight: 700;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 30;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-#toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
 }
 
 .muted-note {
