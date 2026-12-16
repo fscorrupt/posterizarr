@@ -1181,16 +1181,27 @@ def parse_mediux_yaml(yaml_text: str) -> Dict[str, Any]:
             continue
 
         raw_key = str(entry_id).strip()
-        key_match = re.match(
-            r"^(movie|show|collection)-(.+?)(?:-set-([A-Za-z0-9_-]+))?$",
-            raw_key,
-            re.IGNORECASE,
-        )
-        key_prefix = key_match.group(1).lower() if key_match else ""
-        clean_entry_id = key_match.group(2).strip() if key_match else raw_key
-        parsed_set_id = (
-            key_match.group(3).strip() if (key_match and key_match.group(3)) else ""
-        )
+        key_prefix = ""
+        clean_entry_id = raw_key
+        parsed_set_id = ""
+
+        lower_key = raw_key.lower()
+        for prefix in ("movie", "show", "collection"):
+            token = f"{prefix}-"
+            if lower_key.startswith(token) and len(raw_key) > len(token):
+                key_prefix = prefix
+                rest = raw_key[len(token):]
+                set_idx = rest.lower().rfind("-set-")
+                if set_idx > 0:
+                    candidate_set_id = rest[set_idx + 5:]
+                    if candidate_set_id and re.fullmatch(r"[A-Za-z0-9_-]+", candidate_set_id):
+                        clean_entry_id = rest[:set_idx].strip()
+                        parsed_set_id = candidate_set_id.strip()
+                    else:
+                        clean_entry_id = rest.strip()
+                else:
+                    clean_entry_id = rest.strip()
+                break
 
         match_block = (
             entry_data.get("match") if isinstance(entry_data.get("match"), dict) else {}
