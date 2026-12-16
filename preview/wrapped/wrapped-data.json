@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T11:33:46.037558+00:00",
+  "generatedAt": "2026-12-16T12:45:13.470610+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3418371,
+    "totalPulls": 3420387,
     "totalPullsFormatted": "3.42M",
-    "last30dPulls": 1071707,
+    "last30dPulls": 1073723,
     "last30dDays": 30,
-    "avgDailyPulls": 35724,
+    "avgDailyPulls": 35791,
     "peakDay": {
       "date": "2026-12-15",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-16",
-        "pulls": 20591
+        "pulls": 22607
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2446,
-        "humanCommits": 1152,
+        "totalCommits": 2448,
+        "humanCommits": 1153,
         "mergeCommits": 201,
-        "botCommits": 1093,
-        "linesAdded": 298999,
-        "linesDeleted": 150180,
-        "netLines": 148819,
+        "botCommits": 1094,
+        "linesAdded": 299059,
+        "linesDeleted": 150198,
+        "netLines": 148861,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          49
+          50
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          44203
+          44263
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,13 +1051,13 @@
         "weekdayCommits": [
           226,
           205,
-          200,
+          201,
           228,
           176,
           72,
           45
         ],
-        "weekendSharePct": 10.2,
+        "weekendSharePct": 10.1,
         "hourlyCommits": [
           3,
           3,
@@ -1072,7 +1072,7 @@
           121,
           68,
           86,
-          58,
+          59,
           76,
           90,
           51,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-16",
-          "hash": "2e39d6a2",
-          "subject": "Add notification settings defaults"
+          "hash": "fe78a06d",
+          "subject": "Track poster asset title changes"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1122,
+              "commits": 1123,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1187,13 +1187,13 @@
             "label": "Core Engine (PowerShell)",
             "touches": 1091,
             "linesAdded": 176363,
-            "sharePct": 24.8
+            "sharePct": 24.7
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 961,
-            "linesAdded": 169573,
+            "touches": 963,
+            "linesAdded": 169633,
             "sharePct": 21.8
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 722
+            "commits": 723
           },
           {
             "label": "Docs & Guides",
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 2.8,
-        "commitsDelta": 31,
+        "commitsDeltaPct": 2.9,
+        "commitsDelta": 32,
         "releasesDeltaPct": -47.7,
         "releasesDelta": -63,
         "contributorsDelta": 7,
-        "linesDeltaPct": 17.7,
+        "linesDeltaPct": 17.8,
         "starsDeltaPct": -34.3,
         "prevMonthlyCommits": [
           36,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1152,
-      "totalCommits": 2446,
-      "linesAdded": 298999,
+      "humanCommits": 1153,
+      "totalCommits": 2448,
+      "linesAdded": 299059,
       "releases": 69,
       "contributors": 12,
       "activeDays": 221,
