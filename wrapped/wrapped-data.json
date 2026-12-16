@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T08:20:12.090158+00:00",
+  "generatedAt": "2026-12-16T08:44:09.416142+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3412313,
+    "totalPulls": 3412431,
     "totalPullsFormatted": "3.41M",
-    "last30dPulls": 1065649,
+    "last30dPulls": 1065767,
     "last30dDays": 30,
-    "avgDailyPulls": 35522,
+    "avgDailyPulls": 35526,
     "peakDay": {
       "date": "2026-12-15",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-16",
-        "pulls": 14533
+        "pulls": 14651
       }
     ]
   },
@@ -1007,10 +1007,10 @@
         ]
       },
       "git": {
-        "totalCommits": 2442,
+        "totalCommits": 2443,
         "humanCommits": 1149,
         "mergeCommits": 202,
-        "botCommits": 1091,
+        "botCommits": 1092,
         "linesAdded": 298263,
         "linesDeleted": 150081,
         "netLines": 148182,
@@ -1267,9 +1267,9 @@
         }
       },
       "releases": {
-        "count": 68,
+        "count": 69,
         "firstTag": "2.2.15",
-        "lastTag": "4.0.10",
+        "lastTag": "4.0.11",
         "majorMinorTags": [
           "3.0.0",
           "3.1.0",
@@ -1291,13 +1291,13 @@
           7,
           1,
           7,
-          4
+          5
         ]
       },
       "github": {
         "mergedPRs": 154,
         "closedIssues": 83,
-        "githubReleases": 68,
+        "githubReleases": 69,
         "releaseHighlights": [
           {
             "tag": "4.0.0",
@@ -1362,8 +1362,8 @@
         "prevYear": "2025",
         "commitsDeltaPct": 2.5,
         "commitsDelta": 28,
-        "releasesDeltaPct": -48.5,
-        "releasesDelta": -64,
+        "releasesDeltaPct": -47.7,
+        "releasesDelta": -63,
         "contributorsDelta": 7,
         "linesDeltaPct": 17.5,
         "starsDeltaPct": -34.3,
@@ -1432,9 +1432,9 @@
       "year": "2026",
       "era": "The v4 Platform Era",
       "humanCommits": 1149,
-      "totalCommits": 2442,
+      "totalCommits": 2443,
       "linesAdded": 298263,
-      "releases": 68,
+      "releases": 69,
       "contributors": 12,
       "activeDays": 220,
       "starsGained": 337,
