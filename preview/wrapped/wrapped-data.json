@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T12:45:13.470610+00:00",
+  "generatedAt": "2026-12-16T16:25:07.966484+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
     "forks": 42,
-    "openIssues": 1,
+    "openIssues": 2,
     "createdAt": "2024-02-02T10:09:57Z",
     "homepage": "https://fscorrupt.github.io/posterizarr/"
   },
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3420387,
-    "totalPullsFormatted": "3.42M",
-    "last30dPulls": 1073723,
+    "totalPulls": 3428022,
+    "totalPullsFormatted": "3.43M",
+    "last30dPulls": 1081358,
     "last30dDays": 30,
-    "avgDailyPulls": 35791,
+    "avgDailyPulls": 36045,
     "peakDay": {
       "date": "2026-12-15",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-16",
-        "pulls": 22607
+        "pulls": 30242
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2448,
-        "humanCommits": 1153,
+        "totalCommits": 2450,
+        "humanCommits": 1154,
         "mergeCommits": 201,
-        "botCommits": 1094,
-        "linesAdded": 299059,
+        "botCommits": 1095,
+        "linesAdded": 299062,
         "linesDeleted": 150198,
-        "netLines": 148861,
+        "netLines": 148864,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          50
+          51
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          44263
+          44266
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           226,
           205,
-          201,
+          202,
           228,
           176,
           72,
@@ -1076,7 +1076,7 @@
           76,
           90,
           51,
-          25,
+          26,
           32,
           28,
           25,
@@ -1085,7 +1085,7 @@
           4
         ],
         "peakHour": 8,
-        "nightOwlPct": 5.6,
+        "nightOwlPct": 5.5,
         "codingPersona": "Early Bird Engineer",
         "activeDays": 221,
         "longestStreak": {
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-16",
-          "hash": "fe78a06d",
-          "subject": "Track poster asset title changes"
+          "hash": "67331d40",
+          "subject": "Allow unauthenticated image endpoints"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1123,
+              "commits": 1124,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1192,9 +1192,9 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 963,
-            "linesAdded": 169633,
-            "sharePct": 21.8
+            "touches": 964,
+            "linesAdded": 169636,
+            "sharePct": 21.9
           },
           {
             "id": "docs",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 723
+            "commits": 724
           },
           {
             "label": "Docs & Guides",
@@ -1361,7 +1361,7 @@
       "vsPrevYear": {
         "prevYear": "2025",
         "commitsDeltaPct": 2.9,
-        "commitsDelta": 32,
+        "commitsDelta": 33,
         "releasesDeltaPct": -47.7,
         "releasesDelta": -63,
         "contributorsDelta": 7,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1153,
-      "totalCommits": 2448,
-      "linesAdded": 299059,
+      "humanCommits": 1154,
+      "totalCommits": 2450,
+      "linesAdded": 299062,
       "releases": 69,
       "contributors": 12,
       "activeDays": 221,
