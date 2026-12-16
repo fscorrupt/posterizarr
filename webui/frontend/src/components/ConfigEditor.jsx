@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Settings,
   Database,
   Palette,
@@ -115,6 +116,143 @@ const PasswordInput = ({ value, onChange, disabled, placeholder }) => {
       >
         {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>
+    </div>
+  );
+};
+
+// Ordered Preferred MediUX Creators Editor
+const MediuxPreferredCreatorsEditor = ({ value, onChange, disabled }) => {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState("");
+  const creators = Array.isArray(value)
+    ? value
+    : typeof value === "string" && value
+      ? value.split(/[,\r\n]+/).map((s) => s.trim()).filter(Boolean)
+      : [];
+
+  const addCreators = (rawText) => {
+    const parts = String(rawText || "")
+      .split(/[,\r\n]+/)
+      .map((s) => s.trim().replace(/^@+/, "").trim())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    const seen = new Set(creators.map((c) => String(c).trim().toLowerCase()));
+    const next = [...creators];
+    for (const part of parts) {
+      const lower = part.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        next.push(part);
+      }
+    }
+    onChange(next);
+    setDraft("");
+  };
+
+  const moveCreator = (index, delta) => {
+    const target = index + delta;
+    if (target < 0 || target >= creators.length) return;
+    const next = [...creators];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    onChange(next);
+  };
+
+  const removeCreator = (index) => {
+    onChange(creators.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className={`space-y-2.5 ${disabled ? "opacity-50" : ""}`}>
+      {!disabled && (
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCreators(draft);
+              }
+            }}
+            placeholder={t("configEditor.mediuxCreators.placeholder", {
+              defaultValue: "Add MediUX username (e.g. DIIIVOY, RedHeadJedi)",
+            })}
+            className="w-full min-w-0 flex-1 px-3 py-2 bg-theme-bg border border-theme rounded-lg text-sm text-theme-text focus:outline-none focus:border-theme-primary"
+          />
+          <button
+            type="button"
+            onClick={() => addCreators(draft)}
+            disabled={!draft.trim()}
+            className="px-3 py-2 text-xs font-medium bg-theme-bg text-theme-primary border border-theme-primary rounded-lg hover:bg-theme-hover transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {t("configEditor.mediuxCreators.add", { defaultValue: "Add Creator" })}
+          </button>
+        </div>
+      )}
+
+      <div className="space-y-1.5 p-2.5 bg-theme-bg/50 rounded-lg border border-theme min-h-[48px]">
+        {creators.length === 0 ? (
+          <p className="text-xs text-theme-muted italic py-0.5">
+            {t("configEditor.mediuxCreators.empty", {
+              defaultValue: "Optional — leave empty to sort MediUX sets by popularity only.",
+            })}
+          </p>
+        ) : (
+          creators.map((creator, idx) => (
+            <div
+              key={`${creator.toLowerCase()}-${idx}`}
+              className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-theme-card border border-theme rounded-lg text-xs"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-1.5 py-0.5 rounded bg-theme-primary/15 text-theme-primary font-mono text-[11px] shrink-0">
+                  #{idx + 1}
+                </span>
+                <span className="font-medium text-theme-text truncate">{creator}</span>
+              </div>
+              {!disabled && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => moveCreator(idx, -1)}
+                    disabled={idx === 0}
+                    className="p-1 text-theme-muted hover:text-theme-text disabled:opacity-30"
+                    title={t("common.moveUp", { defaultValue: "Move up" })}
+                  >
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveCreator(idx, 1)}
+                    disabled={idx === creators.length - 1}
+                    className="p-1 text-theme-muted hover:text-theme-text disabled:opacity-30"
+                    title={t("common.moveDown", { defaultValue: "Move down" })}
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeCreator(idx)}
+                    className="p-1 text-theme-muted hover:text-red-500"
+                    title={t("common.remove", { defaultValue: "Remove" })}
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      <p className="text-[11px] text-theme-muted">
+        {t("configEditor.mediuxCreators.help", {
+          defaultValue:
+            "Optional priority order (case-insensitive). Matching creators are fetched first ahead of the 40-set cap and shown at the top of the MediUX Set Browser.",
+        })}
+      </p>
     </div>
   );
 };
@@ -468,9 +606,15 @@ function ConfigEditor() {
     setHasUnsavedChanges(true);
   };
 
-    const getDisplayName = (key) => key === "UseSilo" || key.startsWith("Silo")
-        ? t(`silo.fields.${key}`, { defaultValue: displayNames[key] || key })
-        : displayNames[key] ? displayNames[key] : key.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim();
+    const getDisplayName = (key) => {
+        if (key === "UseSilo" || key.startsWith("Silo")) {
+            return t(`silo.fields.${key}`, { defaultValue: displayNames[key] || key });
+        }
+        if (key.startsWith("TitleCard") && key.includes("SpoilerBlur")) {
+            return t(`configEditor.spoilerBlur.fields.${key}`, { defaultValue: displayNames[key] || key });
+        }
+        return displayNames[key] ? displayNames[key] : key.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim();
+    };
 
   // Filtering & Search Logic
 
@@ -647,6 +791,7 @@ function ConfigEditor() {
     if (key === "NewLineWords" && !getValue("NewLineOnSpecificWords")) return true;
     if (key === "TmdbLanguageMappings") return false; // Show it unconditionally or based on TMDB provider
     if (key === "TitleCardSkipWords" && !getValue("SkipTBA")) return true;
+    if (["TitleCardSpoilerBlurTags", "TitleCardSpoilerBlurStrength", "TitleCardSpoilerBlurGrayscale", "TitleCardSpoilerBlurHideTitleText", "TitleCardSpoilerBlurSkipDynamicOverlays"].includes(key) && !getValue("TitleCardEnableSpoilerBlur")) return true;
 
     // Logo Logic
     if (["UseClearlogo", "UseClearart", "LogoTextFallback", "ConvertLogoColor", "TextlessPosterBypass"].includes(key)) {
@@ -1238,7 +1383,9 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
     const value = usingFlatStructure ? config[settingKey] : config[groupName]?.[settingKey];
         const settingTooltip = settingKey === "UseSilo" || settingKey.startsWith("Silo")
             ? t(`silo.tooltips.${settingKey}`, { defaultValue: tooltips[settingKey] || "" })
-            : tooltips[settingKey];
+            : (settingKey.startsWith("TitleCard") && settingKey.includes("SpoilerBlur"))
+                ? t(`configEditor.spoilerBlur.tooltips.${settingKey}`, { defaultValue: tooltips[settingKey] || "" })
+                : tooltips[settingKey];
     const isWide = (settingKey === "NewLineOnSpecificSymbols" && groupName === "Text Formatting") || settingKey.includes("ResolutionOverlays") || settingKey.includes("LibstoExclude") || settingKey === "AgregarrTriggerEnabled";
     const uniqueId = `setting-${groupName}-${settingKey}`;
     const fieldKey = usingFlatStructure ? settingKey : `${groupName}.${settingKey}`;
@@ -1322,11 +1469,21 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
         if (settingKey === "tvdbapi") return renderValidate("tvdb", "Enter TVDB API Key");
         if (settingKey === "FanartTvAPIKey") return renderValidate("fanart", "Enter Fanart API Key");
         if (settingKey === "MediuxAPIKey") return renderValidate("mediux", "Enter MediUX API Key");
-        if (settingKey === "NewLineSymbols" || settingKey === "SymbolsToKeepOnNewLine" || settingKey === "SkipWords" || settingKey === "TitleCardSkipWords") {
+        if (settingKey === "MediuxPreferredCreators") {
+            return (
+                <MediuxPreferredCreatorsEditor
+                    value={value}
+                    onChange={(nextCreators) => updateValue(fieldKey, nextCreators)}
+                    disabled={disabled}
+                />
+            );
+        }
+        if (settingKey === "NewLineSymbols" || settingKey === "SymbolsToKeepOnNewLine" || settingKey === "SkipWords" || settingKey === "TitleCardSkipWords" || settingKey === "TitleCardSpoilerBlurTags") {
             const symbols = Array.isArray(value)
                 ? value
                 : (typeof value === "string" && value ? value.split(",") : []);
             const isSkipWord = settingKey === "SkipWords" || settingKey === "TitleCardSkipWords";
+            const isSpoilerBlurTag = settingKey === "TitleCardSpoilerBlurTags";
 
             const handleUpdateSymbol = (index, newValue) => {
                 const newSymbols = [...symbols];
@@ -1355,7 +1512,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
                                     disabled={disabled}
                                     className="max-w-full bg-transparent border-none focus:ring-0 p-0 text-xs font-mono text-theme-primary min-w-[20px]"
                                     style={{ width: `${Math.max(symbol.length, 1) + 0.5}ch` }}
-                                    placeholder={isSkipWord ? "Word" : "⎵"}
+                                    placeholder={isSpoilerBlurTag ? t("configEditor.spoilerBlur.tagPlaceholder", { defaultValue: "Tag" }) : (isSkipWord ? "Word" : "⎵")}
                                 />
                                 {!disabled && (
                                     <button
@@ -1368,18 +1525,18 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
                                 )}
                             </div>
                         ))}
-                        {symbols.length === 0 && <span className="text-xs text-theme-muted italic py-1">{isSkipWord ? "No words defined" : "No symbols defined"}</span>}
+                        {symbols.length === 0 && <span className="text-xs text-theme-muted italic py-1">{isSpoilerBlurTag ? t("configEditor.spoilerBlur.noTags", { defaultValue: "No tags defined" }) : (isSkipWord ? "No words defined" : "No symbols defined")}</span>}
                     </div>
                     {!disabled && (
                         <button
                             onClick={handleAddSymbol}
                             className="flex items-center gap-2 px-3 py-1.5 text-xs bg-theme-bg text-theme-primary border border-theme-primary rounded-lg hover:bg-theme-hover transition-colors"
                         >
-                            <Plus className="w-3 h-3" /> {isSkipWord ? "Add Word" : "Add Symbol"}
+                            <Plus className="w-3 h-3" /> {isSpoilerBlurTag ? t("configEditor.spoilerBlur.addTag", { defaultValue: "Add Tag" }) : (isSkipWord ? "Add Word" : "Add Symbol")}
                         </button>
                     )}
                     <p className="text-[10px] text-theme-muted italic">
-                        {isSkipWord ? t("configEditor.skipWordsHelp") : "Spaces are preserved exactly as typed inside the boxes."}
+                        {isSpoilerBlurTag ? t("configEditor.spoilerBlur.tagsHelp", { defaultValue: "Case-insensitive match against Plex Labels or Jellyfin/Emby Tags on the show (e.g. blur_titlecards, spoilable)." }) : (isSkipWord ? t("configEditor.skipWordsHelp") : "Spaces are preserved exactly as typed inside the boxes.")}
                     </p>
                     {isSkipWord && (
                         <div className="min-w-0 space-y-2 text-[10px] leading-relaxed text-theme-muted">
@@ -1547,7 +1704,7 @@ const SettingCard = ({ settingKey, groupName, config, usingFlatStructure, webuiL
             const logoSource = isTrue(readPrereq("UseClearart")) ? "clearart" : "clearlogo";
             return (<div className="relative"><select value={logoSource} onChange={(e) => applyPrereqUpdates({ UseClearlogo: e.target.value === "clearlogo" ? "true" : "false", UseClearart: e.target.value === "clearart" ? "true" : "false" })} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="clearlogo">{t("configEditor.logoSource.clearlogo", { defaultValue: "Clearlogo (title logo only)" })}</option><option value="clearart">{t("configEditor.logoSource.clearart", { defaultValue: "Clearart (logo with artwork)" })}</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         }
-        if (settingKey === "FavProvider") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none uppercase`}><option value="tmdb">TMDB</option><option value="tvdb">TVDB</option><option value="fanart">FANART</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
+        if (settingKey === "FavProvider") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none uppercase`}><option value="tmdb">TMDB</option><option value="tvdb">TVDB</option><option value="fanart">FANART</option><option value="mediux">MEDIUX</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "ProviderPriorityMode") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="Simple">Simple (Favorite Provider)</option><option value="Global">Global Custom Order</option><option value="PerMediaType">Per-Media Type Custom Order</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "tmdb_vote_sorting") return (<div className="relative"><select value={stringValue} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="vote_average">Vote Average</option><option value="vote_count">Vote Count</option><option value="primary">Primary (Default TMDB View)</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);
         if (settingKey === "SquareArtFileName") return (<div className="relative"><select value={stringValue || "squareArt.jpg"} onChange={(e) => updateValue(fieldKey, e.target.value)} disabled={disabled} className={`${commonInputClass} appearance-none`}><option value="squareArt.jpg">squareArt.jpg (Plex &amp; Kometa)</option><option value="square.jpg">square.jpg (Plex &amp; Kometa)</option><option value="backgroundSquare.jpg">backgroundSquare.jpg (Plex &amp; Kometa)</option><option value="all">All (squareArt + square + backgroundSquare)</option></select><ChevronDown className="absolute right-3 top-3 w-4 h-4 text-theme-muted pointer-events-none" /></div>);

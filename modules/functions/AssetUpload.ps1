@@ -1,4 +1,69 @@
 
+function Clear-OtherMediaServerBackdrops {
+    param (
+        [string]$ItemId,
+        [object]$ExistingImageInfo = $null
+    )
+
+    $indices = @()
+    $getOk = $false
+    $info = $ExistingImageInfo
+    if ($null -eq $info) {
+        try {
+            $info = Invoke-RestMethod -Method Get -Uri "$OtherMediaServerUrl/items/$ItemId/images/" -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
+            $getOk = $true
+        }
+        catch {
+            $info = $null
+        }
+    }
+    else {
+        $getOk = $true
+    }
+
+    if ($getOk -and $null -ne $info) {
+        $backdropEntries = @($info | Where-Object { $_.ImageType -eq 'Backdrop' })
+        $seen = @{}
+        for ($i = 0; $i -lt $backdropEntries.Count; $i++) {
+            $entry = $backdropEntries[$i]
+            $idx = if ($null -ne $entry.ImageIndex -and "$($entry.ImageIndex)" -match '^\d+$') { [int]$entry.ImageIndex } else { $i }
+            if (-not $seen.ContainsKey($idx)) {
+                $seen[$idx] = $true
+                $indices += $idx
+            }
+        }
+        $indices = @($indices | Sort-Object -Descending)
+    }
+    elseif (-not $getOk) {
+        $indices = @(0)
+    }
+
+    $deletedCount = 0
+    foreach ($idx in $indices) {
+        $deleteUrl = "$OtherMediaServerUrl/items/$ItemId/images/Backdrop/$idx"
+        try {
+            $null = Invoke-RestMethod -Uri $deleteUrl -Method Delete -ErrorAction Stop -Headers $global:OtherMediaServerHeaders
+            Write-Entry -Subtext "Image successfully deleted..." -Path $global:configLogging -Color Green -log Info
+            $deletedCount++
+        }
+        catch {
+            if ($_.Exception.Response -is [System.Net.Http.HttpResponseMessage] -and $_.Exception.Response.Content) {
+                try {
+                    $response = $_.Exception.Response.Content.ReadAsStringAsync().Result
+                }
+                catch {
+                    $response = "Unable to read server response (content may be disposed)."
+                }
+                Write-Entry -Subtext "Failed to delete image. Server response: $response" -Path $global:configLogging -Color Red -log Error
+            }
+            else {
+                Write-Entry -Subtext "Failed to delete image. Error: $_" -Path $global:configLogging -Color Red -log Error
+            }
+        }
+    }
+    return $deletedCount
+}
+
 function UploadOtherMediaServerArtwork {
     param (
         [string]$itemId,
@@ -36,6 +101,7 @@ function UploadOtherMediaServerArtwork {
 
     # Clear value to ensure no old data causes a false skip
     $value = $null
+    $Imageinfo = $null
 
     # Only run the EXIF check if the switch was NOT provided
     if (-not $SkipExifCheck) {
@@ -113,27 +179,9 @@ function UploadOtherMediaServerArtwork {
             $isExclusive = ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ReplaceThumbwithBackdropExclusively -eq 'true')
 
             if (-not $isExclusive) {
-                $deleteUrl = "$OtherMediaServerUrl/items/$itemId/images/$imageType/0"
-                # Make the API request to delete the backdrop image
-                try {
-                    # Delete the existing image first
-                    $response = Invoke-RestMethod -Uri $deleteUrl -Method Delete -ErrorAction Stop -Headers $global:OtherMediaServerHeaders
-                    Write-Entry -Subtext "Image successfully deleted..." -Path $global:configLogging -Color Green -log Info
+                $deletedBackdrops = Clear-OtherMediaServerBackdrops -ItemId $itemId -ExistingImageInfo $Imageinfo
+                for ($d = 0; $d -lt $deletedBackdrops; $d++) {
                     $global:UploadCount = Increment-GlobalStat 'UploadCount'
-                }
-                catch {
-                    if ($_.Exception.Response -is [System.Net.Http.HttpResponseMessage] -and $_.Exception.Response.Content) {
-                        try {
-                            $response = $_.Exception.Response.Content.ReadAsStringAsync().Result
-                        }
-                        catch {
-                            $response = "Unable to read server response (content may be disposed)."
-                        }
-                        Write-Entry -Subtext "Failed to delete image. Server response: $response" -Path $global:configLogging -Color Red -log Error
-                    }
-                    else {
-                        Write-Entry -Subtext "Failed to delete image. Error: $_" -Path $global:configLogging -Color Red -log Error
-                    }
                 }
             }
 
@@ -234,6 +282,10 @@ function Push-EmbyAsset {
         Write-Entry -Subtext "Restoring $Type for $ItemId from $AssetPath" -Path $global:configLogging -Color Cyan -log Info
         $bytes = [System.IO.File]::ReadAllBytes($AssetPath)
         $imageBase64 = [Convert]::ToBase64String($bytes)
+
+        if ($Type -eq 'Backdrop') {
+            $null = Clear-OtherMediaServerBackdrops -ItemId $ItemId
+        }
 
         $uri = "$OtherMediaServerUrl/Items/$ItemId/Images/$Type/"
         try {

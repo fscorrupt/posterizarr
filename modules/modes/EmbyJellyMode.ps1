@@ -487,7 +487,7 @@
     $AllShows = $Libraries | Where-Object { $_.'Library Type' -eq 'Series' }
     $AllMovies = $Libraries | Where-Object { $_.'Library Type' -eq 'Movie' }
     Write-Entry -Subtext "Found '$($Libraries.count)' Items ($($AllMovies.Count) Movies, $($AllShows.Count) Shows)..." -Path $global:configLogging -Color Cyan -log Info
-    $Libraries | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\OtherMediaServerLibExport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+    $Libraries | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\OtherMediaServerLibExport.csv" -Delimiter ';' -Encoding UTF8
     Write-Entry -Message "Export everything to a csv: $global:ScriptRoot\Logs\OtherMediaServerLibExport.csv" -Path $global:configLogging -Color White -log Info
 
     Write-Entry -Message "Starting episode data query now - This can take a while..." -Path $global:configLogging -Color Cyan -Log Info
@@ -628,6 +628,7 @@
                 "Path"                         = $show.Path
                 "OtherMediaServerBackgroundUrl"= $show.OtherMediaServerBackgroundUrl
                 "OtherMediaServerSeasonTag"    = $SeasonEpisodes[0].SeriesPrimaryImageTag
+                "Labels"                       = $show.Labels
             }
 
             # Add the season object to the array
@@ -720,11 +721,12 @@
                 'extraFolder'                  = $data.'extraFolder'
                 'Path'                         = $data.'Path'
                 'OtherMediaServerBackgroundUrl'= $data.'OtherMediaServerBackgroundUrl'
+                'Labels'                       = $data.'Labels'
             })
     }
 
     # Export the formatted data to CSV
-    $FormattedData | Select-Object * | Export-Csv -Path "$global:ScriptRoot\Logs\OtherMediaServerEpisodeExport.csv" -NoTypeInformation -Delimiter ';' -Encoding UTF8 -Force
+    $FormattedData | Select-Object * | Export-CsvAtomic -Path "$global:ScriptRoot\Logs\OtherMediaServerEpisodeExport.csv" -Delimiter ';' -Encoding UTF8
     $Episodedata = $FormattedData
     if ($AllEpisodes -and $AllEpisodes.Items.Count -gt 0) {
         Write-Entry -Subtext "Found '$($AllEpisodes.Items.count)' Episodes across $($Episodedata.Count) seasons..." -Path $global:configLogging -Color Cyan -log Info
@@ -824,6 +826,9 @@
 
             Invoke-TitleCardCreation -episode $_
         } -ThrottleLimit $(if ($config.PrerequisitePart.ParallelJobs) { $config.PrerequisitePart.ParallelJobs } else { 5 })
+        if ($EnableTitleCardSpoilerBlur -ne 'true' -and $HasSpoilerBlurFlag -and $SpoilerBlurFlagPath -and (Test-Path -LiteralPath $SpoilerBlurFlagPath)) {
+            Remove-Item -LiteralPath $SpoilerBlurFlagPath -Force -ErrorAction SilentlyContinue
+        }
     }
     # Asset Cleanup
     if ($AssetCleanup -eq 'true') {

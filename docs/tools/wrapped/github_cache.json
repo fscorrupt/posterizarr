@@ -1,0 +1,309 @@
+{
+  "repo": "fscorrupt/posterizarr",
+  "fetchedAt": "2026-12-15T07:06:00.656800+00:00",
+  "overview": {
+    "stars": 1007,
+    "forks": 41,
+    "openIssues": 3,
+    "createdAt": "2024-02-02T10:09:57Z",
+    "homepage": "https://fscorrupt.github.io/posterizarr/"
+  },
+  "docker": {
+    "registry": "ghcr.io",
+    "image": "ghcr.io/fscorrupt/posterizarr",
+    "totalPulls": 3364633,
+    "totalPullsFormatted": "3.36M",
+    "last30dPulls": 1051521,
+    "last30dDays": 30,
+    "avgDailyPulls": 35051,
+    "peakDay": {
+      "date": "2026-12-09",
+      "pulls": 43154
+    },
+    "dailyPulls": [
+      {
+        "date": "2026-11-15",
+        "pulls": 33552
+      },
+      {
+        "date": "2026-11-16",
+        "pulls": 35008
+      },
+      {
+        "date": "2026-11-17",
+        "pulls": 37722
+      },
+      {
+        "date": "2026-11-18",
+        "pulls": 33968
+      },
+      {
+        "date": "2026-11-19",
+        "pulls": 37986
+      },
+      {
+        "date": "2026-11-20",
+        "pulls": 39911
+      },
+      {
+        "date": "2026-11-21",
+        "pulls": 35619
+      },
+      {
+        "date": "2026-11-22",
+        "pulls": 36526
+      },
+      {
+        "date": "2026-11-23",
+        "pulls": 41383
+      },
+      {
+        "date": "2026-11-24",
+        "pulls": 39897
+      },
+      {
+        "date": "2026-11-25",
+        "pulls": 39894
+      },
+      {
+        "date": "2026-11-26",
+        "pulls": 40203
+      },
+      {
+        "date": "2026-11-27",
+        "pulls": 40024
+      },
+      {
+        "date": "2026-11-28",
+        "pulls": 32250
+      },
+      {
+        "date": "2026-11-29",
+        "pulls": 8194
+      },
+      {
+        "date": "2026-11-30",
+        "pulls": 6512
+      },
+      {
+        "date": "2026-12-01",
+        "pulls": 5661
+      },
+      {
+        "date": "2026-12-02",
+        "pulls": 36480
+      },
+      {
+        "date": "2026-12-03",
+        "pulls": 41355
+      },
+      {
+        "date": "2026-12-04",
+        "pulls": 42723
+      },
+      {
+        "date": "2026-12-05",
+        "pulls": 40300
+      },
+      {
+        "date": "2026-12-06",
+        "pulls": 41899
+      },
+      {
+        "date": "2026-12-07",
+        "pulls": 39988
+      },
+      {
+        "date": "2026-12-08",
+        "pulls": 41109
+      },
+      {
+        "date": "2026-12-09",
+        "pulls": 43154
+      },
+      {
+        "date": "2026-12-10",
+        "pulls": 41426
+      },
+      {
+        "date": "2026-12-11",
+        "pulls": 42084
+      },
+      {
+        "date": "2026-12-12",
+        "pulls": 42776
+      },
+      {
+        "date": "2026-12-13",
+        "pulls": 42936
+      },
+      {
+        "date": "2026-12-14",
+        "pulls": 10981
+      }
+    ]
+  },
+  "yearly": {
+    "2024": {
+      "mergedPRs": 90,
+      "closedIssues": 80,
+      "githubReleases": 83,
+      "releaseHighlights": [
+        {
+          "tag": "1.9.0",
+          "name": "v1.9.0",
+          "publishedAt": "2024-11-07",
+          "isMajorMinor": true,
+          "highlights": [
+            "add: add ability to skip items inside libs",
+            "closes #152",
+            "add: logic to switch branch in script"
+          ]
+        },
+        {
+          "tag": "1.8.0",
+          "name": "v1.8.0",
+          "publishedAt": "2024-09-05",
+          "isMajorMinor": true,
+          "highlights": [
+            "Add Ability to Upload existing Artwork to Plex/Jellyfin/Emby",
+            "Handy on Server switches or when all metadata is gone"
+          ]
+        },
+        {
+          "tag": "1.7.0",
+          "name": "v1.7.0",
+          "publishedAt": "2024-09-04",
+          "isMajorMinor": true,
+          "highlights": [
+            "Add Emby Support"
+          ]
+        },
+        {
+          "tag": "1.6.0",
+          "name": "v1.6.0",
+          "publishedAt": "2024-09-03",
+          "isMajorMinor": true,
+          "highlights": [
+            "Add Jellyfin Support"
+          ]
+        },
+        {
+          "tag": "1.5.0",
+          "name": "v1.5.0",
+          "publishedAt": "2024-08-28",
+          "isMajorMinor": true,
+          "highlights": []
+        }
+      ],
+      "starsGained": null,
+      "cumulativeStars": null
+    },
+    "2025": {
+      "mergedPRs": 216,
+      "closedIssues": 73,
+      "githubReleases": 132,
+      "releaseHighlights": [
+        {
+          "tag": "2.2.0",
+          "name": "v2.2.0",
+          "publishedAt": "2025-12-07",
+          "isMajorMinor": true,
+          "highlights": [
+            "Add Overlay creator in https://github.com/fscorrupt/posterizarr/pull/450",
+            "Add Tautulli/Arr webhook Trigger.",
+            "Fix logo add on local asset"
+          ]
+        },
+        {
+          "tag": "2.1.0",
+          "name": "v2.1.0",
+          "publishedAt": "2025-11-06",
+          "isMajorMinor": true,
+          "highlights": [
+            "revert release workflow in https://github.com/fscorrupt/Posterizarr/pull/369",
+            "sync in https://github.com/fscorrupt/Posterizarr/pull/370",
+            "Sync in https://github.com/fscorrupt/Posterizarr/pull/380"
+          ]
+        },
+        {
+          "tag": "2.0.0",
+          "name": "v2.0.0",
+          "publishedAt": "2025-10-27",
+          "isMajorMinor": true,
+          "highlights": [
+            "\u23f0 Scheduler: Configure, enable/disable, and manually trigger the script scheduler directly from the UI.",
+            "\ud83d\udcc1 File Management: Upload your own fonts and overlay images directly through the UI, with previews.",
+            "\ud83d\udd10 Auth & Themes: The UI is protected by Basic Authentication and includes a Theme Selector (with \\arr, Plex, and Seerr themes)."
+          ]
+        }
+      ],
+      "starsGained": null,
+      "cumulativeStars": null
+    },
+    "2026": {
+      "mergedPRs": 151,
+      "closedIssues": 81,
+      "githubReleases": 68,
+      "releaseHighlights": [
+        {
+          "tag": "4.0.0",
+          "name": "v4.0.0",
+          "publishedAt": "2026-11-21",
+          "isMajorMinor": true,
+          "highlights": [
+            "Target posters or backdrops: Limit any overlay rule to posters, backdrops, or both (#685).",
+            "Use straight as overlays: Show Canon, Filler, and Mixed badges right on your episode title cards via Dynamic Overlays.",
+            "Hybrid updates: Combine scheduled Plex mirroring with real-time Posterizarr WebSocket updates."
+          ]
+        },
+        {
+          "tag": "3.3.0",
+          "name": "v3.3.0",
+          "publishedAt": "2026-09-05",
+          "isMajorMinor": true,
+          "highlights": [
+            "Environment Variable Overrides: Full headless/Docker support via AGREGARR_TRIGGER_ENABLED, AGREGARR_URL, and AGREGARR_API_KEY.",
+            "Multi-Server Support: Browse and inspect logos directly from Plex, Jellyfin, and Emby libraries.",
+            "Batch Missing-Logo Checks: Quickly scan libraries to identify movies, shows, or collections lacking logos."
+          ]
+        },
+        {
+          "tag": "3.2.0",
+          "name": "v3.2.0",
+          "publishedAt": "2026-08-04",
+          "isMajorMinor": true,
+          "highlights": [
+            "\u2705 Update Posters (Movie/Series - ON by default)",
+            "\u2705 Update Season Posters (Season - ON by default)",
+            "\u2705 Update Episode Titlecards (Episode - ON by default)"
+          ]
+        },
+        {
+          "tag": "3.1.0",
+          "name": "v3.1.0",
+          "publishedAt": "2026-07-21",
+          "isMajorMinor": true,
+          "highlights": [
+            "New Feature: Restore Mode",
+            "CLI Support: Run targeted restores by specifying -RestoreLibrary, -RestoreItem, or -RestoreType.",
+            "WebUI Integration: Easily manage and trigger restores visually using the brand-new Restore Mode Modal."
+          ]
+        },
+        {
+          "tag": "3.0.0",
+          "name": "v3.0.0",
+          "publishedAt": "2026-07-13",
+          "isMajorMinor": true,
+          "highlights": [
+            "Massive Speed Boosts: The script now processes your libraries concurrently! A 30-minute run now takes 5 minutes.",
+            "Deadlock Fixes: Fixed the infamous ImageMagick pipe deadlocks so large runs no longer hang indefinitely (Closes #604).",
+            "Fixed an issue where non-Latin (CJK/Cyrillic) titles would render completely blank."
+          ]
+        }
+      ],
+      "starsGained": null,
+      "cumulativeStars": null
+    }
+  }
+}

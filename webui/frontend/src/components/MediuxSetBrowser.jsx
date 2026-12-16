@@ -14,6 +14,7 @@ import {
   FolderOpen,
   Save,
   Image as ImageIcon,
+  Star,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../context/ToastContext";
@@ -105,6 +106,32 @@ function itemExistsLocally(item, stemsSet) {
   return Boolean(stem && stemsSet.has(stem));
 }
 
+function sortSetsByPreferredCreators(setList, creators) {
+  const cleanCreators = Array.isArray(creators)
+    ? creators.map((c) => String(c || "").trim()).filter(Boolean)
+    : [];
+  const lookup = new Map(cleanCreators.map((c, idx) => [c.toLowerCase(), idx]));
+  const annotated = (setList || []).map((s) => {
+    const key = String(s?.creator || "").trim().toLowerCase();
+    const rank = key && lookup.has(key) ? lookup.get(key) : cleanCreators.length;
+    const isPref = rank < cleanCreators.length;
+    return {
+      ...s,
+      is_preferred_creator: isPref,
+      preferred_creator_rank: isPref ? rank + 1 : null,
+    };
+  });
+  annotated.sort((a, b) => {
+    const rankA = a.preferred_creator_rank ?? cleanCreators.length + 1;
+    const rankB = b.preferred_creator_rank ?? cleanCreators.length + 1;
+    if (rankA !== rankB) return rankA - rankB;
+    const popDiff = Number(b.popularity || 0) - Number(a.popularity || 0);
+    if (popDiff !== 0) return popDiff;
+    return String(a.date_updated || "").localeCompare(String(b.date_updated || ""));
+  });
+  return annotated;
+}
+
 export default function MediuxSetBrowser({
   metadata,
   onSuccess,
@@ -153,7 +180,28 @@ export default function MediuxSetBrowser({
   );
   const [localAssetStems, setLocalAssetStems] = useState(() => new Set());
   const [localFolderExists, setLocalFolderExists] = useState(false);
+  const [preferredCreators, setPreferredCreators] = useState([]);
+  const [onlyPreferredCreators, setOnlyPreferredCreators] = useState(false);
+  const [updatingPreferred, setUpdatingPreferred] = useState(false);
   const selectionTouchedRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_URL}/mediux/preferred-creators`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.creators)) {
+          setPreferredCreators(data.creators);
+          if (typeof data?.only_preferred_creators === "boolean") {
+            setOnlyPreferredCreators(data.only_preferred_creators);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -308,6 +356,12 @@ export default function MediuxSetBrowser({
 
         setApiEnabled(data.enabled !== false);
         setIsCached(Boolean(data.cached));
+        if (Array.isArray(data.preferred_creators)) {
+          setPreferredCreators(data.preferred_creators);
+        }
+        if (typeof data.only_preferred_creators === "boolean") {
+          setOnlyPreferredCreators(data.only_preferred_creators);
+        }
         const fetchedSets = data.sets || [];
         setSets(fetchedSets);
         if (data.enabled === false) {
@@ -350,7 +404,7 @@ export default function MediuxSetBrowser({
 
   const handleParseYaml = async () => {
     if (!yamlText.trim()) {
-      showError(t("mediux.emptyYaml", "Paste a MediUX / Kometa YAML snippet first."));
+      showError(t("mediux.emptyYaml", "Paste a MediUX / Kometa YAML snippet or live YAML link first."));
       return;
     }
 
@@ -368,17 +422,31 @@ export default function MediuxSetBrowser({
         throw new Error(data.detail || `HTTP ${response.status}`);
       }
 
+      if (data.source_url && data.resolved_yaml) {
+        setYamlText(data.resolved_yaml);
+      }
+
       const parsedSets = data.sets || [];
       setSets(parsedSets);
       setYamlWarnings(data.warnings || []);
       setIsCached(false);
       if (parsedSets.length > 0) {
         selectSetWithDefaults(parsedSets[0]);
+        const totalItems = parsedSets.reduce(
+          (sum, s) => sum + (s.items?.length || 0),
+          0
+        );
         showSuccess(
-          t("mediux.yamlParsed", {
-            count: parsedSets[0].items?.length || 0,
-            defaultValue: `Parsed ${parsedSets[0].items?.length || 0} asset links from YAML`,
-          })
+          parsedSets.length > 1
+            ? t("mediux.yamlParsedMulti", {
+                sets: parsedSets.length,
+                count: totalItems,
+                defaultValue: `Parsed ${parsedSets.length} sets (${totalItems} asset links) from YAML`,
+              })
+            : t("mediux.yamlParsed", {
+                count: parsedSets[0].items?.length || 0,
+                defaultValue: `Parsed ${parsedSets[0].items?.length || 0} asset links from YAML`,
+              })
         );
       } else {
         selectSetWithDefaults(null);
@@ -395,6 +463,81 @@ export default function MediuxSetBrowser({
     if (typeFilter === "all") return items;
     return items.filter((item) => item.type === typeFilter);
   }, [activeSet, typeFilter]);
+
+  const handleTogglePreferredCreator = async (e, creatorName) => {
+    e.stopPropagation();
+    const clean = String(creatorName || "").trim();
+    if (!clean || clean === "Unknown" || updatingPreferred) return;
+
+    const lower = clean.toLowerCase();
+    const exists = preferredCreators.some((c) => c.toLowerCase() === lower);
+    const nextCreators = exists
+      ? preferredCreators.filter((c) => c.toLowerCase() !== lower)
+      : [...preferredCreators, clean];
+
+    setUpdatingPreferred(true);
+    try {
+      const response = await fetch(`${API_URL}/mediux/preferred-creators`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ creators: nextCreators }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || `HTTP ${response.status}`);
+      }
+      const saved = Array.isArray(data.creators) ? data.creators : nextCreators;
+      setPreferredCreators(saved);
+      setSets((prev) => sortSetsByPreferredCreators(prev, saved));
+      showSuccess(
+        exists
+          ? t("mediux.creatorUnpinned", {
+              creator: clean,
+              defaultValue: `Removed ${clean} from preferred MediUX creators`,
+            })
+          : t("mediux.creatorPinned", {
+              creator: clean,
+              defaultValue: `Pinned ${clean} as preferred MediUX creator`,
+            })
+      );
+    } catch (error) {
+      showError(error.message || "Failed to update preferred MediUX creators");
+    } finally {
+      setUpdatingPreferred(false);
+    }
+  };
+
+  const handleToggleOnlyPreferredCreators = async () => {
+    if (updatingPreferred) return;
+    const nextOnly = !onlyPreferredCreators;
+    setUpdatingPreferred(true);
+    try {
+      const response = await fetch(`${API_URL}/mediux/preferred-creators`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          creators: preferredCreators,
+          only_preferred_creators: nextOnly,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || `HTTP ${response.status}`);
+      }
+      const savedOnly =
+        typeof data.only_preferred_creators === "boolean"
+          ? data.only_preferred_creators
+          : nextOnly;
+      setOnlyPreferredCreators(savedOnly);
+      if (tmdbId.trim() && mode === "browse") {
+        await fetchMediuxSets(false);
+      }
+    } catch (error) {
+      showError(error.message || "Failed to update MediUX filter mode");
+    } finally {
+      setUpdatingPreferred(false);
+    }
+  };
 
   const toggleItem = (key) => {
     selectionTouchedRef.current = true;
@@ -724,7 +867,7 @@ export default function MediuxSetBrowser({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-medium text-theme-text">
-                  {t("mediux.pasteYamlLabel", "Paste Kometa / MediUX YAML (Copy Links)")}
+                  {t("mediux.pasteYamlLabel", "Paste Kometa / MediUX YAML or Live YAML Link")}
                 </label>
                 <span className="text-[11px] text-theme-muted">
                   {t("mediux.yamlNoKeyHint", "Works without a MediUX API key")}
@@ -735,7 +878,7 @@ export default function MediuxSetBrowser({
                 rows={5}
                 value={yamlText}
                 onChange={(e) => setYamlText(e.target.value)}
-                placeholder={`movie-603:\n  url_poster: https://img.mediux.io/assets/jpg/...\n  url_background: https://img.mediux.io/assets/jpg/...\n  url_square_art: https://img.mediux.io/assets/jpg/...`}
+                placeholder={`https://api.mediux.io/show-set/25368.yaml\n\n# or paste YAML directly:\nmetadata:\n  movie-550-set-52895:\n    url_poster: https://img.mediux.io/assets/jpg/...`}
                 className="w-full px-2.5 py-2 bg-theme-bg border border-theme rounded-lg text-xs font-mono text-theme-text"
               />
 
@@ -814,6 +957,28 @@ export default function MediuxSetBrowser({
               </span>
             </div>
 
+            {preferredCreators.length > 0 && (
+              <div className="text-[11px] text-theme-muted flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-theme-bg/60 border border-theme">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
+                  <span>
+                    {t("mediux.preferredOrderLabel", "Preferred order:")}{" "}
+                    {preferredCreators.map((c, idx) => `#${idx + 1} ${c}`).join(" · ")}
+                  </span>
+                </div>
+                <label className="flex items-center gap-1.5 cursor-pointer select-none shrink-0 text-theme-text">
+                  <input
+                    type="checkbox"
+                    checked={onlyPreferredCreators}
+                    onChange={handleToggleOnlyPreferredCreators}
+                    disabled={updatingPreferred}
+                    className="rounded border-theme bg-theme-bg text-theme-primary focus:ring-0"
+                  />
+                  <span>{t("mediux.onlyPreferred", "Only preferred")}</span>
+                </label>
+              </div>
+            )}
+
             <div className="max-h-[340px] overflow-y-auto space-y-1.5 pr-1">
               {sets.map((s) => {
                 const isSelected = s.id === activeSet.id;
@@ -825,12 +990,21 @@ export default function MediuxSetBrowser({
                     )}`
                   : "";
                 const countSummary = formatSetCountSummary(s.counts);
+                const isPreferred = Boolean(s.is_preferred_creator);
+                const canPinCreator = Boolean(s.creator && s.creator !== "Unknown");
                 return (
-                  <button
+                  <div
                     key={s.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => selectSetWithDefaults(s)}
-                    className={`w-full text-left p-2 rounded-lg border transition-colors flex items-center gap-2.5 min-w-0 ${
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        selectSetWithDefaults(s);
+                      }
+                    }}
+                    className={`w-full text-left p-2 rounded-lg border transition-colors flex items-center gap-2.5 min-w-0 cursor-pointer ${
                       isSelected
                         ? "bg-theme-primary/15 border-theme-primary text-theme-text"
                         : "bg-theme-bg border-theme text-theme-muted hover:text-theme-text hover:border-theme-primary/50"
@@ -852,12 +1026,50 @@ export default function MediuxSetBrowser({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold truncate">{s.title}</span>
-                        {s.popularity > 0 && (
-                          <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-theme-hover border border-theme flex items-center gap-0.5">
-                            <TrendingUp className="w-2.5 h-2.5" />
-                            {Math.round(s.popularity)}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isPreferred && (
+                            <span
+                              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-0.5 font-medium"
+                              title={t("mediux.preferredCreatorBadge", "Preferred creator")}
+                            >
+                              <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+                              #{s.preferred_creator_rank}
+                            </span>
+                          )}
+                          {s.popularity > 0 && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-theme-hover border border-theme flex items-center gap-0.5">
+                              <TrendingUp className="w-2.5 h-2.5" />
+                              {Math.round(s.popularity)}
+                            </span>
+                          )}
+                          {canPinCreator && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleTogglePreferredCreator(e, s.creator)}
+                              disabled={updatingPreferred}
+                              className={`p-1 rounded border transition-colors ${
+                                isPreferred
+                                  ? "border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
+                                  : "border-theme bg-theme-hover/50 text-theme-muted hover:text-amber-400 hover:border-amber-500/40"
+                              }`}
+                              title={
+                                isPreferred
+                                  ? t("mediux.unpinCreator", {
+                                      creator: s.creator,
+                                      defaultValue: `Remove ${s.creator} from preferred creators`,
+                                    })
+                                  : t("mediux.pinCreator", {
+                                      creator: s.creator,
+                                      defaultValue: `Prioritize ${s.creator} in preferred creators`,
+                                    })
+                              }
+                            >
+                              <Star
+                                className={`w-3 h-3 ${isPreferred ? "fill-amber-400 text-amber-400" : ""}`}
+                              />
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-theme-muted">
                         <span className="flex items-center gap-1 truncate">
@@ -874,7 +1086,7 @@ export default function MediuxSetBrowser({
                         )}
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>

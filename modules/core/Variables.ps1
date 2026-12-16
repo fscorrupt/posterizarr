@@ -268,6 +268,13 @@ if ($global:tvdbapi -match '#') {
 }
 $global:tmdbtoken = if ($config.ApiPart.tmdbtoken) { $config.ApiPart.tmdbtoken.Trim() } else { $null }
 $FanartTvAPIKey = if ($config.ApiPart.FanartTvAPIKey) { $config.ApiPart.FanartTvAPIKey.Trim() } else { $null }
+$global:MediuxAPIKey = if ($config.ApiPart.MediuxAPIKey) { $config.ApiPart.MediuxAPIKey.Trim() } else { $null }
+$global:MediuxPreferredCreators = if ($null -ne $config.ApiPart.MediuxPreferredCreators) { @($config.ApiPart.MediuxPreferredCreators) } else { @() }
+$global:MediuxPreferredCreatorsOnly = ("$($config.ApiPart.MediuxPreferredCreatorsOnly)".Trim().ToLower() -in @('true', '1', 'yes', 'on'))
+$global:MediuxRunCache = [hashtable]::Synchronized(@{})
+$global:MediuxSelectedSetCache = [hashtable]::Synchronized(@{})
+$global:MediuxAssetTextLang = $null
+$global:MediuxAssetChangeUrl = $null
 $PlexToken = if ($config.ApiPart.PlexToken) { $config.ApiPart.PlexToken.Trim() } else { $null }
 $JellyfinAPIKey = if ($config.ApiPart.JellyfinAPIKey) { $config.ApiPart.JellyfinAPIKey.Trim() } else { $null }
 $EmbyAPIKey = if ($config.ApiPart.EmbyAPIKey) { $config.ApiPart.EmbyAPIKey.Trim() } else { $null }
@@ -747,6 +754,13 @@ $TitleCardborderwidth = $config.TitleCardOverlayPart.borderwidth
 $TitleCardbordercolor = $config.TitleCardOverlayPart.bordercolor
 $BackgroundFallback = "$($config.TitleCardOverlayPart.BackgroundFallback)".ToLower()
 $SkipWords = $config.TitleCardOverlayPart.SkipWords
+$EnableTitleCardSpoilerBlur = if ($null -ne $config.TitleCardOverlayPart.EnableSpoilerBlur -and "$($config.TitleCardOverlayPart.EnableSpoilerBlur)" -ne '') { "$($config.TitleCardOverlayPart.EnableSpoilerBlur)".ToLower() } else { 'false' }
+$TitleCardSpoilerBlurTags = if ($null -ne $config.TitleCardOverlayPart.SpoilerBlurTags) { $config.TitleCardOverlayPart.SpoilerBlurTags } else { @('blur_titlecards', 'spoilable') }
+$TitleCardSpoilerBlurStrength = if ($null -ne $config.TitleCardOverlayPart.SpoilerBlurStrength -and "$($config.TitleCardOverlayPart.SpoilerBlurStrength)" -ne '') { "$($config.TitleCardOverlayPart.SpoilerBlurStrength)" } else { '60' }
+$TitleCardSpoilerBlurGrayscale = if ($null -ne $config.TitleCardOverlayPart.SpoilerBlurGrayscale -and "$($config.TitleCardOverlayPart.SpoilerBlurGrayscale)" -ne '') { "$($config.TitleCardOverlayPart.SpoilerBlurGrayscale)".ToLower() } else { 'false' }
+$TitleCardSpoilerBlurHideTitleText = if ($null -ne $config.TitleCardOverlayPart.SpoilerBlurHideTitleText -and "$($config.TitleCardOverlayPart.SpoilerBlurHideTitleText)" -ne '') { "$($config.TitleCardOverlayPart.SpoilerBlurHideTitleText)".ToLower() } else { 'false' }
+$SpoilerBlurFlagPath = Join-Path -Path $global:ScriptRoot -ChildPath 'state\spoiler_blur_used.flag'
+$HasSpoilerBlurFlag = Test-Path -LiteralPath $SpoilerBlurFlagPath
 
 # Title Card Title Text Part
 $TitleCardEPTitlefontAllCaps = "$($config.TitleCardTitleTextPart.fontAllCaps)".ToLower()

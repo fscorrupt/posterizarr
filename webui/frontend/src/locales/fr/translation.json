@@ -2588,6 +2588,28 @@
       "styleLogo": "logo {{type}}",
       "styleText": "texte"
     },
+    "spoilerBlur": {
+      "tagPlaceholder": "Tag",
+      "noTags": "Aucun tag défini",
+      "addTag": "Ajouter un tag",
+      "tagsHelp": "Correspondance insensible à la casse avec les labels Plex ou les tags Jellyfin/Emby de la série (ex. blur_titlecards, spoilable).",
+      "fields": {
+        "TitleCardEnableSpoilerBlur": "Activer le flou anti-spoiler",
+        "TitleCardSpoilerBlurTags": "Tags du flou anti-spoiler",
+        "TitleCardSpoilerBlurStrength": "Intensité du flou anti-spoiler",
+        "TitleCardSpoilerBlurGrayscale": "Niveaux de gris sur le flou anti-spoiler",
+        "TitleCardSpoilerBlurHideTitleText": "Masquer le titre d'épisode avec le flou",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Ignorer les Dynamic Overlays avec le flou"
+      },
+      "tooltips": {
+        "TitleCardEnableSpoilerBlur": "Active le flou anti-spoiler basé sur les tags pour l'image d'arrière-plan des TitleCards des séries portant un label Plex ou tag Jellyfin/Emby correspondant (superpositions, bordures et texte restent nets).",
+        "TitleCardSpoilerBlurTags": "Labels Plex ou tags Jellyfin/Emby (insensibles à la casse) sur une série déclenchant le flou anti-spoiler des TitleCards (ex. blur_titlecards, spoilable).",
+        "TitleCardSpoilerBlurStrength": "Intensité du flou ImageMagick pour les TitleCards anti-spoiler (par défaut : 60, équivalent au profil 0x60 de TitleCardMaker). Accepte un sigma (1-200) ou radiusxsigma (ex. 0x60).",
+        "TitleCardSpoilerBlurGrayscale": "Désature en niveaux de gris l'image floutée de la TitleCard tout en conservant les superpositions, bordures et textes en couleur.",
+        "TitleCardSpoilerBlurHideTitleText": "Masque le titre de l'épisode sur les TitleCards floutées tout en conservant le texte Saison/Épisode.",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Ignore les Dynamic Overlays sur les TitleCards des séries correspondant à un tag de flou anti-spoiler afin de ne pas afficher de badges (résolution, audio, durée, etc.) sur des cartes floutées."
+      }
+    },
     "skipWordsHelp": "Regex acceptées entre /barres obliques/ (SkipTBA requis).",
     "skipWordsTbaExample": "Reconnaît TBA ou tba, avec des espaces éventuels autour.",
     "skipWordsEpisodeExample": "Reconnaît des titres provisoires comme Folge 12, Episode #12 ou Episode 12.5.",

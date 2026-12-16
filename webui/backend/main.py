@@ -2732,6 +2732,12 @@ class MediuxSetsRequest(BaseModel):
     tmdb_id: str
     media_type: str = "movie"
     force_refresh: bool = False
+    only_preferred_creators: Optional[bool] = None
+
+
+class MediuxPreferredCreatorsRequest(BaseModel):
+    creators: List[str] = Field(default_factory=list)
+    only_preferred_creators: Optional[bool] = None
 
 
 class MediuxParseYamlRequest(BaseModel):
@@ -2987,6 +2993,12 @@ async def get_config(request: Request):
                 "NotificationStyle": "compact",
                 "AppriseAttachImage": "true",
                 "RecentlyAddedNotification": "per_item",
+                "TitleCardEnableSpoilerBlur": "false",
+                "TitleCardSpoilerBlurTags": ["blur_titlecards", "spoilable"],
+                "TitleCardSpoilerBlurStrength": "60",
+                "TitleCardSpoilerBlurGrayscale": "false",
+                "TitleCardSpoilerBlurHideTitleText": "false",
+                "TitleCardSpoilerBlurSkipDynamicOverlays": "true",
             }.items():
                 flat_config.setdefault(key, default)
             # Never expose basicAuthPassword hash in the returned config
@@ -4704,6 +4716,74 @@ def get_mediux_api_key() -> str:
     return str(val or "").strip()
 
 
+def get_mediux_preferred_creators() -> List[str]:
+    val = _read_config_value("ApiPart", "MediuxPreferredCreators", [])
+    return mediux_client.normalize_preferred_creators(val)
+
+
+def set_mediux_preferred_creators(creators: List[str]) -> List[str]:
+    normalized = mediux_client.normalize_preferred_creators(creators)
+    if CONFIG_PATH.exists() or CONFIG_PATH.parent.exists():
+        raw_cfg: Dict[str, Any] = {}
+        if CONFIG_PATH.exists():
+            try:
+                with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    raw_cfg = loaded
+            except Exception as exc:
+                logger.warning(f"Could not read CONFIG_PATH while saving MediuxPreferredCreators: {exc}")
+        api_part = raw_cfg.get("ApiPart")
+        if not isinstance(api_part, dict):
+            api_part = {}
+            raw_cfg["ApiPart"] = api_part
+        api_part["MediuxPreferredCreators"] = normalized
+        CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(raw_cfg, f, indent=2)
+    if CONFIG_DATABASE_AVAILABLE and config_db:
+        try:
+            config_db.set_value("ApiPart", "MediuxPreferredCreators", normalized)
+        except Exception as exc:
+            logger.warning(f"Could not update config_db MediuxPreferredCreators: {exc}")
+    return normalized
+
+
+def get_mediux_preferred_creators_only() -> bool:
+    val = _read_config_value("ApiPart", "MediuxPreferredCreatorsOnly", "false")
+    if isinstance(val, bool):
+        return val
+    return str(val or "false").strip().lower() in ("true", "1", "yes", "on")
+
+
+def set_mediux_preferred_creators_only(enabled: bool) -> bool:
+    flag_str = "true" if enabled else "false"
+    if CONFIG_PATH.exists() or CONFIG_PATH.parent.exists():
+        raw_cfg: Dict[str, Any] = {}
+        if CONFIG_PATH.exists():
+            try:
+                with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    raw_cfg = loaded
+            except Exception as exc:
+                logger.warning(f"Could not read CONFIG_PATH while saving MediuxPreferredCreatorsOnly: {exc}")
+        api_part = raw_cfg.get("ApiPart")
+        if not isinstance(api_part, dict):
+            api_part = {}
+            raw_cfg["ApiPart"] = api_part
+        api_part["MediuxPreferredCreatorsOnly"] = flag_str
+        CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(raw_cfg, f, indent=2)
+    if CONFIG_DATABASE_AVAILABLE and config_db:
+        try:
+            config_db.set_value("ApiPart", "MediuxPreferredCreatorsOnly", flag_str)
+        except Exception as exc:
+            logger.warning(f"Could not update config_db MediuxPreferredCreatorsOnly: {exc}")
+    return bool(enabled)
+
+
 def _get_library_folders_enabled() -> bool:
     val = _read_config_value("PrerequisitePart", "LibraryFolders", "true")
     if isinstance(val, bool):
@@ -4747,10 +4827,42 @@ async def validate_mediux(request: MediuxValidationRequest):
     return await mediux_client.check_key(request.api_key)
 
 
+@app.get("/api/mediux/preferred-creators")
+async def get_mediux_preferred_creators_endpoint():
+    """Return configured ordered list of preferred MediUX creator usernames."""
+    return {
+        "success": True,
+        "creators": get_mediux_preferred_creators(),
+        "only_preferred_creators": get_mediux_preferred_creators_only(),
+    }
+
+
+@app.put("/api/mediux/preferred-creators")
+async def update_mediux_preferred_creators_endpoint(request: MediuxPreferredCreatorsRequest):
+    """Save ordered list of preferred MediUX creator usernames."""
+    saved = set_mediux_preferred_creators(request.creators)
+    only_pref = (
+        set_mediux_preferred_creators_only(bool(request.only_preferred_creators))
+        if request.only_preferred_creators is not None
+        else get_mediux_preferred_creators_only()
+    )
+    return {
+        "success": True,
+        "creators": saved,
+        "only_preferred_creators": only_pref,
+    }
+
+
 @app.post("/api/mediux/sets")
 async def get_mediux_sets(request: MediuxSetsRequest):
     """Fetch MediUX artwork sets for a TMDB movie or TV show ID."""
     api_key = get_mediux_api_key()
+    preferred_creators = get_mediux_preferred_creators()
+    only_preferred = (
+        bool(request.only_preferred_creators)
+        if request.only_preferred_creators is not None
+        else get_mediux_preferred_creators_only()
+    )
     try:
         result = await mediux_client.get_sets(
             tmdb_id=request.tmdb_id,
@@ -4758,6 +4870,8 @@ async def get_mediux_sets(request: MediuxSetsRequest):
             api_key=api_key,
             cache=_get_mediux_cache(),
             force_refresh=request.force_refresh,
+            preferred_creators=preferred_creators,
+            only_preferred_creators=only_preferred,
         )
         return {"success": True, **result}
     except PermissionError as exc:
@@ -4792,12 +4906,22 @@ async def proxy_mediux_image(url: str = Query(..., description="MediUX asset URL
 
 @app.post("/api/mediux/parse-yaml")
 async def parse_mediux_yaml_endpoint(request: MediuxParseYamlRequest):
-    """Parse pasted Kometa/MediUX YAML snippets into previewable sets."""
+    """Parse pasted Kometa/MediUX YAML snippets or live api.mediux.io/*.yaml links into previewable sets."""
     try:
-        parsed = mediux_client.parse_mediux_yaml(request.yaml_text)
-        return {"success": True, **parsed}
+        resolved_yaml, source_url = await mediux_client.resolve_mediux_yaml_input(
+            request.yaml_text, api_key=get_mediux_api_key()
+        )
+        parsed = mediux_client.parse_mediux_yaml(resolved_yaml)
+        return {
+            "success": True,
+            **parsed,
+            "resolved_yaml": resolved_yaml,
+            "source_url": source_url,
+        }
     except (ValueError, yaml.YAMLError) as exc:
         raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @app.post("/api/tpdb/parse-zip")
@@ -5033,7 +5157,7 @@ async def _push_mediux_items_to_media_servers(
     push_errors: List[str] = []
 
     try:
-        from overlay_sync_service import get_server_credentials
+        from overlay_sync_service import get_server_credentials, clear_emby_jellyfin_backdrops
         creds = get_server_credentials(CONFIG_PATH)
     except Exception as exc:
         logger.warning(f"[MediUX] Could not load server credentials for push: {exc}")
@@ -5108,6 +5232,11 @@ async def _push_mediux_items_to_media_servers(
             else:
                 for srv_name, srv_creds in other_servers:
                     srv_base = srv_creds["url"].rstrip("/")
+                    srv_auth_headers = {
+                        "X-Emby-Token": srv_creds["api_key"],
+                        "Authorization": f'MediaBrowser Token="{srv_creds["api_key"]}"',
+                        "Accept": "application/json",
+                    }
                     srv_headers = {
                         "X-Emby-Token": srv_creds["api_key"],
                         "Authorization": f'MediaBrowser Token="{srv_creds["api_key"]}"',
@@ -5122,6 +5251,10 @@ async def _push_mediux_items_to_media_servers(
                         else:
                             continue
                         try:
+                            if etype == "backdrop":
+                                await clear_emby_jellyfin_backdrops(
+                                    client, srv_base, str(other_id), srv_auth_headers
+                                )
                             b64_img = b64encode(entry["content"])
                             resp = await client.post(upload_url, headers=srv_headers, content=b64_img)
                             if resp.status_code in (200, 201, 204):
@@ -5420,8 +5553,13 @@ async def create_mediux_saved_set(request: MediuxSavedSetCreateRequest):
             status_code=400, detail="Either yaml_text or items is required"
         )
     try:
+        resolved_yaml_text = request.yaml_text or ""
+        if resolved_yaml_text.strip():
+            resolved_yaml_text, _ = await mediux_client.resolve_mediux_yaml_input(
+                resolved_yaml_text, api_key=get_mediux_api_key()
+            )
         enriched = _enrich_saved_set_fields(
-            yaml_text=request.yaml_text,
+            yaml_text=resolved_yaml_text,
             items=request.items,
             tmdb_id=request.tmdb_id,
             creator=request.creator,
@@ -5430,6 +5568,8 @@ async def create_mediux_saved_set(request: MediuxSavedSetCreateRequest):
         )
     except (ValueError, yaml.YAMLError) as exc:
         raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
     created = _get_mediux_store().save_or_update_set(
         title=enriched["title"] or request.folder_name or "Saved MediUX YAML",
@@ -5461,6 +5601,15 @@ async def update_mediux_saved_set(
     next_yaml = (
         request.yaml_text if request.yaml_text is not None else existing["yaml_text"]
     )
+    if request.yaml_text is not None and request.yaml_text.strip():
+        try:
+            next_yaml, _ = await mediux_client.resolve_mediux_yaml_input(
+                request.yaml_text, api_key=get_mediux_api_key()
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid MediUX YAML: {exc}")
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
     next_items = request.items
     if next_items is None:
         if request.yaml_text is not None:
@@ -17178,7 +17327,7 @@ async def regenerate_asset_title(job, manual=False):
     poster_type = job.get("poster_type", "titlecard")
     if media_type not in ("episode", "season", "show", "movie"):
         return False
-    from asset_title_changes import download_media_server_original, is_media_server_source, logger, title_regeneration_allowed
+    from asset_title_changes import download_media_server_original, episode_title_review, is_media_server_source, logger, title_regeneration_allowed
     from dynamic_overlays_service import get_dynamic_overlays_settings
     from overlay_sync_service import get_server_credentials, is_overlay_sync_running, run_overlay_sync_task, _confirm_plex_titlecard
     from plex_image_cleanup import is_cleanup_running
@@ -17189,7 +17338,32 @@ async def regenerate_asset_title(job, manual=False):
     credentials = get_server_credentials(CONFIG_PATH).get(job["server_type"], {})
     if not credentials.get("enabled") or str(credentials.get("url") or "").rstrip("/") != job["server_url"]:
         return False
-    if RUNNING_FILE.exists() or (current_process and current_process.poll() is None) or is_overlay_sync_running() or is_cleanup_running():
+
+    async def _wait_until_idle(max_wait_seconds=300, poll_interval=2.0):
+        waited = 0.0
+        logged_wait = False
+        while True:
+            busy = (
+                RUNNING_FILE.exists()
+                or (current_process and current_process.poll() is None)
+                or _posterizarr_script_alive()
+                or is_overlay_sync_running()
+                or is_cleanup_running()
+            )
+            if not busy:
+                return True
+            if episode_title_review.cancelled.is_set() or not title_regeneration_allowed(get_dynamic_overlays_settings(), manual=manual):
+                return False
+            if waited >= max_wait_seconds:
+                logger.warning("[TitleChanges] Timed out waiting for active Posterizarr run before recreating %s", Path(job["asset_path"]).name)
+                return False
+            if not logged_wait:
+                logger.info("[TitleChanges] Waiting for active Posterizarr run to finish before recreating %s...", Path(job["asset_path"]).name)
+                logged_wait = True
+            await asyncio.sleep(poll_interval)
+            waited += poll_interval
+
+    if not await _wait_until_idle():
         return False
     target = Path(job["asset_path"]).resolve()
     if not target.is_relative_to(ASSETS_DIR.resolve()) or not target.is_file():
@@ -17257,13 +17431,28 @@ async def regenerate_asset_title(job, manual=False):
         else:
             return False
 
-        with process_lock:
-            if RUNNING_FILE.exists() or (current_process and current_process.poll() is None):
-                return False
-            skip_direct_upload = (not settings.get("enabled", False)) and (not settings.get("title_change_upload_to_server", True))
-            await trigger_manual_run_internal(request, title_regeneration=True, skip_media_server_upload=skip_direct_upload)
-            process = current_process
-        exit_code = await asyncio.to_thread(process.wait)
+        process = None
+        exit_code = None
+        for attempt in range(3):
+            with process_lock:
+                if RUNNING_FILE.exists() or (current_process and current_process.poll() is None) or _posterizarr_script_alive():
+                    process = None
+                else:
+                    skip_direct_upload = (not settings.get("enabled", False)) and (not settings.get("title_change_upload_to_server", True))
+                    await trigger_manual_run_internal(request, title_regeneration=True, skip_media_server_upload=skip_direct_upload)
+                    process = current_process
+            if process is None:
+                if not await _wait_until_idle():
+                    return False
+                continue
+            exit_code = await asyncio.to_thread(process.wait)
+            if exit_code == 75:
+                logger.info("[TitleChanges] Lock contention while recreating %s (attempt %d/3); waiting for active run to finish...", target.name, attempt + 1)
+                if attempt < 2 and await _wait_until_idle():
+                    continue
+            break
+        if process is None:
+            return False
     finally:
         if downloaded_source is not None:
             downloaded_source.unlink(missing_ok=True)
@@ -19450,8 +19639,12 @@ async def arr_webhook(request: Request):
             data_map["arr_series_path"] = series.get("path", "")
 
             # Sonarr webhooks don't always send IMDB/TMDB in the main payload
-            if "imdbId" in series:
+            if series.get("imdbId"):
                 data_map["arr_series_imdb"] = series.get("imdbId")
+            if series.get("tmdbId"):
+                data_map["arr_series_tmdb"] = series.get("tmdbId")
+            if series.get("year"):
+                data_map["arr_sonarr_series_year"] = series.get("year")
 
             # Queue every episode represented by this Sonarr event. Multi-episode
             # files legitimately contain more than one entry here; keeping only
@@ -19494,8 +19687,10 @@ async def arr_webhook(request: Request):
 
             with open(file_path, "w", encoding="utf-8") as f:
                 for key, value in trigger_map.items():
-                    # Write in the format: [key]: value
-                    f.write(f"[{key}]: {value}\n")
+                    # Write in the format: [key]: value (strip CR/LF to prevent line injection)
+                    safe_key = re.sub(r"[\r\n]+", "", str(key))
+                    safe_value = re.sub(r"[\r\n]+", " ", str(value)).strip()
+                    f.write(f"[{safe_key}]: {safe_value}\n")
             created_files.append(str(file_path))
 
         return {

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { ChevronDown, GripVertical, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +8,7 @@ const AVAILABLE_PROVIDERS = [
   { code: "tvdb", name: "TVDB" },
   { code: "fanart", name: "Fanart.tv" },
   { code: "plex", name: "Plex" },
+  { code: "mediux", name: "MediUX" },
 ];
 
 const ProviderOrderSelector = ({ value = [], onChange, label, helpText }) => {
@@ -23,9 +24,12 @@ const ProviderOrderSelector = ({ value = [], onChange, label, helpText }) => {
     }
   }, [value]);
 
-  // Get available languages (not yet selected)
+  // Get available providers (not yet selected, case-insensitive)
+  const selectedLower = new Set(
+    selectedProviders.map((c) => String(c || "").toLowerCase())
+  );
   const availableProviders = AVAILABLE_PROVIDERS.filter(
-    (lang) => !selectedProviders.includes(lang.code)
+    (prov) => !selectedLower.has(prov.code.toLowerCase())
   );
 
   const addProvider = (providerCode) => {
@@ -88,8 +92,9 @@ const ProviderOrderSelector = ({ value = [], onChange, label, helpText }) => {
   };
 
   const getProviderName = (code) => {
-    const lang = AVAILABLE_PROVIDERS.find((l) => l.code === code);
-    return lang ? lang.name : code.toUpperCase();
+    const clean = String(code || "").toLowerCase();
+    const prov = AVAILABLE_PROVIDERS.find((l) => l.code.toLowerCase() === clean);
+    return prov ? prov.name : String(code || "").toUpperCase();
   };
 
   return (

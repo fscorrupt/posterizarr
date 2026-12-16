@@ -223,6 +223,8 @@ ALLOWED_PREFIXES = [
     "https://www.themoviedb.org",
     "https://fanart.tv",
     "https://www.thetvdb.com",
+    "https://img.mediux.io",
+    "https://mediux.pro",
 ]
 
 conn = sqlite3.connect(db_path)
@@ -284,7 +286,9 @@ conn.close()
         "https://m.media-amazon.com",
         "https://www.themoviedb.org",
         "https://fanart.tv",
-        "https://www.thetvdb.com"
+        "https://www.thetvdb.com",
+        "https://img.mediux.io",
+        "https://mediux.pro"
     )
 
     $csvFiles = Get-ChildItem -Path $stagingDir -Recurse -Filter "ImageChoices.csv" -File
@@ -532,7 +536,7 @@ function Output-ConfigJson {
         # For any string longer than 1 char, show the first char and then redact.
         return $value.Substring(0, 1) + '****'
     }
-    $redactKeys = @("tvdbapi", "tmdbtoken", "fanarttvapikey", "plextoken", "jellyfinapikey", "embyapikey", "siloapikey", "silourl", "embyurl", "jellyfinurl", "discord", "plexurl", "UptimeKumaUrl", "AppriseUrl", "basicAuthPassword", "basicAuthUsername")
+    $redactKeys = @("tvdbapi", "tmdbtoken", "fanarttvapikey", "plextoken", "jellyfinapikey", "embyapikey", "siloapikey", "mediuxapikey", "agregarrapikey", "silourl", "embyurl", "jellyfinurl", "discord", "plexurl", "UptimeKumaUrl", "AppriseUrl", "basicAuthPassword", "basicAuthUsername")
     $indent = '  ' * $indentLevel
 
     if ($indentLevel -eq 0) {
@@ -1725,4 +1729,105 @@ function CheckCharLimit {
         return $false
     }
 }
+
+function Export-CsvAtomic {
+    <#
+    .SYNOPSIS
+        Exports pipeline objects to a CSV file atomically using a temporary file and rename.
+    #>
+    [CmdletBinding()]
+    param (
+        [Parameter(ValueFromPipeline = $true)]
+        $InputObject,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [string]$Delimiter = ';',
+
+        [string]$Encoding = 'UTF8'
+    )
+
+    begin {
+        $items = [System.Collections.Generic.List[object]]::new()
+    }
+
+    process {
+        if ($null -ne $InputObject) {
+            $items.Add($InputObject)
+        }
+    }
+
+    end {
+        if ($items.Count -eq 0) {
+            return
+        }
+
+        $resolvedPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+        $parentDir = Split-Path -Path $resolvedPath -Parent
+        if (-not [string]::IsNullOrWhiteSpace($parentDir) -and -not (Test-Path -LiteralPath $parentDir)) {
+            [void](New-Item -Path $parentDir -ItemType Directory -Force)
+        }
+
+        $uniqueSuffix = "$PID.$([System.Guid]::NewGuid().ToString('N'))"
+        $tmpPath = "$resolvedPath.$uniqueSuffix.tmp"
+        $fileName = [System.IO.Path]::GetFileName($resolvedPath)
+        $metaPath = if ([string]::IsNullOrWhiteSpace($parentDir)) {
+            ".$fileName.meta"
+        } else {
+            [System.IO.Path]::Combine($parentDir, ".$fileName.meta")
+        }
+        $metaTmpPath = "$metaPath.$uniqueSuffix.tmp"
+        try {
+            $items | Export-Csv -LiteralPath $tmpPath -NoTypeInformation -Delimiter $Delimiter -Encoding $Encoding -Force
+
+            $fileSize = ([System.IO.FileInfo]::new($tmpPath)).Length
+            $sha256 = [System.Security.Cryptography.SHA256]::Create()
+            $stream = $null
+            try {
+                $stream = [System.IO.File]::OpenRead($tmpPath)
+                $hashBytes = $sha256.ComputeHash($stream)
+            }
+            finally {
+                if ($stream) { $stream.Dispose() }
+                $sha256.Dispose()
+            }
+            $sha256Hex = [System.BitConverter]::ToString($hashBytes).Replace('-', '').ToLowerInvariant()
+            $metaJson = [ordered]@{
+                version = 1
+                file    = $fileName
+                size    = $fileSize
+                rows    = $items.Count
+                sha256  = $sha256Hex
+            } | ConvertTo-Json -Compress
+            [System.IO.File]::WriteAllText($metaTmpPath, $metaJson, [System.Text.UTF8Encoding]::new($false))
+
+            try {
+                [System.IO.File]::Move($tmpPath, $resolvedPath, $true)
+            }
+            catch [System.IO.IOException] {
+                Move-Item -LiteralPath $tmpPath -Destination $resolvedPath -Force -ErrorAction Stop
+            }
+
+            try {
+                [System.IO.File]::Move($metaTmpPath, $metaPath, $true)
+            }
+            catch [System.IO.IOException] {
+                Move-Item -LiteralPath $metaTmpPath -Destination $metaPath -Force -ErrorAction SilentlyContinue
+            }
+            catch {
+                # Manifest is best-effort; never fail a completed CSV export
+            }
+        }
+        finally {
+            if (Test-Path -LiteralPath $tmpPath) {
+                Remove-Item -LiteralPath $tmpPath -Force -ErrorAction SilentlyContinue
+            }
+            if (Test-Path -LiteralPath $metaTmpPath) {
+                Remove-Item -LiteralPath $metaTmpPath -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}
+
 

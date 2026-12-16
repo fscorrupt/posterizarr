@@ -52,7 +52,12 @@ _LEGACY_IMAGE_PATH_RE = re.compile(
     r"^/assets/([A-Za-z0-9][A-Za-z0-9_-]{1,127})(?:\.[A-Za-z0-9]+)?$",
     re.IGNORECASE,
 )
+_MEDIUX_YAML_PATH_RE = re.compile(
+    r"^/(?:show-set|movie-set|collection-set|boxsets)/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\.ya?ml$",
+    re.IGNORECASE,
+)
 _ORIGINAL_RASTER_EXTS = {"jpg", "jpeg", "png", "webp"}
+MAX_MEDIUX_YAML_BYTES = 2 * 1024 * 1024  # 2 MB cap
 
 
 def _is_https_host(url: str, allowed_hosts: set[str]) -> Optional[Tuple[str, str, str]]:
@@ -128,6 +133,56 @@ def auth_headers_for(url: str, api_key: str) -> Dict[str, str]:
     if _is_https_host(url, {MEDIUX_API_HOST}) is None:
         return {}
     return {"Authorization": f"Bearer {key}"}
+
+
+def is_mediux_yaml_url(url: str) -> bool:
+    """Allow strictly HTTPS MediUX live YAML links on api.mediux.io."""
+    if not url or not isinstance(url, str) or "\n" in url or "\r" in url:
+        return False
+    info = _is_https_host(url, {MEDIUX_API_HOST})
+    if info is None:
+        return False
+    _, path, _ = info
+    return bool(_MEDIUX_YAML_PATH_RE.match(path))
+
+
+async def fetch_mediux_yaml_url(url: str, api_key: str = "") -> str:
+    """Safely fetch a live MediUX YAML document from api.mediux.io."""
+    clean_url = str(url or "").strip()
+    if not is_mediux_yaml_url(clean_url):
+        raise ValueError(
+            "Only official MediUX YAML links (https://api.mediux.io/{show-set,movie-set,collection-set,boxsets}/<id>.yaml) are supported."
+        )
+    headers = {
+        "Accept": "application/yaml, text/yaml, text/plain;q=0.9, */*;q=0.5",
+        **auth_headers_for(clean_url, api_key),
+    }
+    response = await _request_with_retry("GET", clean_url, headers=headers, timeout=20.0)
+    if response.status_code != 200:
+        raise RuntimeError(f"Failed to fetch MediUX YAML (HTTP {response.status_code})")
+    if len(response.content) > MAX_MEDIUX_YAML_BYTES:
+        raise ValueError("MediUX YAML exceeds maximum size of 2 MB")
+    text = response.text
+    if not text.strip():
+        raise ValueError("Fetched MediUX YAML is empty")
+    return text
+
+
+async def resolve_mediux_yaml_input(
+    yaml_input: str, api_key: str = ""
+) -> Tuple[str, Optional[str]]:
+    """Resolve either pasted YAML text or a single-line live api.mediux.io/*.yaml URL."""
+    raw = str(yaml_input or "")
+    stripped = raw.strip()
+    if stripped and "\n" not in stripped and "\r" not in stripped and re.match(
+        r"^https?://", stripped, re.IGNORECASE
+    ):
+        if is_mediux_yaml_url(stripped):
+            return await fetch_mediux_yaml_url(stripped, api_key=api_key), stripped
+        raise ValueError(
+            "Only official MediUX YAML links (https://api.mediux.io/{show-set,movie-set,collection-set,boxsets}/<id>.yaml) are supported."
+        )
+    return raw, None
 
 
 def asset_url(
@@ -813,15 +868,76 @@ def _normalize_show_set(raw_set: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _sort_sets(sets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    def sort_key(s: Dict[str, Any]) -> Tuple[float, str]:
+def normalize_preferred_creators(creators: Any) -> List[str]:
+    """Normalize an ordered list (or comma/newline string) of MediUX creator usernames."""
+    if creators is None:
+        return []
+    if isinstance(creators, str):
+        raw_items = re.split(r"[,\r\n]+", creators)
+    elif isinstance(creators, (list, tuple)):
+        raw_items = list(creators)
+    else:
+        return []
+
+    normalized: List[str] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        clean = str(item or "").strip().lstrip("@").strip()
+        if not clean:
+            continue
+        lowered = clean.lower()
+        if lowered in seen:
+            continue
+        seen.add(lowered)
+        normalized.append(clean)
+    return normalized
+
+
+def _summary_creator_username(summary: Dict[str, Any]) -> str:
+    if not isinstance(summary, dict):
+        return ""
+    creator_obj = summary.get("creator") if summary.get("creator") is not None else summary.get("user_created")
+    if isinstance(creator_obj, dict):
+        return str(creator_obj.get("username") or "").strip()
+    if isinstance(creator_obj, str):
+        return creator_obj.strip()
+    return ""
+
+
+def _creator_rank(creator: str, preferred_lookup: Dict[str, int]) -> int:
+    clean = str(creator or "").strip().lstrip("@").strip().lower()
+    if not clean or not preferred_lookup:
+        return len(preferred_lookup)
+    return preferred_lookup.get(clean, len(preferred_lookup))
+
+
+def _sort_sets(
+    sets: List[Dict[str, Any]],
+    preferred_creators: Optional[List[str]] = None,
+) -> List[Dict[str, Any]]:
+    pref_list = normalize_preferred_creators(preferred_creators)
+    preferred_lookup = {c.lower(): i for i, c in enumerate(pref_list)}
+
+    def sort_key(s: Dict[str, Any]) -> Tuple[int, float, str]:
+        rank = _creator_rank(str(s.get("creator") or ""), preferred_lookup)
         try:
             pop = float(s.get("popularity") or 0)
         except (TypeError, ValueError):
             pop = 0.0
-        return (-pop, str(s.get("date_updated") or ""))
+        return (rank, -pop, str(s.get("date_updated") or ""))
 
-    return sorted(sets, key=sort_key)
+    annotated: List[Dict[str, Any]] = []
+    for s in sorted(sets, key=sort_key):
+        rank = _creator_rank(str(s.get("creator") or ""), preferred_lookup)
+        is_pref = rank < len(preferred_lookup)
+        annotated.append(
+            {
+                **s,
+                "is_preferred_creator": is_pref,
+                "preferred_creator_rank": (rank + 1) if is_pref else None,
+            }
+        )
+    return annotated
 
 
 async def get_sets(
@@ -830,6 +946,8 @@ async def get_sets(
     api_key: str = "",
     cache: Optional[MediuxCache] = None,
     force_refresh: bool = False,
+    preferred_creators: Optional[List[str]] = None,
+    only_preferred_creators: bool = False,
 ) -> Dict[str, Any]:
     """Fetch MediUX sets for a TMDB movie or show via the anonymous v2 REST API."""
     norm_type = _normalize_media_type(media_type)
@@ -837,14 +955,24 @@ async def get_sets(
     if not clean_tmdb:
         raise ValueError("tmdb_id is required")
 
-    cache_key = f"v2:{norm_type}:{clean_tmdb}"
+    pref_list = normalize_preferred_creators(preferred_creators)
+    preferred_lookup = {c.lower(): i for i, c in enumerate(pref_list)}
+    strict_pref = bool(only_preferred_creators and pref_list)
+    cache_key = (
+        f"v2:{norm_type}:{clean_tmdb}:creators:{','.join(c.lower() for c in pref_list)}"
+        + (":only" if strict_pref else "")
+        if pref_list
+        else f"v2:{norm_type}:{clean_tmdb}"
+    )
     if cache is not None and not force_refresh:
         cached = cache.get(cache_key)
         if cached is not None:
             return {
                 "enabled": True,
                 "cached": True,
-                "sets": cached,
+                "sets": _sort_sets(cached, preferred_creators=pref_list),
+                "preferred_creators": pref_list,
+                "only_preferred_creators": strict_pref,
             }
 
     entity_resource = "movies" if norm_type == "movie" else "shows"
@@ -858,7 +986,13 @@ async def get_sets(
     if lookup_resp.status_code == 404:
         if cache is not None:
             cache.set(cache_key, [])
-        return {"enabled": True, "cached": False, "sets": []}
+        return {
+            "enabled": True,
+            "cached": False,
+            "sets": [],
+            "preferred_creators": pref_list,
+            "only_preferred_creators": strict_pref,
+        }
     elif lookup_resp.status_code in (301, 302, 303, 307, 308):
         loc = str(lookup_resp.headers.get("Location") or "").strip()
         loc_path = urlparse(loc).path.rstrip("/")
@@ -889,7 +1023,13 @@ async def get_sets(
     if list_status == 404:
         if cache is not None:
             cache.set(cache_key, [])
-        return {"enabled": True, "cached": False, "sets": []}
+        return {
+            "enabled": True,
+            "cached": False,
+            "sets": [],
+            "preferred_creators": pref_list,
+            "only_preferred_creators": strict_pref,
+        }
     if list_status != 200 or list_body is None:
         raise RuntimeError(
             f"MediUX sets list request failed with HTTP {list_status}"
@@ -897,8 +1037,25 @@ async def get_sets(
 
     raw_summaries = (list_body.get("data") if isinstance(list_body, dict) else None) or []
     summaries = [s for s in raw_summaries if isinstance(s, dict) and s.get("id") is not None]
+    if strict_pref:
+        summaries = [
+            s
+            for s in summaries
+            if _creator_rank(_summary_creator_username(s), preferred_lookup) < len(preferred_lookup)
+        ]
+        if not summaries:
+            if cache is not None:
+                cache.set(cache_key, [])
+            return {
+                "enabled": True,
+                "cached": False,
+                "sets": [],
+                "preferred_creators": pref_list,
+                "only_preferred_creators": strict_pref,
+            }
     summaries.sort(
         key=lambda s: (
+            _creator_rank(_summary_creator_username(s), preferred_lookup),
             -float(s.get("downloadCount") or 0),
             str(s.get("updatedAt") or ""),
         )
@@ -934,7 +1091,12 @@ async def get_sets(
     detail_results = await asyncio.gather(
         *(_fetch_set_detail(str(summary["id"])) for summary in summaries)
     )
-    sets = _sort_sets([s for s in detail_results if s is not None])
+    sets = _sort_sets(
+        [s for s in detail_results if s is not None],
+        preferred_creators=pref_list,
+    )
+    if strict_pref:
+        sets = [s for s in sets if s.get("is_preferred_creator")]
 
     if cache is not None:
         cache.set(cache_key, sets)
@@ -943,6 +1105,8 @@ async def get_sets(
         "enabled": True,
         "cached": False,
         "sets": sets,
+        "preferred_creators": pref_list,
+        "only_preferred_creators": strict_pref,
     }
 
 
@@ -1017,9 +1181,30 @@ def parse_mediux_yaml(yaml_text: str) -> Dict[str, Any]:
             continue
 
         raw_key = str(entry_id).strip()
-        key_match = re.match(r"^(movie|show|collection)-(.+)$", raw_key, re.IGNORECASE)
+        key_match = re.match(
+            r"^(movie|show|collection)-(.+?)(?:-set-([A-Za-z0-9_-]+))?$",
+            raw_key,
+            re.IGNORECASE,
+        )
         key_prefix = key_match.group(1).lower() if key_match else ""
         clean_entry_id = key_match.group(2).strip() if key_match else raw_key
+        parsed_set_id = (
+            key_match.group(3).strip() if (key_match and key_match.group(3)) else ""
+        )
+
+        match_block = (
+            entry_data.get("match") if isinstance(entry_data.get("match"), dict) else {}
+        )
+        run_def = str(entry_data.get("run_definition") or "").strip().lower()
+        match_title = str(match_block.get("title") or "").strip()
+        match_year = match_block.get("year")
+        mapping_id = match_block.get("mapping_id")
+        if (
+            (not clean_entry_id or not clean_entry_id.isdigit())
+            and mapping_id is not None
+            and str(mapping_id).strip()
+        ):
+            clean_entry_id = str(mapping_id).strip()
 
         items: List[Dict[str, Any]] = []
         poster_count = 0
@@ -1153,11 +1338,44 @@ def parse_mediux_yaml(yaml_text: str) -> Dict[str, Any]:
                             titlecard_count += 1
 
         if items:
-            media_type = "show" if (has_seasons or season_count or titlecard_count or key_prefix == "show") else "movie"
+            media_type = (
+                "show"
+                if (
+                    has_seasons
+                    or season_count
+                    or titlecard_count
+                    or key_prefix == "show"
+                    or run_def == "show"
+                )
+                else "movie"
+            )
+            if len(metadata_map) == 1 and comment_title:
+                entry_title = comment_title
+            elif match_title:
+                base_title = (
+                    f"{match_title} ({match_year})" if match_year else match_title
+                )
+                entry_title = (
+                    f"{base_title} · Set #{parsed_set_id}"
+                    if parsed_set_id
+                    else base_title
+                )
+            else:
+                entry_title = (
+                    f"YAML Set #{parsed_set_id} (ID {clean_entry_id})"
+                    if parsed_set_id
+                    else f"YAML Set (ID {clean_entry_id})"
+                )
+            set_record_id = (
+                f"yaml_{clean_entry_id}_set_{parsed_set_id}"
+                if parsed_set_id
+                else f"yaml_{clean_entry_id}"
+            )
             sets.append(
                 {
-                    "id": f"yaml_{clean_entry_id}",
-                    "title": comment_title or f"YAML Set (ID {clean_entry_id})",
+                    "id": set_record_id,
+                    "set_id": parsed_set_id,
+                    "title": entry_title,
                     "creator": creator,
                     "date_updated": "",
                     "popularity": 0,

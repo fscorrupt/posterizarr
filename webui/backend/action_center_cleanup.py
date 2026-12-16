@@ -64,10 +64,34 @@ def prune_action_center_from_export(
     """Prune stale Action Center rows using the freshly imported library export snapshot."""
     if db is None or media_export_db is None:
         return {"imagechoices_deleted": 0, "skipped_deleted": 0, "libraries_checked": 0}
+    if hasattr(media_export_db, "is_run_prune_blocked") and media_export_db.is_run_prune_blocked(
+        server_type, run_timestamp
+    ):
+        logger.warning(
+            "Skipping Action Center prune for %s run %s because export manifest verification blocked destructive pruning.",
+            server_type,
+            run_timestamp,
+        )
+        return {"imagechoices_deleted": 0, "skipped_deleted": 0, "libraries_checked": 0}
     active = media_export_db.get_active_rootfolders_by_library(server_type, run_timestamp=run_timestamp)
     if not active:
         return {"imagechoices_deleted": 0, "skipped_deleted": 0, "libraries_checked": 0}
-    return db.prune_missing_from_libraries(active, prune_skipped=True)
+    if hasattr(media_export_db, "get_blocked_prune_libraries"):
+        blocked = media_export_db.get_blocked_prune_libraries(server_type, run_timestamp)
+        if blocked:
+            active = {
+                lib: roots
+                for lib, roots in active.items()
+                if str(lib or "").strip().lower() not in blocked
+            }
+    if not active:
+        return {"imagechoices_deleted": 0, "skipped_deleted": 0, "libraries_checked": 0}
+    return db.prune_missing_from_libraries(
+        active,
+        prune_skipped=True,
+        max_prune_ratio=getattr(media_export_db, "AUTO_PRUNE_MAX_DROP_RATIO", 0.25),
+        min_library_items=getattr(media_export_db, "AUTO_PRUNE_MIN_LIBRARY_SIZE", 20),
+    )
 
 
 async def fetch_active_rootfolders_from_servers(

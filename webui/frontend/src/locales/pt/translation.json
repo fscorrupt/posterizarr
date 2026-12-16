@@ -2588,6 +2588,28 @@
       "styleLogo": "logotipo {{type}}",
       "styleText": "texto"
     },
+    "spoilerBlur": {
+      "tagPlaceholder": "Tag",
+      "noTags": "Nenhuma tag definida",
+      "addTag": "Adicionar tag",
+      "tagsHelp": "Correspondência sem distinção de maiúsculas/minúsculas com Labels do Plex ou Tags do Jellyfin/Emby na série (ex.: blur_titlecards, spoilable).",
+      "fields": {
+        "TitleCardEnableSpoilerBlur": "Ativar desfoque anti-spoiler",
+        "TitleCardSpoilerBlurTags": "Tags de desfoque anti-spoiler",
+        "TitleCardSpoilerBlurStrength": "Intensidade do desfoque anti-spoiler",
+        "TitleCardSpoilerBlurGrayscale": "Escala de cinza no desfoque anti-spoiler",
+        "TitleCardSpoilerBlurHideTitleText": "Ocultar título do episódio com desfoque",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Ignorar Dynamic Overlays com desfoque"
+      },
+      "tooltips": {
+        "TitleCardEnableSpoilerBlur": "Ativa o desfoque anti-spoiler baseado em tags na imagem de fundo dos TitleCards de séries com um Label do Plex ou Tag do Jellyfin/Emby correspondente (overlays, bordas e texto continuam nítidos).",
+        "TitleCardSpoilerBlurTags": "Labels do Plex ou Tags do Jellyfin/Emby em uma série (sem distinção de maiúsculas/minúsculas) que ativam o desfoque anti-spoiler nos TitleCards (ex.: blur_titlecards, spoilable).",
+        "TitleCardSpoilerBlurStrength": "Intensidade do desfoque ImageMagick para TitleCards anti-spoiler (padrão: 60, equivalente ao perfil 0x60 do TitleCardMaker). Aceita um valor sigma (1-200) ou radiusxsigma (ex.: 0x60).",
+        "TitleCardSpoilerBlurGrayscale": "Dessatura o fundo desfocado do TitleCard para escala de cinza, mantendo overlays, bordas e textos em cores.",
+        "TitleCardSpoilerBlurHideTitleText": "Oculta o texto do título do episódio em TitleCards desfocados, mantendo visível o texto de Temporada/Episódio.",
+        "TitleCardSpoilerBlurSkipDynamicOverlays": "Ignora os Dynamic Overlays nos TitleCards de séries que correspondem a uma tag de desfoque anti-spoiler para não renderizar emblemas (resolução, áudio, duração, etc.) sobre cartões desfocados."
+      }
+    },
     "skipWordsHelp": "Regex suportadas entre /barras/ (requer SkipTBA).",
     "skipWordsTbaExample": "Reconhece TBA ou tba, mesmo com espaços antes ou depois.",
     "skipWordsEpisodeExample": "Reconhece títulos provisórios como Folge 12, Episode #12 ou Episode 12.5.",

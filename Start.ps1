@@ -117,7 +117,8 @@ function ScriptSchedule {
                 Start-Sleep $NextScriptRunOffset
                 $ScriptArgs = "-ContainerSchedule"
                 # Calling the Posterizarr Script
-                if ((Get-Process pwsh -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*Posterizarr.ps1*" })) {
+                $CurrentlyRunning = "$env:APP_DATA/temp/Posterizarr.Running"
+                if ((Test-Path -LiteralPath $CurrentlyRunning) -or (Get-Process pwsh -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*Posterizarr.ps1*" })) {
                     Write-Warning "There is currently running another Process of Posterizarr, skipping this run."
                 }
                 Else {
@@ -188,38 +189,51 @@ function ScriptSchedule {
                 }
 
                 write-host "Building trigger args..."
-                # Wait until no other Posterizarr process is running
-                while (Get-Process pwsh -ErrorAction SilentlyContinue |
-                    Where-Object { $_.CommandLine -like "*Posterizarr.ps1*" }) {
-                    Write-Warning "Posterizarr is already running. Waiting 20 seconds..."
-                    Start-Sleep -Seconds 20
-                }
+                $CurrentlyRunning = "$env:APP_DATA/temp/Posterizarr.Running"
+                $maxTriggerAttempts = 5
+                $triggerExitCode = 0
+                for ($attempt = 1; $attempt -le $maxTriggerAttempts; $attempt++) {
+                    # Wait until no other Posterizarr process or lockfile is active
+                    while ((Test-Path -LiteralPath $CurrentlyRunning) -or (Get-Process pwsh -ErrorAction SilentlyContinue |
+                        Where-Object { $_.CommandLine -like "*Posterizarr.ps1*" })) {
+                        Write-Warning "Posterizarr is already running. Waiting 10 seconds..."
+                        Start-Sleep -Seconds 10
+                    }
 
-                if ($IsTautulli) {
-                    Write-Host "Calling Posterizarr with these args: $ScriptArgs"
-                    pwsh -Command "$env:APP_ROOT/Posterizarr.ps1 $ScriptArgs"
-                } else {
-                    Write-Host "Calling Posterizarr with these args: $($ScriptArgs -join ' ')"
+                    $global:LASTEXITCODE = 0
+                    if ($IsTautulli) {
+                        Write-Host "Calling Posterizarr with these args: $ScriptArgs"
+                        pwsh -Command "$env:APP_ROOT/Posterizarr.ps1 $ScriptArgs"
+                    } else {
+                        Write-Host "Calling Posterizarr with these args: $($ScriptArgs -join ' ')"
 
-                    # Call Posterizarr with Args
-                    pwsh -File "$env:APP_ROOT/Posterizarr.ps1" @ScriptArgs
+                        # Call Posterizarr with Args
+                        pwsh -File "$env:APP_ROOT/Posterizarr.ps1" @ScriptArgs
+                    }
+                    $triggerExitCode = if ($null -ne $LASTEXITCODE) { [int]$LASTEXITCODE } else { 0 }
+
+                    if ($triggerExitCode -ne 75) {
+                        break
+                    }
+                    Write-Warning "Another Posterizarr instance claimed the lock during startup (attempt $attempt/$maxTriggerAttempts). Waiting 10 seconds..."
+                    Start-Sleep -Seconds 10
                 }
 
 
                 write-host ""
-                if ($triggerargs -like '*arr_*') {
+                if ($triggerExitCode -eq 75) {
+                    Write-Warning "Trigger run could not acquire lock after $maxTriggerAttempts attempts; leaving trigger file for retry: $($item.Name)"
+                }
+                elseif ($triggerargs -like '*arr_*') {
                     write-host "Arr Recently added finished, removing trigger file: $($item.Name)"
                 }
                 else {
                     write-host "Tautulli Recently added finished, removing trigger file: $($item.Name)"
                 }
 
-                # Check temp dir if there is a Currently running file present
-                $CurrentlyRunning = "$env:APP_DATA/temp/Posterizarr.Running"
-
-                # Clear Running File
-                if (Test-Path $CurrentlyRunning) {
-                    Remove-Item -LiteralPath $CurrentlyRunning | out-null
+                # Clear Running File only if our run finished without lock contention and no Posterizarr process is active
+                if ($triggerExitCode -ne 75 -and (Test-Path -LiteralPath $CurrentlyRunning) -and -not (Get-Process pwsh -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*Posterizarr.ps1*" })) {
+                    Remove-Item -LiteralPath $CurrentlyRunning -ErrorAction SilentlyContinue | out-null
                 }
 
                 write-host ""
@@ -230,7 +244,9 @@ function ScriptSchedule {
                 if ($env:RUN_TIME -ne "disabled") {
                     Write-Host "Next Script Run is at: $NextScriptRunTime"
                 }
-                Remove-Item "$inputDir/$($item.Name)" -Force -Confirm:$false
+                if ($triggerExitCode -ne 75) {
+                    Remove-Item "$inputDir/$($item.Name)" -Force -Confirm:$false
+                }
             }
 
             $Directory = Get-ChildItem -Name $inputDir

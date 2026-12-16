@@ -499,3 +499,257 @@ function Get-LogoColorEffect {
     Write-Entry -Subtext "Converting logo to $LogoFlatColor..." -Path $global:configLogging -Color Cyan -log Info
     return "-fill `"$LogoFlatColor`" -colorize 100"
 }
+
+function Test-TitleCardSpoilerBlur {
+    <#
+    .SYNOPSIS
+        Returns $true when spoiler blur is enabled and any show label/tag matches the configured list.
+    #>
+    param (
+        [string]$EnableSpoilerBlur,
+        $ItemLabels,
+        $SpoilerBlurTags
+    )
+
+    if ("$EnableSpoilerBlur".ToLower() -ne 'true') {
+        return $false
+    }
+    if ([string]::IsNullOrWhiteSpace([string]$ItemLabels) -or $null -eq $SpoilerBlurTags) {
+        return $false
+    }
+
+    $rawTags = if ($SpoilerBlurTags -is [string]) {
+        $SpoilerBlurTags -split ','
+    }
+    else {
+        @($SpoilerBlurTags)
+    }
+
+    $normalizedTags = [System.Collections.Generic.List[string]]::new()
+    foreach ($t in $rawTags) {
+        if ($null -eq $t) { continue }
+        $trimmed = ([string]$t).Trim()
+        if (-not [string]::IsNullOrWhiteSpace($trimmed)) {
+            $normalizedTags.Add($trimmed)
+        }
+    }
+    if ($normalizedTags.Count -eq 0) {
+        return $false
+    }
+
+    foreach ($rawLabel in ([string]$ItemLabels -split ',')) {
+        $label = $rawLabel.Trim()
+        if ([string]::IsNullOrWhiteSpace($label)) { continue }
+        foreach ($tag in $normalizedTags) {
+            if ([string]::Equals($label, $tag, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return $true
+            }
+        }
+    }
+
+    return $false
+}
+
+function Resolve-TitleCardSpoilerBlurParams {
+    <#
+    .SYNOPSIS
+        Parses and clamps ImageMagick blur radius and sigma using invariant culture.
+    #>
+    param (
+        [string]$BlurStrength = '60'
+    )
+
+    $inv = [System.Globalization.CultureInfo]::InvariantCulture
+    $numStyle = [System.Globalization.NumberStyles]::Float
+    $trimmed = if ($null -eq $BlurStrength) { '' } else { $BlurStrength.Trim() }
+
+    [double]$radius = 0
+    [double]$sigma = 60
+
+    if ($trimmed -match '^\d+(?:\.\d+)?$') {
+        [double]$parsedSigma = 60
+        if ([double]::TryParse($trimmed, $numStyle, $inv, [ref]$parsedSigma)) {
+            $sigma = [Math]::Max(1.0, [Math]::Min(200.0, $parsedSigma))
+        }
+        $radius = 0
+    }
+    elseif ($trimmed -match '^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$') {
+        [double]$parsedRadius = 0
+        [double]$parsedSigma = 60
+        if ([double]::TryParse($matches[1], $numStyle, $inv, [ref]$parsedRadius)) {
+            $radius = [Math]::Max(0.0, $parsedRadius)
+        }
+        if ([double]::TryParse($matches[2], $numStyle, $inv, [ref]$parsedSigma)) {
+            $sigma = [Math]::Max(1.0, [Math]::Min(200.0, $parsedSigma))
+        }
+    }
+
+    return @{
+        Radius = $radius
+        Sigma = $sigma
+        RadiusStr = $radius.ToString('0.##', $inv)
+        SigmaStr = $sigma.ToString('0.##', $inv)
+        Invariant = $inv
+    }
+}
+
+function Get-TitleCardSpoilerBlurArgs {
+    <#
+    .SYNOPSIS
+        Builds TCM-compatible ImageMagick blur (and optional grayscale) arguments for Title Cards.
+    #>
+    param (
+        [string]$BlurStrength = '60',
+        [string]$Grayscale = 'false',
+        [string]$TargetSize = '3840x2160'
+    )
+
+    $p = Resolve-TitleCardSpoilerBlurParams -BlurStrength $BlurStrength
+
+    if ($p.Radius -eq 0 -and $p.Sigma -gt 15) {
+        $scaledSigma = [Math]::Round($p.Sigma / 4.0, 2)
+        $scaledSigmaStr = $scaledSigma.ToString('0.##', $p.Invariant)
+        $blurPart = "-resize 25% -blur 0x$scaledSigmaStr -resize `"$TargetSize!`""
+    }
+    else {
+        $blurPart = "-blur $($p.RadiusStr)x$($p.SigmaStr)"
+    }
+
+    if ("$Grayscale".ToLower() -eq 'true') {
+        $blurPart = "$blurPart -colorspace Gray -colorspace sRGB"
+    }
+
+    return $blurPart.Trim()
+}
+
+function Get-TitleCardSpoilerBlurSignature {
+    <#
+    .SYNOPSIS
+        Returns a normalized spoiler-blur signature for embedding into TitleCard JPEG comments.
+    #>
+    param (
+        [bool]$ApplySpoilerBlur,
+        [string]$BlurStrength = '60',
+        [string]$Grayscale = 'false',
+        [string]$HideTitleText = 'false'
+    )
+
+    if (-not $ApplySpoilerBlur) {
+        return ''
+    }
+
+    $p = Resolve-TitleCardSpoilerBlurParams -BlurStrength $BlurStrength
+    $g = if ("$Grayscale".ToLower() -eq 'true') { '1' } else { '0' }
+    $h = if ("$HideTitleText".ToLower() -eq 'true') { '1' } else { '0' }
+    return "r=$($p.RadiusStr),s=$($p.SigmaStr),g=$g,h=$h"
+}
+
+function Resolve-ExistingTitleCardAssetPath {
+    <#
+    .SYNOPSIS
+        Finds the existing TitleCard asset path on disk across supported extensions.
+    #>
+    param (
+        [string]$BasePathWithoutExt,
+        [string]$DefaultPath
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($DefaultPath) -and (Test-Path -LiteralPath $DefaultPath)) {
+        return $DefaultPath
+    }
+    if ([string]::IsNullOrWhiteSpace($BasePathWithoutExt)) {
+        return $null
+    }
+
+    foreach ($ext in @('.jpg', '.jpeg', '.png', '.bmp')) {
+        $candidate = "$BasePathWithoutExt$ext"
+        if (Test-Path -LiteralPath $candidate) {
+            return $candidate
+        }
+    }
+
+    return $null
+}
+
+function Get-TitleCardSpoilerBlurState {
+    <#
+    .SYNOPSIS
+        Reads the Posterizarr comment and spoiler_blur signature from an existing TitleCard file header.
+    #>
+    param (
+        [string]$Path
+    )
+
+    $emptyState = @{
+        Exists = $false
+        IsPosterizarr = $false
+        HasSpoilerBlur = $false
+        Signature = ''
+    }
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path -LiteralPath $Path)) {
+        return $emptyState
+    }
+
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            $buffer = New-Object byte[] 65536
+            $bytesRead = $stream.Read($buffer, 0, $buffer.Length)
+            $content = [System.Text.Encoding]::UTF8.GetString($buffer, 0, $bytesRead)
+        }
+        finally {
+            $stream.Dispose()
+        }
+
+        $isPosterizarr = [bool]($content -match 'posterizarr|overlay|titlecard|created with posterizarr|created with ppm')
+        $hasBlur = $false
+        $sig = ''
+        if ($content -match 'spoiler_blur:(r=[0-9.]+,s=[0-9.]+,g=[01],h=[01])') {
+            $hasBlur = $true
+            $sig = $matches[1]
+        }
+
+        return @{
+            Exists = $true
+            IsPosterizarr = $isPosterizarr
+            HasSpoilerBlur = $hasBlur
+            Signature = $sig
+        }
+    }
+    catch {
+        return $emptyState
+    }
+}
+
+function Test-TitleCardNeedsSpoilerBlurRebuild {
+    <#
+    .SYNOPSIS
+        Determines whether an existing TitleCard on disk must be rebuilt due to spoiler-blur state changes.
+    #>
+    param (
+        [string]$ExistingPath,
+        [string]$DesiredSignature,
+        [bool]$ShouldInspect = $true
+    )
+
+    if (-not $ShouldInspect -or [string]::IsNullOrWhiteSpace($ExistingPath)) {
+        return $false
+    }
+
+    $state = Get-TitleCardSpoilerBlurState -Path $ExistingPath
+    if (-not $state.Exists) {
+        return $false
+    }
+
+    if ([string]::Equals($state.Signature, $DesiredSignature, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $false
+    }
+
+    if ([string]::IsNullOrWhiteSpace($DesiredSignature)) {
+        # Tag removed or blur disabled -> rebuild only if the existing asset was previously spoiler-blurred
+        return [bool]$state.HasSpoilerBlur
+    }
+
+    # Tag added or blur settings changed -> rebuild only Posterizarr-managed assets (never overwrite foreign files)
+    return [bool]($state.HasSpoilerBlur -or $state.IsPosterizarr)
+}

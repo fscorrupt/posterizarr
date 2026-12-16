@@ -44,6 +44,7 @@ param (
 )
 
 $global:ExitRequested = $false
+$global:ExitCode = $null
 $MainPSBoundParameters = $PSBoundParameters
 
 if ($PosterWithText) {
@@ -77,7 +78,7 @@ for ($i = 0; $i -lt $ExtraArgs.Count; $i++) {
     }
 }
 
-$CurrentScriptVersion = "4.0.10"
+$CurrentScriptVersion = "4.0.11"
 $global:HeaderWritten = $false
 $ProgressPreference = 'SilentlyContinue'
 
@@ -137,9 +138,9 @@ foreach ($funcFile in $functionFiles) {
 
 # Dot-source Core Variables and Prerequisites
 . "$PSScriptRoot\modules\core\Variables.ps1"
-if ($global:ExitRequested) { exit }
+if ($global:ExitRequested) { if ($null -ne $global:ExitCode) { exit $global:ExitCode }; exit }
 . "$PSScriptRoot\modules\core\PrerequisitesCheck.ps1"
-if ($global:ExitRequested) { exit }
+if ($global:ExitRequested) { if ($null -ne $global:ExitCode) { exit $global:ExitCode }; exit }
 
 $global:AppRoot = $PSScriptRoot
 

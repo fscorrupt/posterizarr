@@ -131,9 +131,11 @@ function Invoke-MoviePosterCreation {
                             $global:TMDBAssetTextLang = $null
                             $global:FANARTAssetTextLang = $null
                             $global:TVDBAssetTextLang = $null
+                            $global:MediuxAssetTextLang = $null
                             $global:TMDBAssetChangeUrl = $null
                             $global:FANARTAssetChangeUrl = $null
                             $global:TVDBAssetChangeUrl = $null
+                            $global:MediuxAssetChangeUrl = $null
                             $global:Fallback = $null
                             $global:IsFallback = $null
                             $global:ImageMagickError = $null
@@ -207,6 +209,7 @@ function Invoke-MoviePosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBMoviePoster } }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBMoviePoster } }
                                         'FANART' { $global:posterurl = GetFanartMoviePoster }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxMoviePoster } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Movie Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                     }
 
@@ -233,6 +236,7 @@ function Invoke-MoviePosterCreation {
                                     'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBMoviePoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartMoviePoster } }
                                     'FANART' { $global:posterurl = GetFanartMoviePoster }
                                     'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBMoviePoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartMoviePoster } }
+                                    'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxMoviePoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBMoviePoster }; if (!$global:posterurl) { $global:posterurl = GetFanartMoviePoster } }
                                     'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Movie Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                     Default { $global:posterurl = GetFanartMoviePoster }
                                 }
@@ -396,6 +400,19 @@ function Invoke-MoviePosterCreation {
                                             $global:AssetTextLang = $global:TVDBAssetTextLang
                                         }
                                         if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
+                                    elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        if ($global:PosterWithText) {
+                                            Write-Entry -Subtext "Downloading Poster with Text from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        }
+                                        Else {
+                                            Write-Entry -Subtext "Downloading Textless Poster from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        }
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                             $global:IsFallback = $true
                                         }
                                     }
@@ -774,6 +791,7 @@ function Invoke-MoviePosterCreation {
                                             'TMDB' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             'FANART' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             'TVDB' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                            'MEDIUX' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             Default { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                         }
 
@@ -808,6 +826,7 @@ function Invoke-MoviePosterCreation {
                                     'TMDB' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     'FANART' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     'TVDB' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                    'MEDIUX' { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Movie' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     Default { $movietemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                 }
 
@@ -947,9 +966,11 @@ function Invoke-MoviePosterCreation {
                             $global:TMDBAssetTextLang = $null
                             $global:FANARTAssetTextLang = $null
                             $global:TVDBAssetTextLang = $null
+                            $global:MediuxAssetTextLang = $null
                             $global:TMDBAssetChangeUrl = $null
                             $global:FANARTAssetChangeUrl = $null
                             $global:TVDBAssetChangeUrl = $null
+                            $global:MediuxAssetChangeUrl = $null
                             $global:ImageMagickError = $null
                             $global:TextlessPoster = $null
                             $global:TMDBfallbackposterurl = $null
@@ -1024,6 +1045,7 @@ function Invoke-MoviePosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBMovieBackground } }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBMovieBackground } }
                                         'FANART' { $global:posterurl = GetFanartMovieBackground }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxMovieBackground } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Movie Background' -ArtUrl $Arturl -TempImage $backgroundImage } }
                                     }
 
@@ -1050,6 +1072,7 @@ function Invoke-MoviePosterCreation {
                                     'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBMovieBackground }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartMovieBackground } }
                                     'FANART' { $global:posterurl = GetFanartMovieBackground }
                                     'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBMovieBackground }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartMovieBackground } }
+                                    'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxMovieBackground }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBMovieBackground }; if (!$global:posterurl) { $global:posterurl = GetFanartMovieBackground } }
                                     'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Movie Background' -ArtUrl $Arturl -TempImage $backgroundImage } }
                                     Default { $global:posterurl = GetFanartMovieBackground }
                                 }
@@ -1192,6 +1215,19 @@ function Invoke-MoviePosterCreation {
                                             $global:AssetTextLang = $global:TVDBAssetTextLang
                                         }
                                         if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
+                                    elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        if ($global:PosterWithText) {
+                                            Write-Entry -Subtext "Downloading background with Text from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        }
+                                        Else {
+                                            Write-Entry -Subtext "Downloading Textless background from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        }
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                             $global:IsFallback = $true
                                         }
                                     }
@@ -1570,6 +1606,7 @@ function Invoke-MoviePosterCreation {
                                             'TMDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             'FANART' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             'TVDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                            'MEDIUX' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                             Default { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                         }
                                         # Export the array to a CSV file
@@ -1603,6 +1640,7 @@ function Invoke-MoviePosterCreation {
                                     'TMDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     'FANART' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     'TVDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                    'MEDIUX' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                     Default { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                 }
 
@@ -1707,6 +1745,7 @@ function Invoke-MoviePosterCreation {
                     'TMDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                     'FANART' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                     'TVDB' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                    'MEDIUX' { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'MovieBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                     Default { $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                 }
 
@@ -1750,9 +1789,11 @@ function Invoke-ShowPosterCreation {
                 $global:TMDBAssetTextLang = $null
                 $global:FANARTAssetTextLang = $null
                 $global:TVDBAssetTextLang = $null
+                $global:MediuxAssetTextLang = $null
                 $global:TMDBAssetChangeUrl = $null
                 $global:FANARTAssetChangeUrl = $null
                 $global:TVDBAssetChangeUrl = $null
+                $global:MediuxAssetChangeUrl = $null
                 $global:IsFallback = $null
                 $global:FallbackText = $null
                 $global:Fallback = $null
@@ -1930,6 +1971,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster } }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster } }
                                         'FANART' { $global:posterurl = GetFanartShowPoster }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                     }
 
@@ -1956,6 +1998,7 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
                                 'FANART' { $global:posterurl = GetFanartShowPoster }
                                 'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
+                                'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster } }
                                 'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                 Default { $global:posterurl = GetFanartShowPoster }
                             }
@@ -2105,6 +2148,19 @@ function Invoke-ShowPosterCreation {
                                         $global:AssetTextLang = $global:TVDBAssetTextLang
                                     }
                                     if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                        $global:IsFallback = $true
+                                    }
+                                }
+                                elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                    if ($global:PosterWithText) {
+                                        Write-Entry -Subtext "Downloading Poster with Text from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                    }
+                                    Else {
+                                        Write-Entry -Subtext "Downloading Textless Poster from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                    }
+                                    if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                         $global:IsFallback = $true
                                     }
                                 }
@@ -2511,6 +2567,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         'FANART' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         'TVDB' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                        'MEDIUX' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         Default { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                     }
                                     # Export the array to a CSV file
@@ -2544,6 +2601,7 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 'FANART' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 'TVDB' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                'MEDIUX' { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Show' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 Default { $showtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                             }
 
@@ -2733,9 +2791,11 @@ function Invoke-ShowPosterCreation {
                         $global:TMDBAssetTextLang = $null
                         $global:FANARTAssetTextLang = $null
                         $global:TVDBAssetTextLang = $null
+                        $global:MediuxAssetTextLang = $null
                         $global:TMDBAssetChangeUrl = $null
                         $global:FANARTAssetChangeUrl = $null
                         $global:TVDBAssetChangeUrl = $null
+                        $global:MediuxAssetChangeUrl = $null
                         $global:TextlessPoster = $null
                         $global:ImageMagickError = $null
                         $global:TMDBfallbackposterurl = $null
@@ -2809,6 +2869,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowBackground } }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowBackground } }
                                         'FANART' { $global:posterurl = GetFanartShowBackground }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowBackground } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Background' -ArtUrl $Arturl -TempImage $backgroundImage } }
                                     }
 
@@ -2835,6 +2896,7 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowBackground }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowBackground } }
                                 'FANART' { $global:posterurl = GetFanartShowBackground }
                                 'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowBackground }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowBackground } }
+                                'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowBackground }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowBackground }; if (!$global:posterurl) { $global:posterurl = GetFanartShowBackground } }
                                 'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Background' -ArtUrl $Arturl -TempImage $backgroundImage } }
                                 Default { $global:posterurl = GetFanartShowBackground }
                             }
@@ -2983,6 +3045,19 @@ function Invoke-ShowPosterCreation {
                                         $global:AssetTextLang = $global:TVDBAssetTextLang
                                     }
                                     if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                        $global:IsFallback = $true
+                                    }
+                                }
+                                elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                    if ($global:PosterWithText) {
+                                        Write-Entry -Subtext "Downloading background with Text from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                    }
+                                    Else {
+                                        Write-Entry -Subtext "Downloading Textless background from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                    }
+                                    if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                         $global:IsFallback = $true
                                     }
                                 }
@@ -3351,6 +3426,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         'FANART' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         'TVDB' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                        'MEDIUX' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                         Default { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                     }
                                     # Export the array to a CSV file
@@ -3384,6 +3460,7 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 'FANART' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 'TVDB' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
+                                'MEDIUX' { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'ShowBackground' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid) }
                                 Default { $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                             }
 
@@ -3465,9 +3542,11 @@ function Invoke-ShowPosterCreation {
                     $global:TMDBAssetTextLang = $null
                     $global:FANARTAssetTextLang = $null
                     $global:TVDBAssetTextLang = $null
+                    $global:MediuxAssetTextLang = $null
                     $global:TMDBAssetChangeUrl = $null
                     $global:FANARTAssetChangeUrl = $null
                     $global:TVDBAssetChangeUrl = $null
+                    $global:MediuxAssetChangeUrl = $null
                     $global:PosterWithText = $null
                     $global:ImageMagickError = $null
                     $global:TextlessPoster = $null
@@ -3500,9 +3579,11 @@ function Invoke-ShowPosterCreation {
                         $global:TMDBAssetTextLang = $null
                         $global:FANARTAssetTextLang = $null
                         $global:TVDBAssetTextLang = $null
+                        $global:MediuxAssetTextLang = $null
                         $global:TMDBAssetChangeUrl = $null
                         $global:FANARTAssetChangeUrl = $null
                         $global:TVDBAssetChangeUrl = $null
+                        $global:MediuxAssetChangeUrl = $null
                         $global:PosterWithText = $null
                         $global:ImageMagickError = $null
                         $global:TMDBSeasonFallback = $null
@@ -3714,6 +3795,7 @@ function Invoke-ShowPosterCreation {
                                             'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBSeasonPoster } }
                                             'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBSeasonPoster } }
                                             'FANART' { $global:posterurl = GetFanartSeasonPoster }
+                                            'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxSeasonPoster } }
                                             'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Season Poster' -ArtUrl $Arturl -TempImage $SeasonImage } }
                                         }
 
@@ -3741,6 +3823,7 @@ function Invoke-ShowPosterCreation {
                                     'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBSeasonPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning } }
                                     'FANART' { $global:posterurl = GetFanartSeasonPoster }
                                     'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBSeasonPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning } }
+                                    'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxSeasonPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBSeasonPoster } }
                                     'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Season Poster' -ArtUrl $Arturl -TempImage $SeasonImage } }
                                     Default { $global:posterurl = GetFanartSeasonPoster }
                                 }
@@ -3789,6 +3872,7 @@ function Invoke-ShowPosterCreation {
                                             'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
                                             'FANART' { $global:posterurl = GetFanartShowPoster }
                                             'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
+                                            'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster } }
                                             'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                             Default { $global:posterurl = GetFanartShowPoster }
                                         }
@@ -3880,6 +3964,7 @@ function Invoke-ShowPosterCreation {
                                         'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
                                         'FANART' { $global:posterurl = GetFanartShowPoster }
                                         'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
                                         Default { $global:posterurl = GetFanartShowPoster }
                                     }
@@ -4009,6 +4094,13 @@ function Invoke-ShowPosterCreation {
                                             Write-Entry -Subtext "Downloading Poster from 'TVDB'" -Path $global:configLogging -Color DarkMagenta -log Info
                                             $global:AssetTextLang = $global:TVDBAssetTextLang
                                             if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                                $global:IsFallback = $true
+                                            }
+                                        }
+                                        elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                            Write-Entry -Subtext "Downloading Poster from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                                 $global:IsFallback = $true
                                             }
                                         }
@@ -4332,6 +4424,13 @@ function Invoke-ShowPosterCreation {
                                                 $global:IsFallback = $true
                                             }
                                         }
+                                        elseif ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                            Write-Entry -Subtext "Downloading Poster from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                $global:IsFallback = $true
+                                            }
+                                        }
                                         elseif ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                             Write-Entry -Subtext "Downloading Poster from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                             if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -4444,6 +4543,7 @@ function Invoke-ShowPosterCreation {
                                             'TMDB' { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Season' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid -SeasonNumber $global:SeasonNumber) }
                                             'FANART' { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Season' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid -SeasonNumber $global:SeasonNumber) }
                                             'TVDB' { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Season' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid -SeasonNumber $global:SeasonNumber) }
+                                            'MEDIUX' { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Season' -TmdbId $entry.tmdbid -TvdbId $entry.tvdbid -SeasonNumber $global:SeasonNumber) }
                                             Default { $seasontemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                         }
                                         # Export the array to a CSV file
@@ -4573,9 +4673,11 @@ function Invoke-TitleCardCreation {
         $global:TMDBAssetTextLang = $null
         $global:FANARTAssetTextLang = $null
         $global:TVDBAssetTextLang = $null
+        $global:MediuxAssetTextLang = $null
         $global:TMDBAssetChangeUrl = $null
         $global:FANARTAssetChangeUrl = $null
         $global:TVDBAssetChangeUrl = $null
+        $global:MediuxAssetChangeUrl = $null
         $global:PosterWithText = $null
         $global:TempImagecopied = $false
         $EpisodeTempImage = $null
@@ -4638,6 +4740,22 @@ function Invoke-TitleCardCreation {
         if ($null -ne $episode."Title") { $global:titles = $episode."Title".Split(";") } else { $global:titles = @() }
         if ($null -ne $episode."PlexTitleCardUrls") { $global:PlexTitleCardUrls = $episode."PlexTitleCardUrls".Split(",") } else { $global:PlexTitleCardUrls = @() }
         if ($null -ne $episode."OtherMediaServerTitleCardUrls") { $global:OtherMediaServerTitleCardUrls = $episode."OtherMediaServerTitleCardUrls".Split(",") } else { $global:OtherMediaServerTitleCardUrls = @() }
+        $applyTitleCardSpoilerBlur = Test-TitleCardSpoilerBlur -EnableSpoilerBlur $EnableTitleCardSpoilerBlur -ItemLabels $episode.Labels -SpoilerBlurTags $TitleCardSpoilerBlurTags
+        $hideTitleCardSpoilerEPTitle = ($applyTitleCardSpoilerBlur -and $TitleCardSpoilerBlurHideTitleText -eq 'true')
+        $titleCardSpoilerBlurSignature = Get-TitleCardSpoilerBlurSignature -ApplySpoilerBlur $applyTitleCardSpoilerBlur -BlurStrength $TitleCardSpoilerBlurStrength -Grayscale $TitleCardSpoilerBlurGrayscale -HideTitleText $TitleCardSpoilerBlurHideTitleText
+        $titleCardComment = if ($titleCardSpoilerBlurSignature) { "created with posterizarr | spoiler_blur:$titleCardSpoilerBlurSignature" } else { 'created with posterizarr' }
+        $titleCardCommentArg = if ($titleCardSpoilerBlurSignature) { " -set `"comment`" `"$titleCardComment`"" } else { '' }
+        $shouldInspectExistingForSpoilerBlur = ($EnableTitleCardSpoilerBlur -eq 'true' -or $HasSpoilerBlurFlag)
+        $titleCardSpoilerBlurSegment = ''
+        $titleCardSpoilerBlurLog = ''
+        if ($applyTitleCardSpoilerBlur) {
+            $blurArgs = Get-TitleCardSpoilerBlurArgs -BlurStrength $TitleCardSpoilerBlurStrength -Grayscale $TitleCardSpoilerBlurGrayscale -TargetSize $BackgroundSize
+            if (-not [string]::IsNullOrWhiteSpace($blurArgs)) {
+                $titleCardSpoilerBlurSegment = " $blurArgs"
+                $titleCardSpoilerBlurLog = if ($TitleCardSpoilerBlurGrayscale -eq 'true') { ' | Applying Spoiler Blur + Grayscale' } else { ' | Applying Spoiler Blur' }
+                Write-Entry -Subtext "Spoiler blur active for '$global:show_name' (matched show label/tag; strength: $TitleCardSpoilerBlurStrength, grayscale: $TitleCardSpoilerBlurGrayscale, hideTitle: $TitleCardSpoilerBlurHideTitleText)" -Path $global:configLogging -Color Cyan -log Info
+            }
+        }
         if ($UseBackgroundAsTitleCard -eq 'true') {
             $global:ImageMagickError = $null
             for ($i = 0; $i -lt $global:episode_numbers.Count; $i++) {
@@ -4646,9 +4764,11 @@ function Invoke-TitleCardCreation {
                 $global:TMDBAssetTextLang = $null
                 $global:FANARTAssetTextLang = $null
                 $global:TVDBAssetTextLang = $null
+                $global:MediuxAssetTextLang = $null
                 $global:TMDBAssetChangeUrl = $null
                 $global:FANARTAssetChangeUrl = $null
                 $global:TVDBAssetChangeUrl = $null
+                $global:MediuxAssetChangeUrl = $null
                 $global:PosterWithText = $null
                 $global:Fallback = $null
                 $global:IsFallback = $null
@@ -4769,8 +4889,22 @@ function Invoke-TitleCardCreation {
                 }
                 Else {
                     $checkedItems.Add($hashtestpath)
+                    $needsSpoilerBlurRebuild = $false
+                    $existingTcAssetPath = $null
+                    if ($directoryHashtable.ContainsKey("$hashtestpath") -and $shouldInspectExistingForSpoilerBlur) {
+                        $existingTcAssetPath = Resolve-ExistingTitleCardAssetPath -BasePathWithoutExt $hashtestpath -DefaultPath $EpisodeImageoriginal
+                        $needsSpoilerBlurRebuild = Test-TitleCardNeedsSpoilerBlurRebuild -ExistingPath $existingTcAssetPath -DesiredSignature $titleCardSpoilerBlurSignature -ShouldInspect $true
+                        if ($needsSpoilerBlurRebuild) {
+                            if ($applyTitleCardSpoilerBlur) {
+                                Write-Entry -Subtext "Rebuilding TitleCard for $global:show_name ($global:FileNaming): Spoiler blur tag or settings changed." -Path $global:configLogging -Color Cyan -log Info
+                            }
+                            else {
+                                Write-Entry -Subtext "Rebuilding TitleCard for $global:show_name ($global:FileNaming): Spoiler blur tag removed or disabled — restoring unblurred TitleCard." -Path $global:configLogging -Color Cyan -log Info
+                            }
+                        }
+                    }
 
-                    if ((($Mode -in @('tautulli', 'arr') -or $global:Mode -in @('tautulli', 'arr')) -and "$FileTestOnTrigger".ToLower() -eq 'false') -or (-not $directoryHashtable.ContainsKey("$hashtestpath"))) {
+                    if ((($Mode -in @('tautulli', 'arr') -or $global:Mode -in @('tautulli', 'arr')) -and "$FileTestOnTrigger".ToLower() -eq 'false') -or (-not $directoryHashtable.ContainsKey("$hashtestpath")) -or $needsSpoilerBlurRebuild) {
                         $Arturl = $null
                         if ($global:PlexTitleCardUrl -like "/library/*") {
                             $Arturl = $plexurl + $global:PlexTitleCardUrl
@@ -4832,6 +4966,7 @@ function Invoke-TitleCardCreation {
                                     switch -Wildcard ($provider) {
                                         'TMDB' { if ($episode.tmdbid) { $global:posterurl = GetTMDBTitleCard } }
                                         'TVDB' { if ($episode.tvdbid) { $global:posterurl = GetTVDBTitleCard } }
+                                        'MEDIUX' { if ($episode.tmdbid) { $global:posterurl = GetMediuxTitleCard } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ": `$global:show_name 'Season `$global:season_number - Episode `$global:episodenumber' Title Card" -ArtUrl $ArtUrl -TempImage $EpisodeImage } }
                                     }
                                     if ($global:posterurl -or $global:PlexartworkDownloaded) {
@@ -4843,7 +4978,37 @@ function Invoke-TitleCardCreation {
                                 }
                             }
                             Else {
-                                if ($global:EffectivePrimaryProvider -eq 'TMDB') {
+                                if ($global:EffectivePrimaryProvider -eq 'MEDIUX') {
+                                    if ($episode.tmdbid) {
+                                        $global:posterurl = GetMediuxTitleCard
+                                    }
+                                    if (!$global:posterurl -and $episode.tmdbid) {
+                                        $global:posterurl = GetTMDBShowBackground
+                                    }
+                                    if (!$global:posterurl) {
+                                        $global:posterurl = GetTVDBShowBackground
+                                        if (!$global:posterurl) {
+                                            $global:posterurl = GetFanartShowBackground
+                                        }
+                                    }
+                                    if (!$global:posterurl) {
+                                        $global:IsFallback = $true
+                                        if ($ArtUrl) {
+                                            GetPlexArtwork -Type ": $global:show_name 'Season $global:season_number - Episode $global:episodenumber' Title Card" -ArtUrl $ArtUrl -TempImage $EpisodeImage
+                                        }
+                                        Else {
+                                            Write-Entry -Subtext "Plex TitleCard Url empty, cannot search on plex, likely there is no artwork on plex..." -Path $global:configLogging -Color Yellow -log Warning
+                                        }
+                                        if ($global:tmdbfallbackposterurl) {
+                                            $global:posterurl = $global:tmdbfallbackposterurl
+                                        }
+                                        if (!$global:posterurl) {
+                                            Write-Entry -Subtext "Could not find a TitleCard on any site" -Path $global:configLogging -Color Red -log Error
+                                            $global:IsFallback = $false
+                                        }
+                                    }
+                                }
+                                Elseif ($global:EffectivePrimaryProvider -eq 'TMDB') {
                                     if ($episode.tmdbid) {
                                         $global:posterurl = GetTMDBShowBackground
                                         if (!$global:posterurl) {
@@ -5013,6 +5178,13 @@ function Invoke-TitleCardCreation {
                                                 $global:IsFallback = $true
                                             }
                                         }
+                                        if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                            Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                $global:IsFallback = $true
+                                            }
+                                        }
                                         if ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                             Write-Entry -Subtext "Downloading Title Card from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                             if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -5034,7 +5206,7 @@ function Invoke-TitleCardCreation {
                                 }
                                 Else {
                                     if (Get-ChildItem -LiteralPath $EpisodeImage -ErrorAction SilentlyContinue) {
-                                        $CommentArguments = "`"$EpisodeImage`" -set `"comment`" `"created with posterizarr`" `"$EpisodeImage`""
+                                        $CommentArguments = "`"$EpisodeImage`" -set `"comment`" `"$titleCardComment`" `"$EpisodeImage`""
                                         $CommentlogEntry = "`"$magick`" $CommentArguments"
                                         $CommentlogEntry | Write-MagickLog
                                         InvokeMagickCommand -Command $magick -Arguments $CommentArguments
@@ -5058,20 +5230,20 @@ function Invoke-TitleCardCreation {
                                             $LocalAddOverlay = $settings.Overlay
                                             # Resize Image to 2000x3000 and apply Border and overlay
                                             if ($LocalAddBorder -eq 'true' -and $LocalAddOverlay -eq 'true') {
-                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`" `"$EpisodeImage`""
-                                                Write-Entry -Subtext "Resizing it | Adding Borders | Adding Overlay" -Path $global:configLogging -Color White -log Info
+                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`"$titleCardCommentArg `"$EpisodeImage`""
+                                                Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Borders | Adding Overlay" -Path $global:configLogging -Color White -log Info
                                             }
                                             elseif ($LocalAddBorder -eq 'true' -and $LocalAddOverlay -eq 'false') {
-                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`" `"$EpisodeImage`""
-                                                Write-Entry -Subtext "Resizing it | Adding Borders" -Path $global:configLogging -Color White -log Info
+                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`"$titleCardCommentArg `"$EpisodeImage`""
+                                                Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Borders" -Path $global:configLogging -Color White -log Info
                                             }
                                             elseif ($LocalAddBorder -eq 'false' -and $LocalAddOverlay -eq 'true') {
-                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite `"$EpisodeImage`""
-                                                Write-Entry -Subtext "Resizing it | Adding Overlay" -Path $global:configLogging -Color White -log Info
+                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
+                                                Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Overlay" -Path $global:configLogging -Color White -log Info
                                             }
                                             else {
-                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$EpisodeImage`""
-                                                Write-Entry -Subtext "Resizing it" -Path $global:configLogging -Color White -log Info
+                                                $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment$titleCardCommentArg `"$EpisodeImage`""
+                                                Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog" -Path $global:configLogging -Color White -log Info
                                             }
                                             $logEntry = "`"$magick`" $Arguments"
                                             $logEntry | Write-MagickLog
@@ -5082,7 +5254,7 @@ function Invoke-TitleCardCreation {
                                             if ($SkippingText -eq 'true') {
                                                 Write-Entry -Subtext "Skipping 'AddText' because poster already has text." -Path $global:configLogging -Color Yellow -log Info
                                             }
-                                            if ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false') {
+                                            if ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false' -and -not $hideTitleCardSpoilerEPTitle) {
                                                 if ($TitleCardEPTitlefontAllCaps -eq 'true') {
                                                     $global:EPTitle = $global:EPTitle.ToUpper()
                                                 }
@@ -5137,16 +5309,19 @@ function Invoke-TitleCardCreation {
                                                     Write-Entry -Subtext ("Optimal font size set to: '{0}' [{1}]" -f $optimalFontSize, $(if ($null -eq $script:CurrentTextSizeSource) { 'calculated' } else { $script:CurrentTextSizeSource })) -Path $global:configLogging -Color White -log Info
                                                     # Add Stroke
                                                     if ($AddTitleCardEPTitleTextStroke -eq 'true') {
-                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPTitleboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlestrokecolor`" -stroke `"$TitleCardEPTitlestrokecolor`" -strokewidth `"$TitleCardEPTitlestrokewidth`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -stroke none -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPTitleboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlestrokecolor`" -stroke `"$TitleCardEPTitlestrokecolor`" -strokewidth `"$TitleCardEPTitlestrokewidth`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -stroke none -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                     }
                                                     Else {
-                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                     }
                                                     Write-Entry -Subtext "Applying EPTitle text: `"$global:EPTitle`"" -Path $global:configLogging -Color White -log Info
                                                     $logEntry = "`"$magick`" $Arguments"
                                                     $logEntry | Write-MagickLog
                                                     InvokeMagickCommand -Command $magick -Arguments $Arguments
                                                 }
+                                            }
+                                            elseif ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false' -and $hideTitleCardSpoilerEPTitle) {
+                                                Write-Entry -Subtext "Skipping episode title text because Spoiler Blur Hide Title Text is enabled." -Path $global:configLogging -Color Cyan -log Info
                                             }
                                             if ($AddTitleCardEPText -eq 'true' -and $SkippingText -eq 'false') {
                                                 if ($TitleCardEPfontAllCaps -eq 'true') {
@@ -5159,10 +5334,10 @@ function Invoke-TitleCardCreation {
                                                     Write-Entry -Subtext ("Optimal font size set to: '{0}' [{1}]" -f $optimalFontSize, $(if ($null -eq $script:CurrentTextSizeSource) { 'calculated' } else { $script:CurrentTextSizeSource })) -Path $global:configLogging -Color White -log Info
                                                     # Add Stroke
                                                     if ($AddTitleCardTextStroke -eq 'true') {
-                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardstrokecolor`" -stroke `"$TitleCardstrokecolor`" -strokewidth `"$TitleCardstrokewidth`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -stroke none -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardstrokecolor`" -stroke `"$TitleCardstrokecolor`" -strokewidth `"$TitleCardstrokewidth`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -stroke none -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                     }
                                                     Else {
-                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                        $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                     }
 
                                                     Write-Entry -Subtext "Applying SeasonEPNumber text: `"$global:SeasonEPNumber`"" -Path $global:configLogging -Color White -log Info
@@ -5214,6 +5389,13 @@ function Invoke-TitleCardCreation {
                                         Write-Entry -Subtext "Downloading Title Card from 'TVDB'" -Path $global:configLogging -Color DarkMagenta -log Info
                                         $global:AssetTextLang = $global:TVDBAssetTextLang
                                         if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
+                                    if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                             $global:IsFallback = $true
                                         }
                                     }
@@ -5285,6 +5467,16 @@ function Invoke-TitleCardCreation {
                                             }
                                             # Attempt to move the item
                                             Move-Item -LiteralPath $EpisodeImage -Destination $EpisodeImageoriginal -Force -ErrorAction Stop
+                                            if ($needsSpoilerBlurRebuild -and $existingTcAssetPath -and -not [string]::Equals($existingTcAssetPath, $EpisodeImageoriginal, [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $existingTcAssetPath)) {
+                                                Remove-Item -LiteralPath $existingTcAssetPath -Force -ErrorAction SilentlyContinue
+                                            }
+                                            if ($applyTitleCardSpoilerBlur -and $SpoilerBlurFlagPath -and -not (Test-Path -LiteralPath $SpoilerBlurFlagPath)) {
+                                                $flagParent = Split-Path -Path $SpoilerBlurFlagPath -Parent
+                                                if ($flagParent -and -not (Test-Path -LiteralPath $flagParent)) {
+                                                    New-Item -ItemType Directory -Path $flagParent -Force -ErrorAction SilentlyContinue | Out-Null
+                                                }
+                                                New-Item -ItemType File -Path $SpoilerBlurFlagPath -Force -ErrorAction SilentlyContinue | Out-Null
+                                            }
 
                                             # Log success if move was successful
                                             Write-Entry -Subtext "Added: $EpisodeImageoriginal" -Path $global:configLogging -Color Green -Log Info
@@ -5323,6 +5515,7 @@ function Invoke-TitleCardCreation {
                                         'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                        'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                     }
                                     # Export the array to a CSV file
@@ -5355,6 +5548,7 @@ function Invoke-TitleCardCreation {
                                     'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                    'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                 }
 
@@ -5442,9 +5636,11 @@ function Invoke-TitleCardCreation {
                 $global:TMDBAssetTextLang = $null
                 $global:FANARTAssetTextLang = $null
                 $global:TVDBAssetTextLang = $null
+                $global:MediuxAssetTextLang = $null
                 $global:TMDBAssetChangeUrl = $null
                 $global:FANARTAssetChangeUrl = $null
                 $global:TVDBAssetChangeUrl = $null
+                $global:MediuxAssetChangeUrl = $null
                 $global:PosterWithText = $null
                 $global:Fallback = $null
                 $global:IsFallback = $null
@@ -5557,7 +5753,21 @@ function Invoke-TitleCardCreation {
                 }
                 Else {
                     $checkedItems.Add($hashtestpath)
-                    if ((($Mode -in @('tautulli', 'arr') -or $global:Mode -in @('tautulli', 'arr')) -and "$FileTestOnTrigger".ToLower() -eq 'false') -or (-not $directoryHashtable.ContainsKey("$hashtestpath"))) {
+                    $needsSpoilerBlurRebuild = $false
+                    $existingTcAssetPath = $null
+                    if ($directoryHashtable.ContainsKey("$hashtestpath") -and $shouldInspectExistingForSpoilerBlur) {
+                        $existingTcAssetPath = Resolve-ExistingTitleCardAssetPath -BasePathWithoutExt $hashtestpath -DefaultPath $EpisodeImageoriginal
+                        $needsSpoilerBlurRebuild = Test-TitleCardNeedsSpoilerBlurRebuild -ExistingPath $existingTcAssetPath -DesiredSignature $titleCardSpoilerBlurSignature -ShouldInspect $true
+                        if ($needsSpoilerBlurRebuild) {
+                            if ($applyTitleCardSpoilerBlur) {
+                                Write-Entry -Subtext "Rebuilding TitleCard for $global:show_name ($global:FileNaming): Spoiler blur tag or settings changed." -Path $global:configLogging -Color Cyan -log Info
+                            }
+                            else {
+                                Write-Entry -Subtext "Rebuilding TitleCard for $global:show_name ($global:FileNaming): Spoiler blur tag removed or disabled — restoring unblurred TitleCard." -Path $global:configLogging -Color Cyan -log Info
+                            }
+                        }
+                    }
+                    if ((($Mode -in @('tautulli', 'arr') -or $global:Mode -in @('tautulli', 'arr')) -and "$FileTestOnTrigger".ToLower() -eq 'false') -or (-not $directoryHashtable.ContainsKey("$hashtestpath")) -or $needsSpoilerBlurRebuild) {
                         $Arturl = $null
                         if ($global:PlexTitleCardUrl -like "/library/*") {
                             $Arturl = $plexurl + $global:PlexTitleCardUrl
@@ -5628,6 +5838,14 @@ function Invoke-TitleCardCreation {
                                             }
                                         }
                                     }
+                                    'MEDIUX' {
+                                        if ($episode.tmdbid -and !$global:posterurl -and !$global:PlexartworkDownloaded) {
+                                            $global:posterurl = GetMediuxTitleCard
+                                            if ($global:posterurl -and $global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                $global:IsFallback = $true
+                                            }
+                                        }
+                                    }
                                     'PLEX' {
                                         if ($ArtUrl -and !$global:posterurl -and !$global:PlexartworkDownloaded) {
                                             GetPlexArtwork -Type ": $global:show_name 'Season $global:season_number - Episode $global:episodenumber' Title Card" -ArtUrl $ArtUrl -TempImage $EpisodeImage
@@ -5661,6 +5879,16 @@ function Invoke-TitleCardCreation {
                                             'TVDB' {
                                                 if ($episode.tvdbid -and !$global:posterurl) {
                                                     $global:posterurl = GetTVDBShowBackground
+                                                    if ($global:posterurl) {
+                                                        Write-Entry -Subtext "Using the Show Background Poster as TitleCard Fallback..." -Path $global:configLogging -Color Yellow -log Warning
+                                                        $global:IsFallback = $true
+                                                        $global:FallbackText = 'True-Background'
+                                                    }
+                                                }
+                                            }
+                                            'MEDIUX' {
+                                                if ($episode.tmdbid -and !$global:posterurl) {
+                                                    $global:posterurl = GetMediuxShowBackground
                                                     if ($global:posterurl) {
                                                         Write-Entry -Subtext "Using the Show Background Poster as TitleCard Fallback..." -Path $global:configLogging -Color Yellow -log Warning
                                                         $global:IsFallback = $true
@@ -5748,6 +5976,13 @@ function Invoke-TitleCardCreation {
                                             $global:IsFallback = $true
                                         }
                                     }
+                                    if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
                                     if ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                         Write-Entry -Subtext "Downloading Title Card from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                         if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -5756,7 +5991,7 @@ function Invoke-TitleCardCreation {
                                     }
                                 }
                                 if (Get-ChildItem -LiteralPath $EpisodeImage -ErrorAction SilentlyContinue) {
-                                    $CommentArguments = "`"$EpisodeImage`" -set `"comment`" `"created with posterizarr`" `"$EpisodeImage`""
+                                    $CommentArguments = "`"$EpisodeImage`" -set `"comment`" `"$titleCardComment`" `"$EpisodeImage`""
                                     $CommentlogEntry = "`"$magick`" $CommentArguments"
                                     $CommentlogEntry | Write-MagickLog
                                     InvokeMagickCommand -Command $magick -Arguments $CommentArguments
@@ -5780,20 +6015,20 @@ function Invoke-TitleCardCreation {
                                         $LocalAddOverlay = $settings.Overlay
                                         # Resize Image to 2000x3000 and apply Border and overlay
                                         if ($LocalAddBorder -eq 'true' -and $LocalAddOverlay -eq 'true') {
-                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`" `"$EpisodeImage`""
-                                            Write-Entry -Subtext "Resizing it | Adding Borders | Adding Overlay" -Path $global:configLogging -Color White -log Info
+                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`"$titleCardCommentArg `"$EpisodeImage`""
+                                            Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Borders | Adding Overlay" -Path $global:configLogging -Color White -log Info
                                         }
                                         elseif ($LocalAddBorder -eq 'true' -and $LocalAddOverlay -eq 'false') {
-                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`" `"$EpisodeImage`""
-                                            Write-Entry -Subtext "Resizing it | Adding Borders" -Path $global:configLogging -Color White -log Info
+                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment -shave `"$TitleCardborderwidthsecond`"  -bordercolor `"$TitleCardbordercolor`" -border `"$TitleCardborderwidth`"$titleCardCommentArg `"$EpisodeImage`""
+                                            Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Borders" -Path $global:configLogging -Color White -log Info
                                         }
                                         elseif ($LocalAddBorder -eq 'false' -and $LocalAddOverlay -eq 'true') {
-                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite `"$EpisodeImage`""
-                                            Write-Entry -Subtext "Resizing it | Adding Overlay" -Path $global:configLogging -Color White -log Info
+                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment `"$TitleCardoverlay`" -gravity south -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
+                                            Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog | Adding Overlay" -Path $global:configLogging -Color White -log Info
                                         }
                                         else {
-                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`" `"$EpisodeImage`""
-                                            Write-Entry -Subtext "Resizing it" -Path $global:configLogging -Color White -log Info
+                                            $Arguments = "`"$EpisodeImage`" -resize `"$BackgroundSize^`" -gravity center -extent `"$BackgroundSize`"$titleCardSpoilerBlurSegment$titleCardCommentArg `"$EpisodeImage`""
+                                            Write-Entry -Subtext "Resizing it$titleCardSpoilerBlurLog" -Path $global:configLogging -Color White -log Info
                                         }
                                         $logEntry = "`"$magick`" $Arguments"
                                         $logEntry | Write-MagickLog
@@ -5804,7 +6039,7 @@ function Invoke-TitleCardCreation {
                                         if ($SkippingText -eq 'true') {
                                             Write-Entry -Subtext "Skipping 'AddText' because poster already has text." -Path $global:configLogging -Color Yellow -log Info
                                         }
-                                        if ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false') {
+                                        if ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false' -and -not $hideTitleCardSpoilerEPTitle) {
                                             if ($TitleCardEPTitlefontAllCaps -eq 'true') {
                                                 $global:EPTitle = $global:EPTitle.ToUpper()
                                             }
@@ -5858,10 +6093,10 @@ function Invoke-TitleCardCreation {
                                                 Write-Entry -Subtext ("Optimal font size set to: '{0}' [{1}]" -f $optimalFontSize, $(if ($null -eq $script:CurrentTextSizeSource) { 'calculated' } else { $script:CurrentTextSizeSource })) -Path $global:configLogging -Color White -log Info
                                                 # Add Stroke
                                                 if ($AddTitleCardEPTitleTextStroke -eq 'true') {
-                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPTitleboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlestrokecolor`" -stroke `"$TitleCardEPTitlestrokecolor`" -strokewidth `"$TitleCardEPTitlestrokewidth`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -stroke none -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPTitleboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlestrokecolor`" -stroke `"$TitleCardEPTitlestrokecolor`" -strokewidth `"$TitleCardEPTitlestrokewidth`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -stroke none -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                 }
                                                 Else {
-                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPTitlefontcolor`" -size `"$TitleCardEPTitleboxsize`" -background none -interline-spacing `"$TitleCardEPTitlelineSpacing`" -gravity `"$TitleCardEPTitletextgravity`" caption:`"$global:EPTitle`" -trim +repage -extent `"$TitleCardEPTitleboxsize`" `) -gravity south -geometry +0`"$TitleCardEPTitletext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                 }
 
                                                 Write-Entry -Subtext "Applying EPTitle text: `"$global:EPTitle`"" -Path $global:configLogging -Color White -log Info
@@ -5869,6 +6104,9 @@ function Invoke-TitleCardCreation {
                                                 $logEntry | Write-MagickLog
                                                 InvokeMagickCommand -Command $magick -Arguments $Arguments
                                             }
+                                        }
+                                        elseif ($AddTitleCardEPTitleText -eq 'true' -and $SkippingText -eq 'false' -and $hideTitleCardSpoilerEPTitle) {
+                                            Write-Entry -Subtext "Skipping episode title text because Spoiler Blur Hide Title Text is enabled." -Path $global:configLogging -Color Cyan -log Info
                                         }
                                         if ($AddTitleCardEPText -eq 'true' -and $SkippingText -eq 'false') {
                                             if ($TitleCardEPfontAllCaps -eq 'true') {
@@ -5881,10 +6119,10 @@ function Invoke-TitleCardCreation {
                                                 Write-Entry -Subtext ("Optimal font size set to: '{0}' [{1}]" -f $optimalFontSize, $(if ($null -eq $script:CurrentTextSizeSource) { 'calculated' } else { $script:CurrentTextSizeSource })) -Path $global:configLogging -Color White -log Info
                                                 # Add Stroke
                                                 if ($AddTitleCardTextStroke -eq 'true') {
-                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardstrokecolor`" -stroke `"$TitleCardstrokecolor`" -strokewidth `"$TitleCardstrokewidth`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -stroke none -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -size `"$TitleCardEPboxsize`" -background none `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardstrokecolor`" -stroke `"$TitleCardstrokecolor`" -strokewidth `"$TitleCardstrokewidth`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -stroke none -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" `) -gravity `"$ShowOnSeasontextgravity`" -composite -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                 }
                                                 Else {
-                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite `"$EpisodeImage`""
+                                                    $Arguments = "`"$EpisodeImage`" -gravity center -background None -layers Flatten `( -font `"$TitleCardfontImagemagick`" -pointsize `"$optimalFontSize`" -fill `"$TitleCardEPfontcolor`" -size `"$TitleCardEPboxsize`" -background none -interline-spacing `"$TitleCardEPlineSpacing`" -gravity `"$TitleCardEPtextgravity`" caption:`"$global:SeasonEPNumber`" -trim +repage -extent `"$TitleCardEPboxsize`" `) -gravity south -geometry +0`"$TitleCardEPtext_offset`" -quality $global:outputQuality -composite$titleCardCommentArg `"$EpisodeImage`""
                                                 }
 
                                                 Write-Entry -Subtext "Applying SeasonEPNumber text: `"$global:SeasonEPNumber`"" -Path $global:configLogging -Color White -log Info
@@ -5935,6 +6173,13 @@ function Invoke-TitleCardCreation {
                                         Write-Entry -Subtext "Downloading Title Card from 'TVDB'" -Path $global:configLogging -Color DarkMagenta -log Info
                                         $global:AssetTextLang = $global:TVDBAssetTextLang
                                         if ($global:EffectivePrimaryProvider -ne 'TVDB') {
+                                            $global:IsFallback = $true
+                                        }
+                                    }
+                                    if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                        Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                        $global:AssetTextLang = $global:MediuxAssetTextLang
+                                        if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
                                             $global:IsFallback = $true
                                         }
                                     }
@@ -6006,6 +6251,16 @@ function Invoke-TitleCardCreation {
                                             }
                                             # Attempt to move the item
                                             Move-Item -LiteralPath $EpisodeImage -Destination $EpisodeImageoriginal -Force -ErrorAction Stop
+                                            if ($needsSpoilerBlurRebuild -and $existingTcAssetPath -and -not [string]::Equals($existingTcAssetPath, $EpisodeImageoriginal, [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $existingTcAssetPath)) {
+                                                Remove-Item -LiteralPath $existingTcAssetPath -Force -ErrorAction SilentlyContinue
+                                            }
+                                            if ($applyTitleCardSpoilerBlur -and $SpoilerBlurFlagPath -and -not (Test-Path -LiteralPath $SpoilerBlurFlagPath)) {
+                                                $flagParent = Split-Path -Path $SpoilerBlurFlagPath -Parent
+                                                if ($flagParent -and -not (Test-Path -LiteralPath $flagParent)) {
+                                                    New-Item -ItemType Directory -Path $flagParent -Force -ErrorAction SilentlyContinue | Out-Null
+                                                }
+                                                New-Item -ItemType File -Path $SpoilerBlurFlagPath -Force -ErrorAction SilentlyContinue | Out-Null
+                                            }
 
                                             # Log success if move was successful
                                             Write-Entry -Subtext "Added: $EpisodeImageoriginal" -Path $global:configLogging -Color Green -Log Info
@@ -6044,6 +6299,7 @@ function Invoke-TitleCardCreation {
                                         'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                        'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                         Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                     }
                                     # Export the array to a CSV file
@@ -6076,6 +6332,7 @@ function Invoke-TitleCardCreation {
                                     'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                    'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                     Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                 }
 
@@ -6537,6 +6794,13 @@ function Invoke-TitleCardCreation {
                                                                 $global:IsFallback = $true
                                                             }
                                                         }
+                                                        if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                                            Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                                $global:IsFallback = $true
+                                                            }
+                                                        }
                                                         if ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                                             Write-Entry -Subtext "Downloading Title Card from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                                             if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -6727,6 +6991,13 @@ function Invoke-TitleCardCreation {
                                                                 $global:IsFallback = $true
                                                             }
                                                         }
+                                                        if ($global:posterurl -match '^https://(img|images|api)\.mediux\.(io|pro)/') {
+                                                            Write-Entry -Subtext "Downloading Title Card from 'MediUX'" -Path $global:configLogging -Color DarkMagenta -log Info
+                                                            $global:AssetTextLang = $global:MediuxAssetTextLang
+                                                            if ($global:EffectivePrimaryProvider -ne 'MEDIUX') {
+                                                                $global:IsFallback = $true
+                                                            }
+                                                        }
                                                         if ($PlexUrl -and $global:posterurl -like "$PlexUrl*") {
                                                             Write-Entry -Subtext "Downloading Title Card from 'Plex'" -Path $global:configLogging -Color DarkMagenta -log Info
                                                             if ($global:EffectivePrimaryProvider -ne 'PLEX') {
@@ -6833,6 +7104,7 @@ function Invoke-TitleCardCreation {
                                                             'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                             'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                             'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                                            'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                             Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                                         }
                                                         # Export the array to a CSV file
@@ -6865,6 +7137,7 @@ function Invoke-TitleCardCreation {
                                                         'TMDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TMDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                         'FANART' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'FANART' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                         'TVDB' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'TVDB' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
+                                                        'MEDIUX' { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value (Get-FavProviderUrl -Provider 'MEDIUX' -Type 'Episode' -TmdbId $episode.tmdbid -TvdbId $episode.tvdbid -SeasonNumber $global:season_number -EpisodeNumber $global:episodenumber) }
                                                         Default { $episodetemp | Add-Member -MemberType NoteProperty -Name "Fav Provider Link" -Value 'false' }
                                                     }
 
