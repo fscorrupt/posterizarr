@@ -2,6 +2,26 @@ function Test-AppriseAvailable {
     return ($env:POWERSHELL_DISTRIBUTION_CHANNEL -like 'PSDocker*') -or [bool](Get-Command apprise -ErrorAction SilentlyContinue)
 }
 
+function Test-AppriseCliV2 {
+    if ($null -ne $script:AppriseCliMajorVersion) {
+        return ($script:AppriseCliMajorVersion -ge 2)
+    }
+    $script:AppriseCliMajorVersion = 0
+    if (-not (Get-Command apprise -ErrorAction SilentlyContinue)) {
+        return $false
+    }
+    try {
+        $verOut = (& apprise --version 2>&1 | Out-String).Trim()
+        if ($verOut -match '(\d+)\.\d+') {
+            $script:AppriseCliMajorVersion = [int]$Matches[1]
+        }
+    }
+    catch {
+        $script:AppriseCliMajorVersion = 0
+    }
+    return ($script:AppriseCliMajorVersion -ge 2)
+}
+
 function Test-DiscordNotifyUrl {
     param([string]$NotifyUrl)
     if ([string]::IsNullOrWhiteSpace($NotifyUrl)) {
@@ -85,6 +105,10 @@ function Send-AppriseNotification {
             "--title=$Title"
             "--body=$Body"
         )
+        if (Test-AppriseCliV2) {
+            $appriseArgs += "--limit=30"
+            $appriseArgs += "--service-limit=15"
+        }
         if (-not [string]::IsNullOrWhiteSpace($Attach)) {
             $appriseArgs += "--attach=$Attach"
         }
@@ -112,7 +136,7 @@ function Send-AppriseNotification {
     }
 
     $result = & $invokeApprise $resolvedAttach
-    if ($result.ExitCode -ne 0 -and -not [string]::IsNullOrWhiteSpace($resolvedAttach)) {
+    if ($result.ExitCode -eq 1 -and -not [string]::IsNullOrWhiteSpace($resolvedAttach)) {
         $sanitizedWarn = & $sanitizeOutput $result.Output
         Write-Entry -Subtext "Apprise notification with attachment failed (exit code $($result.ExitCode)); retrying without attachment: $sanitizedWarn" -Path $global:configLogging -Color Yellow -log Warning
         $result = & $invokeApprise $null
@@ -123,8 +147,21 @@ function Send-AppriseNotification {
         return $true
     }
 
-    $sanitizedErr = & $sanitizeOutput $result.Output
-    Write-Entry -Message "Unable to send Apprise notification (exit code $($result.ExitCode)): $sanitizedErr" -Path $global:configLogging -Color Red -log Error
+    $sanitizedOut = & $sanitizeOutput $result.Output
+    switch ($result.ExitCode) {
+        3 {
+            Write-Entry -Subtext "Apprise notification matched no configured services (exit code 3): $sanitizedOut" -Path $global:configLogging -Color Yellow -log Warning
+        }
+        4 {
+            Write-Entry -Subtext "Apprise notification partially succeeded (exit code 4): $sanitizedOut" -Path $global:configLogging -Color Yellow -log Warning
+        }
+        5 {
+            Write-Entry -Message "Apprise notification timed out (exit code 5): $sanitizedOut" -Path $global:configLogging -Color Red -log Error
+        }
+        default {
+            Write-Entry -Message "Unable to send Apprise notification (exit code $($result.ExitCode)): $sanitizedOut" -Path $global:configLogging -Color Red -log Error
+        }
+    }
     return $false
 }
 
@@ -141,32 +178,45 @@ function SendMessage {
         [string]$ImagePath
     )
     function Build-DiscordPayload {
+        $style = if ($global:DiscordNotificationStyle -eq 'compact') { 'compact' } else { 'detailed' }
+        $providerName = Get-PosterProviderName -DLSource $DLSource
 
         # Create a list for the fields
         $fieldList = [System.Collections.Generic.List[object]]::new()
 
-        # Add all common fields
-        $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":bar_chart:"; inline = $false })
-        $fieldList.Add([PSCustomObject]@{ name = "Type"; value = $type; inline = $false })
-        $fieldList.Add([PSCustomObject]@{ name = "Fallback"; value = $fallback; inline = $true })
-        $fieldList.Add([PSCustomObject]@{ name = "Language"; value = $lang; inline = $true })
-        $fieldList.Add([PSCustomObject]@{ name = "Truncated"; value = $truncated; inline = $true })
+        if ($style -eq 'detailed') {
+            # Add all common fields
+            $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":bar_chart:"; inline = $false })
+            $fieldList.Add([PSCustomObject]@{ name = "Type"; value = $type; inline = $false })
+            $fieldList.Add([PSCustomObject]@{ name = "Fallback"; value = $fallback; inline = $true })
+            $fieldList.Add([PSCustomObject]@{ name = "Language"; value = $lang; inline = $true })
+            $fieldList.Add([PSCustomObject]@{ name = "Truncated"; value = $truncated; inline = $true })
 
-        # Removed conditional fields for Tautulli/Arr modes
+            # Add remaining fields
+            $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":frame_photo:"; inline = $false })
+            $fieldList.Add([PSCustomObject]@{ name = "Title"; value = $title; inline = $false })
+            $fieldList.Add([PSCustomObject]@{ name = "Library"; value = $Lib; inline = $true })
+            $fieldList.Add([PSCustomObject]@{ name = "Provider Source"; value = $providerName; inline = $true })
+            $fieldList.Add([PSCustomObject]@{ name = "Fav Url"; value = $favurl; inline = $true })
 
-        # Add remaining fields
-        $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":frame_photo:"; inline = $false })
-
-        # Add the title. ConvertTo-Json will handle any special characters in $title
-        $fieldList.Add([PSCustomObject]@{ name = "Title"; value = $title; inline = $false })
-
-        $fieldList.Add([PSCustomObject]@{ name = "Library"; value = $Lib; inline = $true })
-
-        $providerName = Get-PosterProviderName -DLSource $DLSource
-        $fieldList.Add([PSCustomObject]@{ name = "Provider Source"; value = $providerName; inline = $true })
-
-        # Add the URL. ConvertTo-Json will handle any special characters in $favurl
-        $fieldList.Add([PSCustomObject]@{ name = "Fav Url"; value = $favurl; inline = $true })
+            $embedDesc = "Recently Added`n`n"
+        }
+        else {
+            $embedDesc = "Recently Added`n**$title**"
+            $fieldList.Add([PSCustomObject]@{ name = "Type"; value = $type; inline = $true })
+            $fieldList.Add([PSCustomObject]@{ name = "Library"; value = $Lib; inline = $true })
+            $providerDisplay = if ($favurl -match '^https?://') { "[$providerName]($favurl)" } else { $providerName }
+            $fieldList.Add([PSCustomObject]@{ name = "Provider"; value = $providerDisplay; inline = $true })
+            if (-not [string]::IsNullOrWhiteSpace($lang) -and $lang -ne 'N/A') {
+                $fieldList.Add([PSCustomObject]@{ name = "Language"; value = $lang; inline = $true })
+            }
+            $flags = [System.Collections.Generic.List[string]]::new()
+            if ($fallback -eq 'true') { $flags.Add('Fallback') }
+            if ($truncated -eq 'true') { $flags.Add('Truncated') }
+            if ($flags.Count -gt 0) {
+                $fieldList.Add([PSCustomObject]@{ name = "Note"; value = ($flags -join ' | '); inline = $false })
+            }
+        }
 
         $isLocalUrl = $true
         if ($DLSource -match 'tmdb\.org|thetvdb\.com|fanart\.tv|theposterdb\.com|mediux\.(pro|io)|imdb\.com') {
@@ -178,7 +228,7 @@ function SendMessage {
                 name = "Posterizarr @Github"
                 url  = "https://github.com/fscorrupt/posterizarr"
             }
-            description = "Recently Added`n`n"
+            description = $embedDesc
             timestamp   = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ")
             color       = $(if ($errorCount -ge '1') { 16711680 } Elseif ($global:IsFallback -eq 'true' -or $global:IsTruncated -eq 'true') { 15120384 } Else { 5763719 })
             fields      = $fieldList
@@ -921,6 +971,12 @@ function Send-SummaryNotification {
                 if ($issueParts.Count -gt 0) {
                     $bodyLines.Add("**Issues:** $($issueParts -join ' | ')")
                 }
+                if (($SkipTBA -eq 'true' -or $SkipJapTitle -eq 'true') -and $ScriptMode -notin @('tautulli', 'arr') -and ($SkipTBACount -gt 0 -or $SkipJapTitleCount -gt 0)) {
+                    $skipParts = [System.Collections.Generic.List[string]]::new()
+                    if ($SkipTBACount -gt 0) { $skipParts.Add("TBA: $SkipTBACount") }
+                    if ($SkipJapTitleCount -gt 0) { $skipParts.Add("Jap/Chinese: $SkipJapTitleCount") }
+                    $bodyLines.Add("**Skipped:** $($skipParts -join ' | ')")
+                }
             }
 
             if ($AssetCleanup -eq 'true' -and $ScriptMode -notin @('testing', 'backup', 'syncjelly', 'syncemby', 'logoupdater') -and ($ImagesCleared -gt 0 -or $PathsCleared -gt 0)) {
@@ -961,67 +1017,155 @@ function Send-SummaryNotification {
         }
 
         # Build Fields
+        $style = if ($global:DiscordNotificationStyle -eq 'compact') { 'compact' } else { 'detailed' }
         $fieldList = [System.Collections.Generic.List[object]]::new()
 
-        # Stats Section
-        $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":bar_chart:"; inline = $false })
-        if ($ScriptMode -eq 'testing') {
-            $fieldList.Add([PSCustomObject]@{ name = "Truncated"; value = $TruncatedCount; inline = $false })
-        }
-        else {
-            if ($ScriptMode -eq 'logoupdater') {
-                $fieldList.Add([PSCustomObject]@{ name = "Errors"; value = $ErrorCount; inline = $false })
-            }
-            Else {
-                $fieldList.Add([PSCustomObject]@{ name = "Errors"; value = $ErrorCount; inline = $false })
-                $fieldList.Add([PSCustomObject]@{ name = "Fallbacks"; value = $FallbackCount; inline = $true })
-                $fieldList.Add([PSCustomObject]@{ name = "Textless"; value = $TextlessCount; inline = $true })
-                $fieldList.Add([PSCustomObject]@{ name = "Truncated"; value = $TruncatedCount; inline = $true })
-                $fieldList.Add([PSCustomObject]@{ name = "Unknown"; value = $PosterUnknownCount; inline = $true })
-                if (($SkipTBA -eq 'true' -or $SkipJapTitle -eq 'true') -and $ScriptMode -notin @('tautulli', 'arr')) {
-                    $fieldList.Add([PSCustomObject]@{ name = "TBA Skipped"; value = $SkipTBACount; inline = $true })
-                    $fieldList.Add([PSCustomObject]@{ name = "Jap/Chinese Skipped"; value = $SkipJapTitleCount; inline = $true })
-                }
-            }
-        }
-
-        # Images / Logos Section
-        $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":frame_photo:"; inline = $false })
-        if ($ScriptMode -eq 'backup') {
-            $fieldList.Add([PSCustomObject]@{ name = "Posters Downloaded"; value = ($PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount); inline = $false })
-            $fieldList.Add([PSCustomObject]@{ name = "Backgrounds Downloaded"; value = $BackgroundCount; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "Seasons Downloaded"; value = $SeasonCount; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "TitleCards Downloaded"; value = $EpisodeCount; inline = $true })
-        }
-        elseif ($ScriptMode -eq 'syncjelly' -or $ScriptMode -eq 'syncemby') {
-            $fieldList.Add([PSCustomObject]@{ name = "Posters Uploaded"; value = ($UploadCount - $SeasonCount - $BackgroundCount - $EpisodeCount); inline = $false })
-            $fieldList.Add([PSCustomObject]@{ name = "Backgrounds Uploaded"; value = $BackgroundCount; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "Seasons Uploaded"; value = $SeasonCount; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "TitleCards Uploaded"; value = $EpisodeCount; inline = $true })
-        }
-        elseif ($ScriptMode -eq 'logoupdater') {
-            $fieldList.Add([PSCustomObject]@{ name = "Logos Matched"; value = $MatchedCount; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "Logos Updated"; value = $UploadCount; inline = $true })
-        }
-        else {
+        if ($style -eq 'detailed') {
+            # Stats Section
+            $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":bar_chart:"; inline = $false })
             if ($ScriptMode -eq 'testing') {
-                $fieldList.Add([PSCustomObject]@{ name = "Posters"; value = $posterscount; inline = $false })
+                $fieldList.Add([PSCustomObject]@{ name = "Truncated"; value = $TruncatedCount; inline = $false })
             }
             else {
-                # For Normal/Arr/Tautulli, $PosterCount IS the total, so subtraction is correct.
-                $fieldList.Add([PSCustomObject]@{ name = "Posters"; value = ($PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount); inline = $false })
+                if ($ScriptMode -eq 'logoupdater') {
+                    $fieldList.Add([PSCustomObject]@{ name = "Errors"; value = $ErrorCount; inline = $false })
+                }
+                Else {
+                    $fieldList.Add([PSCustomObject]@{ name = "Errors"; value = $ErrorCount; inline = $false })
+                    $fieldList.Add([PSCustomObject]@{ name = "Fallbacks"; value = $FallbackCount; inline = $true })
+                    $fieldList.Add([PSCustomObject]@{ name = "Textless"; value = $TextlessCount; inline = $true })
+                    $fieldList.Add([PSCustomObject]@{ name = "Truncated"; value = $TruncatedCount; inline = $true })
+                    $fieldList.Add([PSCustomObject]@{ name = "Unknown"; value = $PosterUnknownCount; inline = $true })
+                    if (($SkipTBA -eq 'true' -or $SkipJapTitle -eq 'true') -and $ScriptMode -notin @('tautulli', 'arr')) {
+                        $fieldList.Add([PSCustomObject]@{ name = "TBA Skipped"; value = $SkipTBACount; inline = $true })
+                        $fieldList.Add([PSCustomObject]@{ name = "Jap/Chinese Skipped"; value = $SkipJapTitleCount; inline = $true })
+                    }
+                }
             }
-            $fieldList.Add([PSCustomObject]@{ name = "Backgrounds"; value = $BackgroundCount; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "Seasons"; value = $SeasonCount; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "TitleCards"; value = $EpisodeCount; inline = $true })
-        }
 
-        # Cleanup Section
-        if ($AssetCleanup -eq 'true' -and $ScriptMode -ne 'testing' -and $ScriptMode -ne 'backup' -and $ScriptMode -ne 'syncjelly' -and $ScriptMode -ne 'syncemby' -and $ScriptMode -ne 'logoupdater') {
-            $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":recycle:"; inline = $false })
-            $fieldList.Add([PSCustomObject]@{ name = "Images cleared"; value = $ImagesCleared; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "Folders Cleared"; value = $PathsCleared; inline = $true })
-            $fieldList.Add([PSCustomObject]@{ name = "Space saved"; value = $SavedSizeString; inline = $true })
+            # Images / Logos Section
+            $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":frame_photo:"; inline = $false })
+            if ($ScriptMode -eq 'backup') {
+                $fieldList.Add([PSCustomObject]@{ name = "Posters Downloaded"; value = ($PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount); inline = $false })
+                $fieldList.Add([PSCustomObject]@{ name = "Backgrounds Downloaded"; value = $BackgroundCount; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "Seasons Downloaded"; value = $SeasonCount; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "TitleCards Downloaded"; value = $EpisodeCount; inline = $true })
+            }
+            elseif ($ScriptMode -eq 'syncjelly' -or $ScriptMode -eq 'syncemby') {
+                $fieldList.Add([PSCustomObject]@{ name = "Posters Uploaded"; value = ($UploadCount - $SeasonCount - $BackgroundCount - $EpisodeCount); inline = $false })
+                $fieldList.Add([PSCustomObject]@{ name = "Backgrounds Uploaded"; value = $BackgroundCount; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "Seasons Uploaded"; value = $SeasonCount; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "TitleCards Uploaded"; value = $EpisodeCount; inline = $true })
+            }
+            elseif ($ScriptMode -eq 'logoupdater') {
+                $fieldList.Add([PSCustomObject]@{ name = "Logos Matched"; value = $MatchedCount; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "Logos Updated"; value = $UploadCount; inline = $true })
+            }
+            else {
+                if ($ScriptMode -eq 'testing') {
+                    $fieldList.Add([PSCustomObject]@{ name = "Posters"; value = $posterscount; inline = $false })
+                }
+                else {
+                    # For Normal/Arr/Tautulli, $PosterCount IS the total, so subtraction is correct.
+                    $fieldList.Add([PSCustomObject]@{ name = "Posters"; value = ($PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount); inline = $false })
+                }
+                $fieldList.Add([PSCustomObject]@{ name = "Backgrounds"; value = $BackgroundCount; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "Seasons"; value = $SeasonCount; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "TitleCards"; value = $EpisodeCount; inline = $true })
+            }
+
+            # Cleanup Section
+            if ($AssetCleanup -eq 'true' -and $ScriptMode -ne 'testing' -and $ScriptMode -ne 'backup' -and $ScriptMode -ne 'syncjelly' -and $ScriptMode -ne 'syncemby' -and $ScriptMode -ne 'logoupdater') {
+                $fieldList.Add([PSCustomObject]@{ name = "__ZWSP__"; value = ":recycle:"; inline = $false })
+                $fieldList.Add([PSCustomObject]@{ name = "Images cleared"; value = $ImagesCleared; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "Folders Cleared"; value = $PathsCleared; inline = $true })
+                $fieldList.Add([PSCustomObject]@{ name = "Space saved"; value = $SavedSizeString; inline = $true })
+            }
+        }
+        else {
+            # Compact mode: omit __ZWSP__ spacers and zero-value counters
+            $addNonZeroAssetFields = {
+                param([array]$Pairs, [string]$FallbackName)
+                $added = 0
+                foreach ($pair in $Pairs) {
+                    if ([int]$pair.Value -gt 0) {
+                        $fieldList.Add([PSCustomObject]@{ name = $pair.Name; value = [int]$pair.Value; inline = $true })
+                        $added++
+                    }
+                }
+                if ($added -eq 0) {
+                    $fieldList.Add([PSCustomObject]@{ name = $FallbackName; value = 0; inline = $true })
+                }
+            }
+
+            if ($ScriptMode -eq 'backup') {
+                $postersDownloaded = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                & $addNonZeroAssetFields @(
+                    @{ Name = "Posters Downloaded"; Value = $postersDownloaded }
+                    @{ Name = "Backgrounds Downloaded"; Value = $BackgroundCount }
+                    @{ Name = "Seasons Downloaded"; Value = $SeasonCount }
+                    @{ Name = "TitleCards Downloaded"; Value = $EpisodeCount }
+                ) "Downloaded"
+            }
+            elseif ($ScriptMode -eq 'syncjelly' -or $ScriptMode -eq 'syncemby') {
+                $postersUploaded = [Math]::Max(0, $UploadCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                & $addNonZeroAssetFields @(
+                    @{ Name = "Posters Uploaded"; Value = $postersUploaded }
+                    @{ Name = "Backgrounds Uploaded"; Value = $BackgroundCount }
+                    @{ Name = "Seasons Uploaded"; Value = $SeasonCount }
+                    @{ Name = "TitleCards Uploaded"; Value = $EpisodeCount }
+                ) "Uploaded"
+            }
+            elseif ($ScriptMode -eq 'logoupdater') {
+                & $addNonZeroAssetFields @(
+                    @{ Name = "Logos Matched"; Value = $MatchedCount }
+                    @{ Name = "Logos Updated"; Value = $UploadCount }
+                ) "Logos Updated"
+            }
+            elseif ($ScriptMode -eq 'testing') {
+                $testPosters = if ($null -ne $posterscount) { [int]$posterscount } else { [int]$PosterCount }
+                & $addNonZeroAssetFields @(
+                    @{ Name = "Posters"; Value = $testPosters }
+                    @{ Name = "Backgrounds"; Value = $BackgroundCount }
+                    @{ Name = "Seasons"; Value = $SeasonCount }
+                    @{ Name = "TitleCards"; Value = $EpisodeCount }
+                ) "Assets"
+            }
+            else {
+                $postersCreated = [Math]::Max(0, $PosterCount - $SeasonCount - $BackgroundCount - $EpisodeCount)
+                & $addNonZeroAssetFields @(
+                    @{ Name = "Posters"; Value = $postersCreated }
+                    @{ Name = "Backgrounds"; Value = $BackgroundCount }
+                    @{ Name = "Seasons"; Value = $SeasonCount }
+                    @{ Name = "TitleCards"; Value = $EpisodeCount }
+                ) "Created"
+            }
+
+            if ($ScriptMode -eq 'testing') {
+                if ($TruncatedCount -gt 0) {
+                    $fieldList.Add([PSCustomObject]@{ name = "Truncated"; value = $TruncatedCount; inline = $true })
+                }
+            }
+            elseif ($ScriptMode -eq 'logoupdater') {
+                if ($ErrorCount -gt 0) {
+                    $fieldList.Add([PSCustomObject]@{ name = "Errors"; value = $ErrorCount; inline = $true })
+                }
+            }
+            else {
+                if ($ErrorCount -gt 0) { $fieldList.Add([PSCustomObject]@{ name = "Errors"; value = $ErrorCount; inline = $true }) }
+                if ($FallbackCount -gt 0) { $fieldList.Add([PSCustomObject]@{ name = "Fallbacks"; value = $FallbackCount; inline = $true }) }
+                if ($TextlessCount -gt 0) { $fieldList.Add([PSCustomObject]@{ name = "Textless"; value = $TextlessCount; inline = $true }) }
+                if ($TruncatedCount -gt 0) { $fieldList.Add([PSCustomObject]@{ name = "Truncated"; value = $TruncatedCount; inline = $true }) }
+                if ($PosterUnknownCount -gt 0) { $fieldList.Add([PSCustomObject]@{ name = "Unknown"; value = $PosterUnknownCount; inline = $true }) }
+                if (($SkipTBA -eq 'true' -or $SkipJapTitle -eq 'true') -and $ScriptMode -notin @('tautulli', 'arr')) {
+                    if ($SkipTBACount -gt 0) { $fieldList.Add([PSCustomObject]@{ name = "TBA Skipped"; value = $SkipTBACount; inline = $true }) }
+                    if ($SkipJapTitleCount -gt 0) { $fieldList.Add([PSCustomObject]@{ name = "Jap/Chinese Skipped"; value = $SkipJapTitleCount; inline = $true }) }
+                }
+            }
+
+            if ($AssetCleanup -eq 'true' -and $ScriptMode -notin @('testing', 'backup', 'syncjelly', 'syncemby', 'logoupdater') -and ($ImagesCleared -gt 0 -or $PathsCleared -gt 0)) {
+                $fieldList.Add([PSCustomObject]@{ name = ":recycle: Cleanup"; value = "$ImagesCleared images | $PathsCleared folders | $SavedSizeString"; inline = $false })
+            }
         }
 
         # Build final payload

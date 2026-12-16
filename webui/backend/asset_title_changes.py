@@ -7,6 +7,7 @@ import sqlite3
 import shutil
 import threading
 import tempfile
+import time
 import uuid
 from contextlib import closing
 from datetime import datetime
@@ -15,6 +16,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 from defusedxml.ElementTree import fromstring
+from notification_service import format_title_review_item, notify_title_review_rebuild
 from plex_guid_utils import extract_plex_guids
 
 logger = logging.getLogger(__name__)
@@ -1080,10 +1082,14 @@ class EpisodeTitleReview:
     async def _run_rebuild(self, base_dir, config_path, candidate_ids, force_unknown_text=False):
         from dynamic_overlays_service import get_dynamic_overlays_settings
 
+        started_at = time.monotonic()
+        rebuilt_items: list[str] = []
+        failed_items: list[str] = []
         try:
             monitor, automatic, scanned, errors = await _scan_title_changes(base_dir, config_path)
             jobs = await asyncio.to_thread(monitor.candidate_jobs, candidate_ids, force_unknown_text=force_unknown_text)
             jobs = [job for job in jobs if job["server_key"] in scanned]
+            jobs_by_candidate = {job["candidate_id"]: job for job in jobs}
             self._update(phase="rebuilding", scan_errors=errors, skipped=len(candidate_ids) - len(jobs))
 
             def should_stop():
@@ -1094,6 +1100,14 @@ class EpisodeTitleReview:
                 self._update(processed=values["processed"] + 1,
                              succeeded=values["succeeded"] + int(status == "completed"),
                              failed=values["failed"] + int(status == "failed"), current_title="")
+                label = format_title_review_item(
+                    jobs_by_candidate.get(item.get("source_data")),
+                    fallback_path=str(item.get("asset_path") or ""),
+                )
+                if status == "completed":
+                    rebuilt_items.append(label)
+                elif status == "failed":
+                    failed_items.append(label)
 
             if not should_stop() and jobs:
                 queue_ids = await asyncio.to_thread(_review_queue.add_episode_title_items, jobs)
@@ -1109,6 +1123,19 @@ class EpisodeTitleReview:
         finally:
             self._update(running=False, current_title="")
             self.operation_lock.release()
+
+        final_state = self.status()
+        if final_state["succeeded"] > 0 or final_state["failed"] > 0:
+            await notify_title_review_rebuild(
+                config_path,
+                trigger="manual",
+                rebuilt=final_state["succeeded"],
+                failed=final_state["failed"],
+                skipped=final_state["skipped"],
+                duration_seconds=time.monotonic() - started_at,
+                rebuilt_items=rebuilt_items,
+                failed_items=failed_items,
+            )
 
     def cancel(self):
         self.cancelled.set()
@@ -1128,7 +1155,11 @@ async def regenerate_changed_asset_titles(base_dir, config_path):
         return {"detected": 0, "regenerated": 0}
     if not episode_title_review.operation_lock.acquire(blocking=False):
         return {"detected": 0, "regenerated": 0}
+    started_at = time.monotonic()
     result = {"detected": 0, "regenerated": 0}
+    failed = 0
+    rebuilt_items: list[str] = []
+    failed_items: list[str] = []
     try:
         monitor, jobs, scanned, errors = await _scan_title_changes(base_dir, config_path)
         result["detected"] = len(jobs)
@@ -1139,13 +1170,31 @@ async def regenerate_changed_asset_titles(base_dir, config_path):
             if current.get("title_change_dry_run", False):
                 logger.info("[TitleChanges] DRY RUN: would regenerate %s", Path(job["asset_path"]).name)
                 continue
+            label = format_title_review_item(job)
             try:
                 if await _regenerator(job):
                     await asyncio.to_thread(monitor.acknowledge, job)
                     result["regenerated"] += 1
+                    rebuilt_items.append(label)
+                else:
+                    failed += 1
+                    failed_items.append(label)
             except Exception as error:
+                failed += 1
+                failed_items.append(label)
                 logger.warning("[TitleChanges] Failed to regenerate %s (%s)", Path(job["asset_path"]).name, type(error).__name__)
     finally:
         episode_title_review.operation_lock.release()
     logger.info("[TitleChanges] Detected %s; regenerated %s", result["detected"], result["regenerated"])
+    if result["regenerated"] > 0 or failed > 0:
+        await notify_title_review_rebuild(
+            config_path,
+            trigger="auto",
+            rebuilt=result["regenerated"],
+            failed=failed,
+            skipped=0,
+            duration_seconds=time.monotonic() - started_at,
+            rebuilt_items=rebuilt_items,
+            failed_items=failed_items,
+        )
     return result

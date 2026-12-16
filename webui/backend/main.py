@@ -5866,26 +5866,30 @@ async def validate_apprise(request: AppriseValidationRequest):
                 "details": {"format_check": False},
             }
 
-        # Send the Test Notification
+        # Send the Test Notification (supports Apprise v2 async_notify + AppriseResult)
         logger.info("Sending test notification...")
-        test_success = apobj.notify(
+        from notification_service import interpret_apprise_result, send_apprise_async
+
+        test_result = await send_apprise_async(
+            apobj,
             body="[SUCCESS] Posterizarr WebUI - Apprise notification validation successful!",
             title="Posterizarr Test Message",
         )
+        test_success, status_name, status_message = interpret_apprise_result(test_result)
 
         if test_success:
             detected_service = request.url.split('://')[0]
-            logger.info(f"Apprise validation successful! Service: {detected_service}")
+            logger.info(f"Apprise validation successful! Service: {detected_service} ({status_name})")
             return {
                 "valid": True,
                 "message": f"Success! {detected_service.upper()} URL is valid and test message sent.",
-                "details": {"service": detected_service, "notification_sent": True},
+                "details": {"service": detected_service, "notification_sent": True, "status": status_name},
             }
         else:
             return {
                 "valid": False,
-                "message": "URL format is valid, but the test message failed to send. Check your credentials.",
-                "details": {"format_check": True, "notification_sent": False},
+                "message": f"URL format is valid, but the test message did not succeed ({status_name}): {status_message}",
+                "details": {"format_check": True, "notification_sent": False, "status": status_name},
             }
 
     except ImportError:
@@ -20784,6 +20788,9 @@ async def _run_queue_processor(item_ids: Optional[List[int]] = None, *, should_s
     Background task to process the queue sequentially.
     """
     logger.info("Starting Queue Processor")
+    started_at = time.monotonic()
+    title_rebuilt_items: List[str] = []
+    title_failed_items: List[str] = []
 
     while True:
         if should_stop and should_stop():
@@ -20868,6 +20875,27 @@ async def _run_queue_processor(item_ids: Optional[List[int]] = None, *, should_s
                 logger.error(f"Queue Processor: Failed item #{item_id}: {e}")
                 queue_manager.update_status(item_id, "failed", str(e))
             finally:
+                if item["source_type"] == "episode_title" and on_item_finished is None:
+                    params = item.get("overlay_params") or {}
+                    folder = str(params.get("folder_name") or "").strip()
+                    season_num = params.get("season_number")
+                    ep_num = params.get("episode_number")
+                    title_text = str(params.get("title_text") or "").strip()
+                    if season_num is not None and ep_num is not None:
+                        try:
+                            code = f"S{int(season_num):02d}E{int(ep_num):02d}"
+                        except (TypeError, ValueError):
+                            code = ""
+                        prefix = f"{folder} {code}".strip() if folder else code
+                    elif season_num is not None:
+                        prefix = f"{folder} Season {season_num}".strip() if folder else f"Season {season_num}"
+                    else:
+                        prefix = folder
+                    label = f"{prefix}: {title_text}" if (prefix and title_text) else (title_text or prefix or Path(str(item.get("asset_path") or "")).stem)
+                    if item_status == "completed":
+                        title_rebuilt_items.append(label)
+                    elif item_status == "failed":
+                        title_failed_items.append(label)
                 if on_item_finished:
                     await on_item_finished(item, item_status)
 
@@ -20875,6 +20903,18 @@ async def _run_queue_processor(item_ids: Optional[List[int]] = None, *, should_s
             break
 
     logger.info("Queue Processor: Batch finished.")
+    if on_item_finished is None and (title_rebuilt_items or title_failed_items):
+        from notification_service import notify_title_review_rebuild
+
+        await notify_title_review_rebuild(
+            CONFIG_PATH,
+            trigger="queue",
+            rebuilt=len(title_rebuilt_items),
+            failed=len(title_failed_items),
+            duration_seconds=time.monotonic() - started_at,
+            rebuilt_items=title_rebuilt_items,
+            failed_items=title_failed_items,
+        )
 
 
 @app.get("/api/queue")

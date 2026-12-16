@@ -15,6 +15,8 @@
     "uploadToServerLabel": "Enviar para o servidor de mídia",
     "uploadToServerHint": "Envia as imagens recriadas diretamente para o Plex, Jellyfin ou Emby. Desative para atualizar apenas a pasta de assets (ex. para Kometa).",
     "uploadToServerOverlaysLockedHint": "Ativado automaticamente enquanto Dynamic Overlays está ativo — as imagens recriadas são sincronizadas e enviadas através de Dynamic Overlays.",
+    "notifyOnRebuildLabel": "Notificar ao reconstruir",
+    "notifyOnRebuildHint": "Envia uma notificação do Discord ou Apprise quando Asset Title Review reconstruir ou falhar ao reconstruir uma arte (requer notificações ativadas na configuração).",
     "overlaysActiveBadge": "Dynamic Overlays ativo — as sobreposições são ressincronizadas automaticamente",
     "saved": "Definições de verificação de títulos guardadas.",
     "saveFailed": "Não foi possível guardar as definições de verificação de títulos."

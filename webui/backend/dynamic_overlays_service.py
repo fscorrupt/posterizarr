@@ -373,6 +373,7 @@ def get_dynamic_overlays_settings() -> Dict[str, Any]:
         "title_change_interval_minutes": 60,
         "title_change_dry_run": False,
         "title_change_upload_to_server": True,
+        "title_change_notify": False,
         "change_detection_dry_run": True,  # Detect changes without automatically applying overlays
         "fast_bulk_query_enabled": True, # Bulk section-level query optimization
         "wizard_dismissed": False,       # Onboarding wizard dismissed state

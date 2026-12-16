@@ -72,11 +72,12 @@ CONFIG_TOOLTIPS = {
 
     # Notification
     "SendNotification": "Set to true if you want to send notifications via discord or apprise, else false.",
-    "AppriseUrl": "Only possible on Docker - Url for apprise provider. See Apprise documentation for details.",
+    "AppriseUrl": "Only possible on Docker or when Apprise CLI is installed - Url for apprise provider. See https://appriseit.com/ (and the URL builder) for details.",
     "Discord": "Discord Webhook Url for notifications.",
     "DiscordUserName": "Username for the discord webhook, default is Posterizarr.",
-    "NotificationStyle": "Controls how detailed Apprise notifications are. 'compact' (default) sends concise messages and only highlights warnings/errors; 'detailed' includes all fields, counts, and provider links.",
-    "AppriseAttachImage": "Attach the created artwork image to Apprise Recently Added notifications. Disable for text-only notifications.",
+    "DiscordNotificationStyle": "Controls how detailed native Discord webhook embeds are. 'detailed' (default) keeps the full embed with all counters and links; 'compact' hides zero-value counters and sends concise messages.",
+    "NotificationStyle": "Controls how detailed Apprise notifications are. 'compact' (default) sends concise messages and only highlights warnings/errors; 'detailed' includes all fields, counts, and provider links. Does not apply to native Discord webhooks.",
+    "AppriseAttachImage": "Attach the created artwork image to Apprise Recently Added notifications. Disable for text-only notifications. Does not apply to native Discord webhooks.",
     "RecentlyAddedNotification": "Choose how Tautulli/Arr (Recently Added) runs notify: 'per_item' sends one notification per created asset (default), 'summary' sends a single run summary with runtime at the end, and 'both' sends both.",
     "UseUptimeKuma": "Set to true if you want to send webhook to Uptime-Kuma.",
     "UptimeKumaUrl": "Uptime-Kuma Webhook Url.",
