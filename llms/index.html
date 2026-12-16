@@ -3805,6 +3805,12 @@ do not send it the Jellyfin/Emby parameter.</p>
 <li><code>UseBackgroundAsTitleCard</code> (bool): Use show background image as base for episode title card.</li>
 <li><code>BackgroundFallback</code> (bool): Fall back to background if episode thumb is missing.</li>
 <li><code>AddOverlay</code> (bool), <code>AddBorder</code> (bool), <code>bordercolor</code> (str), <code>borderwidth</code> (str).</li>
+<li><code>EnableSpoilerBlur</code> (bool): Enable tag-driven spoiler blur on TitleCard backgrounds via show Plex Labels or Jellyfin/Emby Tags.</li>
+<li><code>SpoilerBlurTags</code> (array): Case-insensitive show Labels/Tags that trigger spoiler blur (<code>["blur_titlecards", "spoilable"]</code>).</li>
+<li><code>SpoilerBlurStrength</code> (str): ImageMagick blur sigma or <code>radiusxsigma</code> profile (default <code>"60"</code>, matching TCM <code>0x60</code>).</li>
+<li><code>SpoilerBlurGrayscale</code> (bool): Desaturate blurred TitleCard backgrounds to grayscale while keeping overlays/borders/text in color.</li>
+<li><code>SpoilerBlurHideTitleText</code> (bool): Hide episode title text on spoiler-blurred TitleCards while keeping Season/Episode number text.</li>
+<li><code>SpoilerBlurSkipDynamicOverlays</code> (bool): Skip Dynamic Overlays on TitleCards for shows matching a Spoiler Blur tag (default <code>"true"</code>).</li>
 <li><code>SkipWords</code> (array): Keywords or regex expressions that trigger title card skipping.</li>
 </ul>
 <h3 id="16-titlecardtitletextpart">16. <code>TitleCardTitleTextPart</code></h3>

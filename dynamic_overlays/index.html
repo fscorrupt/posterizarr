@@ -2113,6 +2113,10 @@ for Collections, see <a href="../kometaintegration/">Optional Kometa Compatibili
 </tr>
 </tbody>
 </table>
+<div class="admonition note">
+<p class="admonition-title">Spoiler-blurred Title Cards</p>
+<p>When <code>TitleCardOverlayPart.EnableSpoilerBlur</code> and <code>SpoilerBlurSkipDynamicOverlays</code> (default <code>true</code>) are enabled, Dynamic Overlays skips rendering overlay badges onto Title Cards for shows carrying a matching Spoiler Blur Plex <strong>Label</strong> or Jellyfin/Emby <strong>Tag</strong> while still syncing the clean blurred artwork to your media server (and automatically restores overlay badges once the tag is removed and the TitleCard is rebuilt unblurred). Show, season, and backdrop overlays for those series continue syncing normally.</p>
+</div>
 <hr />
 <h2 id="web-ui-features">Web UI Features</h2>
 <p>Navigate to <strong>Builders &gt; Dynamic Overlays</strong> in the Posterizarr Web UI:</p>
