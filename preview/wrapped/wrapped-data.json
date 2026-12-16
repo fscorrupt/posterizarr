@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T09:24:19.390136+00:00",
+  "generatedAt": "2026-12-16T11:33:46.037558+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3414419,
-    "totalPullsFormatted": "3.41M",
-    "last30dPulls": 1067755,
+    "totalPulls": 3418371,
+    "totalPullsFormatted": "3.42M",
+    "last30dPulls": 1071707,
     "last30dDays": 30,
-    "avgDailyPulls": 35592,
+    "avgDailyPulls": 35724,
     "peakDay": {
       "date": "2026-12-15",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-16",
-        "pulls": 16639
+        "pulls": 20591
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2444,
-        "humanCommits": 1151,
+        "totalCommits": 2446,
+        "humanCommits": 1152,
         "mergeCommits": 201,
-        "botCommits": 1092,
-        "linesAdded": 298997,
+        "botCommits": 1093,
+        "linesAdded": 298999,
         "linesDeleted": 150180,
-        "netLines": 148817,
+        "netLines": 148819,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          48
+          49
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          44201
+          44203
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           226,
           205,
-          199,
+          200,
           228,
           176,
           72,
@@ -1071,7 +1071,7 @@
           150,
           121,
           68,
-          85,
+          86,
           58,
           76,
           90,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-16",
-          "hash": "d4853217",
-          "subject": "Add configurable notifications and title alerts"
+          "hash": "2e39d6a2",
+          "subject": "Add notification settings defaults"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1121,
+              "commits": 1122,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 960,
-            "linesAdded": 169571,
+            "touches": 961,
+            "linesAdded": 169573,
             "sharePct": 21.8
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 721
+            "commits": 722
           },
           {
             "label": "Docs & Guides",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 2.7,
-        "commitsDelta": 30,
+        "commitsDeltaPct": 2.8,
+        "commitsDelta": 31,
         "releasesDeltaPct": -47.7,
         "releasesDelta": -63,
         "contributorsDelta": 7,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1151,
-      "totalCommits": 2444,
-      "linesAdded": 298997,
+      "humanCommits": 1152,
+      "totalCommits": 2446,
+      "linesAdded": 298999,
       "releases": 69,
       "contributors": 12,
       "activeDays": 221,
