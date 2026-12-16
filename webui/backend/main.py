@@ -2990,6 +2990,7 @@ async def get_config(request: Request):
                 "SiloAPIKey": "",
                 "SiloProfileId": "",
                 "SiloLibstoExclude": [],
+                "DiscordNotificationStyle": "detailed",
                 "NotificationStyle": "compact",
                 "AppriseAttachImage": "true",
                 "RecentlyAddedNotification": "per_item",
@@ -23897,6 +23898,7 @@ class DynamicOverlaysSettingsRequest(BaseModel):
     title_change_interval_minutes: Optional[int] = Field(default=None, ge=5, le=10080)
     title_change_dry_run: Optional[bool] = None
     title_change_upload_to_server: Optional[bool] = None
+    title_change_notify: Optional[bool] = None
     change_detection_dry_run: Optional[bool] = None
     fast_bulk_query_enabled: Optional[bool] = None
     debug_logging: Optional[bool] = None
