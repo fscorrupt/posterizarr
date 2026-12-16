@@ -16340,9 +16340,13 @@ async def upload_asset_replacement(
                             loop = asyncio.get_running_loop()
                             await loop.run_in_executor(None, proc.wait)
                             if proc.returncode == 0:
-                                if atype == "titlecard":
-                                    from asset_title_changes import acknowledge_titlecard_replacement
-                                    await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, relpath, rendered_title, proc.returncode)
+                                atype_norm = str(atype or "").strip().lower()
+                                if atype_norm not in ("background", "backdrop", "square"):
+                                    ack_title = rendered_title if atype_norm == "titlecard" else ttext
+                                    ack_title = ack_title or rendered_title or ttext
+                                    if ack_title:
+                                        from asset_title_changes import acknowledge_titlecard_replacement
+                                        await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, relpath, ack_title, proc.returncode)
                                 logger.info(f"[WS-Events] Manual run completed successfully for {fold}. Broadcasting...")
                                 await broadcast_asset_event(
                                     library_name=lib,
@@ -17101,9 +17105,13 @@ async def replace_asset_from_url(
                                 loop = asyncio.get_running_loop()
                                 await loop.run_in_executor(None, proc.wait)
                                 if proc.returncode == 0:
-                                    if atype == "titlecard":
-                                        from asset_title_changes import acknowledge_titlecard_replacement
-                                        await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, relpath, rendered_title, proc.returncode)
+                                    atype_norm = str(atype or "").strip().lower()
+                                    if atype_norm not in ("background", "backdrop", "square"):
+                                        ack_title = rendered_title if atype_norm == "titlecard" else ttext
+                                        ack_title = ack_title or rendered_title or ttext
+                                        if ack_title:
+                                            from asset_title_changes import acknowledge_titlecard_replacement
+                                            await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, relpath, ack_title, proc.returncode)
                                     logger.info(f"[WS-Events] Manual run from URL completed for {fold}. Broadcasting...")
                                     await broadcast_asset_event(
                                         library_name=lib,
@@ -20073,9 +20081,13 @@ async def finalize_asset_replacement(
                     logger.info(f"Queue Processor: Waiting for Manual Run (PID {proc.pid}) to finish...")
                     while proc.poll() is None:
                         await asyncio.sleep(1)
-                    if poster_type == "titlecard":
-                        from asset_title_changes import acknowledge_titlecard_replacement
-                        await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, asset_path, ep_title_name, proc.returncode)
+                    ptype_norm = str(poster_type or "").strip().lower()
+                    if ptype_norm not in ("background", "backdrop", "square"):
+                        ack_title = ep_title_name if ptype_norm == "titlecard" else final_title_text
+                        ack_title = ack_title or ep_title_name or final_title_text
+                        if ack_title:
+                            from asset_title_changes import acknowledge_titlecard_replacement
+                            await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, asset_path, ack_title, proc.returncode)
                 finally:
                     if current_process == proc:
                         current_process = None
