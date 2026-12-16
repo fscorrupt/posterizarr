@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T08:39:58.626762+00:00",
+  "generatedAt": "2026-12-16T09:24:19.390136+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3412415,
+    "totalPulls": 3414419,
     "totalPullsFormatted": "3.41M",
-    "last30dPulls": 1065751,
+    "last30dPulls": 1067755,
     "last30dDays": 30,
-    "avgDailyPulls": 35525,
+    "avgDailyPulls": 35592,
     "peakDay": {
       "date": "2026-12-15",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-16",
-        "pulls": 14635
+        "pulls": 16639
       }
     ]
   },
@@ -1007,14 +1007,14 @@
         ]
       },
       "git": {
-        "totalCommits": 2442,
-        "humanCommits": 1150,
+        "totalCommits": 2444,
+        "humanCommits": 1151,
         "mergeCommits": 201,
-        "botCommits": 1091,
-        "linesAdded": 298286,
-        "linesDeleted": 150093,
-        "netLines": 148193,
-        "filesTouched": 530,
+        "botCommits": 1092,
+        "linesAdded": 298997,
+        "linesDeleted": 150180,
+        "netLines": 148817,
+        "filesTouched": 531,
         "monthlyCommits": [
           130,
           67,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          47
+          48
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          43490
+          44201
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           226,
           205,
-          198,
+          199,
           228,
           176,
           72,
@@ -1069,7 +1069,7 @@
           114,
           151,
           150,
-          120,
+          121,
           68,
           85,
           58,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-16",
-          "hash": "f444ff3a",
-          "subject": "Fix MediUX IDs containing -set-"
+          "hash": "d4853217",
+          "subject": "Add configurable notifications and title alerts"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1120,
+              "commits": 1121,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1178,36 +1178,36 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1433,
-            "linesAdded": 171294,
+            "touches": 1441,
+            "linesAdded": 172005,
             "sharePct": 32.7
           },
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1089,
-            "linesAdded": 175652,
+            "touches": 1091,
+            "linesAdded": 176363,
             "sharePct": 24.8
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 954,
-            "linesAdded": 168860,
-            "sharePct": 21.7
+            "touches": 960,
+            "linesAdded": 169571,
+            "sharePct": 21.8
           },
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 644,
-            "linesAdded": 115310,
-            "sharePct": 14.7
+            "touches": 645,
+            "linesAdded": 116021,
+            "sharePct": 14.6
           },
           {
             "id": "other",
             "label": "Config & Other",
-            "touches": 197,
-            "linesAdded": 152174,
+            "touches": 199,
+            "linesAdded": 152885,
             "sharePct": 4.5
           },
           {
@@ -1228,15 +1228,15 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 720
+            "commits": 721
           },
           {
             "label": "Docs & Guides",
-            "commits": 233
+            "commits": 234
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 215
+            "commits": 216
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1244,7 +1244,7 @@
           },
           {
             "label": "Translations & i18n",
-            "commits": 139
+            "commits": 140
           },
           {
             "label": "Collections & Title Cards",
@@ -1252,7 +1252,7 @@
           },
           {
             "label": "Docker & CI",
-            "commits": 90
+            "commits": 91
           },
           {
             "label": "Plex",
@@ -1260,7 +1260,7 @@
           }
         ],
         "codebaseSnapshot": {
-          "totalFiles": 508,
+          "totalFiles": 509,
           "psModules": 28,
           "frontendComponents": 117,
           "docPages": 37
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 2.6,
-        "commitsDelta": 29,
+        "commitsDeltaPct": 2.7,
+        "commitsDelta": 30,
         "releasesDeltaPct": -47.7,
         "releasesDelta": -63,
         "contributorsDelta": 7,
-        "linesDeltaPct": 17.5,
+        "linesDeltaPct": 17.7,
         "starsDeltaPct": -34.3,
         "prevMonthlyCommits": [
           36,
@@ -1431,16 +1431,16 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1150,
-      "totalCommits": 2442,
-      "linesAdded": 298286,
+      "humanCommits": 1151,
+      "totalCommits": 2444,
+      "linesAdded": 298997,
       "releases": 69,
       "contributors": 12,
       "activeDays": 221,
       "starsGained": 337,
       "mergedPRs": 154,
       "closedIssues": 83,
-      "totalFiles": 508
+      "totalFiles": 509
     }
   ],
   "telemetry": null
