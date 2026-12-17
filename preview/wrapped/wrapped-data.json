@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T20:24:50.770684+00:00",
+  "generatedAt": "2026-12-17T06:02:36.755621+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
@@ -12,24 +12,16 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3364633,
-    "totalPullsFormatted": "3.36M",
-    "last30dPulls": 1051521,
+    "totalPulls": 3452541,
+    "totalPullsFormatted": "3.45M",
+    "last30dPulls": 1070869,
     "last30dDays": 30,
-    "avgDailyPulls": 35051,
+    "avgDailyPulls": 35696,
     "peakDay": {
-      "date": "2026-12-09",
-      "pulls": 43154
+      "date": "2026-12-14",
+      "pulls": 44128
     },
     "dailyPulls": [
-      {
-        "date": "2026-11-15",
-        "pulls": 33552
-      },
-      {
-        "date": "2026-11-16",
-        "pulls": 35008
-      },
       {
         "date": "2026-11-17",
         "pulls": 37722
@@ -140,7 +132,15 @@
       },
       {
         "date": "2026-12-14",
-        "pulls": 10981
+        "pulls": 44128
+      },
+      {
+        "date": "2026-12-15",
+        "pulls": 43150
+      },
+      {
+        "date": "2026-12-16",
+        "pulls": 11611
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2452,
-        "humanCommits": 1155,
+        "totalCommits": 2454,
+        "humanCommits": 1156,
         "mergeCommits": 201,
-        "botCommits": 1096,
-        "linesAdded": 299064,
-        "linesDeleted": 150198,
-        "netLines": 148866,
+        "botCommits": 1097,
+        "linesAdded": 299496,
+        "linesDeleted": 150472,
+        "netLines": 149024,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          52
+          53
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          44268
+          44700
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,7 +1052,7 @@
           226,
           205,
           203,
-          228,
+          229,
           176,
           72,
           45
@@ -1066,7 +1066,7 @@
           0,
           4,
           9,
-          114,
+          115,
           151,
           150,
           121,
@@ -1087,7 +1087,7 @@
         "peakHour": 8,
         "nightOwlPct": 5.6,
         "codingPersona": "Early Bird Engineer",
-        "activeDays": 221,
+        "activeDays": 222,
         "longestStreak": {
           "days": 25,
           "startDate": "2026-10-19",
@@ -1104,9 +1104,9 @@
           "subject": "Fix missing Gradient on specific set of settings."
         },
         "lastCommit": {
-          "date": "2026-12-16",
-          "hash": "52c934d3",
-          "subject": "Respect reduced motion animation counts"
+          "date": "2026-12-17",
+          "hash": "fdfffbc6",
+          "subject": "Expand Plex poster reset options"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1125,
+              "commits": 1126,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1178,15 +1178,15 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1442,
-            "linesAdded": 172007,
+            "touches": 1448,
+            "linesAdded": 172439,
             "sharePct": 32.7
           },
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1091,
-            "linesAdded": 176363,
+            "touches": 1095,
+            "linesAdded": 176795,
             "sharePct": 24.7
           },
           {
@@ -1199,8 +1199,8 @@
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 646,
-            "linesAdded": 116023,
+            "touches": 647,
+            "linesAdded": 116455,
             "sharePct": 14.6
           },
           {
@@ -1213,8 +1213,8 @@
           {
             "id": "infra",
             "label": "Docker, CI & Telemetry",
-            "touches": 47,
-            "linesAdded": 11146,
+            "touches": 48,
+            "linesAdded": 11578,
             "sharePct": 1.1
           },
           {
@@ -1228,11 +1228,11 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 725
+            "commits": 726
           },
           {
             "label": "Docs & Guides",
-            "commits": 235
+            "commits": 236
           },
           {
             "label": "Dynamic Overlays",
@@ -1244,7 +1244,7 @@
           },
           {
             "label": "Translations & i18n",
-            "commits": 140
+            "commits": 141
           },
           {
             "label": "Collections & Title Cards",
@@ -1252,11 +1252,11 @@
           },
           {
             "label": "Docker & CI",
-            "commits": 91
+            "commits": 92
           },
           {
             "label": "Plex",
-            "commits": 71
+            "commits": 72
           }
         ],
         "codebaseSnapshot": {
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 3.0,
-        "commitsDelta": 34,
+        "commitsDeltaPct": 3.1,
+        "commitsDelta": 35,
         "releasesDeltaPct": -47.7,
         "releasesDelta": -63,
         "contributorsDelta": 7,
-        "linesDeltaPct": 17.8,
+        "linesDeltaPct": 17.9,
         "starsDeltaPct": -34.3,
         "prevMonthlyCommits": [
           36,
@@ -1431,12 +1431,12 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1155,
-      "totalCommits": 2452,
-      "linesAdded": 299064,
+      "humanCommits": 1156,
+      "totalCommits": 2454,
+      "linesAdded": 299496,
       "releases": 69,
       "contributors": 12,
-      "activeDays": 221,
+      "activeDays": 222,
       "starsGained": 337,
       "mergedPRs": 154,
       "closedIssues": 83,
