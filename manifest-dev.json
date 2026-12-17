@@ -9,18 +9,18 @@
     "imageUrl": "https://raw.githubusercontent.com/fscorrupt/posterizarr/dev/docs/images/Plugin_logo.png",
     "versions": [
       {
-        "version": "99.0.1216.2024",
-        "changelog": "Dev build: 2026-12-16 20:24",
+        "version": "99.0.1217.0602",
+        "changelog": "Dev build: 2026-12-17 06:02",
         "targetAbi": "12.0.0.0",
-        "sourceUrl": "https://raw.githubusercontent.com/fscorrupt/posterizarr/builds/Posterizarr.Plugin_v99.0.1216.2024-jf12.zip",
-        "checksum": "BE12E350BB0153F65671827A1C557B85"
+        "sourceUrl": "https://raw.githubusercontent.com/fscorrupt/posterizarr/builds/Posterizarr.Plugin_v99.0.1217.0602-jf12.zip",
+        "checksum": "2E3C4B07AD569BAE79CD2163ADDD424A"
       },
       {
-        "version": "99.0.1216.2024",
-        "changelog": "Dev build: 2026-12-16 20:24",
+        "version": "99.0.1217.0602",
+        "changelog": "Dev build: 2026-12-17 06:02",
         "targetAbi": "10.11.0.0",
-        "sourceUrl": "https://raw.githubusercontent.com/fscorrupt/posterizarr/builds/Posterizarr.Plugin_v99.0.1216.2024.zip",
-        "checksum": "F2C6006471913966F03D504676EAC42B"
+        "sourceUrl": "https://raw.githubusercontent.com/fscorrupt/posterizarr/builds/Posterizarr.Plugin_v99.0.1217.0602.zip",
+        "checksum": "EC7394C01113B98CCACE4F0D455CED54"
       }
     ]
   }
