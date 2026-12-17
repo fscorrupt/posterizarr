@@ -8036,6 +8036,112 @@ def _parse_runtime_asset_date(val: Any) -> Optional[datetime]:
         return None
 
 
+_RUNTIME_ASSET_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def _first_image_match(directory: Path, pattern: str, root: Path) -> Optional[Path]:
+    if not directory.is_dir() or not _is_within_root(directory, root):
+        return None
+    for candidate in sorted(directory.glob(pattern)):
+        if candidate.is_file() and candidate.suffix.lower() in _RUNTIME_ASSET_IMAGE_EXTS and _is_within_root(candidate, root):
+            return candidate
+    return None
+
+
+def _resolve_runtime_asset_preview(asset: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Resolve a runtime-history ImageChoices row to a local /poster_assets and /api/thumbnail URL."""
+    try:
+        assets_root = ASSETS_DIR.resolve(strict=False)
+    except Exception:
+        return None
+
+    matched: Optional[Path] = None
+
+    # 1. Check if DownloadSource itself points to a local file inside ASSETS_DIR (e.g. /assets/...)
+    raw_source = str(asset.get("DownloadSource") or "").strip()
+    if raw_source and not raw_source.lower().startswith(("http://", "https://")):
+        norm_source = raw_source.replace("\\", "/")
+        rel_candidate = None
+        if norm_source.startswith("/assets/"):
+            rel_candidate = norm_source[len("/assets/"):]
+        elif norm_source.startswith("assets/"):
+            rel_candidate = norm_source[len("assets/"):]
+        elif norm_source.startswith("/poster_assets/"):
+            rel_candidate = norm_source[len("/poster_assets/"):]
+        if rel_candidate:
+            cand = (assets_root / rel_candidate).resolve(strict=False)
+            if cand.is_file() and cand.suffix.lower() in _RUNTIME_ASSET_IMAGE_EXTS and _is_within_root(cand, assets_root):
+                matched = cand
+        else:
+            cand = Path(raw_source)
+            if cand.is_absolute():
+                cand_resolved = cand.resolve(strict=False)
+                if cand_resolved.is_file() and cand_resolved.suffix.lower() in _RUNTIME_ASSET_IMAGE_EXTS and _is_within_root(cand_resolved, assets_root):
+                    matched = cand_resolved
+
+    # 2. Resolve from LibraryName + Rootfolder + Type + Title
+    if matched is None:
+        library = str(asset.get("LibraryName") or "").strip()
+        rootfolder = str(asset.get("Rootfolder") or "").replace("\\", "/").strip("/")
+        asset_type = str(asset.get("Type") or "").strip().lower()
+        title = str(asset.get("Title") or "").strip()
+
+        if rootfolder and ".." not in Path(rootfolder).parts and ".." not in Path(library).parts and not Path(rootfolder).is_absolute():
+            folder_path = (assets_root / library / rootfolder) if library else (assets_root / rootfolder)
+            use_folder = folder_path.is_dir() and _is_within_root(folder_path, assets_root)
+            search_dir = folder_path if use_folder else assets_root
+            prefix = "" if use_folder else f"{Path(rootfolder).name}_"
+
+            patterns: List[str] = []
+            if "background" in asset_type or "backdrop" in asset_type:
+                patterns = [f"{prefix}background.*"]
+            elif "square" in asset_type:
+                patterns = [f"{prefix}squareArt.*", f"{prefix}square.*", f"{prefix}backgroundSquare.*"]
+            elif "season" in asset_type:
+                season_match = re.search(r"(?:season|staffel|saison|stagione|temporada)\s*(\d+)", title, re.IGNORECASE)
+                if not season_match:
+                    season_match = re.search(r"\|\s*(\d+)\b", title)
+                if season_match:
+                    patterns = [f"{prefix}Season{int(season_match.group(1)):02d}.*"]
+                elif re.search(r"\bspecials?\b", title, re.IGNORECASE):
+                    patterns = [f"{prefix}Season00.*"]
+                else:
+                    patterns = [f"{prefix}Season*.*"]
+            elif "episode" in asset_type or "titlecard" in asset_type:
+                ep_match = re.search(r"S(\d+)E(\d+)", title, re.IGNORECASE)
+                if ep_match:
+                    patterns = [f"{prefix}S{int(ep_match.group(1)):02d}E{int(ep_match.group(2)):02d}.*"]
+                else:
+                    patterns = [f"{prefix}S[0-9][0-9]E[0-9][0-9].*"]
+            else:
+                if use_folder:
+                    patterns = ["poster.*"]
+                else:
+                    root_name = Path(rootfolder).name
+                    patterns = [f"{root_name}.*", f"{root_name}_poster.*"]
+
+            for pat in patterns:
+                matched = _first_image_match(search_dir, pat, assets_root)
+                if matched is not None:
+                    break
+
+    if matched is None:
+        return None
+
+    try:
+        rel_posix = matched.resolve(strict=False).relative_to(assets_root).as_posix()
+        poster_url = f"/poster_assets/{rel_posix}"
+        mtime = int(matched.stat().st_mtime)
+        thumbnail_url = f"/api/thumbnail?path={quote(poster_url, safe='')}&t={mtime}"
+        return {
+            "poster_url": poster_url,
+            "thumbnail_url": thumbnail_url,
+            "modified": mtime,
+        }
+    except Exception:
+        return None
+
+
 @app.get("/api/runtime-history/{run_id}/assets")
 async def get_runtime_run_assets(run_id: int, wide: bool = Query(False)):
     """
@@ -8156,6 +8262,11 @@ async def get_runtime_run_assets(run_id: int, wide: bool = Query(False)):
                     if is_utc_row
                     else raw_ts
                 )
+
+        for asset in assets:
+            preview = _resolve_runtime_asset_preview(asset)
+            if preview:
+                asset.update(preview)
 
         return {
             "success": True,
