@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T06:02:36.755621+00:00",
+  "generatedAt": "2026-12-17T07:14:44.889759+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1007,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3452541,
+    "totalPulls": 3454422,
     "totalPullsFormatted": "3.45M",
-    "last30dPulls": 1070869,
+    "last30dPulls": 1072750,
     "last30dDays": 30,
-    "avgDailyPulls": 35696,
+    "avgDailyPulls": 35758,
     "peakDay": {
       "date": "2026-12-14",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-16",
-        "pulls": 11611
+        "pulls": 13492
       }
     ]
   },
@@ -1007,12 +1007,12 @@
         ]
       },
       "git": {
-        "totalCommits": 2454,
-        "humanCommits": 1156,
+        "totalCommits": 2456,
+        "humanCommits": 1157,
         "mergeCommits": 201,
-        "botCommits": 1097,
-        "linesAdded": 299496,
-        "linesDeleted": 150472,
+        "botCommits": 1098,
+        "linesAdded": 299497,
+        "linesDeleted": 150473,
         "netLines": 149024,
         "filesTouched": 531,
         "monthlyCommits": [
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          53
+          54
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          44700
+          44701
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,7 +1052,7 @@
           226,
           205,
           203,
-          229,
+          230,
           176,
           72,
           45
@@ -1067,7 +1067,7 @@
           4,
           9,
           115,
-          151,
+          152,
           150,
           121,
           68,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-17",
-          "hash": "fdfffbc6",
-          "subject": "Expand Plex poster reset options"
+          "hash": "1b9263bf",
+          "subject": "Upgrade Vite dependency"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1126,
+              "commits": 1127,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1178,8 +1178,8 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1448,
-            "linesAdded": 172439,
+            "touches": 1449,
+            "linesAdded": 172440,
             "sharePct": 32.7
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 726
+            "commits": 727
           },
           {
             "label": "Docs & Guides",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 3.1,
-        "commitsDelta": 35,
+        "commitsDeltaPct": 3.2,
+        "commitsDelta": 36,
         "releasesDeltaPct": -47.7,
         "releasesDelta": -63,
         "contributorsDelta": 7,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1156,
-      "totalCommits": 2454,
-      "linesAdded": 299496,
+      "humanCommits": 1157,
+      "totalCommits": 2456,
+      "linesAdded": 299497,
       "releases": 69,
       "contributors": 12,
       "activeDays": 222,
