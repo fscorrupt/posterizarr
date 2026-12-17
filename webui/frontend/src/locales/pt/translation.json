@@ -620,6 +620,7 @@
       "placeholder": "Insira o nome da biblioteca (ex: Filmes, Séries)",
       "button": "Redefinir cartazes",
       "selectLibrary": "Selecionar biblioteca",
+      "allLibraries": "Todas as bibliotecas",
       "selectLibraryPlaceholder": "Escolha uma biblioteca do seu servidor de mídia...",
       "refreshLibraries": "Atualizar bibliotecas do servidor de mídia",
       "loadingLibraries": "Carregando bibliotecas...",

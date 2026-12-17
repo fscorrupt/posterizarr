@@ -620,6 +620,7 @@
       "placeholder": "Gib Bibliotheksnamen ein (z.B. Filme, TV-Serien)",
       "button": "Poster zurücksetzen",
       "selectLibrary": "Bibliothek auswählen",
+      "allLibraries": "Alle Bibliotheken",
       "selectLibraryPlaceholder": "Bibliothek vom Medienserver wählen...",
       "refreshLibraries": "Bibliotheken vom Medienserver aktualisieren",
       "loadingLibraries": "Bibliotheken werden geladen...",

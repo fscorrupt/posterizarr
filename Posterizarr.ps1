@@ -39,6 +39,10 @@ param (
     [string]$grandparentratingkey, # Required for Tautulli Trigger
     [string]$mediatype, # Required for Tautulli Trigger
     [string]$LibraryToReset, # Required for Poster Reset Trigger
+    [string]$PlexUrl, # Optional CLI override / standalone PosterReset Plex URL
+    [string]$PlexToken, # Optional CLI override / standalone PosterReset Plex Token
+    [string[]]$ExcludeLibraries, # Optional CLI override for standalone PosterReset -LibraryToReset All
+    [switch]$NoWait, # Optional: skip 20-second countdown in PosterReset mode
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$ExtraArgs # Required for Arrtrigger
 )
@@ -134,6 +138,46 @@ if (-not (Test-Path -Path "$PSScriptRoot\modules\core\Variables.ps1")) {
 $functionFiles = Get-ChildItem -Path "$PSScriptRoot/modules/functions" -Filter "*.ps1" | Sort-Object Name
 foreach ($funcFile in $functionFiles) {
     . $funcFile.FullName
+}
+
+# Zero-config standalone CLI PosterReset fast-path (works without config.json, ImageMagick, or /assets)
+$standalonePlexUrl = if (-not [string]::IsNullOrWhiteSpace($PlexUrl)) { $PlexUrl } else { $env:PLEX_URL }
+$standalonePlexToken = if (-not [string]::IsNullOrWhiteSpace($PlexToken)) { $PlexToken } else { $env:PLEX_TOKEN }
+if ($PosterReset -and -not [string]::IsNullOrWhiteSpace($standalonePlexUrl) -and -not [string]::IsNullOrWhiteSpace($standalonePlexToken)) {
+    if ([string]::IsNullOrWhiteSpace($LibraryToReset)) {
+        Write-Host "[Posterizarr] Standalone -PosterReset requires -LibraryToReset `"All`" (or a library name)." -ForegroundColor Red
+        Write-Host "  Example: pwsh ./Posterizarr.ps1 -PosterReset -LibraryToReset `"All`" -PlexUrl `"http://192.168.1.10:32400`" -PlexToken `"YOUR_TOKEN`"" -ForegroundColor Yellow
+        exit 1
+    }
+
+    Set-OSTypeAndScriptRoot
+    $Platform = Get-Platform
+    $global:logLevel = 2
+    $global:HeaderWritten = $true
+    $global:configLogging = Join-Path ([System.IO.Path]::GetTempPath()) "Posterizarr_PosterReset_$PID.log"
+    $CurrentlyRunning = Join-Path ([System.IO.Path]::GetTempPath()) "Posterizarr_PosterReset_$PID.Running"
+    $UsePlex = 'true'
+    $UseSilo = 'false'
+    $PlexUrl = $standalonePlexUrl.Trim().TrimEnd('/')
+    $PlexToken = $standalonePlexToken.Trim()
+    $extraPlexHeaders = @{
+        'X-Plex-Container-Size' = '1000'
+        'X-Plex-Token'          = $PlexToken
+    }
+    $LibstoExclude = @($ExcludeLibraries)
+    $global:AppRoot = $PSScriptRoot
+
+    $null = CheckPlexAccess -PlexUrl $PlexUrl
+    if ($global:ExitRequested) {
+        if ($null -ne $global:ExitCode) { exit $global:ExitCode }
+        exit 1
+    }
+
+    . "$PSScriptRoot\modules\modes\PosterresetMode.ps1"
+    if (Test-Path -LiteralPath $global:configLogging) {
+        Remove-Item -LiteralPath $global:configLogging -Force -ErrorAction SilentlyContinue
+    }
+    exit 0
 }
 
 # Dot-source Core Variables and Prerequisites

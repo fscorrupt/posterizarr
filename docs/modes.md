@@ -399,20 +399,39 @@ Restore only backgrounds for an entire library:
 
 ### Poster reset Mode
 
-Run the script with the `-PosterReset -LibraryToReset "Test Lib"` flag. In this mode, posterizarr will reset every artwork from a specifc plex lib.
+Run the script with the `-PosterReset -LibraryToReset "Test Lib"` flag (or `-LibraryToReset "All"` to reset all Movie & Show libraries). In this mode, Posterizarr resets artwork back to Plex's default metadata poster.
 
 ```powershell
 .\Posterizarr.ps1 -PosterReset -LibraryToReset "Test Lib"
 ```
 
-On [docker](platformandtools.md#docker) this way:
+Reset all Movie & Show libraries using your existing `config.json`:
+```powershell
+.\Posterizarr.ps1 -PosterReset -LibraryToReset "All"
+```
+
+On [docker](platformandtools.md#docker) using an existing container:
 
 ```sh
   docker exec -it posterizarr pwsh /app/Posterizarr.ps1 -PosterReset -LibraryToReset "Test Lib"
 ```
 
+#### One-off zero-config Docker CLI reset
+
+If you do not have Posterizarr configured at all and only want to run a one-time Plex reset, you can run an ephemeral container without mounting `/config` (pass `-NoWait` to skip the 20-second countdown, and optionally `-ExcludeLibraries "Kids","Anime"`):
+
+```sh
+docker run --rm ghcr.io/fscorrupt/posterizarr:latest -PosterReset -LibraryToReset "All" -PlexUrl "http://YOUR_PLEX_IP:32400" -PlexToken "YOUR_PLEX_TOKEN"
+```
+
+Or with environment variables (`PLEX_URL` / `PLEX_TOKEN`):
+
+```sh
+docker run --rm -e PLEX_URL="http://YOUR_PLEX_IP:32400" -e PLEX_TOKEN="YOUR_PLEX_TOKEN" ghcr.io/fscorrupt/posterizarr:latest -PosterReset -LibraryToReset "All" -NoWait
+```
+
 !!! tip
-    Note: This operation **does not delete** any artwork. It simply sets each item's poster to the first available poster from Plex’s metadata. This action cannot be undone, so proceed with caution.
+    Note: This operation **does not delete** any artwork. It simply sets each item's poster back to the first default metadata poster from Plex (skipping `upload://` entries where possible). This action cannot be undone, so proceed with caution.
 
 ### Sync Modes
 

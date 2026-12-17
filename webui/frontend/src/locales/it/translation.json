@@ -620,6 +620,7 @@
       "placeholder": "Inserisci il nome della libreria (es. Film, Serie TV)",
       "button": "Reimposta locandine",
       "selectLibrary": "Seleziona libreria",
+      "allLibraries": "Tutte le librerie",
       "selectLibraryPlaceholder": "Scegli una libreria dal tuo media server...",
       "refreshLibraries": "Aggiorna le librerie dal media server",
       "loadingLibraries": "Caricamento librerie...",

@@ -620,6 +620,7 @@
       "placeholder": "Entrez le nom de la bibliothèque (ex : Films, Séries TV)",
       "button": "Réinitialiser les affiches",
       "selectLibrary": "Sélectionner une bibliothèque",
+      "allLibraries": "Toutes les bibliothèques",
       "selectLibraryPlaceholder": "Choisissez une bibliothèque de votre serveur multimédia...",
       "refreshLibraries": "Actualiser les bibliothèques depuis le serveur multimédia",
       "loadingLibraries": "Chargement des bibliothèques...",

@@ -620,6 +620,7 @@
       "placeholder": "Enter library name (e.g., Movies, TV Shows)",
       "button": "Reset Posters",
       "selectLibrary": "Select Library",
+      "allLibraries": "All Libraries",
       "selectLibraryPlaceholder": "Choose a library from your media server...",
       "refreshLibraries": "Refresh libraries from media server",
       "loadingLibraries": "Loading libraries...",
