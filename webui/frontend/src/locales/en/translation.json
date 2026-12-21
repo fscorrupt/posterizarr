@@ -15,6 +15,8 @@
     "uploadToServerLabel": "Upload to media server",
     "uploadToServerHint": "Upload recreated artwork directly to Plex, Jellyfin, or Emby. Disable to update the asset folder only (e.g. for Kometa).",
     "uploadToServerOverlaysLockedHint": "Enabled automatically while Dynamic Overlays is active — recreated artwork is synced and uploaded through Dynamic Overlays.",
+    "notifyOnRebuildLabel": "Notify on rebuild",
+    "notifyOnRebuildHint": "Send a Discord or Apprise notification when Title Review rebuilds or fails to rebuild artwork (requires Send Notifications enabled in Config).",
     "overlaysActiveBadge": "Dynamic Overlays active — overlays re-sync automatically",
     "saved": "Title check settings saved.",
     "saveFailed": "Could not save title check settings."
@@ -618,6 +620,7 @@
       "placeholder": "Enter library name (e.g., Movies, TV Shows)",
       "button": "Reset Posters",
       "selectLibrary": "Select Library",
+      "allLibraries": "All Libraries",
       "selectLibraryPlaceholder": "Choose a library from your media server...",
       "refreshLibraries": "Refresh libraries from media server",
       "loadingLibraries": "Loading libraries...",

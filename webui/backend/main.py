@@ -2990,6 +2990,7 @@ async def get_config(request: Request):
                 "SiloAPIKey": "",
                 "SiloProfileId": "",
                 "SiloLibstoExclude": [],
+                "DiscordNotificationStyle": "detailed",
                 "NotificationStyle": "compact",
                 "AppriseAttachImage": "true",
                 "RecentlyAddedNotification": "per_item",
@@ -5866,26 +5867,30 @@ async def validate_apprise(request: AppriseValidationRequest):
                 "details": {"format_check": False},
             }
 
-        # Send the Test Notification
+        # Send the Test Notification (supports Apprise v2 async_notify + AppriseResult)
         logger.info("Sending test notification...")
-        test_success = apobj.notify(
+        from notification_service import interpret_apprise_result, send_apprise_async
+
+        test_result = await send_apprise_async(
+            apobj,
             body="[SUCCESS] Posterizarr WebUI - Apprise notification validation successful!",
             title="Posterizarr Test Message",
         )
+        test_success, status_name, status_message = interpret_apprise_result(test_result)
 
         if test_success:
             detected_service = request.url.split('://')[0]
-            logger.info(f"Apprise validation successful! Service: {detected_service}")
+            logger.info(f"Apprise validation successful! Service: {detected_service} ({status_name})")
             return {
                 "valid": True,
                 "message": f"Success! {detected_service.upper()} URL is valid and test message sent.",
-                "details": {"service": detected_service, "notification_sent": True},
+                "details": {"service": detected_service, "notification_sent": True, "status": status_name},
             }
         else:
             return {
                 "valid": False,
-                "message": "URL format is valid, but the test message failed to send. Check your credentials.",
-                "details": {"format_check": True, "notification_sent": False},
+                "message": f"URL format is valid, but the test message did not succeed ({status_name}): {status_message}",
+                "details": {"format_check": True, "notification_sent": False, "status": status_name},
             }
 
     except ImportError:
@@ -8031,6 +8036,112 @@ def _parse_runtime_asset_date(val: Any) -> Optional[datetime]:
         return None
 
 
+_RUNTIME_ASSET_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def _first_image_match(directory: Path, pattern: str, root: Path) -> Optional[Path]:
+    if not directory.is_dir() or not _is_within_root(directory, root):
+        return None
+    for candidate in sorted(directory.glob(pattern)):
+        if candidate.is_file() and candidate.suffix.lower() in _RUNTIME_ASSET_IMAGE_EXTS and _is_within_root(candidate, root):
+            return candidate
+    return None
+
+
+def _resolve_runtime_asset_preview(asset: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Resolve a runtime-history ImageChoices row to a local /poster_assets and /api/thumbnail URL."""
+    try:
+        assets_root = ASSETS_DIR.resolve(strict=False)
+    except Exception:
+        return None
+
+    matched: Optional[Path] = None
+
+    # 1. Check if DownloadSource itself points to a local file inside ASSETS_DIR (e.g. /assets/...)
+    raw_source = str(asset.get("DownloadSource") or "").strip()
+    if raw_source and not raw_source.lower().startswith(("http://", "https://")):
+        norm_source = raw_source.replace("\\", "/")
+        rel_candidate = None
+        if norm_source.startswith("/assets/"):
+            rel_candidate = norm_source[len("/assets/"):]
+        elif norm_source.startswith("assets/"):
+            rel_candidate = norm_source[len("assets/"):]
+        elif norm_source.startswith("/poster_assets/"):
+            rel_candidate = norm_source[len("/poster_assets/"):]
+        if rel_candidate:
+            cand = (assets_root / rel_candidate).resolve(strict=False)
+            if cand.is_file() and cand.suffix.lower() in _RUNTIME_ASSET_IMAGE_EXTS and _is_within_root(cand, assets_root):
+                matched = cand
+        else:
+            cand = Path(raw_source)
+            if cand.is_absolute():
+                cand_resolved = cand.resolve(strict=False)
+                if cand_resolved.is_file() and cand_resolved.suffix.lower() in _RUNTIME_ASSET_IMAGE_EXTS and _is_within_root(cand_resolved, assets_root):
+                    matched = cand_resolved
+
+    # 2. Resolve from LibraryName + Rootfolder + Type + Title
+    if matched is None:
+        library = str(asset.get("LibraryName") or "").strip()
+        rootfolder = str(asset.get("Rootfolder") or "").replace("\\", "/").strip("/")
+        asset_type = str(asset.get("Type") or "").strip().lower()
+        title = str(asset.get("Title") or "").strip()
+
+        if rootfolder and ".." not in Path(rootfolder).parts and ".." not in Path(library).parts and not Path(rootfolder).is_absolute():
+            folder_path = (assets_root / library / rootfolder) if library else (assets_root / rootfolder)
+            use_folder = folder_path.is_dir() and _is_within_root(folder_path, assets_root)
+            search_dir = folder_path if use_folder else assets_root
+            prefix = "" if use_folder else f"{Path(rootfolder).name}_"
+
+            patterns: List[str] = []
+            if "background" in asset_type or "backdrop" in asset_type:
+                patterns = [f"{prefix}background.*"]
+            elif "square" in asset_type:
+                patterns = [f"{prefix}squareArt.*", f"{prefix}square.*", f"{prefix}backgroundSquare.*"]
+            elif "season" in asset_type:
+                season_match = re.search(r"(?:season|staffel|saison|stagione|temporada)\s*(\d+)", title, re.IGNORECASE)
+                if not season_match:
+                    season_match = re.search(r"\|\s*(\d+)\b", title)
+                if season_match:
+                    patterns = [f"{prefix}Season{int(season_match.group(1)):02d}.*"]
+                elif re.search(r"\bspecials?\b", title, re.IGNORECASE):
+                    patterns = [f"{prefix}Season00.*"]
+                else:
+                    patterns = [f"{prefix}Season*.*"]
+            elif "episode" in asset_type or "titlecard" in asset_type:
+                ep_match = re.search(r"S(\d+)E(\d+)", title, re.IGNORECASE)
+                if ep_match:
+                    patterns = [f"{prefix}S{int(ep_match.group(1)):02d}E{int(ep_match.group(2)):02d}.*"]
+                else:
+                    patterns = [f"{prefix}S[0-9][0-9]E[0-9][0-9].*"]
+            else:
+                if use_folder:
+                    patterns = ["poster.*"]
+                else:
+                    root_name = Path(rootfolder).name
+                    patterns = [f"{root_name}.*", f"{root_name}_poster.*"]
+
+            for pat in patterns:
+                matched = _first_image_match(search_dir, pat, assets_root)
+                if matched is not None:
+                    break
+
+    if matched is None:
+        return None
+
+    try:
+        rel_posix = matched.resolve(strict=False).relative_to(assets_root).as_posix()
+        poster_url = f"/poster_assets/{rel_posix}"
+        mtime = int(matched.stat().st_mtime)
+        thumbnail_url = f"/api/thumbnail?path={quote(poster_url, safe='')}&t={mtime}"
+        return {
+            "poster_url": poster_url,
+            "thumbnail_url": thumbnail_url,
+            "modified": mtime,
+        }
+    except Exception:
+        return None
+
+
 @app.get("/api/runtime-history/{run_id}/assets")
 async def get_runtime_run_assets(run_id: int, wide: bool = Query(False)):
     """
@@ -8151,6 +8262,11 @@ async def get_runtime_run_assets(run_id: int, wide: bool = Query(False)):
                     if is_utc_row
                     else raw_ts
                 )
+
+        for asset in assets:
+            preview = _resolve_runtime_asset_preview(asset)
+            if preview:
+                asset.update(preview)
 
         return {
             "success": True,
@@ -16335,9 +16451,13 @@ async def upload_asset_replacement(
                             loop = asyncio.get_running_loop()
                             await loop.run_in_executor(None, proc.wait)
                             if proc.returncode == 0:
-                                if atype == "titlecard":
-                                    from asset_title_changes import acknowledge_titlecard_replacement
-                                    await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, relpath, rendered_title, proc.returncode)
+                                atype_norm = str(atype or "").strip().lower()
+                                if atype_norm not in ("background", "backdrop", "square"):
+                                    ack_title = rendered_title if atype_norm == "titlecard" else ttext
+                                    ack_title = ack_title or rendered_title or ttext
+                                    if ack_title:
+                                        from asset_title_changes import acknowledge_titlecard_replacement
+                                        await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, relpath, ack_title, proc.returncode)
                                 logger.info(f"[WS-Events] Manual run completed successfully for {fold}. Broadcasting...")
                                 await broadcast_asset_event(
                                     library_name=lib,
@@ -17096,9 +17216,13 @@ async def replace_asset_from_url(
                                 loop = asyncio.get_running_loop()
                                 await loop.run_in_executor(None, proc.wait)
                                 if proc.returncode == 0:
-                                    if atype == "titlecard":
-                                        from asset_title_changes import acknowledge_titlecard_replacement
-                                        await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, relpath, rendered_title, proc.returncode)
+                                    atype_norm = str(atype or "").strip().lower()
+                                    if atype_norm not in ("background", "backdrop", "square"):
+                                        ack_title = rendered_title if atype_norm == "titlecard" else ttext
+                                        ack_title = ack_title or rendered_title or ttext
+                                        if ack_title:
+                                            from asset_title_changes import acknowledge_titlecard_replacement
+                                            await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, relpath, ack_title, proc.returncode)
                                     logger.info(f"[WS-Events] Manual run from URL completed for {fold}. Broadcasting...")
                                     await broadcast_asset_event(
                                         library_name=lib,
@@ -20068,9 +20192,13 @@ async def finalize_asset_replacement(
                     logger.info(f"Queue Processor: Waiting for Manual Run (PID {proc.pid}) to finish...")
                     while proc.poll() is None:
                         await asyncio.sleep(1)
-                    if poster_type == "titlecard":
-                        from asset_title_changes import acknowledge_titlecard_replacement
-                        await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, asset_path, ep_title_name, proc.returncode)
+                    ptype_norm = str(poster_type or "").strip().lower()
+                    if ptype_norm not in ("background", "backdrop", "square"):
+                        ack_title = ep_title_name if ptype_norm == "titlecard" else final_title_text
+                        ack_title = ack_title or ep_title_name or final_title_text
+                        if ack_title:
+                            from asset_title_changes import acknowledge_titlecard_replacement
+                            await acknowledge_titlecard_replacement(BASE_DIR, CONFIG_PATH, asset_path, ack_title, proc.returncode)
                 finally:
                     if current_process == proc:
                         current_process = None
@@ -20784,6 +20912,9 @@ async def _run_queue_processor(item_ids: Optional[List[int]] = None, *, should_s
     Background task to process the queue sequentially.
     """
     logger.info("Starting Queue Processor")
+    started_at = time.monotonic()
+    title_rebuilt_items: List[str] = []
+    title_failed_items: List[str] = []
 
     while True:
         if should_stop and should_stop():
@@ -20868,6 +20999,27 @@ async def _run_queue_processor(item_ids: Optional[List[int]] = None, *, should_s
                 logger.error(f"Queue Processor: Failed item #{item_id}: {e}")
                 queue_manager.update_status(item_id, "failed", str(e))
             finally:
+                if item["source_type"] == "episode_title" and on_item_finished is None:
+                    params = item.get("overlay_params") or {}
+                    folder = str(params.get("folder_name") or "").strip()
+                    season_num = params.get("season_number")
+                    ep_num = params.get("episode_number")
+                    title_text = str(params.get("title_text") or "").strip()
+                    if season_num is not None and ep_num is not None:
+                        try:
+                            code = f"S{int(season_num):02d}E{int(ep_num):02d}"
+                        except (TypeError, ValueError):
+                            code = ""
+                        prefix = f"{folder} {code}".strip() if folder else code
+                    elif season_num is not None:
+                        prefix = f"{folder} Season {season_num}".strip() if folder else f"Season {season_num}"
+                    else:
+                        prefix = folder
+                    label = f"{prefix}: {title_text}" if (prefix and title_text) else (title_text or prefix or Path(str(item.get("asset_path") or "")).stem)
+                    if item_status == "completed":
+                        title_rebuilt_items.append(label)
+                    elif item_status == "failed":
+                        title_failed_items.append(label)
                 if on_item_finished:
                     await on_item_finished(item, item_status)
 
@@ -20875,6 +21027,18 @@ async def _run_queue_processor(item_ids: Optional[List[int]] = None, *, should_s
             break
 
     logger.info("Queue Processor: Batch finished.")
+    if on_item_finished is None and (title_rebuilt_items or title_failed_items):
+        from notification_service import notify_title_review_rebuild
+
+        await notify_title_review_rebuild(
+            CONFIG_PATH,
+            trigger="queue",
+            rebuilt=len(title_rebuilt_items),
+            failed=len(title_failed_items),
+            duration_seconds=time.monotonic() - started_at,
+            rebuilt_items=title_rebuilt_items,
+            failed_items=title_failed_items,
+        )
 
 
 @app.get("/api/queue")
@@ -23857,6 +24021,7 @@ class DynamicOverlaysSettingsRequest(BaseModel):
     title_change_interval_minutes: Optional[int] = Field(default=None, ge=5, le=10080)
     title_change_dry_run: Optional[bool] = None
     title_change_upload_to_server: Optional[bool] = None
+    title_change_notify: Optional[bool] = None
     change_detection_dry_run: Optional[bool] = None
     fast_bulk_query_enabled: Optional[bool] = None
     debug_logging: Optional[bool] = None

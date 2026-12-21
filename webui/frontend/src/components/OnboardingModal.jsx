@@ -1133,7 +1133,7 @@ const runModes = [
               <div className="p-4 bg-theme-bg/50 rounded-xl border border-theme-border/50 animate-fade-in">
                 <div className="flex justify-between items-center mb-2">
                   <label className="text-sm font-medium text-white flex items-center">{t("onboarding.appriseUrl")}</label>
-                  <a href="https://github.com/caronc/apprise/wiki" target="_blank" rel="noreferrer" className="text-xs text-theme-primary flex items-center hover:underline">{t("onboarding.howToGuide")}<ExternalLink className="w-3 h-3 ml-1" />
+                  <a href="https://appriseit.com/" target="_blank" rel="noreferrer" className="text-xs text-theme-primary flex items-center hover:underline">{t("onboarding.howToGuide")}<ExternalLink className="w-3 h-3 ml-1" />
                   </a>
                 </div>
                 <ClearableInput value={config.AppriseUrl} onChange={val => handleChange("AppriseUrl", val)} placeholder={t("onboarding.discordWebhookUrlExample")} />

@@ -136,6 +136,7 @@
   "Notification": {
     "SendNotification": "false",
     "DiscordUserName": "Posterizarr",
+    "DiscordNotificationStyle": "detailed",
     "NotificationStyle": "compact",
     "AppriseAttachImage": "true",
     "RecentlyAddedNotification": "per_item",

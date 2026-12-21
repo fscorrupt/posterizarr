@@ -15,6 +15,8 @@
     "uploadToServerLabel": "Zum Medienserver hochladen",
     "uploadToServerHint": "Lädt neu erstellte Grafiken direkt zu Plex, Jellyfin oder Emby hoch. Deaktivieren, um nur den Asset-Ordner zu aktualisieren (z. B. für Kometa).",
     "uploadToServerOverlaysLockedHint": "Automatisch aktiviert, solange Dynamic Overlays aktiv ist — neu erstellte Grafiken werden über Dynamic Overlays synchronisiert und hochgeladen.",
+    "notifyOnRebuildLabel": "Bei Rebuild benachrichtigen",
+    "notifyOnRebuildHint": "Sendet eine Discord- oder Apprise-Benachrichtigung, wenn Asset Title Review Artwork neu erstellt oder fehlschlägt (erfordert aktivierte Benachrichtigungen in der Config).",
     "overlaysActiveBadge": "Dynamic Overlays aktiv — Overlays werden automatisch mit synchronisiert",
     "saved": "Einstellungen für den Titelabgleich gespeichert.",
     "saveFailed": "Einstellungen für den Titelabgleich konnten nicht gespeichert werden."
@@ -618,6 +620,7 @@
       "placeholder": "Gib Bibliotheksnamen ein (z.B. Filme, TV-Serien)",
       "button": "Poster zurücksetzen",
       "selectLibrary": "Bibliothek auswählen",
+      "allLibraries": "Alle Bibliotheken",
       "selectLibraryPlaceholder": "Bibliothek vom Medienserver wählen...",
       "refreshLibraries": "Bibliotheken vom Medienserver aktualisieren",
       "loadingLibraries": "Bibliotheken werden geladen...",

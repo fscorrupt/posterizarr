@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  release:
+    types:
+      - published
   workflow_dispatch:
 
 permissions:
@@ -21,6 +24,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.event_name == 'release' && 'main' || github.ref }}
           fetch-depth: 0
 
       - name: Set up Python

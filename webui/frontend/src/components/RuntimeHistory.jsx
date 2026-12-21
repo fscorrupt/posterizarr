@@ -2167,15 +2167,22 @@ export default function RuntimeHistory() {
                         {runAssets.map((asset, idx) => {
                           const isLandscape = /episode|title\s*card|background|backdrop|fanart/i.test(asset.Type || "");
                           const thumbFrameClass = isLandscape ? "w-24 aspect-video" : "w-10 h-14";
+                          const rawDownloadSource = typeof asset.DownloadSource === "string" ? asset.DownloadSource.trim() : "";
+                          const isDirectMediaServerUrl = /\/library\/metadata\/|\/Items\/[^/]+\/Images\//i.test(rawDownloadSource);
+                          const previewSrc =
+                            asset.thumbnail_url ||
+                            (asset.poster_url ? `/api/thumbnail?path=${encodeURIComponent(asset.poster_url)}` : "") ||
+                            (rawDownloadSource.startsWith("https://") && !isDirectMediaServerUrl ? rawDownloadSource : "");
                           return (
                           <div key={idx} className="p-3 flex items-center justify-between hover:bg-white/[0.03] transition-colors text-xs gap-3">
                             <div className="flex items-center gap-3 min-w-0">
-                              {asset.DownloadSource && typeof asset.DownloadSource === 'string' && asset.DownloadSource.startsWith('http') ? (
+                              {previewSrc ? (
                                 <img
-                                  src={asset.DownloadSource}
+                                  src={previewSrc}
                                   alt={asset.Title || t('runtime_history.ui.asset')}
                                   className={`${thumbFrameClass} rounded-md object-cover border border-white/10 shadow-md bg-black/40 flex-shrink-0`}
                                   loading="lazy"
+                                  decoding="async"
                                   onError={(e) => {
                                     e.target.style.display = 'none';
                                     if (e.target.nextElementSibling) e.target.nextElementSibling.style.display = 'flex';
@@ -2184,7 +2191,7 @@ export default function RuntimeHistory() {
                               ) : null}
                               <div
                                 className={`${thumbFrameClass} items-center justify-center rounded-md bg-blue-500/10 text-blue-400 flex-shrink-0 ${
-                                  asset.DownloadSource && typeof asset.DownloadSource === 'string' && asset.DownloadSource.startsWith('http') ? 'hidden' : 'flex'
+                                  previewSrc ? 'hidden' : 'flex'
                                 }`}
                               >
                                 <Image size={18} />

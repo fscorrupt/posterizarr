@@ -29,6 +29,7 @@ export default function AssetTitleReviewPage() {
     title_change_interval_minutes: 60,
     title_change_dry_run: false,
     title_change_upload_to_server: true,
+    title_change_notify: false,
     last_title_change_check_at: null,
     last_title_change_summary: null,
   });
@@ -87,6 +88,7 @@ export default function AssetTitleReviewPage() {
   const autoRecreate = settings.regenerate_assets_on_title_change === true;
   const dryRun = Boolean(settings.title_change_dry_run);
   const uploadToServer = settings.title_change_upload_to_server !== false;
+  const notifyOnRebuild = Boolean(settings.title_change_notify);
   const overlaysActive = Boolean(settings.enabled);
   const intervalMinutes = Number(settings.title_change_interval_minutes) || 60;
   const lastCheckAt = settings.last_title_change_check_at;
@@ -228,6 +230,23 @@ export default function AssetTitleReviewPage() {
                 className={`h-3.5 w-3.5 rounded accent-emerald-500 ${overlaysActive ? "cursor-not-allowed" : ""}`}
               />
               <span>{t("assetTitleReview.uploadToServerLabel", "Upload to media server")}</span>
+            </label>
+
+            <label
+              className="flex items-center gap-2 cursor-pointer text-theme-text"
+              title={t(
+                "assetTitleReview.notifyOnRebuildHint",
+                "Send a Discord or Apprise notification when Title Review rebuilds or fails to rebuild artwork (requires Send Notifications enabled in Config)."
+              )}
+            >
+              <input
+                type="checkbox"
+                checked={notifyOnRebuild}
+                disabled={loading || saving}
+                onChange={event => updateSetting({ title_change_notify: event.target.checked })}
+                className="h-3.5 w-3.5 rounded accent-theme-primary"
+              />
+              <span>{t("assetTitleReview.notifyOnRebuildLabel", "Notify on rebuild")}</span>
             </label>
           </div>
 

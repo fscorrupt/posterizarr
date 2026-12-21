@@ -104,59 +104,76 @@ function SyncPlexArtwork {
     Write-Entry -Subtext "Calculating hash for remote image..." -Path $global:configLogging -Color Cyan -log Debug
     $remoteImageHash = GetHash -imageBytes $remoteImageBytes
 
+    $existingImageResponse = $null
+    $destinationImageMissing = $false
+
     try {
         Write-Entry -Subtext "Fetching existing image from destination: $(RedactMediaServerUrl -url $DestUrl)" -Path $global:configLogging -Color Cyan -log Debug
         $existingImageResponse = Invoke-WebRequest -Uri $DestUrl -Headers $destHeaders -UseBasicParsing -ErrorAction Stop
     }
     catch {
+        $destStatusCode = $null
+        if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
+            try { $destStatusCode = [int]$_.Exception.Response.StatusCode } catch {}
+        }
         $errorResponse = TryParse-JsonErrorResponse -ErrorRecord $_
+        if (-not $destStatusCode -and $errorResponse -and $errorResponse.status) {
+            try { $destStatusCode = [int]$errorResponse.status } catch {}
+        }
 
-        if ($errorResponse) {
-            $errorTitle = $errorResponse.title
-            $errorStatus = $errorResponse.status
-            if (-not $startmessage) {
-                Write-Entry -Message "Starting SyncPlexArtwork for: $title" -Path $global:configLogging -Color White -log Info
-            }
-            Write-Entry -Subtext "Failed to retrieve destination image: Status: $errorStatus, Title: $errorTitle" -Path $global:configLogging -Color Red -log Error
+        if ($destStatusCode -eq 404) {
+            $destinationImageMissing = $true
+            Write-Entry -Subtext "No existing destination image found (HTTP 404); skipping hash check and proceeding with upload." -Path $global:configLogging -Color Cyan -log Debug
         }
         else {
-            if (-not $startmessage) {
-                Write-Entry -Message "Starting SyncPlexArtwork for: $title" -Path $global:configLogging -Color White -log Info
+            if ($errorResponse) {
+                $errorTitle = $errorResponse.title
+                $errorStatus = $errorResponse.status
+                if (-not $startmessage) {
+                    Write-Entry -Message "Starting SyncPlexArtwork for: $title" -Path $global:configLogging -Color White -log Info
+                }
+                Write-Entry -Subtext "Failed to retrieve destination image: Status: $errorStatus, Title: $errorTitle" -Path $global:configLogging -Color Red -log Error
             }
-            $rawErrorText = if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { $_.Exception.Message }
-            Write-Entry -Subtext "Failed to retrieve destination image: $rawErrorText" -Path $global:configLogging -Color Red -log Error
-        }
+            else {
+                if (-not $startmessage) {
+                    Write-Entry -Message "Starting SyncPlexArtwork for: $title" -Path $global:configLogging -Color White -log Info
+                }
+                $rawErrorText = if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { $_.Exception.Message }
+                Write-Entry -Subtext "Failed to retrieve destination image: $rawErrorText" -Path $global:configLogging -Color Red -log Error
+            }
 
-        return
-    }
-
-
-    if ($existingImageResponse.StatusCode -ne 200) {
-        if (-not $startmessage) {
-            Write-Entry -Message "Starting SyncPlexArtwork for: $title" -Path $global:configLogging -Color White -log Info
-        }
-        Write-Entry -Subtext "Unexpected response from destination ($(RedactMediaServerUrl -url $DestUrl)): $($existingImageResponse.StatusCode)" -Path $global:configLogging -Color Red -log Error
-        return
-    }
-
-    $existingImageBytes = $existingImageResponse.Content
-    if (-not $existingImageBytes) {
-        Write-Entry -Subtext "Existing image content is empty!" -Path $global:configLogging -Color Yellow -log Warning
-    }
-
-    $existingImageHash = GetHash -imageBytes $existingImageBytes
-    if ($remoteImageHash -eq $existingImageHash) {
-        if ($show_skipped -eq 'true') {
-            Write-Entry -Subtext "Image hashes match, skipping upload for $title" -Path $global:configLogging -Color White -log Info
-        }
-        Else {
-            Write-Entry -Subtext "Image hashes match, skipping upload for $title" -Path $global:configLogging -Color White -log Debug
-        }
-        if ($DisableHashValidation -eq 'true') {
-            Write-Entry -Subtext "Hash validation is disabled, proceeding with upload..." -Path $global:configLogging -Color Yellow -log Warning
-        }
-        else {
             return
+        }
+    }
+
+    if (-not $destinationImageMissing) {
+        if ($existingImageResponse.StatusCode -ne 200) {
+            if (-not $startmessage) {
+                Write-Entry -Message "Starting SyncPlexArtwork for: $title" -Path $global:configLogging -Color White -log Info
+            }
+            Write-Entry -Subtext "Unexpected response from destination ($(RedactMediaServerUrl -url $DestUrl)): $($existingImageResponse.StatusCode)" -Path $global:configLogging -Color Red -log Error
+            return
+        }
+
+        $existingImageBytes = $existingImageResponse.Content
+        if (-not $existingImageBytes) {
+            Write-Entry -Subtext "Existing image content is empty!" -Path $global:configLogging -Color Yellow -log Warning
+        }
+
+        $existingImageHash = GetHash -imageBytes $existingImageBytes
+        if ($remoteImageHash -eq $existingImageHash) {
+            if ($show_skipped -eq 'true') {
+                Write-Entry -Subtext "Image hashes match, skipping upload for $title" -Path $global:configLogging -Color White -log Info
+            }
+            Else {
+                Write-Entry -Subtext "Image hashes match, skipping upload for $title" -Path $global:configLogging -Color White -log Debug
+            }
+            if ($DisableHashValidation -eq 'true') {
+                Write-Entry -Subtext "Hash validation is disabled, proceeding with upload..." -Path $global:configLogging -Color Yellow -log Warning
+            }
+            else {
+                return
+            }
         }
     }
 
@@ -165,7 +182,7 @@ function SyncPlexArtwork {
     if ($imageType -eq 'Backdrop') {
         $isExclusive = ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ReplaceThumbwithBackdropExclusively -eq 'true')
         
-        if (-not $isExclusive) {
+        if (-not $isExclusive -and -not $destinationImageMissing) {
             try {
                 Write-Entry -Subtext "Deleting old artwork before upload..." -Path $global:configLogging -Color Yellow -log Info
                 Invoke-RestMethod -Uri $DestUrl -Method Delete -Headers $destHeaders -ErrorAction Stop

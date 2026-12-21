@@ -219,6 +219,8 @@ Send-PosterizarrTelemetry
 $global:SendNotification = "$($config.Notification.SendNotification)".ToLower()
 $global:UseUptimeKuma = "$($config.Notification.UseUptimeKuma)".ToLower()
 $global:DiscordUserName = $config.Notification.DiscordUserName
+$rawDiscordNotificationStyle = "$($config.Notification.DiscordNotificationStyle)".Trim().ToLowerInvariant()
+$global:DiscordNotificationStyle = if ($rawDiscordNotificationStyle -in @('compact', 'detailed')) { $rawDiscordNotificationStyle } else { 'detailed' }
 $rawNotificationStyle = "$($config.Notification.NotificationStyle)".Trim().ToLowerInvariant()
 $global:NotificationStyle = if ($rawNotificationStyle -in @('compact', 'detailed')) { $rawNotificationStyle } else { 'compact' }
 $rawAttachImage = "$($config.Notification.AppriseAttachImage)".Trim().ToLowerInvariant()

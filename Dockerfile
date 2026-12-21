@@ -88,6 +88,14 @@ COPY <<'EOF' /app/start.sh
 set -e
 export PYTHONPATH=/app
 
+# Allow one-off CLI PosterReset runs without starting the Web UI or requiring config.json
+case "$1" in
+    -PosterReset|--poster-reset|-posterreset)
+        shift
+        exec pwsh -NoProfile /app/Posterizarr.ps1 -PosterReset "$@"
+        ;;
+esac
+
 # Use APP_PORT environment variable, or default to 8000
 INTERNAL_PORT=${APP_PORT:-8000}
 UI_LOG_LEVEL=${UVICORN_LOG_LEVEL:-critical}

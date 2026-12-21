@@ -15,6 +15,8 @@
     "uploadToServerLabel": "Envoyer vers le serveur multimédia",
     "uploadToServerHint": "Envoie directement les images recréées vers Plex, Jellyfin ou Emby. Désactivez cette option pour mettre à jour uniquement le dossier d’assets (ex. pour Kometa).",
     "uploadToServerOverlaysLockedHint": "Activé automatiquement tant que Dynamic Overlays est actif — les images recréées sont synchronisées et envoyées via Dynamic Overlays.",
+    "notifyOnRebuildLabel": "Notifier lors d'une reconstruction",
+    "notifyOnRebuildHint": "Envoie une notification Discord ou Apprise lorsqu'Asset Title Review reconstruit ou échoue à reconstruire un visuel (nécessite les notifications activées dans la configuration).",
     "overlaysActiveBadge": "Dynamic Overlays actif — les superpositions sont resynchronisées automatiquement",
     "saved": "Paramètres de vérification des titres enregistrés.",
     "saveFailed": "Impossible d’enregistrer les paramètres de vérification des titres."
@@ -618,6 +620,7 @@
       "placeholder": "Entrez le nom de la bibliothèque (ex : Films, Séries TV)",
       "button": "Réinitialiser les affiches",
       "selectLibrary": "Sélectionner une bibliothèque",
+      "allLibraries": "Toutes les bibliothèques",
       "selectLibraryPlaceholder": "Choisissez une bibliothèque de votre serveur multimédia...",
       "refreshLibraries": "Actualiser les bibliothèques depuis le serveur multimédia",
       "loadingLibraries": "Chargement des bibliothèques...",

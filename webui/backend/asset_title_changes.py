@@ -7,6 +7,7 @@ import sqlite3
 import shutil
 import threading
 import tempfile
+import time
 import uuid
 from contextlib import closing
 from datetime import datetime
@@ -15,6 +16,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 from defusedxml.ElementTree import fromstring
+from notification_service import format_title_review_item, notify_title_review_rebuild
 from plex_guid_utils import extract_plex_guids
 
 logger = logging.getLogger(__name__)
@@ -111,6 +113,8 @@ def _record_kind(record):
         return ("movie",)
     if kind == "show":
         return ("show",)
+    if kind == "poster":
+        return ("poster",)
     return None
 
 
@@ -139,7 +143,7 @@ def _asset_path(record, kind, assets, library_folders):
             return path
         return None
 
-    if media_type in ("movie", "show"):
+    if media_type in ("movie", "show", "poster"):
         if library_folders:
             path = (assets / library / root / "poster.jpg").resolve()
             if path.is_relative_to(assets.resolve()) and path.is_file():
@@ -178,9 +182,21 @@ def _recorded_title(record, kind):
     if media_type == "season":
         parts = title_str.split("|", 1)
         if len(parts) > 1:
-            return parts[1].strip()
+            left = parts[0].strip()
+            right = parts[1].strip()
+            is_manual_mode_row = (
+                str(record.get("Manual") or "").strip().lower() == "true"
+                and str(record.get("FavProviderLink") or "").strip().lower() in ("", "false", "none")
+                and all(
+                    str(record.get(col) or "").strip().lower() in ("", "false", "none")
+                    for col in ("tmdbid", "tvdbid", "imdbid")
+                )
+            )
+            if is_manual_mode_row and left and re.fullmatch(r"season\s+\d+", right, re.I):
+                return left
+            return right
         return f"Season {kind[1]}"
-    if media_type in ("movie", "show"):
+    if media_type in ("movie", "show", "poster"):
         return title_str or None
     return None
 
@@ -372,18 +388,27 @@ class AssetTitleChanges:
         active_types = [t for t, enabled in self.enabled_types.items() if enabled]
         if not active_types:
             return []
-        placeholders = ",".join("?" for _ in active_types)
+        query_types = list(active_types)
+        if (self.enabled_types.get("movie") or self.enabled_types.get("show")) and "poster" not in query_types:
+            query_types.append("poster")
+        placeholders = ",".join("?" for _ in query_types)
         with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as connection:
             connection.row_factory = sqlite3.Row
             records = [dict(row) for row in connection.execute(
                 f"SELECT * FROM imagechoices WHERE LOWER(TRIM(Type)) IN ({placeholders}) ORDER BY id DESC",
-                [t.lower() for t in active_types]
+                [t.lower() for t in query_types]
             )]
         seen = set()
         result = []
+        poster_enabled = bool(self.enabled_types.get("movie") or self.enabled_types.get("show"))
         for record in records:
             kind = _record_kind(record)
-            if not kind or not self.enabled_types.get(kind[0]):
+            if not kind:
+                continue
+            if kind[0] == "poster":
+                if not poster_enabled:
+                    continue
+            elif not self.enabled_types.get(kind[0]):
                 continue
             path = _asset_path(record, kind, self.assets, self.library_folders)
             if path is None or str(path) in seen:
@@ -443,17 +468,24 @@ class AssetTitleChanges:
                         media_type != "episode" or (current.get("season") == season and current.get("episode") == episode)
                     ) and (
                         media_type != "season" or current.get("season") == season
+                    ) and (
+                        media_type != "poster" or (current.get("type") in ("movie", "show") and self.enabled_types.get(current.get("type")))
                     ) else []
                 else:
                     matches = {}
                     root = str(record.get("Rootfolder") or "").replace("\\", "/").rstrip("/").split("/")[-1]
                     keys = [("root", root), *_overlay_target_provider_ids(record).items()]
-                    for provider, value in keys:
-                        matches.update(index.get((*coord, provider, value), {}))
+                    search_types = [m for m in ("movie", "show") if self.enabled_types.get(m)] if media_type == "poster" else [media_type]
+                    for mtype in search_types:
+                        mcoord = (library_name, mtype) if media_type == "poster" else coord
+                        for provider, value in keys:
+                            matches.update(index.get((*mcoord, provider, value), {}))
                     candidates = list(matches.values())
                 if len(candidates) != 1:
                     continue
                 item = candidates[0]
+                if media_type == "poster":
+                    media_type = item["type"]
                 if not str(item["title"]).strip():
                     continue
                 render_title = item["title"]
@@ -682,7 +714,7 @@ async def acknowledge_titlecard_replacement(base_dir, config_path, asset_path, r
         monitor = await asyncio.to_thread(create_title_monitor, base_dir, config_path)
         completed = await asyncio.to_thread(monitor.acknowledge_replacement, monitor.assets / asset_path, rendered_title)
         if completed:
-            logger.info("[TitleChanges] Confirmed recreated titlecard %s; cleared %s review entry/entries", Path(asset_path).name, completed)
+            logger.info("[TitleChanges] Confirmed recreated asset %s; cleared %s review entry/entries", Path(asset_path).name, completed)
         return completed
     except Exception:
         logger.exception("[TitleChanges] Could not confirm recreated titlecard %s", Path(asset_path).name)
@@ -1080,10 +1112,14 @@ class EpisodeTitleReview:
     async def _run_rebuild(self, base_dir, config_path, candidate_ids, force_unknown_text=False):
         from dynamic_overlays_service import get_dynamic_overlays_settings
 
+        started_at = time.monotonic()
+        rebuilt_items: list[str] = []
+        failed_items: list[str] = []
         try:
             monitor, automatic, scanned, errors = await _scan_title_changes(base_dir, config_path)
             jobs = await asyncio.to_thread(monitor.candidate_jobs, candidate_ids, force_unknown_text=force_unknown_text)
             jobs = [job for job in jobs if job["server_key"] in scanned]
+            jobs_by_candidate = {job["candidate_id"]: job for job in jobs}
             self._update(phase="rebuilding", scan_errors=errors, skipped=len(candidate_ids) - len(jobs))
 
             def should_stop():
@@ -1094,6 +1130,14 @@ class EpisodeTitleReview:
                 self._update(processed=values["processed"] + 1,
                              succeeded=values["succeeded"] + int(status == "completed"),
                              failed=values["failed"] + int(status == "failed"), current_title="")
+                label = format_title_review_item(
+                    jobs_by_candidate.get(item.get("source_data")),
+                    fallback_path=str(item.get("asset_path") or ""),
+                )
+                if status == "completed":
+                    rebuilt_items.append(label)
+                elif status == "failed":
+                    failed_items.append(label)
 
             if not should_stop() and jobs:
                 queue_ids = await asyncio.to_thread(_review_queue.add_episode_title_items, jobs)
@@ -1109,6 +1153,19 @@ class EpisodeTitleReview:
         finally:
             self._update(running=False, current_title="")
             self.operation_lock.release()
+
+        final_state = self.status()
+        if final_state["succeeded"] > 0 or final_state["failed"] > 0:
+            await notify_title_review_rebuild(
+                config_path,
+                trigger="manual",
+                rebuilt=final_state["succeeded"],
+                failed=final_state["failed"],
+                skipped=final_state["skipped"],
+                duration_seconds=time.monotonic() - started_at,
+                rebuilt_items=rebuilt_items,
+                failed_items=failed_items,
+            )
 
     def cancel(self):
         self.cancelled.set()
@@ -1128,7 +1185,11 @@ async def regenerate_changed_asset_titles(base_dir, config_path):
         return {"detected": 0, "regenerated": 0}
     if not episode_title_review.operation_lock.acquire(blocking=False):
         return {"detected": 0, "regenerated": 0}
+    started_at = time.monotonic()
     result = {"detected": 0, "regenerated": 0}
+    failed = 0
+    rebuilt_items: list[str] = []
+    failed_items: list[str] = []
     try:
         monitor, jobs, scanned, errors = await _scan_title_changes(base_dir, config_path)
         result["detected"] = len(jobs)
@@ -1139,13 +1200,31 @@ async def regenerate_changed_asset_titles(base_dir, config_path):
             if current.get("title_change_dry_run", False):
                 logger.info("[TitleChanges] DRY RUN: would regenerate %s", Path(job["asset_path"]).name)
                 continue
+            label = format_title_review_item(job)
             try:
                 if await _regenerator(job):
                     await asyncio.to_thread(monitor.acknowledge, job)
                     result["regenerated"] += 1
+                    rebuilt_items.append(label)
+                else:
+                    failed += 1
+                    failed_items.append(label)
             except Exception as error:
+                failed += 1
+                failed_items.append(label)
                 logger.warning("[TitleChanges] Failed to regenerate %s (%s)", Path(job["asset_path"]).name, type(error).__name__)
     finally:
         episode_title_review.operation_lock.release()
     logger.info("[TitleChanges] Detected %s; regenerated %s", result["detected"], result["regenerated"])
+    if result["regenerated"] > 0 or failed > 0:
+        await notify_title_review_rebuild(
+            config_path,
+            trigger="auto",
+            rebuilt=result["regenerated"],
+            failed=failed,
+            skipped=0,
+            duration_seconds=time.monotonic() - started_at,
+            rebuilt_items=rebuilt_items,
+            failed_items=failed_items,
+        )
     return result

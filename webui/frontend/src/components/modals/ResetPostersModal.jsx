@@ -62,7 +62,9 @@ const ResetPostersModal = React.memo(
             );
             setLibraries(sorted);
             setSelectedLibrary((prev) =>
-              prev && sorted.some((lib) => lib.name === prev) ? prev : ""
+              prev === "All" || (prev && sorted.some((lib) => lib.name === prev))
+                ? prev
+                : ""
             );
           } else {
             setLibraries([]);
@@ -163,6 +165,11 @@ const ResetPostersModal = React.memo(
                       ? t("runModes.reset.loadingLibraries")
                       : t("runModes.reset.selectLibraryPlaceholder")}
                   </option>
+                  {!loadingLibraries && libraries.length > 0 && (
+                    <option value="All">
+                      {t("runModes.reset.allLibraries", "All Libraries")} ({libraries.length})
+                    </option>
+                  )}
                   {libraries.map((lib) => (
                     <option key={lib.name} value={lib.name}>
                       {lib.type ? `${lib.name} (${lib.type})` : lib.name}

@@ -254,9 +254,13 @@ may require adapter updates.
     #### Notification
 
     - `SendNotification`: Set to `true` if you want to send notifications via discord or apprise, else `false`.
-    - `AppriseUrl`: **Only possible on Docker** -Url for apprise provider -> [See Docs](https://github.com/caronc/apprise/wiki).
+    - `AppriseUrl`: **Requires Docker or a local Apprise CLI installation** - Url for apprise provider -> [See Docs](https://appriseit.com/).
     - `Discord`: Discord Webhook Url.
     - `DiscordUserName`: Username for the discord webhook, default is `Posterizarr`
+    - `DiscordNotificationStyle`: Controls how detailed native Discord webhook embeds are (`detailed` default keeps all counters and links; `compact` hides zero-value counters and sends concise messages).
+    - `NotificationStyle`: Controls how detailed Apprise notifications are (`compact` default sends concise messages; `detailed` includes all fields, counts, and provider links). Does not apply to native Discord webhooks.
+    - `AppriseAttachImage`: Attach created artwork images to Apprise Recently Added notifications (`true` default / `false`). Does not apply to native Discord webhooks.
+    - `RecentlyAddedNotification`: Choose how Tautulli/Arr (Recently Added) runs notify: `per_item` (default), `summary` (single run summary with runtime), or `both`.
     - `UptimeKumaUrl`: Uptime-Kuma Webhook Url.
     - `UseUptimeKuma`: Set to `true` if you want to send webhook to Uptime-Kuma.
     - `AgregarrTriggerEnabled`: Set to `true` to notify Agregarr after an Arr-triggered job successfully uploads artwork to Plex. *(Note: Requires the [bitr8/agregarr](https://github.com/bitr8/agregarr-dev) fork with [PR #103](https://github.com/bitr8/agregarr-dev/pull/103), using Docker image `bitr8/agregarr:develop`. Standard `agregarr/agregarr` releases do not have this endpoint).*
