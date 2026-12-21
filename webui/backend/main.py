@@ -5035,6 +5035,7 @@ def _lookup_media_export_targets(
         "plex_season_keys": {},
         "plex_episode_keys": {},
         "other_media_id": None,
+        "other_episode_keys": {},
     }
     db_path = _get_media_export_db_path()
     if db_path is None:
@@ -5115,31 +5116,56 @@ def _lookup_media_export_targets(
             other_row = None
             if lib_clean and folder_clean:
                 other_row = conn.execute(
-                    "SELECT media_id FROM other_media_library_export "
+                    "SELECT media_id, title FROM other_media_library_export "
                     "WHERE LOWER(library_name) = LOWER(?) AND LOWER(root_foldername) = LOWER(?) LIMIT 1",
                     (lib_clean, folder_clean),
                 ).fetchone()
             if other_row is None and folder_clean:
                 other_row = conn.execute(
-                    "SELECT media_id FROM other_media_library_export "
+                    "SELECT media_id, title FROM other_media_library_export "
                     "WHERE LOWER(root_foldername) = LOWER(?) LIMIT 1",
                     (folder_clean,),
                 ).fetchone()
             if other_row is None and tmdb_clean:
                 if lib_clean:
                     other_row = conn.execute(
-                        "SELECT media_id FROM other_media_library_export "
+                        "SELECT media_id, title FROM other_media_library_export "
                         "WHERE LOWER(library_name) = LOWER(?) AND CAST(tmdbid AS TEXT) = ? LIMIT 1",
                         (lib_clean, tmdb_clean),
                     ).fetchone()
                 if other_row is None:
                     other_row = conn.execute(
-                        "SELECT media_id FROM other_media_library_export "
+                        "SELECT media_id, title FROM other_media_library_export "
                         "WHERE CAST(tmdbid AS TEXT) = ? LIMIT 1",
                         (tmdb_clean,),
                     ).fetchone()
             if other_row:
                 targets["other_media_id"] = other_row["media_id"]
+                other_ep_rows = []
+                if tmdb_clean:
+                    other_ep_rows = conn.execute(
+                        "SELECT season_number, episodes, rating_keys FROM other_media_episode_export "
+                        "WHERE CAST(tmdbid AS TEXT) = ?",
+                        (tmdb_clean,),
+                    ).fetchall()
+                if not other_ep_rows and other_row["title"]:
+                    other_ep_rows = conn.execute(
+                        "SELECT season_number, episodes, rating_keys FROM other_media_episode_export "
+                        "WHERE LOWER(show_name) = LOWER(?)",
+                        (other_row["title"],),
+                    ).fetchall()
+                for ep_row in other_ep_rows:
+                    try:
+                        s_num = int(str(ep_row["season_number"]).strip())
+                    except (TypeError, ValueError):
+                        continue
+                    eps = _split_export_tokens(ep_row["episodes"])
+                    rks = _split_export_tokens(ep_row["rating_keys"])
+                    for e_str, e_rk in zip(eps, rks):
+                        try:
+                            targets["other_episode_keys"][(s_num, int(e_str))] = e_rk
+                        except ValueError:
+                            pass
     except Exception as exc:
         logger.warning(f"[MediUX] Could not query media_export.db: {exc}")
 
@@ -5153,7 +5179,7 @@ async def _push_mediux_items_to_media_servers(
     media_type: str,
     saved_entries: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Push directly applied MediUX assets to configured Plex / Jellyfin / Emby servers."""
+    """Push directly applied MediUX assets to configured Plex / Jellyfin / Emby / Silo servers."""
     pushed_count = 0
     push_errors: List[str] = []
 
@@ -5176,8 +5202,16 @@ async def _push_mediux_items_to_media_servers(
         and (creds.get(srv_name) or {}).get("api_key")
     ]
 
-    if not plex_enabled and not other_servers:
+    silo_creds = creds.get("silo") or {}
+    silo_enabled = bool(silo_creds.get("enabled") and silo_creds.get("url") and silo_creds.get("api_key"))
+
+    if not plex_enabled and not other_servers and not silo_enabled:
         return {"pushed_count": 0, "push_errors": []}
+
+    is_show = str(media_type or "").lower() in ("tv", "show", "series")
+    lib_clean = (library_name or "").strip().lower()
+    folder_clean = (folder_name or "").strip().lower()
+    tmdb_clean = str(tmdb_id or "").strip()
 
     async with httpx.AsyncClient(timeout=30.0, verify=False) as client:
         if plex_enabled:
@@ -5231,7 +5265,9 @@ async def _push_mediux_items_to_media_servers(
                     f"Media server item not found in export cache for '{folder_name}' (saved locally only)."
                 )
             else:
+                other_episode_keys = dict(targets.get("other_episode_keys") or {})
                 for srv_name, srv_creds in other_servers:
+                    srv_label = srv_name.capitalize()
                     srv_base = srv_creds["url"].rstrip("/")
                     srv_auth_headers = {
                         "X-Emby-Token": srv_creds["api_key"],
@@ -5243,13 +5279,105 @@ async def _push_mediux_items_to_media_servers(
                         "Authorization": f'MediaBrowser Token="{srv_creds["api_key"]}"',
                         "Content-Type": "image/jpeg",
                     }
+                    season_map: Optional[Dict[int, str]] = None
+                    episode_fetched_seasons: set = set()
+
+                    async def _load_other_seasons() -> Dict[int, str]:
+                        nonlocal season_map
+                        if season_map is not None:
+                            return season_map
+                        season_map = {}
+                        try:
+                            s_resp = await client.get(
+                                f"{srv_base}/Shows/{quote(str(other_id), safe='')}/Seasons",
+                                params={"isMissing": "false"},
+                                headers=srv_auth_headers,
+                            )
+                            if s_resp.status_code == 200:
+                                for s_obj in s_resp.json().get("Items", []):
+                                    s_id = s_obj.get("Id")
+                                    s_idx = s_obj.get("IndexNumber")
+                                    if s_id and s_idx is not None:
+                                        try:
+                                            season_map[int(s_idx)] = str(s_id)
+                                        except (TypeError, ValueError):
+                                            pass
+                            else:
+                                push_errors.append(
+                                    f"{srv_label} seasons lookup failed: HTTP {s_resp.status_code}"
+                                )
+                        except Exception as exc:
+                            push_errors.append(f"{srv_label} seasons lookup error: {exc}")
+                        return season_map
+
+                    async def _resolve_other_episode_id(s_num: int, e_num: int) -> Optional[str]:
+                        ep_id = other_episode_keys.get((s_num, e_num))
+                        if ep_id:
+                            return str(ep_id)
+                        if s_num in episode_fetched_seasons:
+                            return None
+                        episode_fetched_seasons.add(s_num)
+                        seasons = await _load_other_seasons()
+                        s_id = seasons.get(s_num)
+                        if not s_id:
+                            return None
+                        try:
+                            ep_resp = await client.get(
+                                f"{srv_base}/Shows/{quote(str(other_id), safe='')}/Episodes",
+                                params={"SeasonId": s_id, "isMissing": "false"},
+                                headers=srv_auth_headers,
+                            )
+                            if ep_resp.status_code == 200:
+                                for ep_obj in ep_resp.json().get("Items", []):
+                                    if (
+                                        ep_obj.get("LocationType") == "Virtual"
+                                        or ep_obj.get("IsVirtualItem") is True
+                                    ):
+                                        continue
+                                    eid = ep_obj.get("Id")
+                                    e_idx = ep_obj.get("IndexNumber")
+                                    if eid and e_idx is not None:
+                                        try:
+                                            other_episode_keys[(s_num, int(e_idx))] = str(eid)
+                                        except (TypeError, ValueError):
+                                            pass
+                            else:
+                                push_errors.append(
+                                    f"{srv_label} episodes lookup failed (S{s_num:02d}): HTTP {ep_resp.status_code}"
+                                )
+                        except Exception as exc:
+                            push_errors.append(f"{srv_label} episodes lookup error (S{s_num:02d}): {exc}")
+                        return other_episode_keys.get((s_num, e_num))
+
                     for entry in saved_entries:
                         etype = (entry.get("type") or "").lower()
+                        upload_url = None
                         if etype == "poster":
                             upload_url = f"{srv_base}/Items/{quote(str(other_id), safe='')}/Images/Primary"
                         elif etype == "backdrop":
                             upload_url = f"{srv_base}/Items/{quote(str(other_id), safe='')}/Images/Backdrop"
+                        elif etype == "season":
+                            s_num = int(entry.get("season_number") or 0)
+                            seasons = await _load_other_seasons()
+                            s_id = seasons.get(s_num)
+                            if not s_id:
+                                push_errors.append(
+                                    f"{srv_label} season not found for S{s_num:02d} in '{folder_name}'."
+                                )
+                                continue
+                            upload_url = f"{srv_base}/Items/{quote(str(s_id), safe='')}/Images/Primary"
+                        elif etype == "titlecard":
+                            s_num = int(entry.get("season_number") or 0)
+                            e_num = int(entry.get("episode_number") or 0)
+                            ep_id = await _resolve_other_episode_id(s_num, e_num)
+                            if not ep_id:
+                                push_errors.append(
+                                    f"{srv_label} episode not found for S{s_num:02d}E{e_num:02d} in '{folder_name}'."
+                                )
+                                continue
+                            upload_url = f"{srv_base}/Items/{quote(str(ep_id), safe='')}/Images/Primary"
                         else:
+                            # Jellyfin / Emby do not expose a standard square_art slot via Images/{Type}.
                             continue
                         try:
                             if etype == "backdrop":
@@ -5262,10 +5390,133 @@ async def _push_mediux_items_to_media_servers(
                                 pushed_count += 1
                             else:
                                 push_errors.append(
-                                    f"{srv_name.capitalize()} upload failed ({etype}): HTTP {resp.status_code}"
+                                    f"{srv_label} upload failed ({etype}): HTTP {resp.status_code}"
                                 )
                         except Exception as exc:
-                            push_errors.append(f"{srv_name.capitalize()} upload error ({etype}): {exc}")
+                            push_errors.append(f"{srv_label} upload error ({etype}): {exc}")
+
+        if silo_enabled:
+            try:
+                from silo_client import SiloClient
+                silo = SiloClient(
+                    client,
+                    silo_creds["url"],
+                    silo_creds["api_key"],
+                    silo_creds.get("profile_id"),
+                )
+                target_type = "show" if is_show else "movie"
+                silo_item_id: Optional[str] = str(targets["other_media_id"]) if targets.get("other_media_id") else None
+                silo_lib_id: Optional[str] = None
+                silo_episode_map: Dict[tuple, str] = dict(targets.get("other_episode_keys") or {})
+                silo_episodes_fetched = False
+                silo_season_map: Optional[Dict[int, str]] = None
+
+                # Fallback to live Silo API lookup if the item is not yet in media_export.db
+                if not silo_item_id:
+                    silo_libs = await silo.libraries()
+                    candidate_libs = [lib for lib in silo_libs if lib.get("type") == target_type]
+                    if lib_clean:
+                        preferred = [
+                            lib for lib in candidate_libs
+                            if str(lib.get("name") or "").strip().lower() == lib_clean
+                        ]
+                        if preferred:
+                            candidate_libs = preferred + [lib for lib in candidate_libs if lib not in preferred]
+
+                    for lib in candidate_libs:
+                        rows = await silo.catalog(library_id=lib["id"], media_type=target_type)
+                        matched = None
+                        if tmdb_clean:
+                            matched = next(
+                                (r for r in rows if str(r.get("tmdb_id") or "").strip() == tmdb_clean),
+                                None,
+                            )
+                        if matched is None and folder_clean:
+                            matched = next(
+                                (
+                                    r for r in rows
+                                    if str(r.get("title") or "").strip().lower() == folder_clean
+                                    or str(r.get("title") or "").strip().lower() == folder_clean.split(" (")[0].strip()
+                                ),
+                                None,
+                            )
+                        if matched is not None:
+                            silo_item_id = str(matched["content_id"])
+                            silo_lib_id = str(lib["id"])
+                            break
+
+                if not silo_item_id:
+                    push_errors.append(
+                        f"Silo item not found in export cache or API for '{folder_name}' (saved locally only)."
+                    )
+                else:
+                    silo_item_media_type = "show" if is_show else "movie"
+
+                    for entry in saved_entries:
+                        etype = (entry.get("type") or "").lower()
+                        content = entry["content"]
+                        try:
+                            if etype == "poster":
+                                await silo.upload(silo_item_id, content, "poster", silo_item_media_type)
+                                pushed_count += 1
+                            elif etype == "backdrop":
+                                await silo.upload(silo_item_id, content, "backdrop", silo_item_media_type)
+                                pushed_count += 1
+                            elif etype == "season":
+                                s_num = int(entry.get("season_number") or 0)
+                                if silo_season_map is None:
+                                    silo_season_map = {}
+                                    for s_obj in await silo.seasons(silo_item_id):
+                                        sid = s_obj.get("content_id")
+                                        sidx = s_obj.get("season_number")
+                                        if sid is not None and sidx is not None:
+                                            try:
+                                                silo_season_map[int(sidx)] = str(sid)
+                                            except (TypeError, ValueError):
+                                                pass
+                                s_id = silo_season_map.get(s_num)
+                                if not s_id:
+                                    push_errors.append(
+                                        f"Silo season not found for S{s_num:02d} in '{folder_name}'."
+                                    )
+                                    continue
+                                await silo.upload(s_id, content, "poster", "season")
+                                pushed_count += 1
+                            elif etype == "titlecard":
+                                s_num = int(entry.get("season_number") or 0)
+                                e_num = int(entry.get("episode_number") or 0)
+                                ep_id = silo_episode_map.get((s_num, e_num))
+                                # Fallback to live Silo episode catalog if missing from media_export.db
+                                if not ep_id and not silo_episodes_fetched:
+                                    silo_episodes_fetched = True
+                                    ep_rows = await silo.catalog(library_id=silo_lib_id, media_type="episode")
+                                    for ep_obj in ep_rows:
+                                        if str(ep_obj.get("series_id")) != str(silo_item_id):
+                                            continue
+                                        eid = ep_obj.get("content_id")
+                                        es = ep_obj.get("season_number")
+                                        ee = ep_obj.get("episode_number")
+                                        if eid is not None and es is not None and ee is not None:
+                                            try:
+                                                silo_episode_map[(int(es), int(ee))] = str(eid)
+                                            except (TypeError, ValueError):
+                                                pass
+                                    ep_id = silo_episode_map.get((s_num, e_num))
+                                if not ep_id:
+                                    push_errors.append(
+                                        f"Silo episode not found for S{s_num:02d}E{e_num:02d} in '{folder_name}'."
+                                    )
+                                    continue
+                                await silo.upload(ep_id, content, "still", "episode")
+                                pushed_count += 1
+                            else:
+                                # Silo API v2 does not support square_art (only poster/backdrop/logo on movie/show,
+                                # poster/backdrop on season, and still on episode).
+                                continue
+                        except Exception as exc:
+                            push_errors.append(f"Silo upload error ({etype}): {exc}")
+            except Exception as exc:
+                push_errors.append(f"Silo push error: {exc}")
 
     return {"pushed_count": pushed_count, "push_errors": push_errors}
 
