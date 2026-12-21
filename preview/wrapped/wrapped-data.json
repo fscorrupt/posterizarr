@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T09:41:47.722379+00:00",
+  "generatedAt": "2026-12-21T06:50:18.877889+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1007,
+    "stars": 1009,
     "forks": 42,
     "openIssues": 3,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,135 +12,135 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3458116,
-    "totalPullsFormatted": "3.46M",
-    "last30dPulls": 1076444,
+    "totalPulls": 3620288,
+    "totalPullsFormatted": "3.62M",
+    "last30dPulls": 1089029,
     "last30dDays": 30,
-    "avgDailyPulls": 35881,
+    "avgDailyPulls": 36301,
     "peakDay": {
-      "date": "2026-12-15",
+      "date": "2026-12-14",
       "pulls": 44128
     },
     "dailyPulls": [
       {
-        "date": "2026-11-18",
-        "pulls": 37722
-      },
-      {
-        "date": "2026-11-19",
-        "pulls": 33968
-      },
-      {
-        "date": "2026-11-20",
-        "pulls": 37986
-      },
-      {
         "date": "2026-11-21",
-        "pulls": 39911
-      },
-      {
-        "date": "2026-11-22",
         "pulls": 35619
       },
       {
-        "date": "2026-11-23",
+        "date": "2026-11-22",
         "pulls": 36526
       },
       {
-        "date": "2026-11-24",
+        "date": "2026-11-23",
         "pulls": 41383
       },
       {
-        "date": "2026-11-25",
+        "date": "2026-11-24",
         "pulls": 39897
       },
       {
-        "date": "2026-11-26",
+        "date": "2026-11-25",
         "pulls": 39894
       },
       {
-        "date": "2026-11-27",
+        "date": "2026-11-26",
         "pulls": 40203
       },
       {
-        "date": "2026-11-28",
+        "date": "2026-11-27",
         "pulls": 40024
       },
       {
-        "date": "2026-11-29",
+        "date": "2026-11-28",
         "pulls": 32250
       },
       {
-        "date": "2026-11-30",
+        "date": "2026-11-29",
         "pulls": 8194
       },
       {
-        "date": "2026-12-01",
+        "date": "2026-11-30",
         "pulls": 6512
       },
       {
-        "date": "2026-12-02",
+        "date": "2026-12-01",
         "pulls": 5661
       },
       {
-        "date": "2026-12-03",
+        "date": "2026-12-02",
         "pulls": 36480
       },
       {
-        "date": "2026-12-04",
+        "date": "2026-12-03",
         "pulls": 41355
       },
       {
-        "date": "2026-12-05",
+        "date": "2026-12-04",
         "pulls": 42723
       },
       {
-        "date": "2026-12-06",
+        "date": "2026-12-05",
         "pulls": 40300
       },
       {
-        "date": "2026-12-07",
+        "date": "2026-12-06",
         "pulls": 41899
       },
       {
-        "date": "2026-12-08",
+        "date": "2026-12-07",
         "pulls": 39988
       },
       {
-        "date": "2026-12-09",
+        "date": "2026-12-08",
         "pulls": 41109
       },
       {
-        "date": "2026-12-10",
+        "date": "2026-12-09",
         "pulls": 43154
       },
       {
-        "date": "2026-12-11",
+        "date": "2026-12-10",
         "pulls": 41426
       },
       {
-        "date": "2026-12-12",
+        "date": "2026-12-11",
         "pulls": 42084
       },
       {
-        "date": "2026-12-13",
+        "date": "2026-12-12",
         "pulls": 42776
       },
       {
-        "date": "2026-12-14",
+        "date": "2026-12-13",
         "pulls": 42936
       },
       {
-        "date": "2026-12-15",
+        "date": "2026-12-14",
         "pulls": 44128
       },
       {
-        "date": "2026-12-16",
+        "date": "2026-12-15",
         "pulls": 43150
       },
       {
+        "date": "2026-12-16",
+        "pulls": 42247
+      },
+      {
         "date": "2026-12-17",
-        "pulls": 17186
+        "pulls": 42721
+      },
+      {
+        "date": "2026-12-18",
+        "pulls": 40962
+      },
+      {
+        "date": "2026-12-19",
+        "pulls": 41003
+      },
+      {
+        "date": "2026-12-20",
+        "pulls": 12425
       }
     ]
   },
@@ -809,8 +809,8 @@
             ]
           }
         ],
-        "starsGained": 513,
-        "cumulativeStars": 670
+        "starsGained": 514,
+        "cumulativeStars": 671
       },
       "vsPrevYear": {
         "prevYear": "2024",
@@ -820,7 +820,7 @@
         "releasesDelta": 49,
         "contributorsDelta": -1,
         "linesDeltaPct": 222.6,
-        "starsDeltaPct": 226.8,
+        "starsDeltaPct": 227.4,
         "prevMonthlyCommits": [
           0,
           151,
@@ -1007,10 +1007,10 @@
         ]
       },
       "git": {
-        "totalCommits": 2460,
+        "totalCommits": 2464,
         "humanCommits": 1159,
-        "mergeCommits": 201,
-        "botCommits": 1100,
+        "mergeCommits": 203,
+        "botCommits": 1102,
         "linesAdded": 299673,
         "linesDeleted": 150514,
         "netLines": 149159,
@@ -1295,7 +1295,7 @@
         ]
       },
       "github": {
-        "mergedPRs": 154,
+        "mergedPRs": 155,
         "closedIssues": 83,
         "githubReleases": 69,
         "releaseHighlights": [
@@ -1355,8 +1355,8 @@
             ]
           }
         ],
-        "starsGained": 337,
-        "cumulativeStars": 1007
+        "starsGained": 338,
+        "cumulativeStars": 1009
       },
       "vsPrevYear": {
         "prevYear": "2025",
@@ -1366,7 +1366,7 @@
         "releasesDelta": -63,
         "contributorsDelta": 7,
         "linesDeltaPct": 18.0,
-        "starsDeltaPct": -34.3,
+        "starsDeltaPct": -34.2,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1423,7 +1423,7 @@
       "releases": 132,
       "contributors": 5,
       "activeDays": 149,
-      "starsGained": 513,
+      "starsGained": 514,
       "mergedPRs": 216,
       "closedIssues": 73,
       "totalFiles": 198
@@ -1432,13 +1432,13 @@
       "year": "2026",
       "era": "The v4 Platform Era",
       "humanCommits": 1159,
-      "totalCommits": 2460,
+      "totalCommits": 2464,
       "linesAdded": 299673,
       "releases": 69,
       "contributors": 12,
       "activeDays": 222,
-      "starsGained": 337,
-      "mergedPRs": 154,
+      "starsGained": 338,
+      "mergedPRs": 155,
       "closedIssues": 83,
       "totalFiles": 509
     }
