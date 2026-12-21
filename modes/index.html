@@ -870,6 +870,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Poster reset Mode">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-off-zero-config-docker-cli-reset" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One-off zero-config Docker CLI reset
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2257,6 +2274,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Poster reset Mode">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-off-zero-config-docker-cli-reset" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One-off zero-config Docker CLI reset
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2754,15 +2788,25 @@ You can filter what gets restored using additional flags. These flags can be use
 <div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Restore</span> <span class="n">-RestoreLibrary</span> <span class="s2">"Movies"</span> <span class="n">-RestoreType</span> <span class="s2">"background"</span>
 </code></pre></div></p>
 <h3 id="poster-reset-mode">Poster reset Mode</h3>
-<p>Run the script with the <code>-PosterReset -LibraryToReset "Test Lib"</code> flag. In this mode, posterizarr will reset every artwork from a specifc plex lib.</p>
+<p>Run the script with the <code>-PosterReset -LibraryToReset "Test Lib"</code> flag (or <code>-LibraryToReset "All"</code> to reset all Movie &amp; Show libraries). In this mode, Posterizarr resets artwork back to Plex's default metadata poster.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-PosterReset</span> <span class="n">-LibraryToReset</span> <span class="s2">"Test Lib"</span>
 </code></pre></div>
-<p>On <a href="../platformandtools/#docker">docker</a> this way:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="w">  </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>posterizarr<span class="w"> </span>pwsh<span class="w"> </span>/app/Posterizarr.ps1<span class="w"> </span>-PosterReset<span class="w"> </span>-LibraryToReset<span class="w"> </span><span class="s2">"Test Lib"</span>
+<p>Reset all Movie &amp; Show libraries using your existing <code>config.json</code>:
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-PosterReset</span> <span class="n">-LibraryToReset</span> <span class="s2">"All"</span>
+</code></pre></div></p>
+<p>On <a href="../platformandtools/#docker">docker</a> using an existing container:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="w">  </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>posterizarr<span class="w"> </span>pwsh<span class="w"> </span>/app/Posterizarr.ps1<span class="w"> </span>-PosterReset<span class="w"> </span>-LibraryToReset<span class="w"> </span><span class="s2">"Test Lib"</span>
+</code></pre></div>
+<h4 id="one-off-zero-config-docker-cli-reset">One-off zero-config Docker CLI reset</h4>
+<p>If you do not have Posterizarr configured at all and only want to run a one-time Plex reset, you can run an ephemeral container without mounting <code>/config</code> (pass <code>-NoWait</code> to skip the 20-second countdown, and optionally <code>-ExcludeLibraries "Kids","Anime"</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>ghcr.io/fscorrupt/posterizarr:latest<span class="w"> </span>-PosterReset<span class="w"> </span>-LibraryToReset<span class="w"> </span><span class="s2">"All"</span><span class="w"> </span>-PlexUrl<span class="w"> </span><span class="s2">"http://YOUR_PLEX_IP:32400"</span><span class="w"> </span>-PlexToken<span class="w"> </span><span class="s2">"YOUR_PLEX_TOKEN"</span>
+</code></pre></div>
+<p>Or with environment variables (<code>PLEX_URL</code> / <code>PLEX_TOKEN</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-e<span class="w"> </span><span class="nv">PLEX_URL</span><span class="o">=</span><span class="s2">"http://YOUR_PLEX_IP:32400"</span><span class="w"> </span>-e<span class="w"> </span><span class="nv">PLEX_TOKEN</span><span class="o">=</span><span class="s2">"YOUR_PLEX_TOKEN"</span><span class="w"> </span>ghcr.io/fscorrupt/posterizarr:latest<span class="w"> </span>-PosterReset<span class="w"> </span>-LibraryToReset<span class="w"> </span><span class="s2">"All"</span><span class="w"> </span>-NoWait
 </code></pre></div>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
-<p>Note: This operation <strong>does not delete</strong> any artwork. It simply sets each item's poster to the first available poster from Plex’s metadata. This action cannot be undone, so proceed with caution.</p>
+<p>Note: This operation <strong>does not delete</strong> any artwork. It simply sets each item's poster back to the first default metadata poster from Plex (skipping <code>upload://</code> entries where possible). This action cannot be undone, so proceed with caution.</p>
 </div>
 <h3 id="sync-modes_1">Sync Modes</h3>
 <div class="admonition warning">
@@ -2771,17 +2815,17 @@ You can filter what gets restored using additional flags. These flags can be use
 </div>
 <h4 id="jellyfin">Jellyfin</h4>
 <p>Run the script with the <code>-SyncJelly</code> flag. In this mode, the script will sync every artwork you have in plex to jellyfin.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-SyncJelly</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-SyncJelly</span>
 </code></pre></div>
 <p>On <a href="../platformandtools/#docker">docker</a> this way:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="w">  </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>posterizarr<span class="w"> </span>pwsh<span class="w"> </span>/app/Posterizarr.ps1<span class="w"> </span>-SyncJelly
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="w">  </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>posterizarr<span class="w"> </span>pwsh<span class="w"> </span>/app/Posterizarr.ps1<span class="w"> </span>-SyncJelly
 </code></pre></div>
 <h4 id="emby">Emby</h4>
 <p>Run the script with the <code>-SyncEmby</code> flag. In this mode, the script will sync every artwork you have in plex to emby.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-SyncEmby</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-SyncEmby</span>
 </code></pre></div>
 <p>On <a href="../platformandtools/#docker">docker</a> this way:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="w">  </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>posterizarr<span class="w"> </span>pwsh<span class="w"> </span>/app/Posterizarr.ps1<span class="w"> </span>-SyncEmby
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="w">  </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>posterizarr<span class="w"> </span>pwsh<span class="w"> </span>/app/Posterizarr.ps1<span class="w"> </span>-SyncEmby
 </code></pre></div>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
@@ -2804,10 +2848,10 @@ You can filter what gets restored using additional flags. These flags can be use
 <p>For the legacy script-based setup, configure a script in Tautulli as follows.</p>
 <ol>
 <li>Make sure that you mount the <code>Posterizarr</code> directory to tautulli, cause the script needs the Path <code>/posterizarr</code>
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="nt">volumes</span><span class="p">:</span>
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"/opt/appdata/posterizarr:/posterizarr:rw"</span>
-<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w">  </span><span class="c1"># Optional: Add additional mounts if running multiple instances</span>
-<a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="w">  </span><span class="c1"># - "/opt/appdata/posterizarr2:/posterizarr2:rw"</span>
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="nt">volumes</span><span class="p">:</span>
+<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"/opt/appdata/posterizarr:/posterizarr:rw"</span>
+<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="w">  </span><span class="c1"># Optional: Add additional mounts if running multiple instances</span>
+<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="w">  </span><span class="c1"># - "/opt/appdata/posterizarr2:/posterizarr2:rw"</span>
 </code></pre></div>
    ⚠️ Note: The default mount path is case-sensitive and must match exactly <code>/posterizarr</code>. If you use custom paths for multiple instances, ensure they are also mounted here.</li>
 <li>Download the <a href="https://github.com/fscorrupt/posterizarr/blob/main/modules/trigger.py">trigger.py</a> from the GH and place it in the Tautulli Script dir -    <a href="https://github.com/Tautulli/Tautulli/wiki/Custom-Scripts">Tautulli-Wiki</a></li>
@@ -2838,11 +2882,11 @@ You can filter what gets restored using additional flags. These flags can be use
 </ol>
 <p><strong>Default Setup (Single Instance):</strong></p>
 <p>If you are using the default <code>/posterizarr</code> mount, paste this:
-  <div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>&lt;movie&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/movie&gt;&lt;show&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/show&gt;&lt;season&gt;parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/season&gt;&lt;episode&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>grandparentratingkey<span class="w"> </span><span class="s2">"{grandparent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/episode&gt;
+  <div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>&lt;movie&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/movie&gt;&lt;show&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/show&gt;&lt;season&gt;parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/season&gt;&lt;episode&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>grandparentratingkey<span class="w"> </span><span class="s2">"{grandparent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/episode&gt;
 </code></pre></div></p>
 <p><strong>Custom Path Setup (Multiple Instances):</strong></p>
 <p>If you are triggering a second Posterizarr instance (e.g., mounted as <code>/posterizarr2</code>), you must use the <code>-p</code> parameter right after each opening tag to define the target watcher directory:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>&lt;movie&gt;-p<span class="w"> </span><span class="s2">"/posterizarr2/watcher"</span><span class="w"> </span>RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/movie&gt;&lt;show&gt;-p<span class="w"> </span><span class="s2">"/posterizarr2/watcher"</span><span class="w"> </span>RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/show&gt;&lt;season&gt;-p<span class="w"> </span><span class="s2">"/posterizarr2/watcher"</span><span class="w"> </span>parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/season&gt;&lt;episode&gt;-p<span class="w"> </span><span class="s2">"/posterizarr2/watcher"</span><span class="w"> </span>RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>grandparentratingkey<span class="w"> </span><span class="s2">"{grandparent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/episode&gt;
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>&lt;movie&gt;-p<span class="w"> </span><span class="s2">"/posterizarr2/watcher"</span><span class="w"> </span>RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/movie&gt;&lt;show&gt;-p<span class="w"> </span><span class="s2">"/posterizarr2/watcher"</span><span class="w"> </span>RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/show&gt;&lt;season&gt;-p<span class="w"> </span><span class="s2">"/posterizarr2/watcher"</span><span class="w"> </span>parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/season&gt;&lt;episode&gt;-p<span class="w"> </span><span class="s2">"/posterizarr2/watcher"</span><span class="w"> </span>RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>grandparentratingkey<span class="w"> </span><span class="s2">"{grandparent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/episode&gt;
 </code></pre></div></p>
 <div class="highlight"><pre><span></span><code>![backgroundtesting](images/Tautulli_Step4.png)
 </code></pre></div>
@@ -2878,7 +2922,7 @@ You can filter what gets restored using additional flags. These flags can be use
 </li>
 <li><strong>Please do not change the Argument otherwise the script could fail.</strong></li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>&lt;movie&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/movie&gt;&lt;show&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/show&gt;&lt;season&gt;parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/season&gt;&lt;episode&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>grandparentratingkey<span class="w"> </span><span class="s2">"{grandparent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/episode&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>&lt;movie&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/movie&gt;&lt;show&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/show&gt;&lt;season&gt;parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/season&gt;&lt;episode&gt;RatingKey<span class="w"> </span><span class="s2">"{rating_key}"</span><span class="w"> </span>parentratingkey<span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="w"> </span>grandparentratingkey<span class="w"> </span><span class="s2">"{grandparent_rating_key}"</span><span class="w"> </span>mediatype<span class="w"> </span><span class="s2">"{media_type}"</span>&lt;/episode&gt;
 </code></pre></div>
 <p><img alt="backgroundtesting" src="../images/Tautulli_Step4.png" /></p>
 <h3 id="tautulli-mode-native-webhook">Tautulli Mode (Native Webhook)</h3>
@@ -2902,12 +2946,12 @@ You can filter what gets restored using additional flags. These flags can be use
 <li><strong>Data Tab:</strong><ul>
 <li>Scroll down to <strong>Recently Added</strong>.</li>
 <li>Paste the following into <strong>JSON Data</strong>:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="p">{</span>
-<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="w">    </span><span class="nt">"RatingKey"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{rating_key}"</span><span class="p">,</span>
-<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a><span class="w">    </span><span class="nt">"mediatype"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{media_type}"</span><span class="p">,</span>
-<a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="w">    </span><span class="nt">"parentratingkey"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="p">,</span>
-<a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a><span class="w">    </span><span class="nt">"grandparentratingkey"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{grandparent_rating_key}"</span>
-<a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="p">{</span>
+<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="w">    </span><span class="nt">"RatingKey"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{rating_key}"</span><span class="p">,</span>
+<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="w">    </span><span class="nt">"mediatype"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{media_type}"</span><span class="p">,</span>
+<a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a><span class="w">    </span><span class="nt">"parentratingkey"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{parent_rating_key}"</span><span class="p">,</span>
+<a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a><span class="w">    </span><span class="nt">"grandparentratingkey"</span><span class="p">:</span><span class="w"> </span><span class="s2">"{grandparent_rating_key}"</span>
+<a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a><span class="p">}</span>
 </code></pre></div></li>
 </ul>
 </li>
@@ -2930,8 +2974,8 @@ You can filter what gets restored using additional flags. These flags can be use
 <p>For the legacy script-based setup, configure a script in Sonarr or Radarr as follows.</p>
 <ol>
 <li>Ensure you mount the <code>Posterizarr</code> directory to your Sonarr/Radarr container, as the script requires access to <code>/posterizarr</code>:
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="nt">volumes</span><span class="p">:</span>
-<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"/opt/appdata/posterizarr:/posterizarr:rw"</span>
+   <div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="nt">volumes</span><span class="p">:</span>
+<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"/opt/appdata/posterizarr:/posterizarr:rw"</span>
 </code></pre></div>
    ⚠️ Note: This mount path is case-sensitive and must match exactly <code>/posterizarr</code>.</li>
 <li>Download <a href="https://github.com/fscorrupt/posterizarr/blob/main/modules/ArrTrigger.sh">ArrTrigger.sh</a> from GitHub and place it in your Sonarr/Radarr script directory.</li>
@@ -2972,18 +3016,18 @@ You can filter what gets restored using additional flags. These flags can be use
 <p>Run the script with the <code>-GatherLogs</code> flag. In this mode, the script collects logs, rotated logs, and database files into a single archive for troubleshooting.</p>
 <p>Crucially, the script sanitizes these files before zipping them automatically masking API keys, tokens, PINs, and sensitive hostnames. The result is saved in the script root as <code>posterizarr_support_&lt;timestamp&gt;.zip</code></p>
 <p>!!! tip Use this when reporting bugs or requesting support. It allows you to share comprehensive debugging information with the developer without manually scrubbing your credentials or private links from the files.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-GatherLogs</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-GatherLogs</span>
 </code></pre></div>
 <p>On <a href="../platformandtools/#docker">docker</a> this way:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>posterizarr<span class="w"> </span>pwsh<span class="w"> </span>/app/Posterizarr.ps1<span class="w"> </span>-GatherLogs
+<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>posterizarr<span class="w"> </span>pwsh<span class="w"> </span>/app/Posterizarr.ps1<span class="w"> </span>-GatherLogs
 </code></pre></div>
 <h3 id="logo-updater-mode">Logo Updater Mode</h3>
 <p>The <strong>Logo Updater Mode</strong> automatically scans your Plex libraries for missing ClearLogos (text-based title images), fetches them from online sources (TMDB, TVDB, Fanart.tv), and uploads them directly to your Plex server metadata.</p>
 <p><strong>Standard Update</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-LogoUpdater</span> <span class="n">-LibraryName</span> <span class="s2">"Movies"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-LogoUpdater</span> <span class="n">-LibraryName</span> <span class="s2">"Movies"</span>
 </code></pre></div>
 <p><strong>Revert Mode (Delete Posterizarr-added logos)</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-LogoRevert</span> <span class="n">-LibraryName</span> <span class="s2">"Movies"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a><span class="p">.\</span><span class="n">Posterizarr</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-LogoRevert</span> <span class="n">-LibraryName</span> <span class="s2">"Movies"</span>
 </code></pre></div>
 <p><strong>Parameters:</strong></p>
 <ul>

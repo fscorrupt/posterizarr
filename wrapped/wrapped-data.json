@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T08:44:09.416142+00:00",
+  "generatedAt": "2026-12-21T06:55:49.897093+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1007,
+    "stars": 1009,
     "forks": 42,
     "openIssues": 1,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,135 +12,135 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3412431,
-    "totalPullsFormatted": "3.41M",
-    "last30dPulls": 1065767,
+    "totalPulls": 3620293,
+    "totalPullsFormatted": "3.62M",
+    "last30dPulls": 1089034,
     "last30dDays": 30,
-    "avgDailyPulls": 35526,
+    "avgDailyPulls": 36301,
     "peakDay": {
-      "date": "2026-12-15",
+      "date": "2026-12-14",
       "pulls": 44128
     },
     "dailyPulls": [
       {
-        "date": "2026-11-17",
-        "pulls": 35008
-      },
-      {
-        "date": "2026-11-18",
-        "pulls": 37722
-      },
-      {
-        "date": "2026-11-19",
-        "pulls": 33968
-      },
-      {
-        "date": "2026-11-20",
-        "pulls": 37986
-      },
-      {
         "date": "2026-11-21",
-        "pulls": 39911
-      },
-      {
-        "date": "2026-11-22",
         "pulls": 35619
       },
       {
-        "date": "2026-11-23",
+        "date": "2026-11-22",
         "pulls": 36526
       },
       {
-        "date": "2026-11-24",
+        "date": "2026-11-23",
         "pulls": 41383
       },
       {
-        "date": "2026-11-25",
+        "date": "2026-11-24",
         "pulls": 39897
       },
       {
-        "date": "2026-11-26",
+        "date": "2026-11-25",
         "pulls": 39894
       },
       {
-        "date": "2026-11-27",
+        "date": "2026-11-26",
         "pulls": 40203
       },
       {
-        "date": "2026-11-28",
+        "date": "2026-11-27",
         "pulls": 40024
       },
       {
-        "date": "2026-11-29",
+        "date": "2026-11-28",
         "pulls": 32250
       },
       {
-        "date": "2026-11-30",
+        "date": "2026-11-29",
         "pulls": 8194
       },
       {
-        "date": "2026-12-01",
+        "date": "2026-11-30",
         "pulls": 6512
       },
       {
-        "date": "2026-12-02",
+        "date": "2026-12-01",
         "pulls": 5661
       },
       {
-        "date": "2026-12-03",
+        "date": "2026-12-02",
         "pulls": 36480
       },
       {
-        "date": "2026-12-04",
+        "date": "2026-12-03",
         "pulls": 41355
       },
       {
-        "date": "2026-12-05",
+        "date": "2026-12-04",
         "pulls": 42723
       },
       {
-        "date": "2026-12-06",
+        "date": "2026-12-05",
         "pulls": 40300
       },
       {
-        "date": "2026-12-07",
+        "date": "2026-12-06",
         "pulls": 41899
       },
       {
-        "date": "2026-12-08",
+        "date": "2026-12-07",
         "pulls": 39988
       },
       {
-        "date": "2026-12-09",
+        "date": "2026-12-08",
         "pulls": 41109
       },
       {
-        "date": "2026-12-10",
+        "date": "2026-12-09",
         "pulls": 43154
       },
       {
-        "date": "2026-12-11",
+        "date": "2026-12-10",
         "pulls": 41426
       },
       {
-        "date": "2026-12-12",
+        "date": "2026-12-11",
         "pulls": 42084
       },
       {
-        "date": "2026-12-13",
+        "date": "2026-12-12",
         "pulls": 42776
       },
       {
-        "date": "2026-12-14",
+        "date": "2026-12-13",
         "pulls": 42936
       },
       {
-        "date": "2026-12-15",
+        "date": "2026-12-14",
         "pulls": 44128
       },
       {
+        "date": "2026-12-15",
+        "pulls": 43150
+      },
+      {
         "date": "2026-12-16",
-        "pulls": 14651
+        "pulls": 42247
+      },
+      {
+        "date": "2026-12-17",
+        "pulls": 42721
+      },
+      {
+        "date": "2026-12-18",
+        "pulls": 40962
+      },
+      {
+        "date": "2026-12-19",
+        "pulls": 41003
+      },
+      {
+        "date": "2026-12-20",
+        "pulls": 12430
       }
     ]
   },
@@ -809,8 +809,8 @@
             ]
           }
         ],
-        "starsGained": 513,
-        "cumulativeStars": 670
+        "starsGained": 514,
+        "cumulativeStars": 671
       },
       "vsPrevYear": {
         "prevYear": "2024",
@@ -820,7 +820,7 @@
         "releasesDelta": 49,
         "contributorsDelta": -1,
         "linesDeltaPct": 222.6,
-        "starsDeltaPct": 226.8,
+        "starsDeltaPct": 227.4,
         "prevMonthlyCommits": [
           0,
           151,
@@ -1007,14 +1007,14 @@
         ]
       },
       "git": {
-        "totalCommits": 2443,
-        "humanCommits": 1149,
-        "mergeCommits": 202,
-        "botCommits": 1092,
-        "linesAdded": 298263,
-        "linesDeleted": 150081,
-        "netLines": 148182,
-        "filesTouched": 530,
+        "totalCommits": 2466,
+        "humanCommits": 1159,
+        "mergeCommits": 204,
+        "botCommits": 1103,
+        "linesAdded": 299673,
+        "linesDeleted": 150514,
+        "netLines": 149159,
+        "filesTouched": 531,
         "monthlyCommits": [
           130,
           67,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          46
+          56
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          43467
+          44877
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,13 +1051,13 @@
         "weekdayCommits": [
           226,
           205,
-          197,
-          228,
+          203,
+          232,
           176,
           72,
           45
         ],
-        "weekendSharePct": 10.2,
+        "weekendSharePct": 10.1,
         "hourlyCommits": [
           3,
           3,
@@ -1066,28 +1066,28 @@
           0,
           4,
           9,
-          114,
-          151,
-          149,
-          120,
+          115,
+          153,
+          150,
+          122,
           68,
-          85,
-          58,
+          86,
+          59,
           76,
           90,
           51,
-          25,
+          26,
           32,
           28,
           25,
-          33,
+          34,
           21,
           4
         ],
         "peakHour": 8,
         "nightOwlPct": 5.6,
         "codingPersona": "Early Bird Engineer",
-        "activeDays": 220,
+        "activeDays": 222,
         "longestStreak": {
           "days": 25,
           "startDate": "2026-10-19",
@@ -1104,9 +1104,9 @@
           "subject": "Fix missing Gradient on specific set of settings."
         },
         "lastCommit": {
-          "date": "2026-12-15",
-          "hash": "edc023a2",
-          "subject": "Remove Wrapped export features"
+          "date": "2026-12-17",
+          "hash": "2cd45414",
+          "subject": "Upload artwork when destination returns 404"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1119,
+              "commits": 1129,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1178,43 +1178,43 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1433,
-            "linesAdded": 171294,
+            "touches": 1450,
+            "linesAdded": 172561,
             "sharePct": 32.7
           },
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1088,
-            "linesAdded": 175629,
-            "sharePct": 24.8
+            "touches": 1096,
+            "linesAdded": 176850,
+            "sharePct": 24.7
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 953,
-            "linesAdded": 168837,
-            "sharePct": 21.7
+            "touches": 965,
+            "linesAdded": 169757,
+            "sharePct": 21.8
           },
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 644,
-            "linesAdded": 115310,
-            "sharePct": 14.7
+            "touches": 647,
+            "linesAdded": 116455,
+            "sharePct": 14.6
           },
           {
             "id": "other",
             "label": "Config & Other",
-            "touches": 196,
-            "linesAdded": 152151,
+            "touches": 199,
+            "linesAdded": 152885,
             "sharePct": 4.5
           },
           {
             "id": "infra",
             "label": "Docker, CI & Telemetry",
-            "touches": 47,
-            "linesAdded": 11146,
+            "touches": 48,
+            "linesAdded": 11578,
             "sharePct": 1.1
           },
           {
@@ -1228,15 +1228,15 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 719
+            "commits": 728
           },
           {
             "label": "Docs & Guides",
-            "commits": 233
+            "commits": 236
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 215
+            "commits": 216
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1244,7 +1244,7 @@
           },
           {
             "label": "Translations & i18n",
-            "commits": 139
+            "commits": 141
           },
           {
             "label": "Collections & Title Cards",
@@ -1252,15 +1252,15 @@
           },
           {
             "label": "Docker & CI",
-            "commits": 90
+            "commits": 92
           },
           {
             "label": "Plex",
-            "commits": 71
+            "commits": 72
           }
         ],
         "codebaseSnapshot": {
-          "totalFiles": 508,
+          "totalFiles": 509,
           "psModules": 28,
           "frontendComponents": 117,
           "docPages": 37
@@ -1295,8 +1295,8 @@
         ]
       },
       "github": {
-        "mergedPRs": 154,
-        "closedIssues": 83,
+        "mergedPRs": 156,
+        "closedIssues": 85,
         "githubReleases": 69,
         "releaseHighlights": [
           {
@@ -1355,18 +1355,18 @@
             ]
           }
         ],
-        "starsGained": 337,
-        "cumulativeStars": 1007
+        "starsGained": 338,
+        "cumulativeStars": 1009
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 2.5,
-        "commitsDelta": 28,
+        "commitsDeltaPct": 3.4,
+        "commitsDelta": 38,
         "releasesDeltaPct": -47.7,
         "releasesDelta": -63,
         "contributorsDelta": 7,
-        "linesDeltaPct": 17.5,
-        "starsDeltaPct": -34.3,
+        "linesDeltaPct": 18.0,
+        "starsDeltaPct": -34.2,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1423,7 +1423,7 @@
       "releases": 132,
       "contributors": 5,
       "activeDays": 149,
-      "starsGained": 513,
+      "starsGained": 514,
       "mergedPRs": 216,
       "closedIssues": 73,
       "totalFiles": 198
@@ -1431,16 +1431,16 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1149,
-      "totalCommits": 2443,
-      "linesAdded": 298263,
+      "humanCommits": 1159,
+      "totalCommits": 2466,
+      "linesAdded": 299673,
       "releases": 69,
       "contributors": 12,
-      "activeDays": 220,
-      "starsGained": 337,
-      "mergedPRs": 154,
-      "closedIssues": 83,
-      "totalFiles": 508
+      "activeDays": 222,
+      "starsGained": 338,
+      "mergedPRs": 156,
+      "closedIssues": 85,
+      "totalFiles": 509
     }
   ],
   "telemetry": null

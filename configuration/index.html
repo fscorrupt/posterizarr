@@ -2433,9 +2433,13 @@ may require adapter updates.</p>
 <h4 id="notification">Notification</h4>
 <ul>
 <li><code>SendNotification</code>: Set to <code>true</code> if you want to send notifications via discord or apprise, else <code>false</code>.</li>
-<li><code>AppriseUrl</code>: <strong>Only possible on Docker</strong> -Url for apprise provider -&gt; <a href="https://github.com/caronc/apprise/wiki">See Docs</a>.</li>
+<li><code>AppriseUrl</code>: <strong>Requires Docker or a local Apprise CLI installation</strong> - Url for apprise provider -&gt; <a href="https://appriseit.com/">See Docs</a>.</li>
 <li><code>Discord</code>: Discord Webhook Url.</li>
 <li><code>DiscordUserName</code>: Username for the discord webhook, default is <code>Posterizarr</code></li>
+<li><code>DiscordNotificationStyle</code>: Controls how detailed native Discord webhook embeds are (<code>detailed</code> default keeps all counters and links; <code>compact</code> hides zero-value counters and sends concise messages).</li>
+<li><code>NotificationStyle</code>: Controls how detailed Apprise notifications are (<code>compact</code> default sends concise messages; <code>detailed</code> includes all fields, counts, and provider links). Does not apply to native Discord webhooks.</li>
+<li><code>AppriseAttachImage</code>: Attach created artwork images to Apprise Recently Added notifications (<code>true</code> default / <code>false</code>). Does not apply to native Discord webhooks.</li>
+<li><code>RecentlyAddedNotification</code>: Choose how Tautulli/Arr (Recently Added) runs notify: <code>per_item</code> (default), <code>summary</code> (single run summary with runtime), or <code>both</code>.</li>
 <li><code>UptimeKumaUrl</code>: Uptime-Kuma Webhook Url.</li>
 <li><code>UseUptimeKuma</code>: Set to <code>true</code> if you want to send webhook to Uptime-Kuma.</li>
 <li><code>AgregarrTriggerEnabled</code>: Set to <code>true</code> to notify Agregarr after an Arr-triggered job successfully uploads artwork to Plex. <em>(Note: Requires the <a href="https://github.com/bitr8/agregarr-dev">bitr8/agregarr</a> fork with <a href="https://github.com/bitr8/agregarr-dev/pull/103">PR #103</a>, using Docker image <code>bitr8/agregarr:develop</code>. Standard <code>agregarr/agregarr</code> releases do not have this endpoint).</em></li>
