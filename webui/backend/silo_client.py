@@ -46,6 +46,8 @@ class SiloClient:
     MAX_RETRY_AFTER_SECONDS = 60.0
     ADAPTIVE_MIN_INTERVAL_START = 0.25
     ADAPTIVE_MIN_INTERVAL_MAX = 1.0
+    _SHARED_RATE_STATE: dict = {}
+    _PROFILE_ID_CACHE: dict = {}
 
     def __init__(self, client, url, api_key, profile_id=None):
         parsed = urlsplit(url)
@@ -53,39 +55,57 @@ class SiloClient:
             raise SiloError("Silo requires an HTTP(S) server URL without credentials, query or fragment")
         self.client = client
         self.url = url.rstrip("/")
+        self._api_key = api_key
         self.headers = {"Authorization": f"Bearer {api_key}"}
-        self.profile_id = profile_id
-        self._rate_limit_lock = asyncio.Lock()
-        self._cooldown_until = 0.0
-        self._next_request_at = 0.0
-        self._min_interval = 0.0
+        self.profile_id = profile_id or self._PROFILE_ID_CACHE.get((self.url, api_key))
+
+    def _get_rate_state(self):
+        # Key by (url, running_loop_id) so asyncio.Lock always belongs to the active event loop
+        try:
+            loop_id = id(asyncio.get_running_loop())
+        except RuntimeError:
+            loop_id = 0
+        key = (self.url, loop_id)
+        state = self._SHARED_RATE_STATE.get(key)
+        if state is None:
+            state = {
+                "lock": asyncio.Lock(),
+                "cooldown_until": 0.0,
+                "next_request_at": 0.0,
+                "min_interval": 0.0,
+            }
+            self._SHARED_RATE_STATE[key] = state
+        return state
 
     async def _wait_for_rate_limit(self):
+        state = self._get_rate_state()
         wait_for = 0.0
-        async with self._rate_limit_lock:
+        async with state["lock"]:
             now = time.monotonic()
-            target = max(self._cooldown_until, self._next_request_at)
+            target = max(state["cooldown_until"], state["next_request_at"])
             if target > now:
                 wait_for = target - now
             else:
                 target = now
-            if self._min_interval > 0:
-                self._next_request_at = target + self._min_interval
+            if state["min_interval"] > 0:
+                state["next_request_at"] = target + state["min_interval"]
         if wait_for > 0:
             await asyncio.sleep(wait_for)
 
     async def _record_rate_limit(self, delay: float):
-        async with self._rate_limit_lock:
+        state = self._get_rate_state()
+        async with state["lock"]:
             now = time.monotonic()
-            self._cooldown_until = max(self._cooldown_until, now + delay)
-            if self._min_interval <= 0:
-                self._min_interval = self.ADAPTIVE_MIN_INTERVAL_START
+            state["cooldown_until"] = max(state["cooldown_until"], now + delay)
+            if state["min_interval"] <= 0:
+                state["min_interval"] = self.ADAPTIVE_MIN_INTERVAL_START
                 logger.info(
-                    "Silo adaptive rate-limit pacing enabled (%.2fs between requests).",
-                    self._min_interval,
+                    "Silo adaptive rate-limit pacing enabled for %s (%.2fs between requests).",
+                    self.url,
+                    state["min_interval"],
                 )
             else:
-                self._min_interval = min(self._min_interval + 0.1, self.ADAPTIVE_MIN_INTERVAL_MAX)
+                state["min_interval"] = min(state["min_interval"] + 0.1, self.ADAPTIVE_MIN_INTERVAL_MAX)
 
     async def request(self, method, path, **kwargs):
         headers = dict(self.headers)
@@ -189,6 +209,7 @@ class SiloClient:
             if len(candidates) != 1:
                 raise SiloError("Set SiloProfileId to the account's primary profile ID")
             self.profile_id = str(candidates[0]["id"])
+            self._PROFILE_ID_CACHE[(self.url, self._api_key)] = self.profile_id
         return {"X-Profile-Id": str(self.profile_id)}
 
     async def item(self, item_id):
