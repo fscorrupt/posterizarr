@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-21T06:58:47.292147+00:00",
+  "generatedAt": "2026-12-22T06:32:00.557454+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1009,
@@ -12,20 +12,16 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3620297,
-    "totalPullsFormatted": "3.62M",
-    "last30dPulls": 1089038,
+    "totalPulls": 3664645,
+    "totalPullsFormatted": "3.66M",
+    "last30dPulls": 1097767,
     "last30dDays": 30,
-    "avgDailyPulls": 36301,
+    "avgDailyPulls": 36592,
     "peakDay": {
       "date": "2026-12-14",
       "pulls": 44128
     },
     "dailyPulls": [
-      {
-        "date": "2026-11-21",
-        "pulls": 35619
-      },
       {
         "date": "2026-11-22",
         "pulls": 36526
@@ -140,7 +136,11 @@
       },
       {
         "date": "2026-12-20",
-        "pulls": 12434
+        "pulls": 43257
+      },
+      {
+        "date": "2026-12-21",
+        "pulls": 13525
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2466,
-        "humanCommits": 1159,
-        "mergeCommits": 204,
-        "botCommits": 1103,
-        "linesAdded": 299673,
-        "linesDeleted": 150514,
-        "netLines": 149159,
+        "totalCommits": 2474,
+        "humanCommits": 1161,
+        "mergeCommits": 206,
+        "botCommits": 1107,
+        "linesAdded": 299935,
+        "linesDeleted": 150524,
+        "netLines": 149411,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          56
+          58
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          44877
+          45139
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1049,8 +1049,8 @@
           "commits": 177
         },
         "weekdayCommits": [
-          226,
-          205,
+          227,
+          206,
           203,
           232,
           176,
@@ -1066,7 +1066,7 @@
           0,
           4,
           9,
-          115,
+          116,
           153,
           150,
           122,
@@ -1078,7 +1078,7 @@
           51,
           26,
           32,
-          28,
+          29,
           25,
           34,
           21,
@@ -1087,7 +1087,7 @@
         "peakHour": 8,
         "nightOwlPct": 5.6,
         "codingPersona": "Early Bird Engineer",
-        "activeDays": 222,
+        "activeDays": 224,
         "longestStreak": {
           "days": 25,
           "startDate": "2026-10-19",
@@ -1104,9 +1104,9 @@
           "subject": "Fix missing Gradient on specific set of settings."
         },
         "lastCommit": {
-          "date": "2026-12-17",
-          "hash": "2cd45414",
-          "subject": "Upload artwork when destination returns 404"
+          "date": "2026-12-22",
+          "hash": "3cb5ca81",
+          "subject": "Bump version to 4.0.13"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1129,
+              "commits": 1131,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1185,15 +1185,15 @@
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1096,
-            "linesAdded": 176850,
+            "touches": 1097,
+            "linesAdded": 176852,
             "sharePct": 24.7
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 965,
-            "linesAdded": 169757,
+            "touches": 966,
+            "linesAdded": 170017,
             "sharePct": 21.8
           },
           {
@@ -1206,8 +1206,8 @@
           {
             "id": "other",
             "label": "Config & Other",
-            "touches": 199,
-            "linesAdded": 152885,
+            "touches": 201,
+            "linesAdded": 153147,
             "sharePct": 4.5
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 728
+            "commits": 729
           },
           {
             "label": "Docs & Guides",
@@ -1295,8 +1295,8 @@
         ]
       },
       "github": {
-        "mergedPRs": 156,
-        "closedIssues": 85,
+        "mergedPRs": 158,
+        "closedIssues": 86,
         "githubReleases": 70,
         "releaseHighlights": [
           {
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 3.4,
-        "commitsDelta": 38,
+        "commitsDeltaPct": 3.6,
+        "commitsDelta": 40,
         "releasesDeltaPct": -47.0,
         "releasesDelta": -62,
         "contributorsDelta": 7,
-        "linesDeltaPct": 18.0,
+        "linesDeltaPct": 18.1,
         "starsDeltaPct": -34.2,
         "prevMonthlyCommits": [
           36,
@@ -1431,15 +1431,15 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1159,
-      "totalCommits": 2466,
-      "linesAdded": 299673,
+      "humanCommits": 1161,
+      "totalCommits": 2474,
+      "linesAdded": 299935,
       "releases": 70,
       "contributors": 12,
-      "activeDays": 222,
+      "activeDays": 224,
       "starsGained": 338,
-      "mergedPRs": 156,
-      "closedIssues": 85,
+      "mergedPRs": 158,
+      "closedIssues": 86,
       "totalFiles": 509
     }
   ],
