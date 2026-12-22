@@ -30,7 +30,7 @@ ASSET_OVERRIDE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 VISUAL_MANAGED_OVERLAY_DEFAULTS = {
     "aspect", "audio_codec", "audiocodec", "commonsense", "content_rating", "content_rating_au",
     "content_rating_de", "content_rating_nz", "content_rating_uk", "content_rating_us_movie",
-    "content_rating_us_show", "languages", "mediastinger", "network", "ratings", "rating",
+    "content_rating_us_show", "genre", "genres", "languages", "mediastinger", "network", "ratings", "rating",
     "resolution", "ribbon", "runtimes", "runtime", "single_rating", "status", "streaming",
     "studio", "video_format", "videoformat", "format"
 }
@@ -840,6 +840,8 @@ def _resolve_visual_badge_slot(default_name: str, file_name: str, vars_dict: Dic
         return "rating"
     if default_name in ("runtimes", "runtime"):
         return "runtime"
+    if default_name in ("genres", "genre"):
+        return "genres"
     if default_name == "status":
         return "status"
     if default_name == "network":
@@ -1208,6 +1210,38 @@ def parse_config_yml_to_visual(config_path: Optional[Path] = None, auto_seed: bo
                     "back_height": int(vars_dict.get("back_height", 80)),
                     "text": vars_dict.get("text", ""),
                     "format": vars_dict.get("format", "<<runtimeH>>h <<runtimeM>>m"),
+                    "template_variables": dict(vars_dict)
+                }
+
+            # 2b. Genres (primary or priority + optional inline rating "Adventure • ★ 8.3")
+            elif default_name in ("genres", "genre"):
+                h_pos = vars_dict.get("horizontal_align") or vars_dict.get("horizontal_position", "center" if vars_dict.get("include_rating") else "left")
+                v_pos = vars_dict.get("vertical_align") or vars_dict.get("vertical_position", "bottom" if vars_dict.get("include_rating") else "top")
+                raw_prio = vars_dict.get("genre_priority") or vars_dict.get("priority") or []
+                if isinstance(raw_prio, str):
+                    prio_list = [p.strip() for p in raw_prio.split(",") if p.strip()]
+                elif isinstance(raw_prio, list):
+                    prio_list = [str(p).strip() for p in raw_prio if p is not None and str(p).strip()]
+                else:
+                    prio_list = []
+                badges["genres"] = {
+                    "enabled": True,
+                    "level": vars_dict.get("builder_level", "movie" if media_type == "movie" else "show"),
+                    "position": _to_unified_position(h_pos, v_pos),
+                    "offset_x": int(vars_dict.get("horizontal_offset", 0 if vars_dict.get("include_rating") else 40)),
+                    "offset_y": int(vars_dict.get("vertical_offset", 40)),
+                    "genre_mode": str(vars_dict.get("genre_mode") or vars_dict.get("mode") or "primary").lower(),
+                    "genre_priority": prio_list,
+                    "max_genres": max(1, min(5, int(vars_dict.get("max_genres", 1)))),
+                    "fallback_to_primary": str(vars_dict.get("fallback_to_primary", True)).lower() not in ("false", "0", "no"),
+                    "include_rating": str(vars_dict.get("include_rating", False)).lower() in ("true", "1", "yes"),
+                    "rating_source": str(vars_dict.get("rating_source") or "imdb").lower(),
+                    "bullet_separator": str(vars_dict.get("bullet_separator", " • ")),
+                    "genre_separator": str(vars_dict.get("genre_separator", " · ")),
+                    "font_size": int(vars_dict.get("font_size") or (42 if vars_dict.get("include_rating") else 40)),
+                    "font_color": str(vars_dict.get("font_color") or ("#E5E5E5" if vars_dict.get("include_rating") else "#FFFFFF")),
+                    "star_color": str(vars_dict.get("star_color") or vars_dict.get("font_color") or "#E5E5E5"),
+                    "back_color": str(vars_dict.get("back_color", "#00000000" if vars_dict.get("include_rating") else "#000000B3")),
                     "template_variables": dict(vars_dict)
                 }
 
@@ -1829,6 +1863,51 @@ def compile_visual_to_config_yml(visual_data: Dict[str, Any], output_path: Optio
             overlay_files.append({
                 "default": "runtimes",
                 "template_variables": rt_vars
+            })
+
+        # 5b. Genre Badge (primary or priority + optional inline rating "Adventure • ★ 8.3")
+        b_gen = badges.get("genres", {})
+        if b_gen.get("enabled"):
+            g_tpl = dict(b_gen.get("template_variables", {}))
+            g_inc_rating = bool(b_gen.get("include_rating", False))
+            g_def_pos = "bottom-center" if g_inc_rating else "top-left"
+            gh, gv = _split_unified_position(b_gen.get("position", g_def_pos))
+            raw_prio = b_gen.get("genre_priority", g_tpl.get("genre_priority", []))
+            if isinstance(raw_prio, str):
+                g_prio_list = [p.strip() for p in raw_prio.split(",") if p.strip()]
+            elif isinstance(raw_prio, list):
+                g_prio_list = [str(p).strip() for p in raw_prio if p is not None and str(p).strip()]
+            else:
+                g_prio_list = []
+            try:
+                g_max = max(1, min(5, int(b_gen.get("max_genres", 1))))
+            except (TypeError, ValueError):
+                g_max = 1
+            g_vars = {
+                **g_tpl,
+                "builder_level": b_gen.get("level", "movie" if media_type == "movie" else "show"),
+                "horizontal_align": gh,
+                "vertical_align": gv,
+                "horizontal_offset": int(b_gen.get("offset_x", 0 if g_inc_rating else 40)),
+                "vertical_offset": int(b_gen.get("offset_y", 40)),
+                "genre_mode": str(b_gen.get("genre_mode") or "primary").lower(),
+                "genre_priority": g_prio_list,
+                "max_genres": g_max,
+                "fallback_to_primary": bool(b_gen.get("fallback_to_primary", True)),
+                "include_rating": g_inc_rating,
+                "rating_source": str(b_gen.get("rating_source") or "imdb").lower(),
+                "bullet_separator": str(b_gen.get("bullet_separator", " • ")),
+                "genre_separator": str(b_gen.get("genre_separator", " · ")),
+                "font_size": int(b_gen.get("font_size") or (42 if g_inc_rating else 40)),
+                "font_color": str(b_gen.get("font_color") or ("#E5E5E5" if g_inc_rating else "#FFFFFF")),
+                "star_color": str(b_gen.get("star_color") or b_gen.get("font_color") or "#E5E5E5"),
+                "back_color": str(b_gen.get("back_color", "#00000000" if g_inc_rating else "#000000B3")),
+            }
+            g_vars.pop("horizontal_position", None)
+            g_vars.pop("vertical_position", None)
+            overlay_files.append({
+                "default": "genres",
+                "template_variables": g_vars
             })
 
         # 6. Resolution Overlays (Corner Badges or Top Ribbon Banner)

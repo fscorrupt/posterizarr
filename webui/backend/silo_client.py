@@ -355,7 +355,9 @@ class SiloClient:
             "runtime_mins": detail.get("runtime") or None, "edition": version.get("edition"), "server_updated_at": None,
             "rating": None, "critic_rating": detail.get("rating_rt_critic"),
             "studio": studios[0] if studios else None, "network": networks[0] if networks else None,
-            "networks": networks, "poster_url": detail.get("poster_url"), "backdrop_url": detail.get("backdrop_url"),
+            "networks": networks,
+            "genres": [str(g).strip() for g in (detail.get("genres") or row.get("genres") or []) if g and str(g).strip()],
+            "poster_url": detail.get("poster_url"), "backdrop_url": detail.get("backdrop_url"),
         }
         if media_type == "movie":
             metadata = await self.stream_metadata(row, library_id)
@@ -417,6 +419,7 @@ class SiloClient:
             "studio": studios[0] if studios else None,
             "network": networks[0] if networks else None,
             "networks": networks,
+            "genres": [str(g).strip() for g in (row.get("genres") or []) if g and str(g).strip()],
             "poster_url": row.get("poster_url"),
             "backdrop_url": None,
             "streams_verified": False,

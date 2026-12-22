@@ -115,3 +115,4 @@ webui/backend/test_emby_backdrop_and_headers.py
 webui/backend/test_csv_atomic_and_watcher.py
 webui/backend/test_mediux_push_all_servers.py
 webui/backend/test_delete_cache_invalidation.py
+webui/backend/test_genre_overlays.py

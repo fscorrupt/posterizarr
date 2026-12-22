@@ -583,6 +583,31 @@
     "sync": {
       "additionalTargetsHint": "Per inviare gli overlay anche ad altri server multimediali, configurali in",
       "manageAdditionalTargets": "Destinazioni aggiuntive per gli overlay"
+    },
+    "genres": {
+      "presetLabel": "Genere",
+      "presetDesc": "Badge del genere principale o prioritario, con valutazione inline opzionale (es. Adventure • ★ 8.3)",
+      "cardTitle": "Badge genere",
+      "cardSubtitle": "Mostra il genere principale o un elenco prioritario, facoltativamente combinato con valutazione a stella.",
+      "modeLabel": "Modalità di selezione",
+      "modePrimary": "Genere principale (predefinito)",
+      "modePriority": "Elenco di priorità",
+      "priorityLabel": "Ordine di priorità (separato da virgole)",
+      "priorityPlaceholder": "Horror, Sci-Fi, Comedy",
+      "fallbackLabel": "Riempi gli spazi restanti con i generi principali",
+      "maxGenresLabel": "Numero max di generi",
+      "separatorLabel": "Separatore generi",
+      "includeRatingLabel": "Includi valutazione a stella (es. Adventure • ★ 8.3)",
+      "ratingSourceLabel": "Fonte valutazione",
+      "bulletLabel": "Separatore punto",
+      "positionLabel": "Posizione",
+      "offsetXLabel": "Offset X",
+      "offsetYLabel": "Offset Y",
+      "fontSizeLabel": "Dimensione carattere",
+      "fontColorLabel": "Colore testo",
+      "starColorLabel": "Colore stella",
+      "backColorLabel": "Colore sfondo",
+      "levelLabel": "Livello builder"
     }
   },
   "runModes": {

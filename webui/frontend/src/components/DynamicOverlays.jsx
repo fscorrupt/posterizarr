@@ -25,6 +25,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Layers,
+  Tag,
   Sparkles,
   Heart,
   RefreshCw,
@@ -320,6 +321,7 @@ const AssetPreviewLegend = ({ config, template, showAssetGuides, guideMode, snap
 const DEFAULT_OVERLAY_PRESETS = [
   // User's core favorites
   { id: "runtimes", label: "Media Runtime", desc: "Duration badge (e.g. 124 min) - Recommended for Titlecards / Movies", level: "library_media", category: "Core Overlays" },
+  { id: "genres", label: "Genre", desc: "Primary or prioritized genre badge, with optional inline rating (e.g. Adventure • ★ 8.3)", level: "library", category: "Core Overlays" },
   { id: "languages", label: "Audio Languages", desc: "Flags/badges for available audio tracks (DE, EN, JA, etc.) - Recommended for Titlecards / Movies", level: "library_media", category: "Core Overlays" },
   { id: "aspect", label: "Aspect Ratio", desc: "Video display ratio (1.33, 1.78, 2.35, etc.)", level: "library", category: "Quality & Codecs" },
   { id: "ratings", label: "Audience / Critic Rating", desc: "IMDb / Rotten Tomatoes / TMDB / Metacritic score badges", level: "library", category: "Core Overlays" },
@@ -687,6 +689,7 @@ export default function DynamicOverlays() {
     if (badges.resolution?.enabled) count++;
     if (badges.age_rating?.enabled || (badges.rating?.source && badges.rating?.source !== "ratings" && badges.rating?.enabled)) count++;
     if (badges.runtime?.enabled) count++;
+    if (badges.genres?.enabled) count++;
     if (badges.audio_languages?.enabled) count++;
     if (badges.status?.enabled) count++;
     if (badges.network?.enabled) count++;
@@ -708,6 +711,7 @@ export default function DynamicOverlays() {
       if (badges.network?.enabled && (badges.network?.level === "show" || badges.network?.level === "movie")) count++;
     } else {
       if (badges.runtime?.enabled) count++;
+      if (badges.genres?.enabled) count++;
       if (badges.audio_languages?.enabled) count++;
     }
     return count;
@@ -7778,6 +7782,249 @@ export default function DynamicOverlays() {
               );
             };
 
+            // 5b. Genre Badge Card (primary or priority + optional inline star rating)
+            const renderGenresCard = () => {
+              const g = badges.genres || {};
+              const isGenresEnabled = Boolean(g.enabled);
+              const gMode = String(g.genre_mode || "primary").toLowerCase();
+              const gIncRating = Boolean(g.include_rating);
+              const gPrioText = Array.isArray(g.genre_priority)
+                ? g.genre_priority.join(", ")
+                : String(g.genre_priority || "");
+              return (
+                <div className={`p-3.5 sm:p-4 rounded-xl bg-theme-card border transition-all ${
+                  isGenresEnabled ? "border-theme shadow-sm" : "border-theme/60 opacity-80"
+                }`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="p-1.5 rounded-lg bg-theme-hover text-theme-primary border border-theme shrink-0">
+                        <Tag className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-xs text-theme-text">{t("dynamicOverlays.genres.cardTitle")}</h4>
+                        <p className="text-[10px] text-theme-muted">{t("dynamicOverlays.genres.cardSubtitle")}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleBadgeEnabled("genres")}
+                      aria-label={t("dynamicOverlays.genres.cardTitle")}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        isGenresEnabled ? "bg-theme-primary" : "bg-theme-card border border-theme"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                          isGenresEnabled ? "translate-x-4" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {isGenresEnabled && (
+                    <div className="mt-3 pt-3 border-t border-theme/50 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.levelLabel")}
+                          <select
+                            value={g.level || (isTv ? "show" : "movie")}
+                            onChange={(e) => updateBadge("genres", { level: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          >
+                            <option value="movie">movie</option>
+                            <option value="show">show</option>
+                            <option value="season">season</option>
+                            <option value="episode">episode</option>
+                            <option value="all">all</option>
+                          </select>
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.modeLabel")}
+                          <select
+                            value={gMode}
+                            onChange={(e) => updateBadge("genres", { genre_mode: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          >
+                            <option value="primary">{t("dynamicOverlays.genres.modePrimary")}</option>
+                            <option value="priority">{t("dynamicOverlays.genres.modePriority")}</option>
+                          </select>
+                        </label>
+                      </div>
+
+                      {gMode === "priority" && (
+                        <div className="space-y-2">
+                          <label className="block text-xs text-theme-muted">
+                            {t("dynamicOverlays.genres.priorityLabel")}
+                            <input
+                              type="text"
+                              value={gPrioText}
+                              placeholder={t("dynamicOverlays.genres.priorityPlaceholder")}
+                              onChange={(e) =>
+                                updateBadge("genres", {
+                                  genre_priority: e.target.value
+                                    .split(",")
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                })
+                              }
+                              className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                            />
+                          </label>
+                          <label className="inline-flex items-center gap-2 text-xs text-theme-muted cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={g.fallback_to_primary !== false}
+                              onChange={(e) => updateBadge("genres", { fallback_to_primary: e.target.checked })}
+                              className="rounded border-theme text-theme-primary focus:ring-theme-primary"
+                            />
+                            <span>{t("dynamicOverlays.genres.fallbackLabel")}</span>
+                          </label>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.maxGenresLabel")}
+                          <input
+                            type="number"
+                            min={1}
+                            max={5}
+                            value={g.max_genres ?? 1}
+                            onChange={(e) => updateBadge("genres", { max_genres: Math.max(1, Math.min(5, parseInt(e.target.value, 10) || 1)) })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.separatorLabel")}
+                          <input
+                            type="text"
+                            value={g.genre_separator ?? " · "}
+                            onChange={(e) => updateBadge("genres", { genre_separator: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                      </div>
+
+                      <label className="flex items-center gap-2 text-xs text-theme-text font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={gIncRating}
+                          onChange={(e) =>
+                            updateBadge("genres", {
+                              include_rating: e.target.checked,
+                              ...(e.target.checked && !g.back_color ? { back_color: "#00000000" } : {}),
+                            })
+                          }
+                          className="rounded border-theme text-theme-primary focus:ring-theme-primary"
+                        />
+                        <span>{t("dynamicOverlays.genres.includeRatingLabel")}</span>
+                      </label>
+
+                      {gIncRating && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="text-xs text-theme-muted">
+                            {t("dynamicOverlays.genres.ratingSourceLabel")}
+                            <select
+                              value={g.rating_source || "imdb"}
+                              onChange={(e) => updateBadge("genres", { rating_source: e.target.value })}
+                              className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                            >
+                              {["imdb", "tmdb", "tomatoes", "tomatoesaudience", "mdblist", "omdb", "trakt", "mal"].map((src) => (
+                                <option key={src} value={src}>{src}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="text-xs text-theme-muted">
+                            {t("dynamicOverlays.genres.bulletLabel")}
+                            <input
+                              type="text"
+                              value={g.bullet_separator ?? " • "}
+                              onChange={(e) => updateBadge("genres", { bullet_separator: e.target.value })}
+                              className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                            />
+                          </label>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.positionLabel")}
+                          <select
+                            value={g.position || (gIncRating ? "bottom-center" : "top-left")}
+                            onChange={(e) => updateBadge("genres", { position: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          >
+                            {["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"].map((pos) => (
+                              <option key={pos} value={pos}>{pos}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.offsetXLabel")}
+                          <input
+                            type="number"
+                            value={g.offset_x ?? (gIncRating ? 0 : 40)}
+                            onChange={(e) => updateBadge("genres", { offset_x: parseInt(e.target.value, 10) || 0 })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.offsetYLabel")}
+                          <input
+                            type="number"
+                            value={g.offset_y ?? 40}
+                            onChange={(e) => updateBadge("genres", { offset_y: parseInt(e.target.value, 10) || 0 })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.fontSizeLabel")}
+                          <input
+                            type="number"
+                            min={12}
+                            max={120}
+                            value={g.font_size ?? (gIncRating ? 42 : 40)}
+                            onChange={(e) => updateBadge("genres", { font_size: parseInt(e.target.value, 10) || 40 })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.fontColorLabel")}
+                          <input
+                            type="text"
+                            value={g.font_color || (gIncRating ? "#E5E5E5" : "#FFFFFF")}
+                            onChange={(e) => updateBadge("genres", { font_color: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text font-mono"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.starColorLabel")}
+                          <input
+                            type="text"
+                            value={g.star_color || g.font_color || "#E5E5E5"}
+                            onChange={(e) => updateBadge("genres", { star_color: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text font-mono"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.backColorLabel")}
+                          <input
+                            type="text"
+                            value={g.back_color ?? (gIncRating ? "#00000000" : "#000000B3")}
+                            onChange={(e) => updateBadge("genres", { back_color: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text font-mono"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            };
+
             // 6. Series Status Banner Card (Show only)
             const renderStatusCard = () => {
               const isStatusEnabled = Boolean(badges.status?.enabled);
@@ -8464,6 +8711,7 @@ export default function DynamicOverlays() {
                               {renderCriticRatingCard(false)}
                               {renderAgeRatingCard()}
                               {renderRuntimeCard(isTv ? "Duration on Show posters (e.g. 124 min)" : "Duration on Movie posters (e.g. 124 min)")}
+                              {renderGenresCard()}
                             </>
                           )}
                           {effectiveAssetTarget === "backdrop" && (
@@ -8471,6 +8719,7 @@ export default function DynamicOverlays() {
                               {renderCriticRatingCard(true)}
                               {renderAgeRatingCard()}
                               {renderRuntimeCard("Duration on 16:9 Backdrops (e.g. 124 min)")}
+                              {renderGenresCard()}
                             </>
                           )}
                           {effectiveAssetTarget === "season" && isTv && (

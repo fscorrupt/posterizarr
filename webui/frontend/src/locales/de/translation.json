@@ -583,6 +583,31 @@
     "sync": {
       "additionalTargetsHint": "Um Overlays zusätzlich an weitere Media Server zu pushen, konfiguriere sie unter",
       "manageAdditionalTargets": "Zusätzliche Overlay-Push-Ziele"
+    },
+    "genres": {
+      "presetLabel": "Genre",
+      "presetDesc": "Haupt- oder priorisiertes Genre-Badge, optional mit Inline-Rating (z. B. Adventure • ★ 8.3)",
+      "cardTitle": "Genre-Badge",
+      "cardSubtitle": "Zeigt das Haupt-Genre oder eine priorisierte Genre-Liste, optional kombiniert mit Stern-Rating.",
+      "modeLabel": "Auswahlmodus",
+      "modePrimary": "Haupt-Genre (Standard)",
+      "modePriority": "Prioritätsliste",
+      "priorityLabel": "Prioritätsreihenfolge (kommagetrennt)",
+      "priorityPlaceholder": "Horror, Sci-Fi, Comedy",
+      "fallbackLabel": "Restliche Plätze mit Haupt-Genres auffüllen",
+      "maxGenresLabel": "Max. Genres",
+      "separatorLabel": "Genre-Trennzeichen",
+      "includeRatingLabel": "Stern-Rating einbeziehen (z. B. Adventure • ★ 8.3)",
+      "ratingSourceLabel": "Rating-Quelle",
+      "bulletLabel": "Bullet-Trennzeichen",
+      "positionLabel": "Position",
+      "offsetXLabel": "Offset X",
+      "offsetYLabel": "Offset Y",
+      "fontSizeLabel": "Schriftgröße",
+      "fontColorLabel": "Textfarbe",
+      "starColorLabel": "Sternfarbe",
+      "backColorLabel": "Hintergrundfarbe",
+      "levelLabel": "Builder-Ebene"
     }
   },
   "runModes": {

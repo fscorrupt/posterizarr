@@ -411,7 +411,7 @@ def export_profile(config_root, overlays_dir, settings, visual, anime, library_t
     def select_defaults(value):
         if isinstance(value, dict):
             default = value.get("default")
-            if isinstance(default, str) and re.fullmatch(r"[a-zA-Z0-9_-]+", default):
+            if isinstance(default, str) and re.fullmatch(r"[a-zA-Z0-9_-]+", default) and default.lower() not in ("genre", "genres"):
                 native_families.add({"ratings": "rating", "single_rating": "rating", "languages": "flag"}.get(default, default))
                 local = next((name for name in (f"defaults/{default}.yml", f"defaults/{default}.yaml") if name in sources), None)
                 if local:

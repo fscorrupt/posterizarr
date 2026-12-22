@@ -2978,6 +2978,75 @@ def _get_overlay_config_engine(overlays_dir):
     return _CACHED_CONFIG_ENGINE
 
 
+def select_item_genres(
+    genres: Any,
+    mode: str = "primary",
+    priority: Any = None,
+    max_genres: int = 1,
+    fallback_to_primary: bool = True,
+) -> List[str]:
+    """Select genres to display on an overlay badge.
+
+    - ``mode="primary"`` (default): returns the first ``max_genres`` unique genres in server order.
+    - ``mode="priority"``: picks matching genres in ``priority`` order first, optionally filling
+      remaining slots from the primary order when ``fallback_to_primary`` is True.
+    """
+    if isinstance(genres, str):
+        raw_list = [g.strip() for g in genres.split(",")]
+    elif isinstance(genres, (list, tuple)):
+        raw_list = [str(g).strip() for g in genres if g is not None]
+    else:
+        raw_list = []
+
+    unique_genres: List[str] = []
+    seen = set()
+    for g in raw_list:
+        if not g:
+            continue
+        low = g.lower()
+        if low not in seen:
+            seen.add(low)
+            unique_genres.append(g)
+
+    if not unique_genres:
+        return []
+
+    try:
+        limit = max(1, min(5, int(max_genres)))
+    except (TypeError, ValueError):
+        limit = 1
+
+    eff_mode = str(mode or "primary").strip().lower()
+    if eff_mode == "priority":
+        if isinstance(priority, str):
+            prio_list = [p.strip() for p in priority.split(",") if p.strip()]
+        elif isinstance(priority, (list, tuple)):
+            prio_list = [str(p).strip() for p in priority if p is not None and str(p).strip()]
+        else:
+            prio_list = []
+
+        by_lower = {g.lower(): g for g in unique_genres}
+        selected: List[str] = []
+        selected_lower = set()
+        for p in prio_list:
+            low = p.lower()
+            if low in by_lower and low not in selected_lower:
+                selected.append(by_lower[low])
+                selected_lower.add(low)
+                if len(selected) >= limit:
+                    return selected
+        if fallback_to_primary:
+            for g in unique_genres:
+                if g.lower() not in selected_lower:
+                    selected.append(g)
+                    selected_lower.add(g.lower())
+                    if len(selected) >= limit:
+                        break
+        return selected
+
+    return unique_genres[:limit]
+
+
 def build_overlay_layers_for_item(
     item_metadata: Dict[str, Any],
     library_rules: List[Dict[str, Any]],
@@ -3670,6 +3739,92 @@ def build_overlay_layers_for_item(
                 "back_align": str(rt_vars.get("back_align", "center")).lower()
             })
 
+    # 4b. Genre Badge (primary genre by default, or optional priority list + max_genres)
+    genre_rule_key = "genres" if "genres" in rule_names else ("genre" if "genre" in rule_names else None)
+    raw_genres = item_metadata.get("genres")
+    if genre_rule_key and raw_genres:
+        g_vars = rule_names[genre_rule_key]
+        g_builder_level = str(g_vars.get("builder_level", "")).lower()
+        g_level_match = True
+        if g_builder_level == "episode" and media_type in ["show", "season", "movie"]:
+            g_level_match = False
+        elif g_builder_level == "movie" and media_type in ["show", "season", "episode"]:
+            g_level_match = False
+        elif g_builder_level in ["show", "season"] and media_type in ["episode", "movie"]:
+            g_level_match = False
+        if g_level_match:
+            g_mode = str(g_vars.get("genre_mode") or g_vars.get("mode") or "primary").strip().lower()
+            g_priority = g_vars.get("genre_priority") or g_vars.get("priority")
+            g_max = g_vars.get("max_genres", 1)
+            g_fallback = _parse_overlay_bool(g_vars.get("fallback_to_primary"))
+            if g_fallback is None:
+                g_fallback = True
+            chosen_genres = select_item_genres(
+                raw_genres,
+                mode=g_mode,
+                priority=g_priority,
+                max_genres=g_max,
+                fallback_to_primary=g_fallback,
+            )
+            if chosen_genres:
+                g_sep = str(g_vars.get("genre_separator", " · "))
+                g_text = g_sep.join(chosen_genres)
+                include_rating = _parse_overlay_bool(g_vars.get("include_rating")) is True
+                if include_rating:
+                    r_src = str(g_vars.get("rating_source") or "imdb").strip().lower()
+                    multi_ratings = item_metadata.get("multi_ratings") or {}
+                    rating_val = multi_ratings.get(r_src) if isinstance(multi_ratings, dict) else None
+                    if rating_val is None:
+                        rating_val = item_metadata.get("rating") or item_metadata.get("audience_rating")
+                    r_str = ""
+                    if rating_val is not None:
+                        try:
+                            rv = float(rating_val)
+                            r_str = f"{rv:.1f}" if rv <= 10.0 else f"{rv:.0f}%"
+                        except (TypeError, ValueError):
+                            r_str = str(rating_val).strip()
+                    layers.append({
+                        "name": "genres",
+                        "type": "genre_rating",
+                        "genre_text": g_text,
+                        "rating_text": r_str,
+                        "bullet_separator": str(g_vars.get("bullet_separator", " • ")),
+                        "font_path": font_to_use,
+                        "font_size": int(g_vars.get("font_size") or (42 if not is_landscape else 30)),
+                        "font_color": str(g_vars.get("font_color") or "#E5E5E5"),
+                        "star_color": str(g_vars.get("star_color") or g_vars.get("font_color") or "#E5E5E5"),
+                        "stroke_width": int(g_vars.get("stroke_width", 2)),
+                        "stroke_color": str(g_vars.get("stroke_color") or "#000000B0"),
+                        "horizontal_align": str(g_vars.get("horizontal_align", "center")).lower(),
+                        "horizontal_offset": int(g_vars.get("horizontal_offset", 0)),
+                        "vertical_align": str(g_vars.get("vertical_align", "bottom")).lower(),
+                        "vertical_offset": int(g_vars.get("vertical_offset", 40)),
+                        "back_color": g_vars.get("back_color", "#00000000"),
+                    })
+                else:
+                    g_back_col = g_vars.get("back_color", "#000000B3")
+                    is_g_trans = (g_back_col in ("#00000000", "transparent", None)) or (
+                        isinstance(g_back_col, str) and g_back_col.endswith("00") and len(g_back_col) == 9
+                    )
+                    layers.append({
+                        "name": "genres",
+                        "type": "text",
+                        "text": g_text,
+                        "font_path": font_to_use,
+                        "font_size": int(g_vars.get("font_size") or (40 if not is_landscape else 30)),
+                        "font_color": str(g_vars.get("font_color") or "#FFFFFF"),
+                        "stroke_width": 2,
+                        "stroke_color": "#000000D0",
+                        "horizontal_align": str(g_vars.get("horizontal_align", "left")).lower(),
+                        "horizontal_offset": int(g_vars.get("horizontal_offset", 40)),
+                        "vertical_align": str(g_vars.get("vertical_align", "top")).lower(),
+                        "vertical_offset": int(g_vars.get("vertical_offset", 40)),
+                        "back_color": g_back_col,
+                        "back_width": None if is_g_trans else (int(g_vars["back_width"]) if g_vars.get("back_width") else None),
+                        "back_height": None if is_g_trans else (int(g_vars["back_height"]) if g_vars.get("back_height") else (54 if is_landscape else 68)),
+                        "back_align": str(g_vars.get("back_align", "center")).lower(),
+                    })
+
     # 5. Series Status Banner (TV Shows)
     series_status = str(item_metadata.get("status") or "").strip()
     if (series_status or item_metadata.get("last_episode_air_date")) and "status" in rule_names and media_type == "show" and not is_season:
@@ -4157,13 +4312,18 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
         "tmdb_id": p_tmdb,
         "tvdb_id": p_tvdb,
         "labels": labels,
+        "genres": [
+            str(g.get("tag")).strip()
+            for g in (it.get("Genre") or [])
+            if isinstance(g, dict) and g.get("tag") and str(g.get("tag")).strip()
+        ],
     }
 
 
 _JELLYFIN_OVERLAY_ITEM_FIELDS = (
     "MediaStreams,MediaSources,Width,Height,OfficialRating,CustomRating,"
     "RunTimeTicks,Status,ProviderIds,ProductionYear,Studios,CommunityRating,"
-    "CriticRating,DateModified,DateCreated,Path,Tags"
+    "CriticRating,DateModified,DateCreated,Path,Tags,Genres"
 )
 
 
@@ -4406,6 +4566,7 @@ def _parse_jellyfin_item(item_obj: dict, lib_name: str) -> Optional[Dict[str, An
         "networks": studios_list,
         "studio": primary_network,
         "labels": [str(t).strip() for t in (item_obj.get("Tags") or []) if t is not None and str(t).strip()],
+        "genres": [str(g).strip() for g in (item_obj.get("Genres") or []) if g is not None and str(g).strip()],
     }
 
 
@@ -4860,7 +5021,7 @@ async def _run_overlay_sync_task(
                 write_log(f"Warning loading config.yml: {ye}")
 
         if library_rules_map:
-            native_only_defaults = {"resolution", "ratings", "rating", "single_rating", "streaming"}
+            native_only_defaults = {"resolution", "ratings", "rating", "single_rating", "streaming", "genre", "genres"}
             referenced_non_native = sorted({
                 f"{str(rule['default']).strip()}.yml"
                 for lib_rules in library_rules_map.values()

@@ -814,6 +814,139 @@ class DynamicOverlayCompositor:
             preview.paste(layer["image_element"], (int(h_offset), int(v_offset)))
             return preview
 
+        if layer_type == "genre_rating":
+            import math
+            genre_text = str(layer.get("genre_text") or "").strip()
+            rating_text = str(layer.get("rating_text") or "").strip()
+            if not genre_text and not rating_text:
+                return None
+
+            def _rgba(val: Optional[str], fallback=(255, 255, 255, 255)):
+                if not val or str(val).lower() == "transparent":
+                    return (0, 0, 0, 0)
+                s = str(val).strip().lstrip("#")
+                try:
+                    if len(s) == 6:
+                        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), 255)
+                    if len(s) == 8:
+                        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), int(s[6:8], 16))
+                    if len(s) == 3:
+                        return (int(s[0] * 2, 16), int(s[1] * 2, 16), int(s[2] * 2, 16), 255)
+                except ValueError:
+                    pass
+                return fallback
+
+            font_size = max(10, int(layer.get("font_size") or 40))
+            font_path = layer.get("font_path")
+            font = None
+            candidate_font_dirs = get_candidate_font_dirs()
+            if font_path:
+                try:
+                    font = load_overlay_font(font_path, font_size, candidate_font_dirs)
+                except Exception:
+                    font = None
+            if not font:
+                for fallback_name in ["Inter-Bold.ttf", "Inter-Medium.ttf", "Roboto-Bold.ttf", "Arial.ttf", "DejaVuSans.ttf"]:
+                    for fd in candidate_font_dirs:
+                        try:
+                            font = ImageFont.truetype(str(fd / fallback_name), size=font_size)
+                            break
+                        except (OSError, ValueError):
+                            continue
+                    if font:
+                        break
+            if not font:
+                try:
+                    font = ImageFont.load_default(size=font_size)
+                except TypeError:
+                    font = ImageFont.load_default()
+
+            font_color = _rgba(layer.get("font_color") or "#FFFFFF")
+            star_color = _rgba(layer.get("star_color") or layer.get("font_color") or "#FFFFFF")
+            stroke_width = int(layer.get("stroke_width", 2))
+            stroke_color = _rgba(layer.get("stroke_color") or "#000000D0", (0, 0, 0, 208))
+            bullet = str(layer.get("bullet_separator", " • "))
+
+            measure_img = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+            mdraw = ImageDraw.Draw(measure_img)
+
+            def _text_size(txt: str):
+                if not txt:
+                    return 0, 0
+                bb = mdraw.textbbox((0, 0), txt, font=font, stroke_width=stroke_width)
+                return bb[2] - bb[0], bb[3] - bb[1]
+
+            g_w, g_h = _text_size(genre_text)
+            b_w, b_h = _text_size(bullet) if (genre_text and rating_text) else (0, 0)
+            star_size = int(round(font_size * 0.78)) if rating_text else 0
+            star_gap = int(round(font_size * 0.22)) if rating_text else 0
+            r_w, r_h = _text_size(rating_text) if rating_text else (0, 0)
+
+            content_w = g_w + b_w + star_size + star_gap + r_w
+            content_h = max(g_h, b_h, star_size, r_h, font_size)
+
+            pad_x = 8
+            pad_y = 6
+            badge_w = max(1, content_w + pad_x * 2)
+            badge_h = max(1, content_h + pad_y * 2)
+
+            badge = Image.new("RGBA", (badge_w, badge_h), (0, 0, 0, 0))
+            bdraw = ImageDraw.Draw(badge)
+
+            cy = badge_h / 2.0
+            cursor_x = float(pad_x)
+            if genre_text:
+                bdraw.text(
+                    (cursor_x, cy), genre_text, font=font, fill=font_color,
+                    anchor="lm", stroke_width=stroke_width, stroke_fill=stroke_color,
+                )
+                cursor_x += g_w
+            if genre_text and rating_text:
+                bdraw.text(
+                    (cursor_x, cy), bullet, font=font, fill=font_color,
+                    anchor="lm", stroke_width=stroke_width, stroke_fill=stroke_color,
+                )
+                cursor_x += b_w
+            if rating_text and star_size > 0:
+                ss = 2
+                sw = star_size * ss
+                star_canvas = Image.new("RGBA", (sw, sw), (0, 0, 0, 0))
+                sdraw = ImageDraw.Draw(star_canvas)
+                cx_s = cy_s = sw / 2.0
+                outer_r = sw * 0.48
+                inner_r = outer_r * 0.42
+                pts = [
+                    (
+                        cx_s + (outer_r if i % 2 == 0 else inner_r) * math.cos(math.radians(-90 + i * 36)),
+                        cy_s + (outer_r if i % 2 == 0 else inner_r) * math.sin(math.radians(-90 + i * 36)),
+                    )
+                    for i in range(10)
+                ]
+                sdraw.polygon(pts, fill=star_color)
+                star_img = star_canvas.resize((star_size, star_size), Image.LANCZOS)
+                badge.alpha_composite(star_img, (int(round(cursor_x)), int(round(cy - star_size / 2.0))))
+                cursor_x += star_size + star_gap
+            if rating_text:
+                bdraw.text(
+                    (cursor_x, cy), rating_text, font=font, fill=font_color,
+                    anchor="lm", stroke_width=stroke_width, stroke_fill=stroke_color,
+                )
+
+            return draw_backdrop_and_text(
+                canvas_box=canvas_box,
+                image_element=badge,
+                horizontal_align=h_align,
+                horizontal_offset=h_offset,
+                vertical_align=v_align,
+                vertical_offset=v_offset,
+                back_color=layer.get("back_color", "#00000000"),
+                back_radius=int(layer.get("back_radius", 8)),
+                back_padding=int(layer.get("back_padding", 8)),
+                back_align=layer.get("back_align") or "center",
+                layer_name=layer.get("name"),
+                debug_callback=debug_callback,
+            )
+
         def _resolve_or_download_image(target_img_path: Optional[Union[str, Path]]) -> Optional[str]:
             if not target_img_path:
                 return None
