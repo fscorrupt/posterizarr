@@ -1219,7 +1219,7 @@ export default function DynamicOverlays() {
   const [isClearingDryRunPreviews, setIsClearingDryRunPreviews] = useState(false);
 
   // Dynamically compute enabled media servers from Posterizarr server configuration
-  const enabledServers = useMemo(() => {
+  const primaryServers = useMemo(() => {
     if (!serverConfig) return [];
     const list = [];
 
@@ -1255,6 +1255,29 @@ export default function DynamicOverlays() {
 
     return list;
   }, [serverConfig, t]);
+
+  const enabledServers = useMemo(() => {
+    if (!serverConfig) return [];
+    const list = [...primaryServers];
+    const existingIds = new Set(list.map((s) => s.id));
+    const extras = Array.isArray(featureSettings?.additional_servers)
+      ? featureSettings.additional_servers.map((s) => String(s).trim().toLowerCase())
+      : [];
+
+    const candidates = [
+      { id: "plex", name: "Plex Media Server", url: serverConfig.PlexUrl || serverConfig.PlexPart?.PlexUrl },
+      { id: "jellyfin", name: "Jellyfin", url: serverConfig.JellyfinUrl || serverConfig.JellyfinPart?.JellyfinUrl },
+      { id: "emby", name: "Emby", url: serverConfig.EmbyUrl || serverConfig.EmbyPart?.EmbyUrl },
+      { id: "silo", name: t("silo.name"), url: serverConfig.SiloUrl || serverConfig.SiloPart?.SiloUrl },
+    ];
+    for (const c of candidates) {
+      if (!existingIds.has(c.id) && extras.includes(c.id) && c.url) {
+        list.push({ id: c.id, name: c.name });
+        existingIds.add(c.id);
+      }
+    }
+    return list;
+  }, [serverConfig, primaryServers, featureSettings?.additional_servers, t]);
 
   const getLibraryMediaType = (libName) => {
     const explicit = visualConfig?.libraries?.[libName]?.media_type || scanData?.libraries?.[libName]?.media_type;
@@ -12075,7 +12098,7 @@ export default function DynamicOverlays() {
                     { id: "emby", label: "Emby" },
                     { id: "silo", label: "Silo" },
                   ]
-                    .filter((srv) => !enabledServers.some((es) => String(es.id).toLowerCase() === srv.id))
+                    .filter((srv) => !primaryServers.some((es) => String(es.id).toLowerCase() === srv.id))
                     .map((srv) => {
                     const current = Array.isArray(featureSettings?.additional_servers)
                       ? featureSettings.additional_servers
