@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T10:13:07.719816+00:00",
+  "generatedAt": "2026-12-22T10:23:53.314972+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1009,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3670994,
+    "totalPulls": 3672580,
     "totalPullsFormatted": "3.67M",
-    "last30dPulls": 1104116,
+    "last30dPulls": 1105702,
     "last30dDays": 30,
-    "avgDailyPulls": 36804,
+    "avgDailyPulls": 36857,
     "peakDay": {
       "date": "2026-12-15",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-22",
-        "pulls": 19874
+        "pulls": 21460
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2484,
-        "humanCommits": 1165,
+        "totalCommits": 2486,
+        "humanCommits": 1166,
         "mergeCommits": 207,
-        "botCommits": 1112,
-        "linesAdded": 300240,
-        "linesDeleted": 150561,
-        "netLines": 149679,
+        "botCommits": 1113,
+        "linesAdded": 300292,
+        "linesDeleted": 150567,
+        "netLines": 149725,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          62
+          63
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          45444
+          45496
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           227,
-          210,
+          211,
           203,
           232,
           176,
@@ -1070,7 +1070,7 @@
           154,
           150,
           124,
-          69,
+          70,
           86,
           59,
           76,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-22",
-          "hash": "7117cd6f",
-          "subject": "Support additional overlay sync targets"
+          "hash": "797f1d4c",
+          "subject": "Link overlay sync to additional targets"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1135,
+              "commits": 1136,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1178,9 +1178,9 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1459,
-            "linesAdded": 172779,
-            "sharePct": 32.8
+            "touches": 1465,
+            "linesAdded": 172831,
+            "sharePct": 32.9
           },
           {
             "id": "core",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 732
+            "commits": 733
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 218
+            "commits": 219
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1244,7 +1244,7 @@
           },
           {
             "label": "Translations & i18n",
-            "commits": 142
+            "commits": 143
           },
           {
             "label": "Collections & Title Cards",
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 3.9,
-        "commitsDelta": 44,
+        "commitsDeltaPct": 4.0,
+        "commitsDelta": 45,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 7,
-        "linesDeltaPct": 18.2,
+        "linesDeltaPct": 18.3,
         "starsDeltaPct": -34.2,
         "prevMonthlyCommits": [
           36,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1165,
-      "totalCommits": 2484,
-      "linesAdded": 300240,
+      "humanCommits": 1166,
+      "totalCommits": 2486,
+      "linesAdded": 300292,
       "releases": 71,
       "contributors": 12,
       "activeDays": 224,
