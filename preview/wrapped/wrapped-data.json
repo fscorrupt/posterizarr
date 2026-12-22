@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T10:30:00.069710+00:00",
+  "generatedAt": "2026-12-22T10:38:49.526012+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1009,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3672591,
+    "totalPulls": 3672634,
     "totalPullsFormatted": "3.67M",
-    "last30dPulls": 1105713,
+    "last30dPulls": 1105756,
     "last30dDays": 30,
-    "avgDailyPulls": 36857,
+    "avgDailyPulls": 36859,
     "peakDay": {
       "date": "2026-12-15",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-22",
-        "pulls": 21471
+        "pulls": 21514
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2488,
-        "humanCommits": 1167,
+        "totalCommits": 2490,
+        "humanCommits": 1168,
         "mergeCommits": 207,
-        "botCommits": 1114,
-        "linesAdded": 300317,
-        "linesDeleted": 150569,
-        "netLines": 149748,
+        "botCommits": 1115,
+        "linesAdded": 300439,
+        "linesDeleted": 150574,
+        "netLines": 149865,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          64
+          65
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          45521
+          45643
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           227,
-          212,
+          213,
           203,
           232,
           176,
@@ -1070,7 +1070,7 @@
           154,
           150,
           124,
-          71,
+          72,
           86,
           59,
           76,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-22",
-          "hash": "35c685aa",
-          "subject": "Include configured additional media servers"
+          "hash": "da4b1152",
+          "subject": "Optimize Silo catalog requests"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1137,
+              "commits": 1138,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 971,
-            "linesAdded": 170239,
+            "touches": 972,
+            "linesAdded": 170361,
             "sharePct": 21.8
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 734
+            "commits": 735
           },
           {
             "label": "Docs & Guides",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 4.1,
-        "commitsDelta": 46,
+        "commitsDeltaPct": 4.2,
+        "commitsDelta": 47,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 7,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1167,
-      "totalCommits": 2488,
-      "linesAdded": 300317,
+      "humanCommits": 1168,
+      "totalCommits": 2490,
+      "linesAdded": 300439,
       "releases": 71,
       "contributors": 12,
       "activeDays": 224,
