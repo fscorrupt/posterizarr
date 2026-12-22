@@ -441,7 +441,7 @@
       "regenerateTitles": "Ricrea le immagini quando cambiano i titoli",
       "regenerateTitlesDescription": "I controlli automatici seguono l’intervallo configurato. Le voci ImageChoices già in revisione non vengono ricreate automaticamente.",
       "additionalTargetsTitle": "Destinazioni aggiuntive per gli overlay",
-      "additionalTargetsDescription": "Invia gli artwork con overlay anche ad altri server multimediali configurati (URL e chiave API dalle impostazioni), senza attivare più server primari in PowerShell."
+      "additionalTargetsDescription": "Invia gli artwork con overlay anche ad altri server multimediali configurati (URL e chiave API dalle impostazioni)."
     },
     "episodeTitles": {
       "title": "Revisione titoli degli asset",
@@ -579,6 +579,10 @@
         "fast_run_failed": "L’esecuzione normale non è stata avviata o completata. Gli originali locali sono stati ripristinati.",
         "not_completed": "Ricreazione o invio non completato"
       }
+    },
+    "sync": {
+      "additionalTargetsHint": "Per inviare gli overlay anche ad altri server multimediali, configurali in",
+      "manageAdditionalTargets": "Destinazioni aggiuntive per gli overlay"
     }
   },
   "runModes": {

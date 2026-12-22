@@ -441,7 +441,7 @@
       "regenerateTitles": "Recréer les images si les titres changent",
       "regenerateTitlesDescription": "Les vérifications automatiques suivent l’intervalle configuré. Les entrées ImageChoices déjà à vérifier ne sont pas recréées automatiquement.",
       "additionalTargetsTitle": "Cibles supplémentaires pour les overlays",
-      "additionalTargetsDescription": "Envoie les visuels avec overlays vers d’autres serveurs multimédias configurés (URL et clé API depuis les paramètres), sans activer plusieurs serveurs principaux dans PowerShell."
+      "additionalTargetsDescription": "Envoie les visuels avec overlays vers d’autres serveurs multimédias configurés (URL et clé API depuis les paramètres)."
     },
     "episodeTitles": {
       "title": "Vérification des titres d'assets",
@@ -579,6 +579,10 @@
         "fast_run_failed": "L’exécution normale n’a pas pu démarrer ou aboutir. Les originaux locaux ont été restaurés.",
         "not_completed": "Recréation ou envoi non terminé"
       }
+    },
+    "sync": {
+      "additionalTargetsHint": "Pour envoyer les overlays vers d’autres serveurs multimédias, configurez-les dans",
+      "manageAdditionalTargets": "Cibles supplémentaires pour les overlays"
     }
   },
   "runModes": {

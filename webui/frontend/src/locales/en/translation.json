@@ -441,7 +441,7 @@
       "regenerateTitles": "Recreate artwork when titles change",
       "regenerateTitlesDescription": "Automatic checks run at the configured background interval. Existing ImageChoices review candidates are not recreated automatically.",
       "additionalTargetsTitle": "Additional Overlay Push Targets",
-      "additionalTargetsDescription": "Push overlaid artwork to extra configured media servers using their URL and API key from Settings — without enabling multiple primary servers in PowerShell."
+      "additionalTargetsDescription": "Push overlaid artwork to extra configured media servers using their URL and API key from Settings."
     },
     "episodeTitles": {
       "title": "Asset Title Review",
@@ -579,6 +579,10 @@
         "fast_run_failed": "Normal Run could not start or complete. Local originals were restored.",
         "not_completed": "Recreation or upload did not complete"
       }
+    },
+    "sync": {
+      "additionalTargetsHint": "To push overlays to extra media servers too, configure them under",
+      "manageAdditionalTargets": "Additional Overlay Push Targets"
     }
   },
   "runModes": {

@@ -11417,6 +11417,30 @@ export default function DynamicOverlays() {
                     </option>
                   ))}
                 </select>
+                <div className="text-[11px] text-theme-muted leading-snug">
+                  {t("dynamicOverlays.sync.additionalTargetsHint")}{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleTabChange("media-changes");
+                      setHighlightedOverlaySetting("additional_servers");
+                      setTimeout(() => {
+                        document
+                          .getElementById("overlay-setting-additional_servers")
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }, 180);
+                      setTimeout(() => {
+                        setHighlightedOverlaySetting((prev) =>
+                          prev === "additional_servers" ? null : prev
+                        );
+                      }, 3500);
+                    }}
+                    className="text-theme-primary hover:underline font-medium"
+                  >
+                    {t("dynamicOverlays.sync.manageAdditionalTargets")}
+                  </button>
+                  .
+                </div>
               </div>
 
               {/* Target Library Selector */}
@@ -12050,7 +12074,9 @@ export default function DynamicOverlays() {
                     { id: "jellyfin", label: "Jellyfin" },
                     { id: "emby", label: "Emby" },
                     { id: "silo", label: "Silo" },
-                  ].map((srv) => {
+                  ]
+                    .filter((srv) => !enabledServers.some((es) => String(es.id).toLowerCase() === srv.id))
+                    .map((srv) => {
                     const current = Array.isArray(featureSettings?.additional_servers)
                       ? featureSettings.additional_servers
                       : [];

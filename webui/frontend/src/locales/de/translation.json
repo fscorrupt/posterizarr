@@ -441,7 +441,7 @@
       "regenerateTitles": "Assets bei Titeländerung neu erstellen",
       "regenerateTitlesDescription": "Automatische Prüfungen laufen im eingestellten Hintergrundintervall. Bereits vorhandene ImageChoices-Prüfkandidaten werden nicht automatisch neu erstellt.",
       "additionalTargetsTitle": "Zusätzliche Overlay-Push-Ziele",
-      "additionalTargetsDescription": "Überträgt fertige Overlay-Assets zusätzlich an weitere konfigurierte Media Server (URL & API-Key aus den Einstellungen), ohne mehrere Primär-Server in PowerShell zu aktivieren."
+      "additionalTargetsDescription": "Überträgt fertige Overlay-Assets zusätzlich an weitere konfigurierte Media Server (URL & API-Key aus den Einstellungen)."
     },
     "episodeTitles": {
       "title": "Asset-Titelabgleich",
@@ -579,6 +579,10 @@
         "fast_run_failed": "Normal Run konnte nicht gestartet oder abgeschlossen werden. Lokale Originale wurden wiederhergestellt.",
         "not_completed": "Neuerstellung oder Upload nicht abgeschlossen"
       }
+    },
+    "sync": {
+      "additionalTargetsHint": "Um Overlays zusätzlich an weitere Media Server zu pushen, konfiguriere sie unter",
+      "manageAdditionalTargets": "Zusätzliche Overlay-Push-Ziele"
     }
   },
   "runModes": {
