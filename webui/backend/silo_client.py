@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import logging
 from pathlib import PurePosixPath
+import time
 from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
@@ -43,6 +44,8 @@ class SiloError(RuntimeError):
 class SiloClient:
     MAX_RATE_LIMIT_RETRIES = 5
     MAX_RETRY_AFTER_SECONDS = 60.0
+    ADAPTIVE_MIN_INTERVAL_START = 0.25
+    ADAPTIVE_MIN_INTERVAL_MAX = 1.0
 
     def __init__(self, client, url, api_key, profile_id=None):
         parsed = urlsplit(url)
@@ -52,13 +55,47 @@ class SiloClient:
         self.url = url.rstrip("/")
         self.headers = {"Authorization": f"Bearer {api_key}"}
         self.profile_id = profile_id
+        self._rate_limit_lock = asyncio.Lock()
+        self._cooldown_until = 0.0
+        self._next_request_at = 0.0
+        self._min_interval = 0.0
+
+    async def _wait_for_rate_limit(self):
+        wait_for = 0.0
+        async with self._rate_limit_lock:
+            now = time.monotonic()
+            target = max(self._cooldown_until, self._next_request_at)
+            if target > now:
+                wait_for = target - now
+            else:
+                target = now
+            if self._min_interval > 0:
+                self._next_request_at = target + self._min_interval
+        if wait_for > 0:
+            await asyncio.sleep(wait_for)
+
+    async def _record_rate_limit(self, delay: float):
+        async with self._rate_limit_lock:
+            now = time.monotonic()
+            self._cooldown_until = max(self._cooldown_until, now + delay)
+            if self._min_interval <= 0:
+                self._min_interval = self.ADAPTIVE_MIN_INTERVAL_START
+                logger.info(
+                    "Silo adaptive rate-limit pacing enabled (%.2fs between requests).",
+                    self._min_interval,
+                )
+            else:
+                self._min_interval = min(self._min_interval + 0.1, self.ADAPTIVE_MIN_INTERVAL_MAX)
 
     async def request(self, method, path, **kwargs):
         headers = dict(self.headers)
         headers.update(kwargs.pop("headers", {}))
         is_read = str(method).upper() == "GET"
         attempt = 0
+        is_retry = False
         while True:
+            if is_read and not is_retry:
+                await self._wait_for_rate_limit()
             try:
                 response = await self.client.request(
                     method, self.url + "/api/v2" + path, headers=headers,
@@ -68,9 +105,11 @@ class SiloClient:
                 raise SiloError("Silo request failed; writes with an uncertain outcome must not be replayed automatically") from None
             if response.status_code == 429 and is_read and attempt < self.MAX_RATE_LIMIT_RETRIES:
                 attempt += 1
+                is_retry = True
                 delay = _parse_retry_after(
                     response.headers.get("Retry-After"), attempt, self.MAX_RETRY_AFTER_SECONDS
                 )
+                await self._record_rate_limit(delay)
                 logger.warning(
                     "Silo rate limit hit on GET %s. Retrying in %.1fs... (Attempt %d/%d)",
                     path, delay, attempt, self.MAX_RATE_LIMIT_RETRIES,
@@ -124,7 +163,7 @@ class SiloClient:
             raise SiloError("Silo returned an invalid collection")
         return body
 
-    async def catalog(self, library_id=None, media_type=None, item_id=None):
+    async def catalog(self, library_id=None, media_type=None, item_id=None, include_file_paths=False):
         params = {"limit": 200}
         if library_id is not None:
             params["library_id"] = str(library_id)
@@ -132,7 +171,15 @@ class SiloClient:
             params["type"] = "series" if media_type == "show" else media_type
         if item_id:
             params["content_ids"] = str(item_id)
-        return await self.collection("/admin/catalog/items", params)
+        if include_file_paths:
+            params["include_file_paths"] = "true"
+        try:
+            return await self.collection("/admin/catalog/items", params)
+        except SiloError as exc:
+            if include_file_paths and exc.status in (400, 422):
+                params.pop("include_file_paths", None)
+                return await self.collection("/admin/catalog/items", params)
+            raise
 
     async def profile_headers(self):
         if not self.profile_id:
@@ -297,9 +344,79 @@ class SiloClient:
                 item["root_folder"] = PurePosixPath(metadata["filepath"].replace("\\", "/")).parent.name
         return item
 
-    async def library_items(self, library, item_id=None):
-        rows = await self.catalog(library["id"], library["type"], item_id)
-        return [await self.normalized_item(row, library["name"], library["id"]) for row in rows]
+    def _normalized_item_from_catalog_row(self, row, library_name, library_id=None):
+        """Build a normalized item purely from a bulk AdminCatalogItem row (zero extra API calls)."""
+        versions = [
+            entry for entry in (row.get("versions") or [])
+            if library_id is None or str(entry.get("library_id")) == str(library_id)
+        ]
+        version = versions[0] if versions else {}
+        media_type = "show" if row.get("type") == "series" else row.get("type")
+        filepath = version.get("file_path") or ""
+        norm_path = str(filepath).replace("\\", "/")
+        parent = PurePosixPath(norm_path).parent if norm_path else None
+        if media_type == "show" and parent is not None:
+            if parent.name.lower().startswith("season ") or parent.name.lower() == "specials":
+                root = str(parent.parent)
+            else:
+                root = str(parent)
+        else:
+            root = str(parent) if parent is not None else ""
+        dynamic_range = version.get("dynamic_range")
+        networks = row.get("networks") or []
+        studios = row.get("studios") or []
+        resolution = version.get("resolution")
+        return {
+            "id": str(row["content_id"]),
+            "title": row.get("title") or "",
+            "year": row.get("year"),
+            "media_type": media_type,
+            "library_name": library_name,
+            "library_id": str(library_id) if library_id is not None else None,
+            "imdb_id": row.get("imdb_id"),
+            "tmdb_id": row.get("tmdb_id"),
+            "tvdb_id": row.get("tvdb_id"),
+            "root_folder": PurePosixPath(root).name if root else row.get("title", ""),
+            "filepath": root if media_type == "show" else filepath,
+            "media_file_path": filepath if media_type != "show" else None,
+            "resolution": "4K" if resolution in ("2160p", "4k", "4K") else resolution,
+            "audio_codec": version.get("codec_audio"),
+            "audio_track_title": "Dolby Atmos" if version.get("atmos") else None,
+            "has_hdr": dynamic_range in ("hdr10", "hdr10_plus", "hlg", "hdr_unknown"),
+            "has_dolby_vision": dynamic_range == "dolby_vision",
+            "audio_languages": [],
+            "subtitle_languages": [],
+            "content_rating": row.get("content_rating"),
+            "status": row.get("status") or None,
+            "runtime_mins": None,
+            "edition": version.get("edition"),
+            "server_updated_at": None,
+            "rating": row.get("rating_imdb") or row.get("rating_tmdb"),
+            "critic_rating": row.get("rating_rt_critic"),
+            "studio": studios[0] if studios else None,
+            "network": networks[0] if networks else None,
+            "networks": networks,
+            "poster_url": row.get("poster_url"),
+            "backdrop_url": None,
+            "streams_verified": False,
+        }
+
+    async def library_items(self, library, item_id=None, require_stream_details=False):
+        rows = await self.catalog(
+            library["id"], library["type"], item_id, include_file_paths=True
+        )
+        items = []
+        for row in rows:
+            versions = [
+                entry for entry in (row.get("versions") or [])
+                if library.get("id") is None or str(entry.get("library_id")) == str(library["id"])
+            ]
+            has_bulk_path = bool(versions and versions[0].get("file_path"))
+            if not require_stream_details and has_bulk_path:
+                items.append(self._normalized_item_from_catalog_row(row, library["name"], library["id"]))
+            else:
+                items.append(await self.normalized_item(row, library["name"], library["id"]))
+        return items
 
     async def collections(self, library_id=None):
         rows = await self.collection("/admin/collections", {"limit": 200})
