@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T06:03:30.577191+00:00",
+  "generatedAt": "2026-12-22T07:26:50.647957+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1009,
     "forks": 42,
-    "openIssues": 2,
+    "openIssues": 1,
     "createdAt": "2024-02-02T10:09:57Z",
     "homepage": "https://fscorrupt.github.io/posterizarr/"
   },
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3663008,
-    "totalPullsFormatted": "3.66M",
-    "last30dPulls": 1096130,
+    "totalPulls": 3666699,
+    "totalPullsFormatted": "3.67M",
+    "last30dPulls": 1099821,
     "last30dDays": 30,
-    "avgDailyPulls": 36538,
+    "avgDailyPulls": 36661,
     "peakDay": {
       "date": "2026-12-14",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-21",
-        "pulls": 11888
+        "pulls": 15579
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2472,
-        "humanCommits": 1161,
+        "totalCommits": 2474,
+        "humanCommits": 1162,
         "mergeCommits": 205,
-        "botCommits": 1106,
-        "linesAdded": 299935,
-        "linesDeleted": 150524,
-        "netLines": 149411,
+        "botCommits": 1107,
+        "linesAdded": 299995,
+        "linesDeleted": 150529,
+        "netLines": 149466,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          58
+          59
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          45139
+          45199
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           227,
-          206,
+          207,
           203,
           232,
           176,
@@ -1067,7 +1067,7 @@
           4,
           9,
           116,
-          153,
+          154,
           150,
           122,
           68,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-22",
-          "hash": "3cb5ca81",
-          "subject": "Bump version to 4.0.13"
+          "hash": "f46f30f0",
+          "subject": "Warn when Dynamic Overlays dry run is active"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1131,
+              "commits": 1132,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1178,16 +1178,16 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1450,
-            "linesAdded": 172561,
+            "touches": 1451,
+            "linesAdded": 172621,
             "sharePct": 32.7
           },
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1097,
-            "linesAdded": 176852,
-            "sharePct": 24.7
+            "touches": 1100,
+            "linesAdded": 176912,
+            "sharePct": 24.8
           },
           {
             "id": "backend",
@@ -1206,9 +1206,9 @@
           {
             "id": "other",
             "label": "Config & Other",
-            "touches": 201,
-            "linesAdded": 153147,
-            "sharePct": 4.5
+            "touches": 202,
+            "linesAdded": 153207,
+            "sharePct": 4.6
           },
           {
             "id": "infra",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 729
+            "commits": 730
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 216
+            "commits": 217
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1267,9 +1267,9 @@
         }
       },
       "releases": {
-        "count": 70,
+        "count": 71,
         "firstTag": "2.2.15",
-        "lastTag": "4.0.12",
+        "lastTag": "4.0.13",
         "majorMinorTags": [
           "3.0.0",
           "3.1.0",
@@ -1291,13 +1291,13 @@
           7,
           1,
           7,
-          6
+          7
         ]
       },
       "github": {
-        "mergedPRs": 157,
-        "closedIssues": 85,
-        "githubReleases": 70,
+        "mergedPRs": 158,
+        "closedIssues": 86,
+        "githubReleases": 71,
         "releaseHighlights": [
           {
             "tag": "4.0.0",
@@ -1360,10 +1360,10 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 3.6,
-        "commitsDelta": 40,
-        "releasesDeltaPct": -47.0,
-        "releasesDelta": -62,
+        "commitsDeltaPct": 3.7,
+        "commitsDelta": 41,
+        "releasesDeltaPct": -46.2,
+        "releasesDelta": -61,
         "contributorsDelta": 7,
         "linesDeltaPct": 18.1,
         "starsDeltaPct": -34.2,
@@ -1431,15 +1431,15 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1161,
-      "totalCommits": 2472,
-      "linesAdded": 299935,
-      "releases": 70,
+      "humanCommits": 1162,
+      "totalCommits": 2474,
+      "linesAdded": 299995,
+      "releases": 71,
       "contributors": 12,
       "activeDays": 224,
       "starsGained": 338,
-      "mergedPRs": 157,
-      "closedIssues": 85,
+      "mergedPRs": 158,
+      "closedIssues": 86,
       "totalFiles": 509
     }
   ],
