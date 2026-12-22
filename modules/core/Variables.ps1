@@ -466,11 +466,19 @@ $Upload2Plex = "$($config.PrerequisitePart.PlexUpload)".ToLower()
 # Check if Dynamic Overlays is enabled
 $global:DynamicOverlaysEnabled = Get-DynamicOverlaysEnabled
 $DynamicOverlaysEnabled = $global:DynamicOverlaysEnabled
+$global:DynamicOverlaysDryRun = $false
 
 if ($global:DynamicOverlaysEnabled) {
     $Upload2Plex = 'false'
     $global:UploadExistingAssets = 'false'
-    Write-Entry -Subtext "Dynamic Overlays enabled: Suppressing direct media server uploads (Upload2Plex=false, UploadExistingAssets=false). Finalized overlaid artwork will be pushed by overlay service." -Path $global:configLogging -Color DarkMagenta -log Info
+    $dynOverlaySettings = Get-DynamicOverlaysSettings
+    $global:DynamicOverlaysDryRun = [bool]($dynOverlaySettings -and $dynOverlaySettings.change_detection_dry_run -eq $true)
+    if ($global:DynamicOverlaysDryRun) {
+        Write-Entry -Subtext "Dynamic Overlays enabled in DRY RUN mode: Direct media server uploads are suppressed (Upload2Plex=false, UploadExistingAssets=false) AND the overlay service will NOT push artwork to Plex/Emby/Jellyfin/Silo until Dry Run is disabled." -Path $global:configLogging -Color Yellow -log Warning
+    }
+    else {
+        Write-Entry -Subtext "Dynamic Overlays enabled: Suppressing direct media server uploads (Upload2Plex=false, UploadExistingAssets=false). Finalized overlaid artwork will be pushed to Plex/Emby/Jellyfin/Silo by overlay service." -Path $global:configLogging -Color DarkMagenta -log Info
+    }
 }
 $SkipAddText = "$($config.PrerequisitePart.SkipAddText)".ToLower()
 $SkipLocalPosterTextAdd = "$($config.PrerequisitePart.SkipLocalPosterTextAdd)".ToLower()

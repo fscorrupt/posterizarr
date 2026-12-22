@@ -129,6 +129,10 @@ function Dashboard() {
   });
 
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [dynamicOverlaysStatus, setDynamicOverlaysStatus] = useState({
+    enabled: false,
+    dryRun: false,
+  });
   const [wsConnected, setWsConnected] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const [allLogs, setAllLogs] = useState([]);
@@ -310,16 +314,31 @@ function Dashboard() {
     if (wsRef.current) { wsRef.current.close(); wsRef.current = null; setWsConnected(false); }
   };
 
+  const fetchDynamicOverlaysStatus = async () => {
+    try {
+      const response = await fetch(`${API_URL}/dynamic-overlays/settings`);
+      if (!response.ok) return;
+      const data = await response.json();
+      setDynamicOverlaysStatus({
+        enabled: Boolean(data?.enabled),
+        dryRun: Boolean(data?.change_detection_dry_run),
+      });
+    } catch {
+      // Non-critical status banner
+    }
+  };
+
   useEffect(() => {
     startLoading("dashboard");
     fetchDashboardData(false);
     fetchVersion(true);
+    fetchDynamicOverlaysStatus();
     const statusInterval = setInterval(() => { fetchStatus(true); fetchSchedulerStatus(true); fetchSystemInfo(true); }, 3000);
     const versionInterval = setInterval(() => fetchVersion(true, true), 24 * 60 * 60 * 1000);
     const handleVisibilityChange = () => {
       if (!document.hidden) {
         setRuntimeStatsRefreshTrigger((prev) => prev + 1);
-        fetchStatus(true); fetchSchedulerStatus(true); fetchSystemInfo(true);
+        fetchStatus(true); fetchSchedulerStatus(true); fetchSystemInfo(true); fetchDynamicOverlaysStatus();
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -1320,6 +1339,29 @@ function Dashboard() {
             </>
           }
         />
+      )}
+
+      {dynamicOverlaysStatus.enabled && dynamicOverlaysStatus.dryRun && (
+        <div className="rounded-xl bg-amber-900/20 border border-amber-500/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-sm font-bold text-amber-300">
+                Dynamic Overlays is in Dry Run mode
+              </h3>
+              <p className="text-xs text-amber-200/80 mt-0.5">
+                Direct media server uploads are suppressed while Dynamic Overlays is enabled, and Dry Run prevents pushing anything to Plex, Emby, Jellyfin, or Silo.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/dynamic-overlays"
+            className="px-3 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-200 border border-amber-500/30 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 shrink-0"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Open Dynamic Overlays</span>
+          </Link>
+        </div>
       )}
 
       {status.already_running_detected && (

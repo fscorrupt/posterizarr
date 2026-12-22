@@ -73,7 +73,12 @@ function UploadOtherMediaServerArtwork {
     )
 
     if ($global:DynamicOverlaysEnabled -eq $true -or $DynamicOverlaysEnabled -eq $true) {
-        Write-Entry -Subtext "Dynamic Overlays enabled: Suppressing direct Jellyfin/Emby upload for item $itemId ($imageType). Finalized overlaid artwork will be pushed by overlay service." -Path $global:configLogging -Color DarkMagenta -log Info
+        if ($global:DynamicOverlaysDryRun -eq $true) {
+            Write-Entry -Subtext "Dynamic Overlays enabled in DRY RUN mode: Suppressing direct Jellyfin/Emby/Silo upload for item $itemId ($imageType). Overlay service will NOT push until Dry Run is disabled." -Path $global:configLogging -Color Yellow -log Warning
+        }
+        else {
+            Write-Entry -Subtext "Dynamic Overlays enabled: Suppressing direct Jellyfin/Emby/Silo upload for item $itemId ($imageType). Finalized overlaid artwork will be pushed by overlay service." -Path $global:configLogging -Color DarkMagenta -log Info
+        }
         return
     }
 
