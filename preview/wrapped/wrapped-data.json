@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T10:23:53.314972+00:00",
+  "generatedAt": "2026-12-22T10:30:00.069710+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1009,
@@ -12,9 +12,9 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3672580,
+    "totalPulls": 3672591,
     "totalPullsFormatted": "3.67M",
-    "last30dPulls": 1105702,
+    "last30dPulls": 1105713,
     "last30dDays": 30,
     "avgDailyPulls": 36857,
     "peakDay": {
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-22",
-        "pulls": 21460
+        "pulls": 21471
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2486,
-        "humanCommits": 1166,
+        "totalCommits": 2488,
+        "humanCommits": 1167,
         "mergeCommits": 207,
-        "botCommits": 1113,
-        "linesAdded": 300292,
-        "linesDeleted": 150567,
-        "netLines": 149725,
+        "botCommits": 1114,
+        "linesAdded": 300317,
+        "linesDeleted": 150569,
+        "netLines": 149748,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          63
+          64
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          45496
+          45521
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           227,
-          211,
+          212,
           203,
           232,
           176,
@@ -1070,7 +1070,7 @@
           154,
           150,
           124,
-          70,
+          71,
           86,
           59,
           76,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-22",
-          "hash": "797f1d4c",
-          "subject": "Link overlay sync to additional targets"
+          "hash": "35c685aa",
+          "subject": "Include configured additional media servers"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1136,
+              "commits": 1137,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1178,8 +1178,8 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1465,
-            "linesAdded": 172831,
+            "touches": 1466,
+            "linesAdded": 172856,
             "sharePct": 32.9
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 733
+            "commits": 734
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 219
+            "commits": 220
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 4.0,
-        "commitsDelta": 45,
+        "commitsDeltaPct": 4.1,
+        "commitsDelta": 46,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 7,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1166,
-      "totalCommits": 2486,
-      "linesAdded": 300292,
+      "humanCommits": 1167,
+      "totalCommits": 2488,
+      "linesAdded": 300317,
       "releases": 71,
       "contributors": 12,
       "activeDays": 224,
