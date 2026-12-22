@@ -408,6 +408,7 @@ class SiloClient:
         total = len(rows)
         items = []
         bulk_count = 0
+        versions_only_count = 0
         fallback_count = 0
         for idx, row in enumerate(rows, 1):
             versions = [
@@ -415,16 +416,37 @@ class SiloClient:
                 if library.get("id") is None or str(entry.get("library_id")) == str(library["id"])
             ]
             has_bulk_path = bool(versions and versions[0].get("file_path"))
-            if not require_stream_details and has_bulk_path:
+            media_type = "show" if row.get("type") == "series" else row.get("type")
+            if has_bulk_path and (not require_stream_details or media_type == "show"):
                 items.append(self._normalized_item_from_catalog_row(row, library["name"], library["id"]))
                 bulk_count += 1
+            elif has_bulk_path and require_stream_details and media_type == "movie":
+                # Fast 1-call enrichment: bulk row already has file_path/root_folder/ratings,
+                # so only fetch /versions for audio/subtitle languages and runtime_mins.
+                item = self._normalized_item_from_catalog_row(row, library["name"], library["id"])
+                metadata = await self.stream_metadata(row, library["id"])
+                item.update({key: value for key, value in metadata.items() if value is not None})
+                if metadata.get("filepath"):
+                    item["media_file_path"] = metadata["filepath"]
+                    item["root_folder"] = PurePosixPath(str(metadata["filepath"]).replace("\\", "/")).parent.name
+                items.append(item)
+                versions_only_count += 1
+                if progress_callback and (versions_only_count == 1 or versions_only_count % 25 == 0 or idx == total):
+                    progress_callback(f"  [*] SILO: '{library['name']}' — {idx}/{total} items enriched (languages/runtime)...")
             else:
                 items.append(await self.normalized_item(row, library["name"], library["id"]))
                 fallback_count += 1
                 if progress_callback and (fallback_count == 1 or fallback_count % 25 == 0 or idx == total):
                     progress_callback(f"  [*] SILO: '{library['name']}' — {idx}/{total} items loaded (detailed mode)...")
         if progress_callback:
-            mode_label = "bulk fast-path" if fallback_count == 0 else f"bulk: {bulk_count}, detailed: {fallback_count}"
+            parts = []
+            if bulk_count:
+                parts.append(f"bulk: {bulk_count}")
+            if versions_only_count:
+                parts.append(f"bulk+streams: {versions_only_count}")
+            if fallback_count:
+                parts.append(f"detailed: {fallback_count}")
+            mode_label = ", ".join(parts) if parts else "bulk fast-path"
             progress_callback(f"  [+] SILO: '{library['name']}' — loaded {len(items)} item(s) ({mode_label}).")
         return items
 

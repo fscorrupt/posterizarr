@@ -4980,7 +4980,11 @@ async def _run_overlay_sync_task(
                         if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
                             continue
                         write_log(f"  [*] SILO: Scanning library '{name}' ({folder['type']})...")
-                        media_items.extend(await silo.library_items(folder, progress_callback=write_log))
+                        media_items.extend(await silo.library_items(
+                            folder,
+                            require_stream_details=(folder["type"] == "movie"),
+                            progress_callback=write_log,
+                        ))
                     write_log(f"  [+] SILO: Discovered {len(media_items)} movie/show items.")
                 elif s_type == "plex":
                     token = creds.get("token")
