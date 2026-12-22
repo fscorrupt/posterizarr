@@ -366,6 +366,7 @@ def get_dynamic_overlays_settings() -> Dict[str, Any]:
         "ratings_auto_refresh_interval_hours": 1,
         "debug_logging": False,          # Switchable debug pixel log for overlay positioning
         "concurrency": 4,                # Number of parallel items processed concurrently
+        "additional_servers": [],        # Extra media servers to push overlays to (reuses config.json credentials)
         "change_detection_enabled": True,# Fast bulk change detection for languages, cuts, runtime, status
         "change_detection_interval_minutes": 60, # Periodic auto-check interval
         "auto_resync_on_change": True,   # Automatically re-composite and sync when media changes detected
@@ -425,6 +426,14 @@ def save_dynamic_overlays_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     """Save master settings to writable storage (/config in Docker) and sync with SQLite DB."""
     cur = get_dynamic_overlays_settings()
     cur.update(settings)
+    if "additional_servers" in settings:
+        allowed_servers = ("plex", "jellyfin", "emby", "silo")
+        raw_extra = settings.get("additional_servers") or []
+        cur["additional_servers"] = list(dict.fromkeys(
+            str(s).strip().lower()
+            for s in raw_extra
+            if str(s).strip().lower() in allowed_servers
+        ))
     cur["updated_at"] = os.environ.get("CURRENT_TIME", "")
 
     if "wizard_dismissed" in settings:

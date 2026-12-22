@@ -4917,16 +4917,25 @@ async def _run_overlay_sync_task(
                 _last_sync_result = res
                 return res
 
-        # 3. Determine active servers
+        # 3. Determine active servers (primary enabled server + optional additional_servers for multi-server overlay sync)
+        additional_servers = {
+            str(s).strip().lower()
+            for s in (sync_settings.get("additional_servers") or [])
+            if str(s).strip().lower() in ("plex", "jellyfin", "emby", "silo")
+        }
         servers_to_run = []
-        if target_server in ["all", "plex"] and server_creds["plex"]["enabled"] and server_creds["plex"]["url"]:
-            servers_to_run.append("plex")
-        if target_server in ["all", "jellyfin"] and server_creds["jellyfin"]["enabled"] and server_creds["jellyfin"]["url"]:
-            servers_to_run.append("jellyfin")
-        if target_server in ["all", "emby"] and server_creds["emby"]["enabled"] and server_creds["emby"]["url"]:
-            servers_to_run.append("emby")
-        if target_server in ["all", "silo"] and server_creds.get("silo", {}).get("enabled") and server_creds["silo"]["url"]:
-            servers_to_run.append("silo")
+        extra_active = []
+        for s_name in ("plex", "jellyfin", "emby", "silo"):
+            s_cfg = server_creds.get(s_name) or {}
+            has_auth = bool(s_cfg.get("token") if s_name == "plex" else s_cfg.get("api_key"))
+            is_enabled = bool(s_cfg.get("enabled"))
+            is_extra = s_name in additional_servers and not is_enabled
+            if target_server in ["all", s_name] and s_cfg.get("url") and has_auth and (is_enabled or is_extra):
+                servers_to_run.append(s_name)
+                if is_extra:
+                    extra_active.append(s_name)
+        if extra_active:
+            write_log(f"Additional overlay target(s) enabled: {', '.join(s.upper() for s in extra_active)}")
 
         if not servers_to_run:
             msg = f"No media servers are enabled or configured matching target '{target_server}'."
@@ -7394,10 +7403,22 @@ async def detect_media_changes(
     except Exception:
         pass
 
+    additional_servers = set()
+    try:
+        from dynamic_overlays_service import get_dynamic_overlays_settings
+        additional_servers = {
+            str(s).strip().lower()
+            for s in (get_dynamic_overlays_settings().get("additional_servers") or [])
+            if str(s).strip().lower() in ("plex", "jellyfin", "emby", "silo")
+        }
+    except Exception:
+        pass
+
     creds_map = {}
     for s_name in ["plex", "jellyfin", "emby", "silo"]:
         s_data = server_info.get(s_name)
-        if s_data and s_data.get("url") and s_data.get("enabled"):
+        has_auth = bool(s_data and (s_data.get("token") if s_name == "plex" else s_data.get("api_key")))
+        if s_data and s_data.get("url") and has_auth and (s_data.get("enabled") or s_name in additional_servers):
             creds_map[s_name] = {
                 "url": s_data.get("url"),
                 "token": s_data.get("token"),

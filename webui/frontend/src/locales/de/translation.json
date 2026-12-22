@@ -439,7 +439,9 @@
       "autoResyncEnabled": "Auto-Resync aktiv",
       "manualSyncOnly": "Nur manuelle Syncs",
       "regenerateTitles": "Assets bei Titeländerung neu erstellen",
-      "regenerateTitlesDescription": "Automatische Prüfungen laufen im eingestellten Hintergrundintervall. Bereits vorhandene ImageChoices-Prüfkandidaten werden nicht automatisch neu erstellt."
+      "regenerateTitlesDescription": "Automatische Prüfungen laufen im eingestellten Hintergrundintervall. Bereits vorhandene ImageChoices-Prüfkandidaten werden nicht automatisch neu erstellt.",
+      "additionalTargetsTitle": "Zusätzliche Overlay-Push-Ziele",
+      "additionalTargetsDescription": "Überträgt fertige Overlay-Assets zusätzlich an weitere konfigurierte Media Server (URL & API-Key aus den Einstellungen), ohne mehrere Primär-Server in PowerShell zu aktivieren."
     },
     "episodeTitles": {
       "title": "Asset-Titelabgleich",
@@ -1472,7 +1474,10 @@
     },
     "openOverview": "Übersicht",
     "openHistory": "Verlauf",
-    "openPlanner": "Planer"
+    "openPlanner": "Planer",
+    "dynamicOverlaysDryRunTitle": "Dynamic Overlays befindet sich im Dry-Run-Modus",
+    "dynamicOverlaysDryRunDesc": "Direkte Media-Server-Uploads sind unterdrückt, solange Dynamic Overlays aktiv ist, und der Dry-Run-Modus verhindert jeden Push an Plex, Emby, Jellyfin oder Silo.",
+    "openDynamicOverlays": "Dynamic Overlays öffnen"
   },
   "config": {
     "title": "Konfiguration",

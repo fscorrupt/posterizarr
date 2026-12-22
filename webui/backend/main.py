@@ -24304,6 +24304,7 @@ class DynamicOverlaysSettingsRequest(BaseModel):
     fast_bulk_query_enabled: Optional[bool] = None
     debug_logging: Optional[bool] = None
     concurrency: Optional[int] = None
+    additional_servers: Optional[List[str]] = None
     wizard_dismissed: Optional[bool] = None
 
 class DynamicOverlaysVisualConfigRequest(BaseModel):

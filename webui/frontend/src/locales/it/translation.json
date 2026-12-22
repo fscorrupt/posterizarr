@@ -439,7 +439,9 @@
       "autoResyncEnabled": "Risincronizzazione automatica attiva",
       "manualSyncOnly": "Solo sincronizzazione manuale",
       "regenerateTitles": "Ricrea le immagini quando cambiano i titoli",
-      "regenerateTitlesDescription": "I controlli automatici seguono l’intervallo configurato. Le voci ImageChoices già in revisione non vengono ricreate automaticamente."
+      "regenerateTitlesDescription": "I controlli automatici seguono l’intervallo configurato. Le voci ImageChoices già in revisione non vengono ricreate automaticamente.",
+      "additionalTargetsTitle": "Destinazioni aggiuntive per gli overlay",
+      "additionalTargetsDescription": "Invia gli artwork con overlay anche ad altri server multimediali configurati (URL e chiave API dalle impostazioni), senza attivare più server primari in PowerShell."
     },
     "episodeTitles": {
       "title": "Revisione titoli degli asset",
@@ -1472,7 +1474,10 @@
     },
     "openOverview": "Panoramica",
     "openHistory": "Cronologia",
-    "openPlanner": "Pianificatore"
+    "openPlanner": "Pianificatore",
+    "dynamicOverlaysDryRunTitle": "Dynamic Overlays è in modalità Dry Run",
+    "dynamicOverlaysDryRunDesc": "I caricamenti diretti sul server multimediale sono disattivati finché Dynamic Overlays è attivo e la modalità Dry Run impedisce qualsiasi invio a Plex, Emby, Jellyfin o Silo.",
+    "openDynamicOverlays": "Apri Dynamic Overlays"
   },
   "config": {
     "title": "Configurazione",

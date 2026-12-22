@@ -298,6 +298,24 @@ function ConfigEditor() {
 
   const [useJellySync, setUseJellySync] = useState(false);
   const [useEmbySync, setUseEmbySync] = useState(false);
+  const [overlayAdditionalServers, setOverlayAdditionalServers] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_URL}/dynamic-overlays/settings`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        const extras = data?.settings?.additional_servers;
+        if (Array.isArray(extras)) {
+          setOverlayAdditionalServers(extras.map((s) => String(s).trim().toLowerCase()));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Validation State
   const [validationErrors, setValidationErrors] = useState({});
@@ -772,15 +790,19 @@ function ConfigEditor() {
     const plexEnabled = getValue("UsePlex");
     const jellyfinEnabled = getValue("UseJellyfin");
     const embyEnabled = getValue("UseEmby");
+    const siloEnabled = getValue("UseSilo");
+    const isOverlayTarget = (srv) => overlayAdditionalServers.includes(srv);
 
-    // Media Server Dependencies
-    if (["PlexUrl", "PlexToken", "PlexLibstoExclude", "PlexUploadExistingAssets", "PlexUpload"].includes(key) && !plexEnabled) return true;
-    if (["JellyfinUrl", "JellyfinAPIKey", "JellyfinLibstoExclude"].includes(key) && !jellyfinEnabled && !useJellySync) return true;
+    // Media Server Dependencies (keep connection fields editable if selected as Dynamic Overlays additional push target)
+    if (["PlexUrl", "PlexToken", "PlexLibstoExclude"].includes(key) && !plexEnabled && !isOverlayTarget("plex")) return true;
+    if (["PlexUploadExistingAssets", "PlexUpload"].includes(key) && !plexEnabled) return true;
+    if (["JellyfinUrl", "JellyfinAPIKey", "JellyfinLibstoExclude"].includes(key) && !jellyfinEnabled && !useJellySync && !isOverlayTarget("jellyfin")) return true;
     if (["JellyfinUploadExistingAssets", "JellyfinReplaceThumbwithBackdrop"].includes(key) && !jellyfinEnabled) return true;
     if (key === "JellyfinReplaceThumbwithBackdropExclusively" && (!jellyfinEnabled || !getValue("JellyfinReplaceThumbwithBackdrop"))) return true;
-    if (["EmbyUrl", "EmbyAPIKey", "EmbyLibstoExclude"].includes(key) && !embyEnabled && !useEmbySync) return true;
+    if (["EmbyUrl", "EmbyAPIKey", "EmbyLibstoExclude"].includes(key) && !embyEnabled && !useEmbySync && !isOverlayTarget("emby")) return true;
     if (["EmbyUploadExistingAssets", "EmbyReplaceThumbwithBackdrop"].includes(key) && !embyEnabled) return true;
     if (key === "EmbyReplaceThumbwithBackdropExclusively" && (!embyEnabled || !getValue("EmbyReplaceThumbwithBackdrop"))) return true;
+    if (["SiloUrl", "SiloAPIKey", "SiloProfileId", "SiloLibstoExclude"].includes(key) && !siloEnabled && !isOverlayTarget("silo")) return true;
 
     // Season Template Dependencies
     if (key === "AutoUpdateExistingSeasonPosters" && !getValue("AutoCreateSeasonTemplate")) return true;

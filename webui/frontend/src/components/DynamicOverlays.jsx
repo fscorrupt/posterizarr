@@ -751,6 +751,7 @@ export default function DynamicOverlays() {
     rating_cache_ttl_days: 7,
     ratings_auto_refresh_enabled: true,
     ratings_auto_refresh_interval_hours: 1,
+    additional_servers: [],
     change_detection_dry_run: true
   });
   const isChangeDetectionDryRun = featureSettings?.change_detection_dry_run !== false;
@@ -12026,6 +12027,55 @@ export default function DynamicOverlays() {
                       </button>
                     )}
                   </div>
+                </div>
+              </div>
+
+              {/* Setting 4: Additional Overlay Sync Targets (multi-server push) */}
+              <div
+                id="overlay-setting-additional_servers"
+                className="p-4 rounded-xl border bg-theme-hover/40 border-theme flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="text-xs font-bold text-theme-text flex items-center gap-1.5">
+                    <Server className="w-3.5 h-3.5 text-theme-muted" />
+                    {t("dynamicOverlays.changeDetection.additionalTargetsTitle")}
+                  </div>
+                  <div className="text-[11px] text-theme-muted mt-1 leading-relaxed">
+                    {t("dynamicOverlays.changeDetection.additionalTargetsDescription")}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: "plex", label: "Plex" },
+                    { id: "jellyfin", label: "Jellyfin" },
+                    { id: "emby", label: "Emby" },
+                    { id: "silo", label: "Silo" },
+                  ].map((srv) => {
+                    const current = Array.isArray(featureSettings?.additional_servers)
+                      ? featureSettings.additional_servers
+                      : [];
+                    const isSelected = current.includes(srv.id);
+                    return (
+                      <button
+                        key={srv.id}
+                        type="button"
+                        disabled={isUpdatingFeatureSettings}
+                        onClick={() => {
+                          const next = isSelected
+                            ? current.filter((x) => x !== srv.id)
+                            : [...current, srv.id];
+                          handleUpdateDynamicSettings({ additional_servers: next });
+                        }}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                          isSelected
+                            ? "bg-theme-primary/15 border-theme-primary text-theme-primary"
+                            : "bg-theme-card border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                        }`}
+                      >
+                        {srv.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>

@@ -319,9 +319,10 @@ function Dashboard() {
       const response = await fetch(`${API_URL}/dynamic-overlays/settings`);
       if (!response.ok) return;
       const data = await response.json();
+      const s = data?.settings || data;
       setDynamicOverlaysStatus({
-        enabled: Boolean(data?.enabled),
-        dryRun: Boolean(data?.change_detection_dry_run),
+        enabled: Boolean(s?.enabled),
+        dryRun: Boolean(s?.change_detection_dry_run),
       });
     } catch {
       // Non-critical status banner
@@ -1347,10 +1348,10 @@ function Dashboard() {
             <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
             <div className="min-w-0">
               <h3 className="text-xs sm:text-sm font-bold text-amber-300">
-                Dynamic Overlays is in Dry Run mode
+                {t("dashboard.dynamicOverlaysDryRunTitle")}
               </h3>
               <p className="text-xs text-amber-200/80 mt-0.5">
-                Direct media server uploads are suppressed while Dynamic Overlays is enabled, and Dry Run prevents pushing anything to Plex, Emby, Jellyfin, or Silo.
+                {t("dashboard.dynamicOverlaysDryRunDesc")}
               </p>
             </div>
           </div>
@@ -1359,7 +1360,7 @@ function Dashboard() {
             className="px-3 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-200 border border-amber-500/30 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 shrink-0"
           >
             <Settings className="w-3.5 h-3.5" />
-            <span>Open Dynamic Overlays</span>
+            <span>{t("dashboard.openDynamicOverlays")}</span>
           </Link>
         </div>
       )}

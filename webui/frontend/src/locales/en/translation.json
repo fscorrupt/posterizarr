@@ -439,7 +439,9 @@
       "autoResyncEnabled": "Auto-resync enabled",
       "manualSyncOnly": "Manual sync only",
       "regenerateTitles": "Recreate artwork when titles change",
-      "regenerateTitlesDescription": "Automatic checks run at the configured background interval. Existing ImageChoices review candidates are not recreated automatically."
+      "regenerateTitlesDescription": "Automatic checks run at the configured background interval. Existing ImageChoices review candidates are not recreated automatically.",
+      "additionalTargetsTitle": "Additional Overlay Push Targets",
+      "additionalTargetsDescription": "Push overlaid artwork to extra configured media servers using their URL and API key from Settings — without enabling multiple primary servers in PowerShell."
     },
     "episodeTitles": {
       "title": "Asset Title Review",
@@ -1472,7 +1474,10 @@
     },
     "openOverview": "Overview",
     "openHistory": "History",
-    "openPlanner": "Planner"
+    "openPlanner": "Planner",
+    "dynamicOverlaysDryRunTitle": "Dynamic Overlays is in Dry Run mode",
+    "dynamicOverlaysDryRunDesc": "Direct media server uploads are suppressed while Dynamic Overlays is enabled, and Dry Run prevents pushing anything to Plex, Emby, Jellyfin, or Silo.",
+    "openDynamicOverlays": "Open Dynamic Overlays"
   },
   "config": {
     "title": "Configuration",
