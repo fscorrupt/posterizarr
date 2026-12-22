@@ -4967,7 +4967,11 @@ async def _run_overlay_sync_task(
                     write_log(f"Instant Target Mode: Fetched {len(media_items)} item(s) directly by ID on {s_type.upper()}.")
                 elif s_type == "silo":
                     silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
+                    write_log("  [*] SILO: Querying libraries...")
                     for folder in await silo.libraries():
+                        if _cancel_requested:
+                            write_log("  [!] SILO: Scan cancelled by user.")
+                            break
                         name = folder["name"]
                         if name.casefold() in {str(entry).casefold() for entry in excluded}:
                             continue
@@ -4975,7 +4979,8 @@ async def _run_overlay_sync_task(
                             continue
                         if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
                             continue
-                        media_items.extend(await silo.library_items(folder))
+                        write_log(f"  [*] SILO: Scanning library '{name}' ({folder['type']})...")
+                        media_items.extend(await silo.library_items(folder, progress_callback=write_log))
                     write_log(f"  [+] SILO: Discovered {len(media_items)} movie/show items.")
                 elif s_type == "plex":
                     token = creds.get("token")

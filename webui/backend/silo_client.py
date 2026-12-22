@@ -401,12 +401,15 @@ class SiloClient:
             "streams_verified": False,
         }
 
-    async def library_items(self, library, item_id=None, require_stream_details=False):
+    async def library_items(self, library, item_id=None, require_stream_details=False, progress_callback=None):
         rows = await self.catalog(
             library["id"], library["type"], item_id, include_file_paths=True
         )
+        total = len(rows)
         items = []
-        for row in rows:
+        bulk_count = 0
+        fallback_count = 0
+        for idx, row in enumerate(rows, 1):
             versions = [
                 entry for entry in (row.get("versions") or [])
                 if library.get("id") is None or str(entry.get("library_id")) == str(library["id"])
@@ -414,8 +417,15 @@ class SiloClient:
             has_bulk_path = bool(versions and versions[0].get("file_path"))
             if not require_stream_details and has_bulk_path:
                 items.append(self._normalized_item_from_catalog_row(row, library["name"], library["id"]))
+                bulk_count += 1
             else:
                 items.append(await self.normalized_item(row, library["name"], library["id"]))
+                fallback_count += 1
+                if progress_callback and (fallback_count == 1 or fallback_count % 25 == 0 or idx == total):
+                    progress_callback(f"  [*] SILO: '{library['name']}' — {idx}/{total} items loaded (detailed mode)...")
+        if progress_callback:
+            mode_label = "bulk fast-path" if fallback_count == 0 else f"bulk: {bulk_count}, detailed: {fallback_count}"
+            progress_callback(f"  [+] SILO: '{library['name']}' — loaded {len(items)} item(s) ({mode_label}).")
         return items
 
     async def collections(self, library_id=None):
