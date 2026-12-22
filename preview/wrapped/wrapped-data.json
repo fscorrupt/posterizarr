@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T06:02:38.960116+00:00",
+  "generatedAt": "2026-12-22T06:03:30.577191+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1009,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3663000,
+    "totalPulls": 3663008,
     "totalPullsFormatted": "3.66M",
-    "last30dPulls": 1096122,
+    "last30dPulls": 1096130,
     "last30dDays": 30,
-    "avgDailyPulls": 36537,
+    "avgDailyPulls": 36538,
     "peakDay": {
       "date": "2026-12-14",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-21",
-        "pulls": 11880
+        "pulls": 11888
       }
     ]
   },
@@ -1007,10 +1007,10 @@
         ]
       },
       "git": {
-        "totalCommits": 2468,
+        "totalCommits": 2472,
         "humanCommits": 1161,
-        "mergeCommits": 203,
-        "botCommits": 1104,
+        "mergeCommits": 205,
+        "botCommits": 1106,
         "linesAdded": 299935,
         "linesDeleted": 150524,
         "netLines": 149411,
@@ -1295,7 +1295,7 @@
         ]
       },
       "github": {
-        "mergedPRs": 156,
+        "mergedPRs": 157,
         "closedIssues": 85,
         "githubReleases": 70,
         "releaseHighlights": [
@@ -1432,13 +1432,13 @@
       "year": "2026",
       "era": "The v4 Platform Era",
       "humanCommits": 1161,
-      "totalCommits": 2468,
+      "totalCommits": 2472,
       "linesAdded": 299935,
       "releases": 70,
       "contributors": 12,
       "activeDays": 224,
       "starsGained": 338,
-      "mergedPRs": 156,
+      "mergedPRs": 157,
       "closedIssues": 85,
       "totalFiles": 509
     }
