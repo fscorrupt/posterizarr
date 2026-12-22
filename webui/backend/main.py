@@ -12455,6 +12455,46 @@ async def bulk_delete_titlecards(request: BulkDeleteRequest):
 # ============================================================================
 
 
+def _remove_nested_gallery_assets_from_cache(cache_key: str, deleted_paths: List[str]) -> int:
+    """Immediately prune deleted asset paths from a nested gallery cache (manual_gallery / backup_gallery)."""
+    normalized = {
+        str(p or "").replace("\\", "/").strip("/")
+        for p in deleted_paths
+        if str(p or "").strip()
+    }
+    if not normalized:
+        return 0
+    gallery = asset_cache.get(cache_key)
+    if not isinstance(gallery, dict):
+        return 0
+    removed_total = 0
+    new_libraries = []
+    for lib in gallery.get("libraries", []):
+        new_folders = []
+        for folder in lib.get("folders", []):
+            orig_assets = folder.get("assets", [])
+            kept_assets = [
+                a for a in orig_assets
+                if str(a.get("path") or "").replace("\\", "/").strip("/") not in normalized
+            ]
+            removed_here = len(orig_assets) - len(kept_assets)
+            removed_total += removed_here
+            if kept_assets:
+                updated_folder = dict(folder)
+                updated_folder["assets"] = kept_assets
+                updated_folder["asset_count"] = len(kept_assets)
+                new_folders.append(updated_folder)
+        if new_folders:
+            updated_lib = dict(lib)
+            updated_lib["folders"] = new_folders
+            updated_lib["folder_count"] = len(new_folders)
+            new_libraries.append(updated_lib)
+    if removed_total > 0:
+        gallery["libraries"] = new_libraries
+        gallery["total_assets"] = max(0, int(gallery.get("total_assets", 0)) - removed_total)
+    return removed_total
+
+
 @app.get("/api/manual-assets-gallery")
 async def get_manual_assets_gallery():
     """Get all assets from manualassets directory - (uses cache)"""
@@ -12500,6 +12540,10 @@ async def delete_manual_asset(path: str):
         # Delete the file
         file_path.unlink()
         logger.info(f"Deleted manual asset: {file_path}")
+
+        # Immediately prune from cached gallery and mark cache stale
+        _remove_nested_gallery_assets_from_cache("manual_gallery", [path])
+        asset_cache["last_scanned"] = 0
 
         return {
             "success": True,
@@ -12551,6 +12595,10 @@ async def bulk_delete_manual_assets(request: BulkDeleteRequest):
             except Exception as e:
                 failed.append({"path": path, "error": str(e)})
                 logger.error(f"Error deleting manual asset {path}: {e}")
+
+        if deleted:
+            _remove_nested_gallery_assets_from_cache("manual_gallery", deleted)
+            asset_cache["last_scanned"] = 0
 
         return {
             "success": True,
@@ -12618,8 +12666,9 @@ async def delete_backup_asset(path: str):
         file_path.unlink()
         logger.info(f"Deleted backup asset: {file_path}")
 
-        # Trigger background scan to update cache
-        threading.Thread(target=scan_and_cache_assets, daemon=True).start()
+        # Immediately prune from cached gallery and mark cache stale
+        _remove_nested_gallery_assets_from_cache("backup_gallery", [path])
+        asset_cache["last_scanned"] = 0
 
         return {"success": True, "message": f"Backup asset '{path}' deleted successfully"}
     except HTTPException:
@@ -12655,8 +12704,9 @@ async def bulk_delete_backup_assets(request: BulkDeleteRequest):
             except Exception as e:
                 failed.append({"path": path, "error": str(e)})
 
-        # Trigger background scan
-        threading.Thread(target=scan_and_cache_assets, daemon=True).start()
+        if deleted:
+            _remove_nested_gallery_assets_from_cache("backup_gallery", deleted)
+            asset_cache["last_scanned"] = 0
 
         return {
             "success": True,
