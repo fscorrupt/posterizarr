@@ -150,11 +150,46 @@ class SiloClient:
             params={"image_size": "original"}, headers=await self.profile_headers()
         )
 
+    async def lookup_items(self, items, library_id=None):
+        """Resolve up to 200 catalog items by content_id/imdb_id/tvdb_id/tmdb_id.
+
+        Returns ``None`` on HTTP 404/405 so callers can fall back to ``catalog()``
+        on older Silo servers that do not expose ``/admin/catalog/items/lookup``.
+        """
+        payload = {"items": list(items)[:200]}
+        if library_id is not None:
+            payload["library_id"] = str(library_id)
+        try:
+            body = await self.request("POST", "/admin/catalog/items/lookup", json=payload)
+        except SiloError as exc:
+            if exc.status in (404, 405):
+                return None
+            raise
+        if not isinstance(body, dict) or not isinstance(body.get("items"), list):
+            raise SiloError("Silo returned an invalid lookup result")
+        return body["items"]
+
     async def seasons(self, series_id):
         return await self.collection(
             f"/catalog/series/{quote(str(series_id), safe='')}/seasons",
             {"image_size": "original"}, headers=await self.profile_headers()
         )
+
+    async def season_episodes(self, series_id, season_number):
+        """List episodes for a single season.
+
+        Returns ``None`` on HTTP 404/405 so callers can fall back to
+        ``catalog(media_type="episode")`` on older Silo servers.
+        """
+        try:
+            return await self.collection(
+                f"/catalog/series/{quote(str(series_id), safe='')}/seasons/{int(season_number)}/episodes",
+                {"image_size": "original"}, headers=await self.profile_headers()
+            )
+        except SiloError as exc:
+            if exc.status in (404, 405):
+                return None
+            raise
 
     async def files(self, item_id):
         return await self.collection(f"/admin/items/{quote(str(item_id), safe='')}/files", {"limit": 200})

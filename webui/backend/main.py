@@ -5409,9 +5409,18 @@ async def _push_mediux_items_to_media_servers(
                 silo_lib_id: Optional[str] = None
                 silo_episode_map: Dict[tuple, str] = dict(targets.get("other_episode_keys") or {})
                 silo_episodes_fetched = False
+                silo_episode_seasons_fetched: set = set()
                 silo_season_map: Optional[Dict[int, str]] = None
 
                 # Fallback to live Silo API lookup if the item is not yet in media_export.db
+                if not silo_item_id and tmdb_clean:
+                    lookup_type = "series" if is_show else "movie"
+                    looked_up = await silo.lookup_items([{"tmdb_id": tmdb_clean, "type": lookup_type}])
+                    if looked_up:
+                        first_match = looked_up[0]
+                        if first_match.get("content_id") is not None:
+                            silo_item_id = str(first_match["content_id"])
+
                 if not silo_item_id:
                     silo_libs = await silo.libraries()
                     candidate_libs = [lib for lib in silo_libs if lib.get("type") == target_type]
@@ -5486,8 +5495,26 @@ async def _push_mediux_items_to_media_servers(
                                 s_num = int(entry.get("season_number") or 0)
                                 e_num = int(entry.get("episode_number") or 0)
                                 ep_id = silo_episode_map.get((s_num, e_num))
-                                # Fallback to live Silo episode catalog if missing from media_export.db
-                                if not ep_id and not silo_episodes_fetched:
+                                season_eps_supported = True
+                                # Fallback to targeted per-season episode endpoint first (faster on large libraries)
+                                if not ep_id and s_num not in silo_episode_seasons_fetched:
+                                    silo_episode_seasons_fetched.add(s_num)
+                                    season_eps = await silo.season_episodes(silo_item_id, s_num)
+                                    if season_eps is None:
+                                        season_eps_supported = False
+                                    else:
+                                        for ep_obj in season_eps:
+                                            eid = ep_obj.get("content_id")
+                                            es = ep_obj.get("season_number")
+                                            ee = ep_obj.get("episode_number")
+                                            if eid is not None and es is not None and ee is not None:
+                                                try:
+                                                    silo_episode_map[(int(es), int(ee))] = str(eid)
+                                                except (TypeError, ValueError):
+                                                    pass
+                                        ep_id = silo_episode_map.get((s_num, e_num))
+                                # Fallback to full episode catalog only on older Silo servers without season_episodes
+                                if not ep_id and not season_eps_supported and not silo_episodes_fetched:
                                     silo_episodes_fetched = True
                                     ep_rows = await silo.catalog(library_id=silo_lib_id, media_type="episode")
                                     for ep_obj in ep_rows:
