@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T09:41:04.879087+00:00",
+  "generatedAt": "2026-12-22T09:44:47.334965+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1009,
@@ -12,9 +12,9 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3670634,
+    "totalPulls": 3670645,
     "totalPullsFormatted": "3.67M",
-    "last30dPulls": 1103756,
+    "last30dPulls": 1103767,
     "last30dDays": 30,
     "avgDailyPulls": 36792,
     "peakDay": {
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-22",
-        "pulls": 19514
+        "pulls": 19525
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2480,
-        "humanCommits": 1163,
+        "totalCommits": 2482,
+        "humanCommits": 1164,
         "mergeCommits": 207,
-        "botCommits": 1110,
-        "linesAdded": 300018,
-        "linesDeleted": 150530,
-        "netLines": 149488,
+        "botCommits": 1111,
+        "linesAdded": 300082,
+        "linesDeleted": 150532,
+        "netLines": 149550,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          60
+          61
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          45222
+          45286
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           227,
-          208,
+          209,
           203,
           232,
           176,
@@ -1069,7 +1069,7 @@
           116,
           154,
           150,
-          123,
+          124,
           68,
           86,
           59,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-22",
-          "hash": "c09ef1bf",
-          "subject": "Detect Docker host distributions in telemetry"
+          "hash": "cb8cad64",
+          "subject": "Improve Silo item and episode lookups"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1133,
+              "commits": 1134,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 966,
-            "linesAdded": 170017,
+            "touches": 968,
+            "linesAdded": 170081,
             "sharePct": 21.8
           },
           {
@@ -1208,7 +1208,7 @@
             "label": "Config & Other",
             "touches": 202,
             "linesAdded": 153207,
-            "sharePct": 4.6
+            "sharePct": 4.5
           },
           {
             "id": "infra",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 730
+            "commits": 731
           },
           {
             "label": "Docs & Guides",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 3.7,
-        "commitsDelta": 42,
+        "commitsDeltaPct": 3.8,
+        "commitsDelta": 43,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 7,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1163,
-      "totalCommits": 2480,
-      "linesAdded": 300018,
+      "humanCommits": 1164,
+      "totalCommits": 2482,
+      "linesAdded": 300082,
       "releases": 71,
       "contributors": 12,
       "activeDays": 224,
