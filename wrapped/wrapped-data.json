@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T06:32:00.557454+00:00",
+  "generatedAt": "2026-12-22T06:51:45.604616+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1009,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3664645,
+    "totalPulls": 3664690,
     "totalPullsFormatted": "3.66M",
-    "last30dPulls": 1097767,
+    "last30dPulls": 1097812,
     "last30dDays": 30,
-    "avgDailyPulls": 36592,
+    "avgDailyPulls": 36594,
     "peakDay": {
       "date": "2026-12-14",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-21",
-        "pulls": 13525
+        "pulls": 13570
       }
     ]
   },
@@ -1267,9 +1267,9 @@
         }
       },
       "releases": {
-        "count": 70,
+        "count": 71,
         "firstTag": "2.2.15",
-        "lastTag": "4.0.12",
+        "lastTag": "4.0.13",
         "majorMinorTags": [
           "3.0.0",
           "3.1.0",
@@ -1291,13 +1291,13 @@
           7,
           1,
           7,
-          6
+          7
         ]
       },
       "github": {
         "mergedPRs": 158,
         "closedIssues": 86,
-        "githubReleases": 70,
+        "githubReleases": 71,
         "releaseHighlights": [
           {
             "tag": "4.0.0",
@@ -1362,8 +1362,8 @@
         "prevYear": "2025",
         "commitsDeltaPct": 3.6,
         "commitsDelta": 40,
-        "releasesDeltaPct": -47.0,
-        "releasesDelta": -62,
+        "releasesDeltaPct": -46.2,
+        "releasesDelta": -61,
         "contributorsDelta": 7,
         "linesDeltaPct": 18.1,
         "starsDeltaPct": -34.2,
@@ -1434,7 +1434,7 @@
       "humanCommits": 1161,
       "totalCommits": 2474,
       "linesAdded": 299935,
-      "releases": 70,
+      "releases": 71,
       "contributors": 12,
       "activeDays": 224,
       "starsGained": 338,
