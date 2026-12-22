@@ -9,6 +9,20 @@
     "imageUrl": "https://raw.githubusercontent.com/fscorrupt/posterizarr/main/docs/images/Plugin_logo.png",
     "versions": [
       {
+        "version": "4.0.12.0",
+        "changelog": "Official Release 4.0.12",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/fscorrupt/posterizarr/releases/download/4.0.12/Posterizarr.Plugin_v4.0.12-jf12.zip",
+        "checksum": "864484CB375BEF36E60A35D4E5B1402F"
+      },
+      {
+        "version": "4.0.12.0",
+        "changelog": "Official Release 4.0.12",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/fscorrupt/posterizarr/releases/download/4.0.12/Posterizarr.Plugin_v4.0.12.zip",
+        "checksum": "1FA51B255933E4BD8B84A1B978976E24"
+      },
+      {
         "version": "4.0.11.0",
         "changelog": "Official Release 4.0.11",
         "targetAbi": "12.0.0.0",
