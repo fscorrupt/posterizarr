@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T11:00:28.196023+00:00",
+  "generatedAt": "2026-12-22T12:43:28.275098+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1009,
+    "stars": 1010,
     "forks": 42,
     "openIssues": 1,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3672884,
-    "totalPullsFormatted": "3.67M",
-    "last30dPulls": 1106006,
+    "totalPulls": 3676711,
+    "totalPullsFormatted": "3.68M",
+    "last30dPulls": 1109833,
     "last30dDays": 30,
-    "avgDailyPulls": 36867,
+    "avgDailyPulls": 36994,
     "peakDay": {
       "date": "2026-12-15",
       "pulls": 44128
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-22",
-        "pulls": 21764
+        "pulls": 25591
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2494,
-        "humanCommits": 1170,
+        "totalCommits": 2496,
+        "humanCommits": 1171,
         "mergeCommits": 207,
-        "botCommits": 1117,
-        "linesAdded": 300486,
-        "linesDeleted": 150580,
-        "netLines": 149906,
+        "botCommits": 1118,
+        "linesAdded": 300523,
+        "linesDeleted": 150596,
+        "netLines": 149927,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          67
+          68
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          45690
+          45727
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           227,
-          215,
+          216,
           203,
           232,
           176,
@@ -1072,7 +1072,7 @@
           124,
           74,
           86,
-          59,
+          60,
           76,
           90,
           51,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-22",
-          "hash": "bfc93bcb",
-          "subject": "Enrich SILO movie stream details"
+          "hash": "5782572b",
+          "subject": "Share Silo rate limits and cache profiles"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1140,
+              "commits": 1141,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 976,
-            "linesAdded": 170408,
+            "touches": 977,
+            "linesAdded": 170445,
             "sharePct": 21.9
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 737
+            "commits": 738
           },
           {
             "label": "Docs & Guides",
@@ -1355,18 +1355,18 @@
             ]
           }
         ],
-        "starsGained": 338,
-        "cumulativeStars": 1009
+        "starsGained": 339,
+        "cumulativeStars": 1010
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 4.4,
-        "commitsDelta": 49,
+        "commitsDeltaPct": 4.5,
+        "commitsDelta": 50,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 7,
         "linesDeltaPct": 18.3,
-        "starsDeltaPct": -34.2,
+        "starsDeltaPct": -34.0,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1431,13 +1431,13 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1170,
-      "totalCommits": 2494,
-      "linesAdded": 300486,
+      "humanCommits": 1171,
+      "totalCommits": 2496,
+      "linesAdded": 300523,
       "releases": 71,
       "contributors": 12,
       "activeDays": 224,
-      "starsGained": 338,
+      "starsGained": 339,
       "mergedPRs": 159,
       "closedIssues": 86,
       "totalFiles": 509
