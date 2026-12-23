@@ -5338,7 +5338,10 @@ async def _run_overlay_sync_task(
                         target_server=s_type,
                         library=library,
                         base_dir=base_dir,
-                        config_path=config_path
+                        config_path=config_path,
+                        progress_callback=write_log,
+                        preloaded_items={s_type: media_items} if s_type == "silo" else None,
+                        should_cancel=lambda: _cancel_requested,
                     )
                     changed_ids = {str(c["id"]) for c in change_report.get("changes", [])}
                     media_items = [it for it in media_items if str(it["id"]) in changed_ids]
@@ -7528,7 +7531,10 @@ async def detect_media_changes(
     target_server: str = "all",
     library: str = "all",
     base_dir: Optional[Path] = None,
-    config_path: Optional[Path] = None
+    config_path: Optional[Path] = None,
+    progress_callback: Optional[Callable[[str], None]] = None,
+    preloaded_items: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    should_cancel: Optional[Callable[[], bool]] = None,
 ) -> Dict[str, Any]:
     """
     High-speed bulk change autodetection for media items across Plex, Jellyfin, and Emby.
@@ -7650,57 +7656,76 @@ async def detect_media_changes(
             cache_map = cache.load_cache_map(s_type)
 
             if s_type == "silo":
-                silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
-                silo_episode_cache: Dict[str, List[Dict[str, Any]]] = {}
-                for folder in await silo.libraries():
-                    name = folder["name"]
-                    if name.lower() in excluded or (library != "all" and name.casefold() != library.casefold()):
-                        continue
-                    if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
-                        continue
-                    for item in await silo.library_items(folder):
-                        clean_asset = find_clean_asset(real_asset_path, name, item["root_folder"], item["title"], "poster", year=item.get("year"), dir_cache=dir_cache)
-                        if not clean_asset:
+                excluded_cf = {str(x).casefold() for x in excluded}
+                if preloaded_items is not None and "silo" in preloaded_items:
+                    silo_items = list(preloaded_items["silo"])
+                    if progress_callback:
+                        progress_callback(f"  [*] SILO: Reusing {len(silo_items)} already-loaded item(s) for change detection.")
+                else:
+                    silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
+                    silo_items = []
+                    for folder in await silo.libraries():
+                        if should_cancel and should_cancel():
+                            if progress_callback:
+                                progress_callback("  [!] SILO: Change detection cancelled by user.")
+                            break
+                        name = folder["name"]
+                        if name.casefold() in excluded_cf or (library != "all" and name.casefold() != library.casefold()):
                             continue
-                        total_scanned += 1
-                        cached = cache_map.get(("silo", item["id"], "poster"))
-                        differences = []
-                        if not cached or cached.get("status") not in ("synced", "skipped"):
-                            differences.append("new")
-                        else:
-                            if abs(clean_asset.stat().st_mtime - float(cached.get("clean_asset_mtime") or 0)) > 1:
-                                differences.append("asset_modified")
-                            silo_rules = resolve_library_rules(name, "show", library_rules_map)[1]
-                            silo_needs_streams = _rules_need_parent_stream_aggregation(overlays_dir, silo_rules)
-                            if item["media_type"] == "show" and silo_needs_streams:
-                                stream_data = await fetch_show_episode_stream_data(
-                                    http_client,
-                                    "silo",
-                                    s_url,
-                                    item["id"],
-                                    creds,
-                                    cache_map,
-                                    library_id=item.get("library_id") or folder["id"],
-                                    silo_episode_cache=silo_episode_cache,
-                                )
-                                if stream_data:
-                                    item.update({k: v for k, v in stream_data["aggregate"].items() if k != "filepath" or v})
+                        if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
+                            continue
+                        if progress_callback:
+                            progress_callback(f"  [*] SILO: Checking library '{name}' ({folder['type']}) for changes...")
+                        silo_items.extend(await silo.library_items(
+                            folder,
+                            require_stream_details=(folder["type"] == "movie"),
+                            progress_callback=progress_callback,
+                        ))
+
+                silo_total = len(silo_items)
+                for idx, item in enumerate(silo_items, 1):
+                    if should_cancel and should_cancel():
+                        if progress_callback:
+                            progress_callback("  [!] SILO: Change detection cancelled by user.")
+                        break
+                    if progress_callback and (idx == 1 or idx % 250 == 0 or idx == silo_total):
+                        progress_callback(f"  [*] SILO: Evaluated {idx}/{silo_total} item(s) against cache...")
+                    name = item.get("library_name") or ""
+                    if name.casefold() in excluded_cf or (library != "all" and name.casefold() != library.casefold()):
+                        continue
+                    if not resolve_library_rules(name, item.get("media_type") or "", library_rules_map)[1]:
+                        continue
+                    clean_asset = find_clean_asset(real_asset_path, name, item["root_folder"], item["title"], "poster", year=item.get("year"), dir_cache=dir_cache)
+                    if not clean_asset:
+                        continue
+                    total_scanned += 1
+                    cached = cache_map.get(("silo", item["id"], "poster"))
+                    differences = []
+                    if not cached or cached.get("status") not in ("synced", "skipped"):
+                        differences.append("new")
+                    else:
+                        if abs(clean_asset.stat().st_mtime - float(cached.get("clean_asset_mtime") or 0)) > 1:
+                            differences.append("asset_modified")
+                        # Movies already carry per-version stream metadata from require_stream_details=True.
+                        # Shows are NOT expanded per-episode during bulk change detection to avoid
+                        # thousands of sequential /versions requests under SILO rate-limit pacing.
+                        if item.get("media_type") == "movie":
                             if sorted(item.get("audio_languages") or []) != sorted(filter(None, (cached.get("detected_languages") or "").split(","))):
                                 differences.append("languages")
-                            for category, current_key, cached_key in (("editions", "edition", "edition"), ("runtimes", "runtime_mins", "runtime_mins"), ("status", "status", "show_status")):
-                                if item.get(current_key) != cached.get(cached_key):
-                                    differences.append(category)
                             if item.get("resolution") != cached.get("detected_resolution") or item.get("audio_codec") != cached.get("detected_audio_codec"):
                                 differences.append("metadata")
                             snapshot = json.loads(cached.get("attr_snapshot") or "{}")
                             if any(bool(item.get(key)) != bool(snapshot.get(key)) for key in ("has_hdr", "has_dolby_vision")) and "metadata" not in differences:
                                 differences.append("metadata")
-                        if differences:
-                            for category in differences:
-                                summary[category] = summary.get(category, 0) + 1
-                            changed_items.append({"id": item["id"], "title": item["title"], "library": name, "server_type": "silo",
-                                "media_type": item["media_type"], "change_types": differences, "details": ", ".join(differences),
-                                "cached": None, "current": {"edition": item.get("edition"), "runtime_mins": item.get("runtime_mins"), "status": item.get("status")}})
+                        for category, current_key, cached_key in (("editions", "edition", "edition"), ("runtimes", "runtime_mins", "runtime_mins"), ("status", "status", "show_status")):
+                            if item.get(current_key) != cached.get(cached_key):
+                                differences.append(category)
+                    if differences:
+                        for category in differences:
+                            summary[category] = summary.get(category, 0) + 1
+                        changed_items.append({"id": item["id"], "title": item["title"], "library": name, "server_type": "silo",
+                            "media_type": item["media_type"], "change_types": differences, "details": ", ".join(differences),
+                            "cached": None, "current": {"edition": item.get("edition"), "runtime_mins": item.get("runtime_mins"), "status": item.get("status")}})
             elif s_type == "plex":
                 token = creds.get("token")
                 try:
