@@ -9,18 +9,49 @@ function Invoke-SiloApi {
     }
     $requestHeaders = @{ Authorization = "Bearer $OtherMediaServerApiKey" }
     if ($Profile) { $requestHeaders['X-Profile-Id'] = $global:SiloProfileId }
+    if ($null -eq $global:SiloMinIntervalMs) { $global:SiloMinIntervalMs = 0 }
+    if ($null -eq $global:SiloRateLimitRetries) { $global:SiloRateLimitRetries = 0 }
     $attempt = 0
     while ($true) {
+        if ($attempt -eq 0 -and $global:SiloMinIntervalMs -gt 0 -and $global:SiloNextRequestUtc) {
+            $waitMs = [int][Math]::Ceiling(($global:SiloNextRequestUtc - [DateTime]::UtcNow).TotalMilliseconds)
+            if ($waitMs -gt 0) {
+                Start-Sleep -Milliseconds $waitMs
+            }
+        }
+        if ($global:SiloMinIntervalMs -gt 0) {
+            $global:SiloNextRequestUtc = [DateTime]::UtcNow.AddMilliseconds($global:SiloMinIntervalMs)
+        }
         try {
             return Invoke-RestMethod -Uri $uri -Headers $requestHeaders -Method Get -MaximumRedirection 0 -TimeoutSec 45 -ErrorAction Stop
         } catch {
-            $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+            $response = $_.Exception.Response
+            $status = if ($response) { [int]$response.StatusCode } else { 0 }
             # Reads are idempotent, so rate-limited requests can be retried safely
             if ($status -eq 429 -and $attempt -lt 5) {
                 $attempt++
-                $retryAfter = $_.Exception.Response.Headers.RetryAfter.Delta.TotalSeconds
-                $delay = if ($retryAfter -gt 0) { [Math]::Min([int][Math]::Ceiling($retryAfter), 60) } else { 2 * $attempt }
-                Write-Entry -Subtext "Silo rate limit hit at $Path. Retrying in ${delay}s... (Attempt $attempt/5)" -Path $global:configLogging -Color Yellow -log Warning
+                $global:SiloRateLimitRetries++
+                $retryAfter = 0
+                if ($response.Headers -and $response.Headers.RetryAfter) {
+                    if ($response.Headers.RetryAfter.Delta) {
+                        $retryAfter = $response.Headers.RetryAfter.Delta.TotalSeconds
+                    } elseif ($response.Headers.RetryAfter.Date) {
+                        $retryAfter = ($response.Headers.RetryAfter.Date.UtcDateTime - [DateTime]::UtcNow).TotalSeconds
+                    }
+                }
+                $delay = if ($retryAfter -gt 0) { [Math]::Min([int][Math]::Ceiling($retryAfter), 60) } else { [Math]::Min(2 * $attempt, 60) }
+                if ($global:SiloMinIntervalMs -le 0) {
+                    $global:SiloMinIntervalMs = 250
+                    Write-Entry -Subtext "Silo rate limit hit; enabling adaptive request pacing (250ms between requests) and retrying automatically." -Path $global:configLogging -Color Cyan -log Info
+                } else {
+                    $global:SiloMinIntervalMs = [Math]::Min($global:SiloMinIntervalMs + 100, 1000)
+                    if ($attempt -ge 2) {
+                        Write-Entry -Subtext "Silo rate limit hit at $Path. Retrying in ${delay}s... (Attempt $attempt/5, pacing: $($global:SiloMinIntervalMs)ms)" -Path $global:configLogging -Color Yellow -log Warning
+                    } else {
+                        Write-Entry -Subtext "Silo rate limit hit at $Path. Retrying in ${delay}s... (Attempt $attempt/5, pacing: $($global:SiloMinIntervalMs)ms)" -Path $global:configLogging -Color White -log Debug
+                    }
+                }
+                $global:SiloNextRequestUtc = [DateTime]::UtcNow.AddSeconds($delay)
                 Start-Sleep -Seconds $delay
                 continue
             }
@@ -128,7 +159,8 @@ function Initialize-SiloCatalog {
         })
     }
     $global:SiloLibraries = $libraries.ToArray()
-    Write-Entry -Message "Silo $($info.server_version): $($libraries.Count) libraries available." -Path $global:configLogging -Color Cyan -log Info
+    $pacingSummary = if ($global:SiloRateLimitRetries -gt 0) { " (adaptive pacing: $($global:SiloMinIntervalMs)ms, $($global:SiloRateLimitRetries) rate-limit retries handled)" } else { '' }
+    Write-Entry -Message "Silo $($info.server_version): $($libraries.Count) libraries available.$pacingSummary" -Path $global:configLogging -Color Cyan -log Info
 }
 
 function Get-SiloArrEntries {
