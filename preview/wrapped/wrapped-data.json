@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-23T10:05:49.060931+00:00",
+  "generatedAt": "2026-12-23T21:29:20.609454+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1010,
+    "stars": 1012,
     "forks": 42,
     "openIssues": 2,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3715396,
-    "totalPullsFormatted": "3.72M",
-    "last30dPulls": 1111992,
+    "totalPulls": 3735704,
+    "totalPullsFormatted": "3.74M",
+    "last30dPulls": 1132300,
     "last30dDays": 30,
-    "avgDailyPulls": 37066,
+    "avgDailyPulls": 37743,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-23",
-        "pulls": 17940
+        "pulls": 38248
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2502,
-        "humanCommits": 1174,
+        "totalCommits": 2504,
+        "humanCommits": 1175,
         "mergeCommits": 207,
-        "botCommits": 1121,
-        "linesAdded": 301405,
-        "linesDeleted": 150649,
-        "netLines": 150756,
+        "botCommits": 1122,
+        "linesAdded": 301442,
+        "linesDeleted": 150654,
+        "netLines": 150788,
         "filesTouched": 531,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          71
+          72
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          46609
+          46646
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           227,
           218,
-          204,
+          205,
           232,
           176,
           72,
@@ -1081,11 +1081,11 @@
           29,
           25,
           34,
-          21,
+          22,
           4
         ],
         "peakHour": 8,
-        "nightOwlPct": 5.5,
+        "nightOwlPct": 5.6,
         "codingPersona": "Early Bird Engineer",
         "activeDays": 225,
         "longestStreak": {
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-23",
-          "hash": "33c4ffcc",
-          "subject": "Optimize SILO change detection"
+          "hash": "da7f5fd1",
+          "subject": "Add adaptive pacing for Silo API requests"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1144,
+              "commits": 1145,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1185,8 +1185,8 @@
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1101,
-            "linesAdded": 176935,
+            "touches": 1102,
+            "linesAdded": 176972,
             "sharePct": 24.6
           },
           {
@@ -1355,18 +1355,18 @@
             ]
           }
         ],
-        "starsGained": 339,
-        "cumulativeStars": 1010
+        "starsGained": 341,
+        "cumulativeStars": 1012
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 4.7,
-        "commitsDelta": 53,
+        "commitsDeltaPct": 4.8,
+        "commitsDelta": 54,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 7,
         "linesDeltaPct": 18.7,
-        "starsDeltaPct": -34.0,
+        "starsDeltaPct": -33.7,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1431,13 +1431,13 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1174,
-      "totalCommits": 2502,
-      "linesAdded": 301405,
+      "humanCommits": 1175,
+      "totalCommits": 2504,
+      "linesAdded": 301442,
       "releases": 71,
       "contributors": 12,
       "activeDays": 225,
-      "starsGained": 339,
+      "starsGained": 341,
       "mergedPRs": 159,
       "closedIssues": 86,
       "totalFiles": 509
