@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-23T21:29:20.609454+00:00",
+  "generatedAt": "2026-12-24T10:26:52.903599+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1012,
+    "stars": 1013,
     "forks": 42,
     "openIssues": 2,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,20 +12,16 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3735704,
-    "totalPullsFormatted": "3.74M",
-    "last30dPulls": 1132300,
+    "totalPulls": 3759661,
+    "totalPullsFormatted": "3.76M",
+    "last30dPulls": 1114874,
     "last30dDays": 30,
-    "avgDailyPulls": 37743,
+    "avgDailyPulls": 37162,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
     },
     "dailyPulls": [
-      {
-        "date": "2026-11-24",
-        "pulls": 41383
-      },
       {
         "date": "2026-11-25",
         "pulls": 39897
@@ -140,7 +136,11 @@
       },
       {
         "date": "2026-12-23",
-        "pulls": 38248
+        "pulls": 43551
+      },
+      {
+        "date": "2026-12-24",
+        "pulls": 18654
       }
     ]
   },
@@ -1007,12 +1007,12 @@
         ]
       },
       "git": {
-        "totalCommits": 2504,
-        "humanCommits": 1175,
+        "totalCommits": 2506,
+        "humanCommits": 1176,
         "mergeCommits": 207,
-        "botCommits": 1122,
-        "linesAdded": 301442,
-        "linesDeleted": 150654,
+        "botCommits": 1123,
+        "linesAdded": 301443,
+        "linesDeleted": 150655,
         "netLines": 150788,
         "filesTouched": 531,
         "monthlyCommits": [
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          72
+          73
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          46646
+          46647
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,12 +1052,12 @@
           227,
           218,
           205,
-          232,
+          233,
           176,
           72,
           45
         ],
-        "weekendSharePct": 10.0,
+        "weekendSharePct": 9.9,
         "hourlyCommits": [
           3,
           3,
@@ -1070,7 +1070,7 @@
           154,
           150,
           124,
-          75,
+          76,
           86,
           60,
           77,
@@ -1087,7 +1087,7 @@
         "peakHour": 8,
         "nightOwlPct": 5.6,
         "codingPersona": "Early Bird Engineer",
-        "activeDays": 225,
+        "activeDays": 226,
         "longestStreak": {
           "days": 25,
           "startDate": "2026-10-19",
@@ -1104,9 +1104,9 @@
           "subject": "Fix missing Gradient on specific set of settings."
         },
         "lastCommit": {
-          "date": "2026-12-23",
-          "hash": "da7f5fd1",
-          "subject": "Add adaptive pacing for Silo API requests"
+          "date": "2026-12-24",
+          "hash": "b5ab0b4a",
+          "subject": "chore(deps): fix postcss-selector-parser (#50) and semver audit findings"
         },
         "contributors": {
           "total": 12,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1145,
+              "commits": 1146,
               "sharePct": 97.4,
               "isNew": false
             },
@@ -1178,9 +1178,9 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1472,
-            "linesAdded": 173614,
-            "sharePct": 32.8
+            "touches": 1473,
+            "linesAdded": 173615,
+            "sharePct": 32.9
           },
           {
             "id": "core",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 741
+            "commits": 742
           },
           {
             "label": "Docs & Guides",
@@ -1355,18 +1355,18 @@
             ]
           }
         ],
-        "starsGained": 341,
-        "cumulativeStars": 1012
+        "starsGained": 342,
+        "cumulativeStars": 1013
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 4.8,
-        "commitsDelta": 54,
+        "commitsDeltaPct": 4.9,
+        "commitsDelta": 55,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 7,
         "linesDeltaPct": 18.7,
-        "starsDeltaPct": -33.7,
+        "starsDeltaPct": -33.5,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1431,13 +1431,13 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1175,
-      "totalCommits": 2504,
-      "linesAdded": 301442,
+      "humanCommits": 1176,
+      "totalCommits": 2506,
+      "linesAdded": 301443,
       "releases": 71,
       "contributors": 12,
-      "activeDays": 225,
-      "starsGained": 341,
+      "activeDays": 226,
+      "starsGained": 342,
       "mergedPRs": 159,
       "closedIssues": 86,
       "totalFiles": 509
