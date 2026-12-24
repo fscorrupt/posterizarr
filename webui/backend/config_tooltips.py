@@ -129,6 +129,8 @@ CONFIG_TOOLTIPS = {
     "Posters": "Set to true to create movie/show posters.",
     "SeasonPosters": "Set to true to also create season posters.",
     "BackgroundPosters": "Set to true to also create background posters.",
+    "LogoAssets": "Set to true to store each item's clearlogo as logo.<ext> in its asset folder, in the source format (PNG or WebP; TMDB SVG logos use TMDB's PNG rendition), and push it to Jellyfin/Emby as the Logo image. A logo.* in the manual asset folder always wins. With UploadExistingAssets the stored logo is re-uploaded, e.g. after Radarr/Sonarr deleted the files in the media folder (Default: false).",
+    "ThumbAssets": "Set to true to store each item's landscape thumb as thumb.<ext> in its asset folder (source format) (Fanart.tv moviethumb/tvthumb, falling back to a background in PreferredThumbLanguageOrder) and push it to Jellyfin/Emby as the Thumb image. A thumb.* in the manual asset folder always wins (Default: false).",
     "TitleCards": "Set to true to also create title cards.",
     "SkipTBA": "Enable skipping TitleCard creation when the title starts with a plain SkipWords entry or matches a /regex/ entry.",
     "SkipWords": "Requires SkipTBA. Plain words skip titles starting with that text. Regex entries (/.../) can target placeholders: the TBA example skips 'TBA' and 'tba', also with surrounding spaces; the episode example skips 'Folge 12', 'Episode #12' and 'Episode 12.5', but not 'Episode 12 - A Real Title'. These examples apply only when added to your list. Existing matching TitleCards will be deleted.",
@@ -325,6 +327,7 @@ CONFIG_TOOLTIPS = {
     "CollectionPosterTextGravity": "Specifies the text alignment within the textbox on collection posters (Default is south).",
 
     # Square Art Settings & Overlays
+    "PreferredThumbLanguageOrder": "Specify language preferences for Thumbs (landscape artwork with the title). Default is PleaseFillMe (falls back to PreferredLanguageOrder; xx is Textless).",
     "PreferredSquareArtLanguageOrder": "Specify language preferences for Square Art. Default is PleaseFillMe (falls back to PreferredLanguageOrder; xx is Textless).",
     "SquareArt": "Set to true to generate 1:1 Square Art (2000x2000) for movies and shows, compatible with Plex 1.43+ (squareArts) and Kometa (Default: false).",
     "SquareArtFileName": "Output filename in each asset folder: squareArt.jpg, square.jpg, backgroundSquare.jpg, or all (writes all 3 variants for Plex/Kometa).",

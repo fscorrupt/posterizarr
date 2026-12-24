@@ -1713,6 +1713,12 @@ function Invoke-MoviePosterCreation {
                     if ($global:SquareArt -eq 'true') {
                         Invoke-SquareArtCreation -Entry $entry -MediaType 'Movie'
                     }
+                    if ($global:LogoAssets -eq 'true') {
+                        Invoke-ExtraArtworkCreation -Entry $entry -MediaType 'Movie' -Kind 'Logo'
+                    }
+                    if ($global:ThumbAssets -eq 'true') {
+                        Invoke-ExtraArtworkCreation -Entry $entry -MediaType 'Movie' -Kind 'Thumb'
+                    }
                 }
             }
             Else {
@@ -3532,6 +3538,12 @@ function Invoke-ShowPosterCreation {
                 }
                 if ($global:SquareArt -eq 'true') {
                     Invoke-SquareArtCreation -Entry $entry -MediaType 'Show'
+                }
+                if ($global:LogoAssets -eq 'true') {
+                    Invoke-ExtraArtworkCreation -Entry $entry -MediaType 'Show' -Kind 'Logo'
+                }
+                if ($global:ThumbAssets -eq 'true') {
+                    Invoke-ExtraArtworkCreation -Entry $entry -MediaType 'Show' -Kind 'Thumb'
                 }
                 # Now we can start the Season Part
                 if ($global:SeasonPosters -eq 'true') {

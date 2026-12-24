@@ -163,6 +163,7 @@ public class AssetPathResolver
             ImageType.Primary when item is Season sn => $"season{sn.IndexNumber ?? 0:D2}",
             ImageType.Primary when item is Episode ep => $"S{ep.ParentIndexNumber ?? 0:D2}E{ep.IndexNumber ?? 0:D2}",
             ImageType.Primary => "poster",
+            ImageType.Logo => "logo",
             ImageType.Thumb => "background",
             _ => "background"
         };
@@ -171,6 +172,17 @@ public class AssetPathResolver
 
         // 6. Fast O(1) dictionary lookup by file extension
         var supportedExtensions = config.SupportedExtensions ?? new[] { ".jpg", ".jpeg", ".png", ".webp", ".bmp" };
+
+        // A dedicated thumb (thumb.jpg, landscape artwork with title) wins over the background fallback
+        if (type == ImageType.Thumb)
+        {
+            var thumbMatch = MatchFile(folderFiles, "thumb", supportedExtensions, ImageType.Primary);
+            if (thumbMatch != null)
+            {
+                LogDebug("SUCCESS: Found {0} at '{1}'", type, thumbMatch.FullName);
+                return thumbMatch;
+            }
+        }
 
         var match = MatchFile(folderFiles, fileNameBase, supportedExtensions, type);
         if (match != null)

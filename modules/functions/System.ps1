@@ -712,6 +712,7 @@ function Set-LibraryLanguageOverride {
         Set-Variable -Name "PreferredTCLanguageOrder" -Scope Global -Value $global:DefaultPreferredTCLanguageOrder
         Set-Variable -Name "PreferredBackgroundLanguageOrder" -Scope Global -Value $global:DefaultPreferredBackgroundLanguageOrder
         Set-Variable -Name "PreferredSquareArtLanguageOrder" -Scope Global -Value $global:DefaultPreferredSquareArtLanguageOrder
+        Set-Variable -Name "PreferredThumbLanguageOrder" -Scope Global -Value $global:DefaultPreferredThumbLanguageOrder
         Set-Variable -Name "LogoLanguageOrder" -Scope Global -Value $global:DefaultLogoLanguageOrder
 
         # Reset provider order to MediaType specific or Global
@@ -768,6 +769,9 @@ function Set-LibraryLanguageOverride {
             $global:DefaultPreferredSquareArtLanguageOrder
         }
         Set-Variable -Name "PreferredSquareArtLanguageOrder" -Scope Global -Value $squareArtOrder
+        # Thumbs carry the title, so they follow the library language like posters
+        $thumbOrder = if ($applyToPoster) { $order } else { $global:DefaultPreferredThumbLanguageOrder }
+        Set-Variable -Name "PreferredThumbLanguageOrder" -Scope Global -Value $thumbOrder
         Set-Variable -Name "LogoLanguageOrder" -Scope Global -Value $logoOrder
 
         # Provider overrides
@@ -807,6 +811,9 @@ function Set-LibraryLanguageOverride {
     Initialize-LanguageSettings -SettingName "PreferredTCLanguageOrder"         -Label "TC"
     Initialize-LanguageSettings -SettingName "PreferredBackgroundLanguageOrder" -Label "Background"
     Initialize-LanguageSettings -SettingName "PreferredSquareArtLanguageOrder"  -Label "SquareArt"
+    if ($null -ne $global:PreferredThumbLanguageOrder) {
+        Initialize-LanguageSettings -SettingName "PreferredThumbLanguageOrder"  -Label "Thumb"
+    }
     Initialize-LanguageSettings -SettingName "LogoLanguageOrder"                -Label "Logo"
 }
 function Test-PathPermissions {

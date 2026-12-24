@@ -55,6 +55,7 @@ public class PosterizarrImageProvider : IRemoteImageProvider, IHasItemChangeMoni
             if (config?.UpdatePoster == true) types.Add(ImageType.Primary);
             if (config?.UpdateBackdrop == true) types.Add(ImageType.Backdrop);
             if (config?.UpdateThumbnail == true) types.Add(ImageType.Thumb);
+            if (config?.UpdateLogo == true) types.Add(ImageType.Logo);
         }
         else if (item is Season)
         {

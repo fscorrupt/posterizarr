@@ -167,6 +167,7 @@ function UploadOtherMediaServerArtwork {
             ".jpg" { $contentType = "image/jpeg" }
             ".jpeg" { $contentType = "image/jpeg" }
             ".png" { $contentType = "image/png" }
+            ".webp" { $contentType = "image/webp" }
             ".gif" { $contentType = "image/gif" }
             ".bmp" { $contentType = "image/bmp" }
             ".tiff" { $contentType = "image/tiff" }

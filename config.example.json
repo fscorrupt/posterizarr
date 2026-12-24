@@ -61,6 +61,9 @@
     "PreferredSquareArtLanguageOrder": [
       "PleaseFillMe"
     ],
+    "PreferredThumbLanguageOrder": [
+      "PleaseFillMe"
+    ],
     "LogoLanguageOrder": [
       "en",
       "de"
@@ -224,6 +227,8 @@
     "SquareArt": "false",
     "SquareArtFileName": "squareArt.jpg",
     "SquareArtSourceMode": "NativeFirst",
+    "LogoAssets": "false",
+    "ThumbAssets": "false",
     "NewLineOnSpecificSymbols": "false",
     "NewLineSymbols": [
       " - "

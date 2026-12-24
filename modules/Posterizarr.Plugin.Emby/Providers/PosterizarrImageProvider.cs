@@ -53,6 +53,7 @@ namespace Posterizarr.Plugin.Providers
                 if (config?.UpdatePoster == true) types.Add(ImageType.Primary);
                 if (config?.UpdateBackdrop == true) types.Add(ImageType.Backdrop);
                 if (config?.UpdateThumbnail == true) types.Add(ImageType.Thumb);
+                if (config?.UpdateLogo == true) types.Add(ImageType.Logo);
             }
             else if (item is Season)
             {
@@ -202,6 +203,7 @@ namespace Posterizarr.Plugin.Providers
                 (ImageType.Primary, Season sn) => $"season{sn.IndexNumber ?? 0:D2}",
                 (ImageType.Primary, Episode ep) => $"S{ep.ParentIndexNumber ?? 0:D2}E{ep.IndexNumber ?? 0:D2}",
                 (ImageType.Primary, _) => "poster",
+                (ImageType.Logo, _) => "logo",
                 (ImageType.Thumb, _) => "background",
                 _ => "background"
             };
@@ -215,6 +217,18 @@ namespace Posterizarr.Plugin.Providers
 
             LogDebug("Looking for '{0}' in {1}", fileNameBase, folder);
             var files = Directory.GetFiles(folder);
+
+            // A dedicated thumb (thumb.jpg, landscape artwork with title) wins over the background fallback
+            if (type == ImageType.Thumb)
+            {
+                foreach (var ext in config.SupportedExtensions)
+                {
+                    var thumbMatch = files.FirstOrDefault(f =>
+                        Path.GetFileName(f).Equals("thumb" + ext, StringComparison.OrdinalIgnoreCase));
+                    if (thumbMatch != null) return thumbMatch;
+                }
+            }
+
             foreach (var ext in config.SupportedExtensions)
             {
                 var match = files.FirstOrDefault(f =>

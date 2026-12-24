@@ -56,7 +56,15 @@
                         <input type="checkbox" id="chkUpdateThumbnail" name="chkUpdateThumbnail" is="emby-checkbox" />
                         <span>Update Thumbnails</span>
                     </label>
-                    <div class="fieldDescription">Set landscape thumbnails using background artwork.</div>
+                    <div class="fieldDescription">Set landscape thumbnails (thumb.jpg, or the background artwork if there is none).</div>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="checkboxContainerLabel">
+                        <input type="checkbox" id="chkUpdateLogo" name="chkUpdateLogo" is="emby-checkbox" />
+                        <span>Update Logos</span>
+                    </label>
+                    <div class="fieldDescription">Set clear logos (logo.png) for movies and series.</div>
                 </div>
 
                 <div class="inputContainer">
@@ -221,6 +229,7 @@
                     const chkUpdateTitlecard = page.querySelector('#chkUpdateTitlecard');
                     const chkUpdateBackdrop = page.querySelector('#chkUpdateBackdrop');
                     const chkUpdateThumbnail = page.querySelector('#chkUpdateThumbnail');
+                    const chkUpdateLogo = page.querySelector('#chkUpdateLogo');
                     const chkUpdateCollection = page.querySelector('#chkUpdateCollection');
 
                     if (chkUpdatePoster) chkUpdatePoster.checked = config.UpdatePoster !== false;
@@ -228,6 +237,7 @@
                     if (chkUpdateTitlecard) chkUpdateTitlecard.checked = config.UpdateTitlecard !== false;
                     if (chkUpdateBackdrop) chkUpdateBackdrop.checked = config.UpdateBackdrop !== false;
                     if (chkUpdateThumbnail) chkUpdateThumbnail.checked = config.UpdateThumbnail || false;
+                    if (chkUpdateLogo) chkUpdateLogo.checked = config.UpdateLogo || false;
                     if (chkUpdateCollection) chkUpdateCollection.checked = config.UpdateCollection || false;
 
                     const chkRealtime = page.querySelector('#chkEnableRealtimeSync');
@@ -248,7 +258,8 @@
                         chkUpdateSeason,
                         chkUpdateTitlecard,
                         chkUpdateBackdrop,
-                        chkUpdateThumbnail
+                        chkUpdateThumbnail,
+                        chkUpdateLogo
                     ];
 
                     function updateSyncExclusivity(isPlexActive) {
@@ -468,6 +479,7 @@
                         const chkUpdateTitlecard = view.querySelector('#chkUpdateTitlecard');
                         const chkUpdateBackdrop = view.querySelector('#chkUpdateBackdrop');
                         const chkUpdateThumbnail = view.querySelector('#chkUpdateThumbnail');
+                        const chkUpdateLogo = view.querySelector('#chkUpdateLogo');
                         const chkUpdateCollection = view.querySelector('#chkUpdateCollection');
 
                         const chkEnablePlex = view.querySelector('#chkEnablePlexSync');
@@ -479,6 +491,7 @@
                             config.UpdateTitlecard = false;
                             config.UpdateBackdrop = false;
                             config.UpdateThumbnail = false;
+                            config.UpdateLogo = false;
                             config.UpdateCollection = chkUpdateCollection ? chkUpdateCollection.checked : false;
                         } else {
                             if (chkUpdatePoster) config.UpdatePoster = chkUpdatePoster.checked;
@@ -486,6 +499,7 @@
                             if (chkUpdateTitlecard) config.UpdateTitlecard = chkUpdateTitlecard.checked;
                             if (chkUpdateBackdrop) config.UpdateBackdrop = chkUpdateBackdrop.checked;
                             if (chkUpdateThumbnail) config.UpdateThumbnail = chkUpdateThumbnail.checked;
+                            if (chkUpdateLogo) config.UpdateLogo = chkUpdateLogo.checked;
                             if (chkUpdateCollection) config.UpdateCollection = chkUpdateCollection.checked;
                         }
 
