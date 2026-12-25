@@ -5138,14 +5138,45 @@ async def _run_overlay_sync_task(
                             continue
                         if library != "all" and library.casefold() != name.casefold():
                             continue
+                        if is_target_mode and target_libs and name.lower() not in target_libs and not any(tl in name.lower() for tl in target_libs):
+                            continue
                         if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
                             continue
-                        write_log(f"  [*] SILO: Scanning library '{name}' ({folder['type']})...")
-                        media_items.extend(await silo.library_items(
-                            folder,
-                            require_stream_details=(folder["type"] == "movie"),
-                            progress_callback=write_log,
-                        ))
+                        if is_target_mode:
+                            write_log(f"  [*] SILO: Targeted lookup in library '{name}' ({folder['type']})...")
+                            bulk_rows = await silo.catalog(
+                                library_id=folder["id"],
+                                media_type=folder["type"],
+                                include_file_paths=True,
+                            )
+                            matched_cids = []
+                            seen_cids = set()
+                            for row in bulk_rows:
+                                candidate = silo._normalized_item_from_catalog_row(row, name, folder["id"])
+                                if any(_matches_overlay_target(candidate, target) for target in target_items):
+                                    cid = str(candidate["id"])
+                                    if cid not in seen_cids:
+                                        seen_cids.add(cid)
+                                        matched_cids.append(cid)
+                            if not matched_cids:
+                                write_log(f"  [>] SILO: Target not present in '{name}' yet — skipping without waiting.")
+                                continue
+                            for cid in matched_cids:
+                                if _cancel_requested:
+                                    break
+                                media_items.extend(await silo.library_items(
+                                    folder,
+                                    item_id=cid,
+                                    require_stream_details=(folder["type"] == "movie"),
+                                    progress_callback=write_log,
+                                ))
+                        else:
+                            write_log(f"  [*] SILO: Scanning library '{name}' ({folder['type']})...")
+                            media_items.extend(await silo.library_items(
+                                folder,
+                                require_stream_details=(folder["type"] == "movie"),
+                                progress_callback=write_log,
+                            ))
                     write_log(f"  [+] SILO: Discovered {len(media_items)} movie/show items.")
                 elif s_type == "plex":
                     token = creds.get("token")
