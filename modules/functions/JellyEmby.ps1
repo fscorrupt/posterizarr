@@ -88,7 +88,7 @@ function Find-OtherMediaServerItemsByProviderIds {
 
     $serverUrl = $OtherMediaServerUrl.TrimEnd('/')
     try {
-        $allItems = Invoke-RestMethod -Uri "$serverUrl/Items?IncludeItemTypes=$ItemType&Recursive=true&Fields=ProviderIds&EnableImages=false&EnableUserData=false" -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
+        $allItems = Invoke-RestMethod -Uri "$serverUrl/Items?IncludeItemTypes=$ItemType&Recursive=true&Fields=ProviderIds&EnableImages=false&EnableUserData=false&CollapseBoxSetItems=false" -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
     }
     catch {
         Write-Entry -Subtext "Could not query $ItemType items by provider ID: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
@@ -112,8 +112,11 @@ function Find-OtherMediaServerItemsByProviderIds {
     }
 
     try {
-        $fullItems = Invoke-RestMethod -Uri "$serverUrl/Items?Ids=$($matchedIds -join ',')&Fields=$Fields" -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
-        return @($fullItems.Items)
+        $fullItems = Invoke-RestMethod -Uri "$serverUrl/Items?Ids=$($matchedIds -join ',')&Fields=$Fields&CollapseBoxSetItems=false" -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
+        if (-not $fullItems.Items) {
+            return @()
+        }
+        return @($fullItems.Items | Where-Object { $null -ne $_ })
     }
     catch {
         Write-Entry -Subtext "Could not load $ItemType items matched by provider ID: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
