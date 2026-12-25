@@ -16737,7 +16737,6 @@ async def upload_asset_replacement(
                         command.append("-PosterWithText")
 
                     if blueprint_overrides:
-                        import json
                         override_dict = json.loads(blueprint_overrides)
                         temp_override_path = generate_blueprint_override_config(override_dict)
                         command.extend(["-ConfigOverride", temp_override_path])
