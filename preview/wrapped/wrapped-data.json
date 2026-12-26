@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-25T09:45:09.218852+00:00",
+  "generatedAt": "2026-12-26T06:15:22.357699+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1013,
-    "forks": 43,
+    "forks": 44,
     "openIssues": 2,
     "createdAt": "2024-02-02T10:09:57Z",
     "homepage": "https://fscorrupt.github.io/posterizarr/"
@@ -12,135 +12,135 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3801779,
-    "totalPullsFormatted": "3.8M",
-    "last30dPulls": 1117095,
+    "totalPulls": 3838845,
+    "totalPullsFormatted": "3.84M",
+    "last30dPulls": 1114267,
     "last30dDays": 30,
-    "avgDailyPulls": 37236,
+    "avgDailyPulls": 37142,
     "peakDay": {
-      "date": "2026-12-22",
+      "date": "2026-12-21",
       "pulls": 46336
     },
     "dailyPulls": [
       {
         "date": "2026-11-26",
-        "pulls": 39894
-      },
-      {
-        "date": "2026-11-27",
         "pulls": 40203
       },
       {
-        "date": "2026-11-28",
+        "date": "2026-11-27",
         "pulls": 40024
       },
       {
-        "date": "2026-11-29",
+        "date": "2026-11-28",
         "pulls": 32250
       },
       {
-        "date": "2026-11-30",
+        "date": "2026-11-29",
         "pulls": 8194
       },
       {
-        "date": "2026-12-01",
+        "date": "2026-11-30",
         "pulls": 6512
       },
       {
-        "date": "2026-12-02",
+        "date": "2026-12-01",
         "pulls": 5661
       },
       {
-        "date": "2026-12-03",
+        "date": "2026-12-02",
         "pulls": 36480
       },
       {
-        "date": "2026-12-04",
+        "date": "2026-12-03",
         "pulls": 41355
       },
       {
-        "date": "2026-12-05",
+        "date": "2026-12-04",
         "pulls": 42723
       },
       {
-        "date": "2026-12-06",
+        "date": "2026-12-05",
         "pulls": 40300
       },
       {
-        "date": "2026-12-07",
+        "date": "2026-12-06",
         "pulls": 41899
       },
       {
-        "date": "2026-12-08",
+        "date": "2026-12-07",
         "pulls": 39988
       },
       {
-        "date": "2026-12-09",
+        "date": "2026-12-08",
         "pulls": 41109
       },
       {
-        "date": "2026-12-10",
+        "date": "2026-12-09",
         "pulls": 43154
       },
       {
-        "date": "2026-12-11",
+        "date": "2026-12-10",
         "pulls": 41426
       },
       {
-        "date": "2026-12-12",
+        "date": "2026-12-11",
         "pulls": 42084
       },
       {
-        "date": "2026-12-13",
+        "date": "2026-12-12",
         "pulls": 42776
       },
       {
-        "date": "2026-12-14",
+        "date": "2026-12-13",
         "pulls": 42936
       },
       {
-        "date": "2026-12-15",
+        "date": "2026-12-14",
         "pulls": 44128
       },
       {
-        "date": "2026-12-16",
+        "date": "2026-12-15",
         "pulls": 43150
       },
       {
-        "date": "2026-12-17",
+        "date": "2026-12-16",
         "pulls": 42247
       },
       {
-        "date": "2026-12-18",
+        "date": "2026-12-17",
         "pulls": 42721
       },
       {
-        "date": "2026-12-19",
+        "date": "2026-12-18",
         "pulls": 40962
       },
       {
-        "date": "2026-12-20",
+        "date": "2026-12-19",
         "pulls": 41003
       },
       {
-        "date": "2026-12-21",
+        "date": "2026-12-20",
         "pulls": 43257
       },
       {
-        "date": "2026-12-22",
+        "date": "2026-12-21",
         "pulls": 46336
       },
       {
-        "date": "2026-12-23",
+        "date": "2026-12-22",
         "pulls": 43551
       },
       {
-        "date": "2026-12-24",
+        "date": "2026-12-23",
         "pulls": 42476
       },
       {
+        "date": "2026-12-24",
+        "pulls": 42405
+      },
+      {
         "date": "2026-12-25",
-        "pulls": 18296
+        "pulls": 12957
       }
     ]
   },
@@ -1007,14 +1007,14 @@
         ]
       },
       "git": {
-        "totalCommits": 2510,
-        "humanCommits": 1178,
+        "totalCommits": 2512,
+        "humanCommits": 1179,
         "mergeCommits": 207,
-        "botCommits": 1125,
-        "linesAdded": 301572,
-        "linesDeleted": 150667,
-        "netLines": 150905,
-        "filesTouched": 531,
+        "botCommits": 1126,
+        "linesAdded": 301657,
+        "linesDeleted": 150680,
+        "netLines": 150977,
+        "filesTouched": 532,
         "monthlyCommits": [
           130,
           67,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          75
+          76
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          46776
+          46861
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1054,12 +1054,12 @@
           205,
           233,
           178,
-          72,
+          73,
           45
         ],
-        "weekendSharePct": 9.9,
+        "weekendSharePct": 10.0,
         "hourlyCommits": [
-          3,
+          4,
           3,
           0,
           0,
@@ -1085,9 +1085,9 @@
           4
         ],
         "peakHour": 8,
-        "nightOwlPct": 5.6,
+        "nightOwlPct": 5.7,
         "codingPersona": "Early Bird Engineer",
-        "activeDays": 227,
+        "activeDays": 228,
         "longestStreak": {
           "days": 25,
           "startDate": "2026-10-19",
@@ -1104,18 +1104,18 @@
           "subject": "Fix missing Gradient on specific set of settings."
         },
         "lastCommit": {
-          "date": "2026-12-25",
-          "hash": "784e31af",
-          "subject": "Target SILO scans to requested items"
+          "date": "2026-12-26",
+          "hash": "e21f89cf",
+          "subject": "Fix scheduler stopping when it is restarted (#746)"
         },
         "contributors": {
-          "total": 13,
-          "newContributors": 11,
+          "total": 14,
+          "newContributors": 12,
           "topContributors": [
             {
               "name": "FSCorrupt",
               "commits": 1147,
-              "sharePct": 97.4,
+              "sharePct": 97.3,
               "isNew": false
             },
             {
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 986,
-            "linesAdded": 171364,
+            "touches": 988,
+            "linesAdded": 171449,
             "sharePct": 22.0
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 743
+            "commits": 744
           },
           {
             "label": "Docs & Guides",
@@ -1260,7 +1260,7 @@
           }
         ],
         "codebaseSnapshot": {
-          "totalFiles": 509,
+          "totalFiles": 510,
           "psModules": 28,
           "frontendComponents": 117,
           "docPages": 37
@@ -1295,7 +1295,7 @@
         ]
       },
       "github": {
-        "mergedPRs": 160,
+        "mergedPRs": 163,
         "closedIssues": 86,
         "githubReleases": 71,
         "releaseHighlights": [
@@ -1360,11 +1360,11 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 5.1,
-        "commitsDelta": 57,
+        "commitsDeltaPct": 5.2,
+        "commitsDelta": 58,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
-        "contributorsDelta": 8,
+        "contributorsDelta": 9,
         "linesDeltaPct": 18.8,
         "starsDeltaPct": -33.5,
         "prevMonthlyCommits": [
@@ -1431,16 +1431,16 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1178,
-      "totalCommits": 2510,
-      "linesAdded": 301572,
+      "humanCommits": 1179,
+      "totalCommits": 2512,
+      "linesAdded": 301657,
       "releases": 71,
-      "contributors": 13,
-      "activeDays": 227,
+      "contributors": 14,
+      "activeDays": 228,
       "starsGained": 342,
-      "mergedPRs": 160,
+      "mergedPRs": 163,
       "closedIssues": 86,
-      "totalFiles": 509
+      "totalFiles": 510
     }
   ],
   "telemetry": null
