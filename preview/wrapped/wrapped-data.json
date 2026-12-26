@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-26T06:15:22.357699+00:00",
+  "generatedAt": "2026-12-26T06:16:09.003712+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1013,
@@ -12,9 +12,9 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3838845,
+    "totalPulls": 3838847,
     "totalPullsFormatted": "3.84M",
-    "last30dPulls": 1114267,
+    "last30dPulls": 1114269,
     "last30dDays": 30,
     "avgDailyPulls": 37142,
     "peakDay": {
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-25",
-        "pulls": 12957
+        "pulls": 12959
       }
     ]
   },
@@ -1007,14 +1007,14 @@
         ]
       },
       "git": {
-        "totalCommits": 2512,
-        "humanCommits": 1179,
+        "totalCommits": 2515,
+        "humanCommits": 1182,
         "mergeCommits": 207,
         "botCommits": 1126,
-        "linesAdded": 301657,
-        "linesDeleted": 150680,
-        "netLines": 150977,
-        "filesTouched": 532,
+        "linesAdded": 301710,
+        "linesDeleted": 150801,
+        "netLines": 150909,
+        "filesTouched": 533,
         "monthlyCommits": [
           130,
           67,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          76
+          79
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          46861
+          46914
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1054,19 +1054,19 @@
           205,
           233,
           178,
-          73,
+          76,
           45
         ],
-        "weekendSharePct": 10.0,
+        "weekendSharePct": 10.2,
         "hourlyCommits": [
-          4,
+          6,
           3,
           0,
           0,
           0,
           4,
           9,
-          116,
+          117,
           154,
           151,
           125,
@@ -1085,7 +1085,7 @@
           4
         ],
         "peakHour": 8,
-        "nightOwlPct": 5.7,
+        "nightOwlPct": 5.8,
         "codingPersona": "Early Bird Engineer",
         "activeDays": 228,
         "longestStreak": {
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-26",
-          "hash": "e21f89cf",
-          "subject": "Fix scheduler stopping when it is restarted (#746)"
+          "hash": "ca5b5684",
+          "subject": "chore: keep test_scheduler.py and test_plex_push_cache.py local-only"
         },
         "contributors": {
           "total": 14,
@@ -1114,8 +1114,8 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1147,
-              "sharePct": 97.3,
+              "commits": 1148,
+              "sharePct": 97.1,
               "isNew": false
             },
             {
@@ -1143,6 +1143,12 @@
               "isNew": true
             },
             {
+              "name": "benjohngf",
+              "commits": 3,
+              "sharePct": 0.3,
+              "isNew": true
+            },
+            {
               "name": "Russell Luther",
               "commits": 2,
               "sharePct": 0.2,
@@ -1162,12 +1168,6 @@
             },
             {
               "name": "Rollbacke",
-              "commits": 1,
-              "sharePct": 0.1,
-              "isNew": true
-            },
-            {
-              "name": "im85288",
               "commits": 1,
               "sharePct": 0.1,
               "isNew": true
@@ -1192,9 +1192,9 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 988,
-            "linesAdded": 171449,
-            "sharePct": 22.0
+            "touches": 993,
+            "linesAdded": 171502,
+            "sharePct": 22.1
           },
           {
             "id": "docs",
@@ -1206,9 +1206,9 @@
           {
             "id": "other",
             "label": "Config & Other",
-            "touches": 204,
-            "linesAdded": 154020,
-            "sharePct": 4.5
+            "touches": 205,
+            "linesAdded": 154022,
+            "sharePct": 4.6
           },
           {
             "id": "infra",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 744
+            "commits": 747
           },
           {
             "label": "Docs & Guides",
@@ -1248,7 +1248,7 @@
           },
           {
             "label": "Collections & Title Cards",
-            "commits": 97
+            "commits": 98
           },
           {
             "label": "Docker & CI",
@@ -1256,11 +1256,11 @@
           },
           {
             "label": "Plex",
-            "commits": 72
+            "commits": 73
           }
         ],
         "codebaseSnapshot": {
-          "totalFiles": 510,
+          "totalFiles": 509,
           "psModules": 28,
           "frontendComponents": 117,
           "docPages": 37
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 5.2,
-        "commitsDelta": 58,
+        "commitsDeltaPct": 5.4,
+        "commitsDelta": 61,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 9,
@@ -1431,16 +1431,16 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1179,
-      "totalCommits": 2512,
-      "linesAdded": 301657,
+      "humanCommits": 1182,
+      "totalCommits": 2515,
+      "linesAdded": 301710,
       "releases": 71,
       "contributors": 14,
       "activeDays": 228,
       "starsGained": 342,
       "mergedPRs": 163,
       "closedIssues": 86,
-      "totalFiles": 510
+      "totalFiles": 509
     }
   ],
   "telemetry": null
