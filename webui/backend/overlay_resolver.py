@@ -18,7 +18,7 @@ import asyncio
 import socket
 import ipaddress
 import urllib.parse
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Optional, Dict, Any, List, Set, Union, Tuple, Iterable
 import httpx
@@ -80,6 +80,77 @@ def _parse_iso_date(value: Any) -> Optional[date]:
         return date.fromisoformat(s[:10])
     except ValueError:
         return None
+
+
+def _parse_timestamp_date(value: Any) -> Optional[date]:
+    """Parse an ISO date/datetime or Unix epoch timestamp (seconds/ms) into a date object."""
+    iso = _parse_iso_date(value)
+    if iso is not None:
+        return iso
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        num = float(str(value).strip())
+    except (ValueError, TypeError):
+        return None
+    if num <= 0:
+        return None
+    # Treat millisecond epochs (> ~year 2286 in seconds) as milliseconds
+    if num > 1e11:
+        num /= 1000.0
+    try:
+        return datetime.fromtimestamp(num, tz=timezone.utc).date()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def matches_added_at(
+    window_value: Any,
+    meta: Dict[str, Any],
+    today: Optional[date] = None,
+) -> bool:
+    """
+    Evaluate Kometa's `added` / `recently_added` filter against item `added_at` metadata.
+    Supports integer day counts (e.g. `14`, `"14"`, `"14d"`), `"today"`, or an explicit
+    `YYYY-MM-DD` start date, matching items added up through `today`.
+    """
+    if window_value is None or isinstance(window_value, bool):
+        return False
+
+    added_date: Optional[date] = None
+    for key in ("added_at", "addedAt", "date_created", "DateCreated"):
+        parsed = _parse_timestamp_date(meta.get(key))
+        if parsed is not None:
+            added_date = parsed
+            break
+    if added_date is None:
+        return False
+
+    ref_today = today or date.today()
+    if isinstance(window_value, int):
+        days = window_value
+    elif isinstance(window_value, float):
+        days = int(window_value)
+    else:
+        raw = str(window_value).strip().lower()
+        if not raw or "<<" in raw or ">>" in raw:
+            return False
+        if raw == "today":
+            days = 0
+        else:
+            target_date = _parse_iso_date(raw)
+            if target_date is not None:
+                return target_date <= added_date <= ref_today
+            if raw.endswith("d"):
+                raw = raw[:-1].strip()
+            try:
+                days = int(raw)
+            except (ValueError, TypeError):
+                return False
+
+    if days < 0:
+        return False
+    return (ref_today - timedelta(days=days)) <= added_date <= ref_today
 
 
 def matches_episode_air_date(
@@ -4836,6 +4907,35 @@ class OverlayConfigEngine:
             return norm_st in norm_targets or raw_st in targets or norm_st in targets
         if k == "episode_air_date":
             return matches_episode_air_date(v, meta)
+        if k in ("added", "added_at", "recently_added"):
+            return matches_added_at(v, meta)
+        if k in ("added.not", "added_at.not", "recently_added.not"):
+            return not matches_added_at(v, meta)
+        if k in ("added.gt", "added.gte", "added.lt", "added.lte", "added_at.gt", "added_at.gte", "added_at.lt", "added_at.lte"):
+            added_dt = None
+            for key in ("added_at", "addedAt", "date_created", "DateCreated"):
+                parsed = _parse_timestamp_date(meta.get(key))
+                if parsed is not None:
+                    added_dt = parsed
+                    break
+            if added_dt is None:
+                return False
+            days_ago = (date.today() - added_dt).days
+            try:
+                raw_v = str(v).strip().lower()
+                if raw_v.endswith("d"):
+                    raw_v = raw_v[:-1].strip()
+                target_days = int(raw_v)
+            except (ValueError, TypeError):
+                return False
+            if k.endswith(".gte"):
+                return days_ago >= target_days
+            if k.endswith(".lte"):
+                return days_ago <= target_days
+            if k.endswith(".gt"):
+                return days_ago > target_days
+            if k.endswith(".lt"):
+                return days_ago < target_days
         if k == "has_dolby_vision":
             has_dv = meta.get("has_dolby_vision") or ("dolby vision" in str(meta.get("video_format", "")).lower()) or ("dv" in str(meta.get("video_format", "")).lower())
             return bool(v) == bool(has_dv)

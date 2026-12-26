@@ -118,3 +118,4 @@ webui/backend/test_delete_cache_invalidation.py
 webui/backend/test_genre_overlays.py
 webui/backend/test_scheduler.py
 webui/backend/test_plex_push_cache.py
+webui/backend/test_recently_added_overlay.py

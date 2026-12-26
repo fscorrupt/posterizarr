@@ -1280,6 +1280,7 @@ def build_attr_snapshot(item: Dict[str, Any]) -> str:
         "season_resolutions": item.get("season_resolutions"),
         "leaf_count": item.get("leaf_count"),
         "last_episode_air_date": item.get("last_episode_air_date") or None,
+        "added_at": item.get("added_at") or None,
     }, sort_keys=True)
 
 
@@ -4273,6 +4274,7 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
 
     ed_val = it.get("editionTitle") or it.get("edition") or extract_edition(part_file, rf, t)
     s_up_at = it.get("updatedAt") or it.get("addedAt")
+    added_at_raw = it.get("addedAt")
 
     guids = extract_plex_guids(it, recursive=True, fallback_paths=[rf, part_file])
     p_imdb = guids.get("imdb")
@@ -4297,6 +4299,7 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
         "video_source": detect_video_source(part_file),
         "edition": ed_val,
         "server_updated_at": s_up_at,
+        "added_at": added_at_raw,
         "server_thumb": it.get("thumb"),
         "leaf_count": it.get("leafCount"),
         "resolution": res_val,
@@ -4533,6 +4536,7 @@ def _parse_jellyfin_item(item_obj: dict, lib_name: str) -> Optional[Dict[str, An
     primary_network = studios_list[0] if studios_list else None
     ed_val = item_obj.get("Edition") or item_obj.get("Version") or extract_edition(it_path, it_name)
     s_up_at = item_obj.get("DateModified") or item_obj.get("DateCreated")
+    added_at_raw = item_obj.get("DateCreated")
 
     return {
         "id": it_id,
@@ -4549,6 +4553,7 @@ def _parse_jellyfin_item(item_obj: dict, lib_name: str) -> Optional[Dict[str, An
         "video_source": detect_video_source(it_path) if it_type == "movie" else None,
         "edition": ed_val,
         "server_updated_at": s_up_at,
+        "added_at": added_at_raw,
         "resolution": res_val,
         "rating": item_obj.get("CommunityRating"),
         "critic_rating": item_obj.get("CriticRating"),
@@ -7799,6 +7804,7 @@ async def detect_media_changes(
                                     rt_mins = dur // 60000 if dur > 0 else None
                                     ed_val = it.get("editionTitle") or it.get("edition") or extract_edition(part_file, rf, t)
                                     s_up_at = it.get("updatedAt") or it.get("addedAt")
+                                    added_at_raw = it.get("addedAt")
                                     status_val = it.get("status")
 
                                     clean_asset = find_clean_asset(
@@ -8036,6 +8042,7 @@ async def detect_media_changes(
 
                                     ed_val = item_obj.get("Edition") or item_obj.get("Version") or extract_edition(it_path, it_name)
                                     s_up_at = item_obj.get("DateModified") or item_obj.get("DateCreated")
+                                    added_at_raw = item_obj.get("DateCreated")
                                     rt_mins = (item_obj.get("RunTimeTicks", 0) // 600000000) or None
                                     status_val = item_obj.get("Status")
 
