@@ -1852,6 +1852,9 @@
       "backupMode": "<strong>Backup Mode:</strong> Download and backup all existing Plex artwork",
       "automatedCleanup": "<strong>Automated Cleanup:</strong> Removes assets when media is deleted",
       "multipleTriggers": "<strong>Multiple Triggers:</strong> Tautulli, Sonarr, Radarr integration"
+    },
+    "tabs": {
+      "overview": "Overview"
     }
   },
   "gallery": {
@@ -3332,6 +3335,9 @@
       },
       "radarr": {
         "description": "Trigger on movie imports"
+      },
+      "tracearr": {
+        "description": "Trigger via Tracearr JSON webhooks (Plex, Jellyfin, Emby & Silo)"
       }
     },
     "setupSteps": "Setup Steps",
@@ -3650,6 +3656,19 @@
           ]
         }
       ]
+    },
+    "tracearr": {
+      "noteTitle": "Works across Plex, Jellyfin, Emby & Silo",
+      "noteDesc": "Tracearr sends a universal JSON webhook on New media added or Media upgraded. Posterizarr maps the payload into its Arr trigger queue — no volume mapping or extra script required.",
+      "steps": {
+        "open": "Open Tracearr",
+        "openDesc": "Configure a JSON webhook destination in your Tracearr instance.",
+        "nav": "Go to Settings -> Notifications -> Destinations",
+        "type": "Add a new destination and select Webhook (JSON)",
+        "config": "Configuration",
+        "configDesc": "Paste your Posterizarr webhook URL and link it to an automation:",
+        "auth": "Authentication Required"
+      }
     }
   },
   "plexExport": {

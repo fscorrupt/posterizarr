@@ -1852,6 +1852,9 @@
       "backupMode": "<strong>Modo de backup:</strong> baixe e faça backup de toda a arte Plex existente",
       "automatedCleanup": "<strong>Limpeza automatizada:</strong> remove ativos quando a mídia é excluída",
       "multipleTriggers": "<strong>Múltiplos gatilhos:</strong> integração com Tautulli, Sonarr, Radarr"
+    },
+    "tabs": {
+      "overview": "Visão Geral"
     }
   },
   "gallery": {
@@ -3338,6 +3341,9 @@
       },
       "radarr": {
         "description": "Gatilho em importações de filmes"
+      },
+      "tracearr": {
+        "description": "Acionar via webhooks JSON Tracearr (Plex, Jellyfin, Emby & Silo)"
       }
     },
     "setupSteps": "Passos de configuração",
@@ -3656,6 +3662,19 @@
           ]
         }
       ]
+    },
+    "tracearr": {
+      "noteTitle": "Funciona com Plex, Jellyfin, Emby & Silo",
+      "noteDesc": "O Tracearr envia um webhook JSON universal quando mídia nova é adicionada ou atualizada. O Posterizarr envia direto para a fila Arr — sem mapeamento de volumes nem script extra.",
+      "steps": {
+        "open": "Abrir Tracearr",
+        "openDesc": "Configure um destino de webhook JSON na sua instância do Tracearr.",
+        "nav": "Vá em Settings -> Notifications -> Destinations",
+        "type": "Adicione um destino e selecione Webhook (JSON)",
+        "config": "Configuração",
+        "configDesc": "Cole a URL do webhook do Posterizarr e vincule a uma automação:",
+        "auth": "Autenticação obrigatória"
+      }
     }
   },
   "plexExport": {

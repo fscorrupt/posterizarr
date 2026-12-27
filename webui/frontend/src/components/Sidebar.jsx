@@ -179,7 +179,6 @@ const Sidebar = () => {
           { path: "/test-gallery", label: t("nav.testGallery", "Test Gallery"), icon: TestTube },
         ],
     },
-    { id: "autoTriggers", path: "/auto-triggers", label: t("nav.autoTriggers"), icon: Zap },
     {
       id: "builders",
       path: "/media-server-collections",

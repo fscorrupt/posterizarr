@@ -588,22 +588,130 @@ function TautulliContent() {
   );
 }
 
+// --- Tracearr Webhook Content ---
+function TracearrContent() {
+  const { t } = useTranslation();
+  const [copiedCode, setCopiedCode] = useState(null);
+
+  const tracearrSteps = [
+    {
+      title: t("autoTriggers.tracearr.steps.open"),
+      description: t("autoTriggers.tracearr.steps.openDesc"),
+      substeps: [
+        t("autoTriggers.tracearr.steps.nav"),
+        t("autoTriggers.tracearr.steps.type"),
+      ],
+    },
+    {
+      title: t("autoTriggers.tracearr.steps.config"),
+      description: t("autoTriggers.tracearr.steps.configDesc"),
+      code: [
+        {
+          label: "Webhook URL",
+          content: "http://YOUR_POSTERIZARR_IP:8000/api/webhook/tracearr?api_key=YOUR_API_KEY",
+        },
+        {
+          label: "Events",
+          content: "New media added, Media upgraded",
+        },
+      ],
+    },
+    {
+      title: t("autoTriggers.tracearr.steps.auth"),
+      description: t("autoTriggers.webhookSetup.steps.authInfo"),
+    },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <WorkspaceCard padding="sm" className="bg-blue-500/5 border-blue-500/30">
+        <div className="flex items-start gap-2.5">
+          <Info className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
+          <div className="space-y-1 text-xs text-theme-text">
+            <p className="font-semibold">{t("autoTriggers.tracearr.noteTitle")}</p>
+            <p className="text-theme-muted">{t("autoTriggers.tracearr.noteDesc")}</p>
+          </div>
+        </div>
+      </WorkspaceCard>
+
+      <WorkspaceCard padding="sm" className="space-y-3">
+        <h2 className="text-sm font-semibold text-theme-text flex items-center gap-2 pb-2 border-b border-theme">
+          <Activity className="w-4 h-4 text-theme-primary" />
+          {t("autoTriggers.setupSteps")}
+        </h2>
+        <div className="space-y-2.5">
+          {tracearrSteps.map((step, idx) => (
+            <div key={idx} className="bg-theme-bg border border-theme rounded-lg p-3 space-y-2">
+              <div className="flex items-start gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-theme-primary text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                  {idx + 1}
+                </span>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <h3 className="text-xs sm:text-sm font-semibold text-theme-text">{step.title}</h3>
+                  <p className="text-xs text-theme-muted">{step.description}</p>
+                  {step.substeps && (
+                    <ul className="list-disc list-inside text-xs text-theme-text space-y-0.5 pt-1">
+                      {step.substeps.map((sub, sIdx) => (
+                        <li key={sIdx}>{sub}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {step.code && (
+                    <div className="space-y-2 pt-1.5">
+                      {step.code.map((block, cIdx) => {
+                        const copyId = `tracearr-${idx}-${cIdx}`;
+                        return (
+                          <div key={cIdx} className="rounded-md border border-theme bg-theme-card">
+                            <div className="flex items-center justify-between px-2.5 py-1 border-b border-theme">
+                              <span className="text-[11px] font-medium text-theme-muted">{block.label}</span>
+                              <button
+                                type="button"
+                                onClick={() => robustCopy(block.content, copyId, setCopiedCode)}
+                                className="inline-flex items-center gap-1 text-[11px] text-theme-muted hover:text-theme-text transition-colors"
+                                title={t("autoTriggers.copyCode")}
+                              >
+                                {copiedCode === copyId ? (
+                                  <Check className="w-3.5 h-3.5 text-green-400" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                            <pre className="p-2.5 text-[11px] font-mono text-theme-text overflow-x-auto whitespace-pre-wrap break-all">
+                              {block.content}
+                            </pre>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </WorkspaceCard>
+    </div>
+  );
+}
+
 // --- Main AutoTriggers Component ---
-function AutoTriggers() {
+function AutoTriggers({ embedded = false }) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState("tautulli");
   const [showInfo, setShowInfo] = useState(false);
 
   const tabs = [
     { id: "tautulli", label: "Tautulli", logo: "/tautulli2.png", description: t("autoTriggers.tabs.tautulli.description") },
+    { id: "tracearr", label: "Tracearr", icon: Activity, description: t("autoTriggers.tabs.tracearr.description") },
     { id: "sonarr", label: "Sonarr", logo: "/sonarr.png", description: t("autoTriggers.tabs.sonarr.description") },
     { id: "radarr", label: "Radarr", logo: "/radarr.png", description: t("autoTriggers.tabs.radarr.description") },
   ];
 
   const currentTab = tabs.find((tab) => tab.id === activeTab);
 
-  return (
-    <WorkspaceShell>
+  const content = (
+    <>
       <WorkspaceControlBar
         icon={Zap}
         title={t("autoTriggers.header.title")}
@@ -612,6 +720,7 @@ function AutoTriggers() {
           <div className="inline-flex items-center rounded-md border border-theme bg-theme-bg p-0.5 gap-0.5">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
+              const TabIcon = tab.icon;
               return (
                 <button
                   key={tab.id}
@@ -623,7 +732,11 @@ function AutoTriggers() {
                       : "text-theme-muted hover:text-theme-text"
                   }`}
                 >
-                  <img src={tab.logo} alt={tab.label} className="w-3.5 h-3.5 object-contain" />
+                  {tab.logo ? (
+                    <img src={tab.logo} alt={tab.label} className="w-3.5 h-3.5 object-contain" />
+                  ) : (
+                    TabIcon && <TabIcon className="w-3.5 h-3.5" />
+                  )}
                   <span>{tab.label}</span>
                 </button>
               );
@@ -664,10 +777,22 @@ function AutoTriggers() {
 
       {/* Tab Content */}
       <div className="space-y-3">
-        {activeTab === "tautulli" ? <TautulliContent /> : <ArrContent type={activeTab} />}
+        {activeTab === "tautulli" ? (
+          <TautulliContent />
+        ) : activeTab === "tracearr" ? (
+          <TracearrContent />
+        ) : (
+          <ArrContent type={activeTab} />
+        )}
       </div>
-    </WorkspaceShell>
+    </>
   );
+
+  if (embedded) {
+    return <div className="space-y-3">{content}</div>;
+  }
+
+  return <WorkspaceShell>{content}</WorkspaceShell>;
 }
 
 export default AutoTriggers;

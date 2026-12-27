@@ -35,7 +35,6 @@ import TpdbPage from "./components/TpdbPage";
 import AssetTitleReviewPage from "./components/AssetTitleReviewPage";
 import About from "./components/About";
 import HowItWorks from "./components/HowItWorks";
-import AutoTriggers from "./components/AutoTriggers";
 import SchedulerSettings from "./components/SchedulerSettings";
 import RunModes from "./components/RunModes";
 import AssetOverview from "./components/AssetOverview";
@@ -449,7 +448,7 @@ function AppContent() {
 
                 <Route path="/logs" element={<LogViewer />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
-                <Route path="/auto-triggers" element={<AutoTriggers />} />
+                <Route path="/auto-triggers" element={<Navigate to="/how-it-works?tab=auto-triggers" replace />} />
                 <Route path="/about" element={<About />} />
               </Routes>
             </div>
