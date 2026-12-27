@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T21:08:50.127893+00:00",
+  "generatedAt": "2026-12-27T21:32:36.858311+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1014,
     "forks": 44,
-    "openIssues": 10,
+    "openIssues": 11,
     "createdAt": "2024-02-02T10:09:57Z",
     "homepage": "https://fscorrupt.github.io/posterizarr/"
   },
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3907465,
+    "totalPulls": 3909104,
     "totalPullsFormatted": "3.91M",
-    "last30dPulls": 1142684,
+    "last30dPulls": 1144323,
     "last30dDays": 30,
-    "avgDailyPulls": 38089,
+    "avgDailyPulls": 38144,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-27",
-        "pulls": 37434
+        "pulls": 39073
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2539,
-        "humanCommits": 1194,
+        "totalCommits": 2541,
+        "humanCommits": 1195,
         "mergeCommits": 207,
-        "botCommits": 1138,
-        "linesAdded": 302900,
+        "botCommits": 1139,
+        "linesAdded": 302936,
         "linesDeleted": 150848,
-        "netLines": 152052,
+        "netLines": 152088,
         "filesTouched": 534,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          91
+          92
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          48104
+          48140
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1055,9 +1055,9 @@
           233,
           178,
           77,
-          56
+          57
         ],
-        "weekendSharePct": 11.1,
+        "weekendSharePct": 11.2,
         "hourlyCommits": [
           6,
           3,
@@ -1081,7 +1081,7 @@
           30,
           27,
           34,
-          23,
+          24,
           4
         ],
         "peakHour": 8,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-27",
-          "hash": "13e01597",
-          "subject": "fix(overlays): detect Plex movie resolution and audio codec upgrades (#756)"
+          "hash": "aeb0ba13",
+          "subject": "feat(overlays): add <<year>> text token and release_year badge (#757)"
         },
         "contributors": {
           "total": 14,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1160,
+              "commits": 1161,
               "sharePct": 97.2,
               "isNew": false
             },
@@ -1178,9 +1178,9 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1484,
-            "linesAdded": 174302,
-            "sharePct": 32.8
+            "touches": 1485,
+            "linesAdded": 174338,
+            "sharePct": 32.7
           },
           {
             "id": "core",
@@ -1192,16 +1192,16 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1009,
-            "linesAdded": 172426,
+            "touches": 1011,
+            "linesAdded": 172462,
             "sharePct": 22.3
           },
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 650,
-            "linesAdded": 116995,
-            "sharePct": 14.3
+            "touches": 651,
+            "linesAdded": 117031,
+            "sharePct": 14.4
           },
           {
             "id": "other",
@@ -1228,15 +1228,15 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 759
+            "commits": 760
           },
           {
             "label": "Docs & Guides",
-            "commits": 239
+            "commits": 240
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 233
+            "commits": 234
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 6.5,
-        "commitsDelta": 73,
+        "commitsDeltaPct": 6.6,
+        "commitsDelta": 74,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 9,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1194,
-      "totalCommits": 2539,
-      "linesAdded": 302900,
+      "humanCommits": 1195,
+      "totalCommits": 2541,
+      "linesAdded": 302936,
       "releases": 71,
       "contributors": 14,
       "activeDays": 229,
