@@ -1884,6 +1884,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#apiwebhooktracearr" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>/api/webhook/tracearr</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4686,6 +4697,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code>/api/webhook/tautulli</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#apiwebhooktracearr" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>/api/webhook/tracearr</code>
       </span>
     </span>
   </a>
@@ -7636,19 +7658,21 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a><span class="p">}</span>
 </code></pre></div>
 </details>
+<h3 id="apiwebhooktracearr"><code>/api/webhook/tracearr</code></h3>
+<p>Endpoint for Tracearr JSON webhooks (<em>New media added</em> / <em>Media upgraded</em>). Maps <code>data</code> fields into Posterizarr's existing Arr trigger format (<code>.posterizarr</code> file in <code>/config/watcher/</code>), supporting <strong>Plex</strong>, <strong>Jellyfin</strong>, <strong>Emby</strong>, and <strong>Silo</strong>. Requires the Posterizarr API key (<code>?api_key=</code>, <code>X-API-Key</code>, or <code>Authorization: Bearer &lt;API_KEY&gt;</code>).</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="p">{</span>
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Tracearr trigger queued"</span><span class="p">,</span>
+<a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">  </span><span class="nt">"file"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/config/watcher/tracearr_trigger_20261227104500123_a1b2c3.posterizarr"</span>
+<a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="p">}</span>
+</code></pre></div>
+</details>
 <hr />
 <h2 id="authentication-onboarding">🔐 Authentication &amp; Onboarding</h2>
 <h3 id="apionboardingcomplete"><code>/api/onboarding/complete</code></h3>
 <p>Submits data or triggers an action at <code>/api/onboarding/complete</code>.</p>
-<details class="example">
-<summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="p">{</span>
-<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apiauthcheck"><code>/api/auth/check</code></h3>
-<p>Retrieves data from <code>/api/auth/check</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="p">{</span>
@@ -7656,8 +7680,8 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiauthkeys"><code>/api/auth/keys</code></h3>
-<p>Retrieves data from <code>/api/auth/keys</code>.</p>
+<h3 id="apiauthcheck"><code>/api/auth/check</code></h3>
+<p>Retrieves data from <code>/api/auth/check</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="p">{</span>
@@ -7665,8 +7689,8 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiauthkeys_1"><code>/api/auth/keys</code></h3>
-<p>Submits data or triggers an action at <code>/api/auth/keys</code>.</p>
+<h3 id="apiauthkeys"><code>/api/auth/keys</code></h3>
+<p>Retrieves data from <code>/api/auth/keys</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="p">{</span>
@@ -7674,13 +7698,22 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiauthkeyskey_id"><code>/api/auth/keys/{key_id}</code></h3>
-<p>Deletes a resource at <code>/api/auth/keys/{key_id}</code>.</p>
+<h3 id="apiauthkeys_1"><code>/api/auth/keys</code></h3>
+<p>Submits data or triggers an action at <code>/api/auth/keys</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="p">{</span>
 <a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apiauthkeyskey_id"><code>/api/auth/keys/{key_id}</code></h3>
+<p>Deletes a resource at <code>/api/auth/keys/{key_id}</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="p">{</span>
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -7689,22 +7722,13 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <p>Submits data or triggers an action at <code>/api/validate/plex</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="p">{</span>
-<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apivalidatejellyfin"><code>/api/validate/jellyfin</code></h3>
-<p>Submits data or triggers an action at <code>/api/validate/jellyfin</code>.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="p">{</span>
 <a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apivalidateemby"><code>/api/validate/emby</code></h3>
-<p>Submits data or triggers an action at <code>/api/validate/emby</code>.</p>
+<h3 id="apivalidatejellyfin"><code>/api/validate/jellyfin</code></h3>
+<p>Submits data or triggers an action at <code>/api/validate/jellyfin</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="p">{</span>
@@ -7712,8 +7736,8 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apivalidatetmdb"><code>/api/validate/tmdb</code></h3>
-<p>Submits data or triggers an action at <code>/api/validate/tmdb</code>.</p>
+<h3 id="apivalidateemby"><code>/api/validate/emby</code></h3>
+<p>Submits data or triggers an action at <code>/api/validate/emby</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="p">{</span>
@@ -7721,8 +7745,8 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apivalidatetvdb"><code>/api/validate/tvdb</code></h3>
-<p>Submits data or triggers an action at <code>/api/validate/tvdb</code>.</p>
+<h3 id="apivalidatetmdb"><code>/api/validate/tmdb</code></h3>
+<p>Submits data or triggers an action at <code>/api/validate/tmdb</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="p">{</span>
@@ -7730,8 +7754,8 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apivalidatefanart"><code>/api/validate/fanart</code></h3>
-<p>Submits data or triggers an action at <code>/api/validate/fanart</code>.</p>
+<h3 id="apivalidatetvdb"><code>/api/validate/tvdb</code></h3>
+<p>Submits data or triggers an action at <code>/api/validate/tvdb</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="p">{</span>
@@ -7739,8 +7763,8 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apivalidatediscord"><code>/api/validate/discord</code></h3>
-<p>Submits data or triggers an action at <code>/api/validate/discord</code>.</p>
+<h3 id="apivalidatefanart"><code>/api/validate/fanart</code></h3>
+<p>Submits data or triggers an action at <code>/api/validate/fanart</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a><span class="p">{</span>
@@ -7748,8 +7772,8 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apivalidateapprise"><code>/api/validate/apprise</code></h3>
-<p>Submits data or triggers an action at <code>/api/validate/apprise</code>.</p>
+<h3 id="apivalidatediscord"><code>/api/validate/discord</code></h3>
+<p>Submits data or triggers an action at <code>/api/validate/discord</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a><span class="p">{</span>
@@ -7757,13 +7781,22 @@ defaults to <code>true</code> for compatibility with existing clients.</p>
 <a id="__codelineno-43-3" name="__codelineno-43-3" href="#__codelineno-43-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apivalidateuptimekuma"><code>/api/validate/uptimekuma</code></h3>
-<p>Submits data or triggers an action at <code>/api/validate/uptimekuma</code>.</p>
+<h3 id="apivalidateapprise"><code>/api/validate/apprise</code></h3>
+<p>Submits data or triggers an action at <code>/api/validate/apprise</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a><span class="p">{</span>
 <a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apivalidateuptimekuma"><code>/api/validate/uptimekuma</code></h3>
+<p>Submits data or triggers an action at <code>/api/validate/uptimekuma</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a><span class="p">{</span>
+<a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-45-3" name="__codelineno-45-3" href="#__codelineno-45-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="apivalidateagregarr"><code>/api/validate/agregarr</code></h3>
@@ -7772,27 +7805,27 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <p><em>(Note: Requires the <a href="https://github.com/bitr8/agregarr-dev">bitr8/agregarr</a> fork image <code>bitr8/agregarr:develop</code> with <a href="https://github.com/bitr8/agregarr-dev/pull/103">PR #103</a>. Official/stock Agregarr releases without this PR will return HTTP 404 with a message explaining the requirement).</em></p>
 <details class="example">
 <summary>View Response (Success)</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a><span class="p">{</span>
-<a id="__codelineno-45-2" name="__codelineno-45-2" href="#__codelineno-45-2"></a><span class="w">  </span><span class="nt">"valid"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-45-3" name="__codelineno-45-3" href="#__codelineno-45-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Agregarr connection and API key are valid."</span><span class="p">,</span>
-<a id="__codelineno-45-4" name="__codelineno-45-4" href="#__codelineno-45-4"></a><span class="w">  </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-45-5" name="__codelineno-45-5" href="#__codelineno-45-5"></a><span class="w">    </span><span class="nt">"status_code"</span><span class="p">:</span><span class="w"> </span><span class="mi">200</span>
-<a id="__codelineno-45-6" name="__codelineno-45-6" href="#__codelineno-45-6"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-45-7" name="__codelineno-45-7" href="#__codelineno-45-7"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a><span class="p">{</span>
+<a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a><span class="w">  </span><span class="nt">"valid"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-46-3" name="__codelineno-46-3" href="#__codelineno-46-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Agregarr connection and API key are valid."</span><span class="p">,</span>
+<a id="__codelineno-46-4" name="__codelineno-46-4" href="#__codelineno-46-4"></a><span class="w">  </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-46-5" name="__codelineno-46-5" href="#__codelineno-46-5"></a><span class="w">    </span><span class="nt">"status_code"</span><span class="p">:</span><span class="w"> </span><span class="mi">200</span>
+<a id="__codelineno-46-6" name="__codelineno-46-6" href="#__codelineno-46-6"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-46-7" name="__codelineno-46-7" href="#__codelineno-46-7"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <details class="example">
 <summary>View Response (Missing bitr8 Fork / 404)</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a><span class="p">{</span>
-<a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a><span class="w">  </span><span class="nt">"valid"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
-<a id="__codelineno-46-3" name="__codelineno-46-3" href="#__codelineno-46-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Agregarr is reachable, but its Posterizarr integration endpoint is unavailable. Requires the bitr8 Agregarr fork (Docker image bitr8/agregarr:develop) with PR #103. Upstream agregarr/agregarr does not have this endpoint."</span><span class="p">,</span>
-<a id="__codelineno-46-4" name="__codelineno-46-4" href="#__codelineno-46-4"></a><span class="w">  </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-46-5" name="__codelineno-46-5" href="#__codelineno-46-5"></a><span class="w">    </span><span class="nt">"status_code"</span><span class="p">:</span><span class="w"> </span><span class="mi">404</span><span class="p">,</span>
-<a id="__codelineno-46-6" name="__codelineno-46-6" href="#__codelineno-46-6"></a><span class="w">    </span><span class="nt">"required_image"</span><span class="p">:</span><span class="w"> </span><span class="s2">"bitr8/agregarr:develop"</span><span class="p">,</span>
-<a id="__codelineno-46-7" name="__codelineno-46-7" href="#__codelineno-46-7"></a><span class="w">    </span><span class="nt">"fork_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/bitr8/agregarr-dev"</span><span class="p">,</span>
-<a id="__codelineno-46-8" name="__codelineno-46-8" href="#__codelineno-46-8"></a><span class="w">    </span><span class="nt">"pending_pr"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/bitr8/agregarr-dev/pull/103"</span>
-<a id="__codelineno-46-9" name="__codelineno-46-9" href="#__codelineno-46-9"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-46-10" name="__codelineno-46-10" href="#__codelineno-46-10"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="p">{</span>
+<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a><span class="w">  </span><span class="nt">"valid"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-47-3" name="__codelineno-47-3" href="#__codelineno-47-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Agregarr is reachable, but its Posterizarr integration endpoint is unavailable. Requires the bitr8 Agregarr fork (Docker image bitr8/agregarr:develop) with PR #103. Upstream agregarr/agregarr does not have this endpoint."</span><span class="p">,</span>
+<a id="__codelineno-47-4" name="__codelineno-47-4" href="#__codelineno-47-4"></a><span class="w">  </span><span class="nt">"details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-47-5" name="__codelineno-47-5" href="#__codelineno-47-5"></a><span class="w">    </span><span class="nt">"status_code"</span><span class="p">:</span><span class="w"> </span><span class="mi">404</span><span class="p">,</span>
+<a id="__codelineno-47-6" name="__codelineno-47-6" href="#__codelineno-47-6"></a><span class="w">    </span><span class="nt">"required_image"</span><span class="p">:</span><span class="w"> </span><span class="s2">"bitr8/agregarr:develop"</span><span class="p">,</span>
+<a id="__codelineno-47-7" name="__codelineno-47-7" href="#__codelineno-47-7"></a><span class="w">    </span><span class="nt">"fork_url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/bitr8/agregarr-dev"</span><span class="p">,</span>
+<a id="__codelineno-47-8" name="__codelineno-47-8" href="#__codelineno-47-8"></a><span class="w">    </span><span class="nt">"pending_pr"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://github.com/bitr8/agregarr-dev/pull/103"</span>
+<a id="__codelineno-47-9" name="__codelineno-47-9" href="#__codelineno-47-9"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-47-10" name="__codelineno-47-10" href="#__codelineno-47-10"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -7801,22 +7834,13 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <p>Submits data or triggers an action at <code>/api/plex/action</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-47-1" name="__codelineno-47-1" href="#__codelineno-47-1"></a><span class="p">{</span>
-<a id="__codelineno-47-2" name="__codelineno-47-2" href="#__codelineno-47-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-47-3" name="__codelineno-47-3" href="#__codelineno-47-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apijellyfin-embyaction"><code>/api/jellyfin-emby/action</code></h3>
-<p>Submits data or triggers an action at <code>/api/jellyfin-emby/action</code>.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-48-1" name="__codelineno-48-1" href="#__codelineno-48-1"></a><span class="p">{</span>
 <a id="__codelineno-48-2" name="__codelineno-48-2" href="#__codelineno-48-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-48-3" name="__codelineno-48-3" href="#__codelineno-48-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilibrariesserver_typecached"><code>/api/libraries/{server_type}/cached</code></h3>
-<p>Retrieves data from <code>/api/libraries/{server_type}/cached</code>.</p>
+<h3 id="apijellyfin-embyaction"><code>/api/jellyfin-emby/action</code></h3>
+<p>Submits data or triggers an action at <code>/api/jellyfin-emby/action</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-49-1" name="__codelineno-49-1" href="#__codelineno-49-1"></a><span class="p">{</span>
@@ -7824,8 +7848,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-49-3" name="__codelineno-49-3" href="#__codelineno-49-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilibrariesserver_typeexclusions"><code>/api/libraries/{server_type}/exclusions</code></h3>
-<p>Submits data or triggers an action at <code>/api/libraries/{server_type}/exclusions</code>.</p>
+<h3 id="apilibrariesserver_typecached"><code>/api/libraries/{server_type}/cached</code></h3>
+<p>Retrieves data from <code>/api/libraries/{server_type}/cached</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-50-1" name="__codelineno-50-1" href="#__codelineno-50-1"></a><span class="p">{</span>
@@ -7833,8 +7857,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-50-3" name="__codelineno-50-3" href="#__codelineno-50-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilibrariesplex"><code>/api/libraries/plex</code></h3>
-<p>Submits data or triggers an action at <code>/api/libraries/plex</code>.</p>
+<h3 id="apilibrariesserver_typeexclusions"><code>/api/libraries/{server_type}/exclusions</code></h3>
+<p>Submits data or triggers an action at <code>/api/libraries/{server_type}/exclusions</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-51-1" name="__codelineno-51-1" href="#__codelineno-51-1"></a><span class="p">{</span>
@@ -7842,8 +7866,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-51-3" name="__codelineno-51-3" href="#__codelineno-51-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilibrariesjellyfin"><code>/api/libraries/jellyfin</code></h3>
-<p>Submits data or triggers an action at <code>/api/libraries/jellyfin</code>.</p>
+<h3 id="apilibrariesplex"><code>/api/libraries/plex</code></h3>
+<p>Submits data or triggers an action at <code>/api/libraries/plex</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-52-1" name="__codelineno-52-1" href="#__codelineno-52-1"></a><span class="p">{</span>
@@ -7851,8 +7875,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-52-3" name="__codelineno-52-3" href="#__codelineno-52-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilibrariesemby"><code>/api/libraries/emby</code></h3>
-<p>Submits data or triggers an action at <code>/api/libraries/emby</code>.</p>
+<h3 id="apilibrariesjellyfin"><code>/api/libraries/jellyfin</code></h3>
+<p>Submits data or triggers an action at <code>/api/libraries/jellyfin</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-53-1" name="__codelineno-53-1" href="#__codelineno-53-1"></a><span class="p">{</span>
@@ -7860,13 +7884,22 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-53-3" name="__codelineno-53-3" href="#__codelineno-53-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilibrariesplexitems"><code>/api/libraries/plex/items</code></h3>
-<p>Submits data or triggers an action at <code>/api/libraries/plex/items</code>.</p>
+<h3 id="apilibrariesemby"><code>/api/libraries/emby</code></h3>
+<p>Submits data or triggers an action at <code>/api/libraries/emby</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-54-1" name="__codelineno-54-1" href="#__codelineno-54-1"></a><span class="p">{</span>
 <a id="__codelineno-54-2" name="__codelineno-54-2" href="#__codelineno-54-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-54-3" name="__codelineno-54-3" href="#__codelineno-54-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apilibrariesplexitems"><code>/api/libraries/plex/items</code></h3>
+<p>Submits data or triggers an action at <code>/api/libraries/plex/items</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-55-1" name="__codelineno-55-1" href="#__codelineno-55-1"></a><span class="p">{</span>
+<a id="__codelineno-55-2" name="__codelineno-55-2" href="#__codelineno-55-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-55-3" name="__codelineno-55-3" href="#__codelineno-55-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -7875,22 +7908,13 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <p>Submits data or triggers an action at <code>/api/run/{mode}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-55-1" name="__codelineno-55-1" href="#__codelineno-55-1"></a><span class="p">{</span>
-<a id="__codelineno-55-2" name="__codelineno-55-2" href="#__codelineno-55-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-55-3" name="__codelineno-55-3" href="#__codelineno-55-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apirun-manual"><code>/api/run-manual</code></h3>
-<p>Submits data or triggers an action at <code>/api/run-manual</code>.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-56-1" name="__codelineno-56-1" href="#__codelineno-56-1"></a><span class="p">{</span>
 <a id="__codelineno-56-2" name="__codelineno-56-2" href="#__codelineno-56-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-56-3" name="__codelineno-56-3" href="#__codelineno-56-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apirun-manual-upload"><code>/api/run-manual-upload</code></h3>
-<p>Submits data or triggers an action at <code>/api/run-manual-upload</code>.</p>
+<h3 id="apirun-manual"><code>/api/run-manual</code></h3>
+<p>Submits data or triggers an action at <code>/api/run-manual</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-57-1" name="__codelineno-57-1" href="#__codelineno-57-1"></a><span class="p">{</span>
@@ -7898,8 +7922,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-57-3" name="__codelineno-57-3" href="#__codelineno-57-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apirun-logoupdater"><code>/api/run-logoupdater</code></h3>
-<p>Submits data or triggers an action at <code>/api/run-logoupdater</code>.</p>
+<h3 id="apirun-manual-upload"><code>/api/run-manual-upload</code></h3>
+<p>Submits data or triggers an action at <code>/api/run-manual-upload</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-58-1" name="__codelineno-58-1" href="#__codelineno-58-1"></a><span class="p">{</span>
@@ -7907,8 +7931,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-58-3" name="__codelineno-58-3" href="#__codelineno-58-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apirun-restore"><code>/api/run-restore</code></h3>
-<p>Submits data or triggers an action at <code>/api/run-restore</code>.</p>
+<h3 id="apirun-logoupdater"><code>/api/run-logoupdater</code></h3>
+<p>Submits data or triggers an action at <code>/api/run-logoupdater</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-59-1" name="__codelineno-59-1" href="#__codelineno-59-1"></a><span class="p">{</span>
@@ -7916,8 +7940,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-59-3" name="__codelineno-59-3" href="#__codelineno-59-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apireset-posters"><code>/api/reset-posters</code></h3>
-<p>Submits data or triggers an action at <code>/api/reset-posters</code>.</p>
+<h3 id="apirun-restore"><code>/api/run-restore</code></h3>
+<p>Submits data or triggers an action at <code>/api/run-restore</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-60-1" name="__codelineno-60-1" href="#__codelineno-60-1"></a><span class="p">{</span>
@@ -7925,8 +7949,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-60-3" name="__codelineno-60-3" href="#__codelineno-60-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apitmdbsearch-posters"><code>/api/tmdb/search-posters</code></h3>
-<p>Submits data or triggers an action at <code>/api/tmdb/search-posters</code>.</p>
+<h3 id="apireset-posters"><code>/api/reset-posters</code></h3>
+<p>Submits data or triggers an action at <code>/api/reset-posters</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-61-1" name="__codelineno-61-1" href="#__codelineno-61-1"></a><span class="p">{</span>
@@ -7934,8 +7958,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-61-3" name="__codelineno-61-3" href="#__codelineno-61-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apistop"><code>/api/stop</code></h3>
-<p>Submits data or triggers an action at <code>/api/stop</code>.</p>
+<h3 id="apitmdbsearch-posters"><code>/api/tmdb/search-posters</code></h3>
+<p>Submits data or triggers an action at <code>/api/tmdb/search-posters</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-62-1" name="__codelineno-62-1" href="#__codelineno-62-1"></a><span class="p">{</span>
@@ -7943,8 +7967,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-62-3" name="__codelineno-62-3" href="#__codelineno-62-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiforce-kill"><code>/api/force-kill</code></h3>
-<p>Submits data or triggers an action at <code>/api/force-kill</code>.</p>
+<h3 id="apistop"><code>/api/stop</code></h3>
+<p>Submits data or triggers an action at <code>/api/stop</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-63-1" name="__codelineno-63-1" href="#__codelineno-63-1"></a><span class="p">{</span>
@@ -7952,34 +7976,34 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-63-3" name="__codelineno-63-3" href="#__codelineno-63-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
+<h3 id="apiforce-kill"><code>/api/force-kill</code></h3>
+<p>Submits data or triggers an action at <code>/api/force-kill</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a><span class="p">{</span>
+<a id="__codelineno-64-2" name="__codelineno-64-2" href="#__codelineno-64-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-64-3" name="__codelineno-64-3" href="#__codelineno-64-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
 <hr />
 <h2 id="asset-galleries-image-choices">🖼️ Asset Galleries &amp; Image Choices</h2>
 <h3 id="apiassetsskip"><code>/api/assets/skip</code></h3>
 <p>Adds the <code>skip_posterizarr</code> tag/label to the specified asset in the active media server and removes it from the Action Center.</p>
 <p><strong>Payload</strong>:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a><span class="p">{</span>
-<a id="__codelineno-64-2" name="__codelineno-64-2" href="#__codelineno-64-2"></a><span class="w">  </span><span class="nt">"asset_id"</span><span class="p">:</span><span class="w"> </span><span class="mi">123</span>
-<a id="__codelineno-64-3" name="__codelineno-64-3" href="#__codelineno-64-3"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-65-1" name="__codelineno-65-1" href="#__codelineno-65-1"></a><span class="p">{</span>
+<a id="__codelineno-65-2" name="__codelineno-65-2" href="#__codelineno-65-2"></a><span class="w">  </span><span class="nt">"asset_id"</span><span class="p">:</span><span class="w"> </span><span class="mi">123</span>
+<a id="__codelineno-65-3" name="__codelineno-65-3" href="#__codelineno-65-3"></a><span class="p">}</span>
 </code></pre></div></p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-65-1" name="__codelineno-65-1" href="#__codelineno-65-1"></a><span class="p">{</span>
-<a id="__codelineno-65-2" name="__codelineno-65-2" href="#__codelineno-65-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-65-3" name="__codelineno-65-3" href="#__codelineno-65-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Successfully skipped item in Plex"</span>
-<a id="__codelineno-65-4" name="__codelineno-65-4" href="#__codelineno-65-4"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-66-1" name="__codelineno-66-1" href="#__codelineno-66-1"></a><span class="p">{</span>
+<a id="__codelineno-66-2" name="__codelineno-66-2" href="#__codelineno-66-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-66-3" name="__codelineno-66-3" href="#__codelineno-66-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Successfully skipped item in Plex"</span>
+<a id="__codelineno-66-4" name="__codelineno-66-4" href="#__codelineno-66-4"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="apigallery"><code>/api/gallery</code></h3>
 <p>Retrieves data from <code>/api/gallery</code>.</p>
-<details class="example">
-<summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-66-1" name="__codelineno-66-1" href="#__codelineno-66-1"></a><span class="p">{</span>
-<a id="__codelineno-66-2" name="__codelineno-66-2" href="#__codelineno-66-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-66-3" name="__codelineno-66-3" href="#__codelineno-66-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apigallerypathpath"><code>/api/gallery/{path:path}</code></h3>
-<p>Deletes a resource at <code>/api/gallery/{path:path}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-67-1" name="__codelineno-67-1" href="#__codelineno-67-1"></a><span class="p">{</span>
@@ -7987,8 +8011,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-67-3" name="__codelineno-67-3" href="#__codelineno-67-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apigallerybulk-delete"><code>/api/gallery/bulk-delete</code></h3>
-<p>Submits data or triggers an action at <code>/api/gallery/bulk-delete</code>.</p>
+<h3 id="apigallerypathpath"><code>/api/gallery/{path:path}</code></h3>
+<p>Deletes a resource at <code>/api/gallery/{path:path}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-68-1" name="__codelineno-68-1" href="#__codelineno-68-1"></a><span class="p">{</span>
@@ -7996,8 +8020,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-68-3" name="__codelineno-68-3" href="#__codelineno-68-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apibackgrounds-gallery"><code>/api/backgrounds-gallery</code></h3>
-<p>Retrieves data from <code>/api/backgrounds-gallery</code>.</p>
+<h3 id="apigallerybulk-delete"><code>/api/gallery/bulk-delete</code></h3>
+<p>Submits data or triggers an action at <code>/api/gallery/bulk-delete</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-69-1" name="__codelineno-69-1" href="#__codelineno-69-1"></a><span class="p">{</span>
@@ -8005,8 +8029,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-69-3" name="__codelineno-69-3" href="#__codelineno-69-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apibackgroundspathpath"><code>/api/backgrounds/{path:path}</code></h3>
-<p>Deletes a resource at <code>/api/backgrounds/{path:path}</code>.</p>
+<h3 id="apibackgrounds-gallery"><code>/api/backgrounds-gallery</code></h3>
+<p>Retrieves data from <code>/api/backgrounds-gallery</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-70-1" name="__codelineno-70-1" href="#__codelineno-70-1"></a><span class="p">{</span>
@@ -8014,8 +8038,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-70-3" name="__codelineno-70-3" href="#__codelineno-70-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apibackgroundsbulk-delete"><code>/api/backgrounds/bulk-delete</code></h3>
-<p>Submits data or triggers an action at <code>/api/backgrounds/bulk-delete</code>.</p>
+<h3 id="apibackgroundspathpath"><code>/api/backgrounds/{path:path}</code></h3>
+<p>Deletes a resource at <code>/api/backgrounds/{path:path}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-71-1" name="__codelineno-71-1" href="#__codelineno-71-1"></a><span class="p">{</span>
@@ -8023,8 +8047,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-71-3" name="__codelineno-71-3" href="#__codelineno-71-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiseasons-gallery"><code>/api/seasons-gallery</code></h3>
-<p>Retrieves data from <code>/api/seasons-gallery</code>.</p>
+<h3 id="apibackgroundsbulk-delete"><code>/api/backgrounds/bulk-delete</code></h3>
+<p>Submits data or triggers an action at <code>/api/backgrounds/bulk-delete</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-72-1" name="__codelineno-72-1" href="#__codelineno-72-1"></a><span class="p">{</span>
@@ -8032,8 +8056,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-72-3" name="__codelineno-72-3" href="#__codelineno-72-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiseasonspathpath"><code>/api/seasons/{path:path}</code></h3>
-<p>Deletes a resource at <code>/api/seasons/{path:path}</code>.</p>
+<h3 id="apiseasons-gallery"><code>/api/seasons-gallery</code></h3>
+<p>Retrieves data from <code>/api/seasons-gallery</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-73-1" name="__codelineno-73-1" href="#__codelineno-73-1"></a><span class="p">{</span>
@@ -8041,8 +8065,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-73-3" name="__codelineno-73-3" href="#__codelineno-73-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiseasonsbulk-delete"><code>/api/seasons/bulk-delete</code></h3>
-<p>Submits data or triggers an action at <code>/api/seasons/bulk-delete</code>.</p>
+<h3 id="apiseasonspathpath"><code>/api/seasons/{path:path}</code></h3>
+<p>Deletes a resource at <code>/api/seasons/{path:path}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-74-1" name="__codelineno-74-1" href="#__codelineno-74-1"></a><span class="p">{</span>
@@ -8050,8 +8074,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-74-3" name="__codelineno-74-3" href="#__codelineno-74-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apititlecards-gallery"><code>/api/titlecards-gallery</code></h3>
-<p>Retrieves data from <code>/api/titlecards-gallery</code>.</p>
+<h3 id="apiseasonsbulk-delete"><code>/api/seasons/bulk-delete</code></h3>
+<p>Submits data or triggers an action at <code>/api/seasons/bulk-delete</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-75-1" name="__codelineno-75-1" href="#__codelineno-75-1"></a><span class="p">{</span>
@@ -8059,8 +8083,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-75-3" name="__codelineno-75-3" href="#__codelineno-75-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apititlecardspathpath"><code>/api/titlecards/{path:path}</code></h3>
-<p>Deletes a resource at <code>/api/titlecards/{path:path}</code>.</p>
+<h3 id="apititlecards-gallery"><code>/api/titlecards-gallery</code></h3>
+<p>Retrieves data from <code>/api/titlecards-gallery</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-76-1" name="__codelineno-76-1" href="#__codelineno-76-1"></a><span class="p">{</span>
@@ -8068,8 +8092,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-76-3" name="__codelineno-76-3" href="#__codelineno-76-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apititlecardsbulk-delete"><code>/api/titlecards/bulk-delete</code></h3>
-<p>Submits data or triggers an action at <code>/api/titlecards/bulk-delete</code>.</p>
+<h3 id="apititlecardspathpath"><code>/api/titlecards/{path:path}</code></h3>
+<p>Deletes a resource at <code>/api/titlecards/{path:path}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-77-1" name="__codelineno-77-1" href="#__codelineno-77-1"></a><span class="p">{</span>
@@ -8077,8 +8101,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-77-3" name="__codelineno-77-3" href="#__codelineno-77-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apimanual-assetspathpath"><code>/api/manual-assets/{path:path}</code></h3>
-<p>Deletes a resource at <code>/api/manual-assets/{path:path}</code>.</p>
+<h3 id="apititlecardsbulk-delete"><code>/api/titlecards/bulk-delete</code></h3>
+<p>Submits data or triggers an action at <code>/api/titlecards/bulk-delete</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-78-1" name="__codelineno-78-1" href="#__codelineno-78-1"></a><span class="p">{</span>
@@ -8086,8 +8110,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-78-3" name="__codelineno-78-3" href="#__codelineno-78-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apimanual-assetsbulk-delete"><code>/api/manual-assets/bulk-delete</code></h3>
-<p>Submits data or triggers an action at <code>/api/manual-assets/bulk-delete</code>.</p>
+<h3 id="apimanual-assetspathpath"><code>/api/manual-assets/{path:path}</code></h3>
+<p>Deletes a resource at <code>/api/manual-assets/{path:path}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-79-1" name="__codelineno-79-1" href="#__codelineno-79-1"></a><span class="p">{</span>
@@ -8095,8 +8119,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-79-3" name="__codelineno-79-3" href="#__codelineno-79-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apibackup-assets-gallery"><code>/api/backup-assets-gallery</code></h3>
-<p>Retrieves data from <code>/api/backup-assets-gallery</code>.</p>
+<h3 id="apimanual-assetsbulk-delete"><code>/api/manual-assets/bulk-delete</code></h3>
+<p>Submits data or triggers an action at <code>/api/manual-assets/bulk-delete</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-80-1" name="__codelineno-80-1" href="#__codelineno-80-1"></a><span class="p">{</span>
@@ -8104,8 +8128,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-80-3" name="__codelineno-80-3" href="#__codelineno-80-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apibackup-assetspathpath"><code>/api/backup-assets/{path:path}</code></h3>
-<p>Deletes a resource at <code>/api/backup-assets/{path:path}</code>.</p>
+<h3 id="apibackup-assets-gallery"><code>/api/backup-assets-gallery</code></h3>
+<p>Retrieves data from <code>/api/backup-assets-gallery</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-81-1" name="__codelineno-81-1" href="#__codelineno-81-1"></a><span class="p">{</span>
@@ -8113,8 +8137,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-81-3" name="__codelineno-81-3" href="#__codelineno-81-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apibackup-assetsbulk-delete"><code>/api/backup-assets/bulk-delete</code></h3>
-<p>Submits data or triggers an action at <code>/api/backup-assets/bulk-delete</code>.</p>
+<h3 id="apibackup-assetspathpath"><code>/api/backup-assets/{path:path}</code></h3>
+<p>Deletes a resource at <code>/api/backup-assets/{path:path}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-82-1" name="__codelineno-82-1" href="#__codelineno-82-1"></a><span class="p">{</span>
@@ -8122,8 +8146,8 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-82-3" name="__codelineno-82-3" href="#__codelineno-82-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apithumbnail"><code>/api/thumbnail</code></h3>
-<p>Retrieves data from <code>/api/thumbnail</code>.</p>
+<h3 id="apibackup-assetsbulk-delete"><code>/api/backup-assets/bulk-delete</code></h3>
+<p>Submits data or triggers an action at <code>/api/backup-assets/bulk-delete</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-83-1" name="__codelineno-83-1" href="#__codelineno-83-1"></a><span class="p">{</span>
@@ -8131,13 +8155,22 @@ integration status endpoint (<code>GET /api/v1/posterizarr/status</code>).</p>
 <a id="__codelineno-83-3" name="__codelineno-83-3" href="#__codelineno-83-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiassets-folder-imagesimage_typefolder_pathpath"><code>/api/assets-folder-images/{image_type}/{folder_path:path}</code></h3>
-<p>Retrieves data from <code>/api/assets-folder-images/{image_type}/{folder_path:path}</code>.</p>
+<h3 id="apithumbnail"><code>/api/thumbnail</code></h3>
+<p>Retrieves data from <code>/api/thumbnail</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-84-1" name="__codelineno-84-1" href="#__codelineno-84-1"></a><span class="p">{</span>
 <a id="__codelineno-84-2" name="__codelineno-84-2" href="#__codelineno-84-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-84-3" name="__codelineno-84-3" href="#__codelineno-84-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apiassets-folder-imagesimage_typefolder_pathpath"><code>/api/assets-folder-images/{image_type}/{folder_path:path}</code></h3>
+<p>Retrieves data from <code>/api/assets-folder-images/{image_type}/{folder_path:path}</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-85-1" name="__codelineno-85-1" href="#__codelineno-85-1"></a><span class="p">{</span>
+<a id="__codelineno-85-2" name="__codelineno-85-2" href="#__codelineno-85-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-85-3" name="__codelineno-85-3" href="#__codelineno-85-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="apirecent-assets"><code>/api/recent-assets</code></h3>
@@ -8151,33 +8184,24 @@ Asset metadata is still matched against the in-memory file cache to preserve
 modification-time ordering; pagination limits the response, not the database scan.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-85-1" name="__codelineno-85-1" href="#__codelineno-85-1"></a><span class="p">{</span>
-<a id="__codelineno-85-2" name="__codelineno-85-2" href="#__codelineno-85-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-85-3" name="__codelineno-85-3" href="#__codelineno-85-3"></a><span class="w">  </span><span class="nt">"assets"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
-<a id="__codelineno-85-4" name="__codelineno-85-4" href="#__codelineno-85-4"></a><span class="w">  </span><span class="nt">"total_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-85-5" name="__codelineno-85-5" href="#__codelineno-85-5"></a><span class="w">  </span><span class="nt">"offset"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-85-6" name="__codelineno-85-6" href="#__codelineno-85-6"></a><span class="w">  </span><span class="nt">"counts"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-85-7" name="__codelineno-85-7" href="#__codelineno-85-7"></a><span class="w">    </span><span class="nt">"All"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-85-8" name="__codelineno-85-8" href="#__codelineno-85-8"></a><span class="w">    </span><span class="nt">"Posters"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-85-9" name="__codelineno-85-9" href="#__codelineno-85-9"></a><span class="w">    </span><span class="nt">"Collections"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-85-10" name="__codelineno-85-10" href="#__codelineno-85-10"></a><span class="w">    </span><span class="nt">"Backgrounds"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-85-11" name="__codelineno-85-11" href="#__codelineno-85-11"></a><span class="w">    </span><span class="nt">"Seasons"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-85-12" name="__codelineno-85-12" href="#__codelineno-85-12"></a><span class="w">    </span><span class="nt">"TitleCards"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span>
-<a id="__codelineno-85-13" name="__codelineno-85-13" href="#__codelineno-85-13"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-85-14" name="__codelineno-85-14" href="#__codelineno-85-14"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-86-1" name="__codelineno-86-1" href="#__codelineno-86-1"></a><span class="p">{</span>
+<a id="__codelineno-86-2" name="__codelineno-86-2" href="#__codelineno-86-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-86-3" name="__codelineno-86-3" href="#__codelineno-86-3"></a><span class="w">  </span><span class="nt">"assets"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+<a id="__codelineno-86-4" name="__codelineno-86-4" href="#__codelineno-86-4"></a><span class="w">  </span><span class="nt">"total_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-86-5" name="__codelineno-86-5" href="#__codelineno-86-5"></a><span class="w">  </span><span class="nt">"offset"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-86-6" name="__codelineno-86-6" href="#__codelineno-86-6"></a><span class="w">  </span><span class="nt">"counts"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-86-7" name="__codelineno-86-7" href="#__codelineno-86-7"></a><span class="w">    </span><span class="nt">"All"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-86-8" name="__codelineno-86-8" href="#__codelineno-86-8"></a><span class="w">    </span><span class="nt">"Posters"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-86-9" name="__codelineno-86-9" href="#__codelineno-86-9"></a><span class="w">    </span><span class="nt">"Collections"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-86-10" name="__codelineno-86-10" href="#__codelineno-86-10"></a><span class="w">    </span><span class="nt">"Backgrounds"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-86-11" name="__codelineno-86-11" href="#__codelineno-86-11"></a><span class="w">    </span><span class="nt">"Seasons"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-86-12" name="__codelineno-86-12" href="#__codelineno-86-12"></a><span class="w">    </span><span class="nt">"TitleCards"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span>
+<a id="__codelineno-86-13" name="__codelineno-86-13" href="#__codelineno-86-13"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-86-14" name="__codelineno-86-14" href="#__codelineno-86-14"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="apiasset-type-lookup"><code>/api/asset-type-lookup</code></h3>
 <p>Retrieves data from <code>/api/asset-type-lookup</code>.</p>
-<details class="example">
-<summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-86-1" name="__codelineno-86-1" href="#__codelineno-86-1"></a><span class="p">{</span>
-<a id="__codelineno-86-2" name="__codelineno-86-2" href="#__codelineno-86-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-86-3" name="__codelineno-86-3" href="#__codelineno-86-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apitest-gallery"><code>/api/test-gallery</code></h3>
-<p>Retrieves data from <code>/api/test-gallery</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-87-1" name="__codelineno-87-1" href="#__codelineno-87-1"></a><span class="p">{</span>
@@ -8185,8 +8209,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-87-3" name="__codelineno-87-3" href="#__codelineno-87-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiimagechoices"><code>/api/imagechoices</code></h3>
-<p>Retrieves data from <code>/api/imagechoices</code>.</p>
+<h3 id="apitest-gallery"><code>/api/test-gallery</code></h3>
+<p>Retrieves data from <code>/api/test-gallery</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-88-1" name="__codelineno-88-1" href="#__codelineno-88-1"></a><span class="p">{</span>
@@ -8194,8 +8218,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-88-3" name="__codelineno-88-3" href="#__codelineno-88-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiimagechoices_1"><code>/api/imagechoices</code></h3>
-<p>Submits data or triggers an action at <code>/api/imagechoices</code>.</p>
+<h3 id="apiimagechoices"><code>/api/imagechoices</code></h3>
+<p>Retrieves data from <code>/api/imagechoices</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-89-1" name="__codelineno-89-1" href="#__codelineno-89-1"></a><span class="p">{</span>
@@ -8203,8 +8227,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-89-3" name="__codelineno-89-3" href="#__codelineno-89-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiimagechoicestitle"><code>/api/imagechoices/{title}</code></h3>
-<p>Retrieves data from <code>/api/imagechoices/{title}</code>.</p>
+<h3 id="apiimagechoices_1"><code>/api/imagechoices</code></h3>
+<p>Submits data or triggers an action at <code>/api/imagechoices</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-90-1" name="__codelineno-90-1" href="#__codelineno-90-1"></a><span class="p">{</span>
@@ -8212,8 +8236,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-90-3" name="__codelineno-90-3" href="#__codelineno-90-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiimagechoicesrecord_id"><code>/api/imagechoices/{record_id}</code></h3>
-<p>Updates a resource at <code>/api/imagechoices/{record_id}</code>.</p>
+<h3 id="apiimagechoicestitle"><code>/api/imagechoices/{title}</code></h3>
+<p>Retrieves data from <code>/api/imagechoices/{title}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-91-1" name="__codelineno-91-1" href="#__codelineno-91-1"></a><span class="p">{</span>
@@ -8221,8 +8245,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-91-3" name="__codelineno-91-3" href="#__codelineno-91-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiimagechoicesrecord_id_1"><code>/api/imagechoices/{record_id}</code></h3>
-<p>Deletes a resource at <code>/api/imagechoices/{record_id}</code>.</p>
+<h3 id="apiimagechoicesrecord_id"><code>/api/imagechoices/{record_id}</code></h3>
+<p>Updates a resource at <code>/api/imagechoices/{record_id}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-92-1" name="__codelineno-92-1" href="#__codelineno-92-1"></a><span class="p">{</span>
@@ -8230,8 +8254,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-92-3" name="__codelineno-92-3" href="#__codelineno-92-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiimagechoicesrecord_idfind-asset"><code>/api/imagechoices/{record_id}/find-asset</code></h3>
-<p>Retrieves data from <code>/api/imagechoices/{record_id}/find-asset</code>.</p>
+<h3 id="apiimagechoicesrecord_id_1"><code>/api/imagechoices/{record_id}</code></h3>
+<p>Deletes a resource at <code>/api/imagechoices/{record_id}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-93-1" name="__codelineno-93-1" href="#__codelineno-93-1"></a><span class="p">{</span>
@@ -8239,13 +8263,22 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-93-3" name="__codelineno-93-3" href="#__codelineno-93-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiimagechoicesimport"><code>/api/imagechoices/import</code></h3>
-<p>Submits data or triggers an action at <code>/api/imagechoices/import</code>.</p>
+<h3 id="apiimagechoicesrecord_idfind-asset"><code>/api/imagechoices/{record_id}/find-asset</code></h3>
+<p>Retrieves data from <code>/api/imagechoices/{record_id}/find-asset</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-94-1" name="__codelineno-94-1" href="#__codelineno-94-1"></a><span class="p">{</span>
 <a id="__codelineno-94-2" name="__codelineno-94-2" href="#__codelineno-94-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-94-3" name="__codelineno-94-3" href="#__codelineno-94-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apiimagechoicesimport"><code>/api/imagechoices/import</code></h3>
+<p>Submits data or triggers an action at <code>/api/imagechoices/import</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-95-1" name="__codelineno-95-1" href="#__codelineno-95-1"></a><span class="p">{</span>
+<a id="__codelineno-95-2" name="__codelineno-95-2" href="#__codelineno-95-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-95-3" name="__codelineno-95-3" href="#__codelineno-95-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -8254,22 +8287,13 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Submits data or triggers an action at <code>/api/assets/fetch-replacements</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-95-1" name="__codelineno-95-1" href="#__codelineno-95-1"></a><span class="p">{</span>
-<a id="__codelineno-95-2" name="__codelineno-95-2" href="#__codelineno-95-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-95-3" name="__codelineno-95-3" href="#__codelineno-95-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apiassetsupload-replacement"><code>/api/assets/upload-replacement</code></h3>
-<p>Uploads a replacement image. With <code>add_to_queue=true</code> the item is queued instead of processed immediately; adding <code>start_when_idle=true</code> starts it automatically once no run is active.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-96-1" name="__codelineno-96-1" href="#__codelineno-96-1"></a><span class="p">{</span>
 <a id="__codelineno-96-2" name="__codelineno-96-2" href="#__codelineno-96-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-96-3" name="__codelineno-96-3" href="#__codelineno-96-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiassetsreplace-from-url"><code>/api/assets/replace-from-url</code></h3>
-<p>Replaces an asset from a provider URL. Supports the same <code>add_to_queue</code> and <code>start_when_idle</code> query parameters as <code>upload-replacement</code>.</p>
+<h3 id="apiassetsupload-replacement"><code>/api/assets/upload-replacement</code></h3>
+<p>Uploads a replacement image. With <code>add_to_queue=true</code> the item is queued instead of processed immediately; adding <code>start_when_idle=true</code> starts it automatically once no run is active.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-97-1" name="__codelineno-97-1" href="#__codelineno-97-1"></a><span class="p">{</span>
@@ -8277,8 +8301,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-97-3" name="__codelineno-97-3" href="#__codelineno-97-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiassetsdelete-assetrecord_id"><code>/api/assets/delete-asset/{record_id}</code></h3>
-<p>Deletes a resource at <code>/api/assets/delete-asset/{record_id}</code>.</p>
+<h3 id="apiassetsreplace-from-url"><code>/api/assets/replace-from-url</code></h3>
+<p>Replaces an asset from a provider URL. Supports the same <code>add_to_queue</code> and <code>start_when_idle</code> query parameters as <code>upload-replacement</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-98-1" name="__codelineno-98-1" href="#__codelineno-98-1"></a><span class="p">{</span>
@@ -8286,8 +8310,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-98-3" name="__codelineno-98-3" href="#__codelineno-98-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiassetsbulk-delete-assets"><code>/api/assets/bulk-delete-assets</code></h3>
-<p>Submits data or triggers an action at <code>/api/assets/bulk-delete-assets</code>.</p>
+<h3 id="apiassetsdelete-assetrecord_id"><code>/api/assets/delete-asset/{record_id}</code></h3>
+<p>Deletes a resource at <code>/api/assets/delete-asset/{record_id}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-99-1" name="__codelineno-99-1" href="#__codelineno-99-1"></a><span class="p">{</span>
@@ -8295,36 +8319,45 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-99-3" name="__codelineno-99-3" href="#__codelineno-99-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
+<h3 id="apiassetsbulk-delete-assets"><code>/api/assets/bulk-delete-assets</code></h3>
+<p>Submits data or triggers an action at <code>/api/assets/bulk-delete-assets</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-100-1" name="__codelineno-100-1" href="#__codelineno-100-1"></a><span class="p">{</span>
+<a id="__codelineno-100-2" name="__codelineno-100-2" href="#__codelineno-100-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-100-3" name="__codelineno-100-3" href="#__codelineno-100-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
 <h3 id="post-apiassetsprune-deleted"><code>POST /api/assets/prune-deleted</code></h3>
 <p>Queries active configured media server libraries (<strong>Plex</strong>, <strong>Jellyfin</strong>, and <strong>Emby</strong>) and removes orphaned Action Center (<code>imagechoices</code>, <code>skipped_items</code>) and <code>media_export.db</code> records for media that no longer exists on the server, without deleting any files on disk. Excluded libraries and libraries that error or return <code>0</code> active items are skipped. Returns <code>400</code> if no active libraries could be queried and <code>503</code> if the database is unavailable.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-100-1" name="__codelineno-100-1" href="#__codelineno-100-1"></a><span class="p">{</span>
-<a id="__codelineno-100-2" name="__codelineno-100-2" href="#__codelineno-100-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-100-3" name="__codelineno-100-3" href="#__codelineno-100-3"></a><span class="w">  </span><span class="nt">"imagechoices_deleted"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
-<a id="__codelineno-100-4" name="__codelineno-100-4" href="#__codelineno-100-4"></a><span class="w">  </span><span class="nt">"skipped_deleted"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-100-5" name="__codelineno-100-5" href="#__codelineno-100-5"></a><span class="w">  </span><span class="nt">"export_deleted"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
-<a id="__codelineno-100-6" name="__codelineno-100-6" href="#__codelineno-100-6"></a><span class="w">  </span><span class="nt">"libraries_checked"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Movies"</span><span class="p">,</span><span class="w"> </span><span class="s2">"TV Shows"</span><span class="p">],</span>
-<a id="__codelineno-100-7" name="__codelineno-100-7" href="#__codelineno-100-7"></a><span class="w">  </span><span class="nt">"warnings"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
-<a id="__codelineno-100-8" name="__codelineno-100-8" href="#__codelineno-100-8"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-101-1" name="__codelineno-101-1" href="#__codelineno-101-1"></a><span class="p">{</span>
+<a id="__codelineno-101-2" name="__codelineno-101-2" href="#__codelineno-101-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-101-3" name="__codelineno-101-3" href="#__codelineno-101-3"></a><span class="w">  </span><span class="nt">"imagechoices_deleted"</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+<a id="__codelineno-101-4" name="__codelineno-101-4" href="#__codelineno-101-4"></a><span class="w">  </span><span class="nt">"skipped_deleted"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-101-5" name="__codelineno-101-5" href="#__codelineno-101-5"></a><span class="w">  </span><span class="nt">"export_deleted"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<a id="__codelineno-101-6" name="__codelineno-101-6" href="#__codelineno-101-6"></a><span class="w">  </span><span class="nt">"libraries_checked"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Movies"</span><span class="p">,</span><span class="w"> </span><span class="s2">"TV Shows"</span><span class="p">],</span>
+<a id="__codelineno-101-7" name="__codelineno-101-7" href="#__codelineno-101-7"></a><span class="w">  </span><span class="nt">"warnings"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
+<a id="__codelineno-101-8" name="__codelineno-101-8" href="#__codelineno-101-8"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="apirefresh-cache"><code>/api/refresh-cache</code></h3>
 <p>Submits data or triggers an action at <code>/api/refresh-cache</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-101-1" name="__codelineno-101-1" href="#__codelineno-101-1"></a><span class="p">{</span>
-<a id="__codelineno-101-2" name="__codelineno-101-2" href="#__codelineno-101-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-101-3" name="__codelineno-101-3" href="#__codelineno-101-3"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-102-1" name="__codelineno-102-1" href="#__codelineno-102-1"></a><span class="p">{</span>
+<a id="__codelineno-102-2" name="__codelineno-102-2" href="#__codelineno-102-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-102-3" name="__codelineno-102-3" href="#__codelineno-102-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="apicachestatus"><code>/api/cache/status</code></h3>
 <p>Retrieves data from <code>/api/cache/status</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-102-1" name="__codelineno-102-1" href="#__codelineno-102-1"></a><span class="p">{</span>
-<a id="__codelineno-102-2" name="__codelineno-102-2" href="#__codelineno-102-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-102-3" name="__codelineno-102-3" href="#__codelineno-102-3"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-103-1" name="__codelineno-103-1" href="#__codelineno-103-1"></a><span class="p">{</span>
+<a id="__codelineno-103-2" name="__codelineno-103-2" href="#__codelineno-103-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-103-3" name="__codelineno-103-3" href="#__codelineno-103-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -8333,22 +8366,13 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Retrieves data from <code>/api/scheduler/config</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-103-1" name="__codelineno-103-1" href="#__codelineno-103-1"></a><span class="p">{</span>
-<a id="__codelineno-103-2" name="__codelineno-103-2" href="#__codelineno-103-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-103-3" name="__codelineno-103-3" href="#__codelineno-103-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apischedulerconfig_1"><code>/api/scheduler/config</code></h3>
-<p>Submits data or triggers an action at <code>/api/scheduler/config</code>.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-104-1" name="__codelineno-104-1" href="#__codelineno-104-1"></a><span class="p">{</span>
 <a id="__codelineno-104-2" name="__codelineno-104-2" href="#__codelineno-104-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-104-3" name="__codelineno-104-3" href="#__codelineno-104-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apischedulerschedule"><code>/api/scheduler/schedule</code></h3>
-<p>Submits data or triggers an action at <code>/api/scheduler/schedule</code>.</p>
+<h3 id="apischedulerconfig_1"><code>/api/scheduler/config</code></h3>
+<p>Submits data or triggers an action at <code>/api/scheduler/config</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-105-1" name="__codelineno-105-1" href="#__codelineno-105-1"></a><span class="p">{</span>
@@ -8356,8 +8380,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-105-3" name="__codelineno-105-3" href="#__codelineno-105-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apischedulerscheduletime"><code>/api/scheduler/schedule/{time}</code></h3>
-<p>Deletes a resource at <code>/api/scheduler/schedule/{time}</code>.</p>
+<h3 id="apischedulerschedule"><code>/api/scheduler/schedule</code></h3>
+<p>Submits data or triggers an action at <code>/api/scheduler/schedule</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-106-1" name="__codelineno-106-1" href="#__codelineno-106-1"></a><span class="p">{</span>
@@ -8365,8 +8389,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-106-3" name="__codelineno-106-3" href="#__codelineno-106-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apischedulerschedules"><code>/api/scheduler/schedules</code></h3>
-<p>Deletes a resource at <code>/api/scheduler/schedules</code>.</p>
+<h3 id="apischedulerscheduletime"><code>/api/scheduler/schedule/{time}</code></h3>
+<p>Deletes a resource at <code>/api/scheduler/schedule/{time}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-107-1" name="__codelineno-107-1" href="#__codelineno-107-1"></a><span class="p">{</span>
@@ -8374,8 +8398,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-107-3" name="__codelineno-107-3" href="#__codelineno-107-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apischedulerenable"><code>/api/scheduler/enable</code></h3>
-<p>Submits data or triggers an action at <code>/api/scheduler/enable</code>.</p>
+<h3 id="apischedulerschedules"><code>/api/scheduler/schedules</code></h3>
+<p>Deletes a resource at <code>/api/scheduler/schedules</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-108-1" name="__codelineno-108-1" href="#__codelineno-108-1"></a><span class="p">{</span>
@@ -8383,8 +8407,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-108-3" name="__codelineno-108-3" href="#__codelineno-108-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apischedulerdisable"><code>/api/scheduler/disable</code></h3>
-<p>Submits data or triggers an action at <code>/api/scheduler/disable</code>.</p>
+<h3 id="apischedulerenable"><code>/api/scheduler/enable</code></h3>
+<p>Submits data or triggers an action at <code>/api/scheduler/enable</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-109-1" name="__codelineno-109-1" href="#__codelineno-109-1"></a><span class="p">{</span>
@@ -8392,8 +8416,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-109-3" name="__codelineno-109-3" href="#__codelineno-109-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apischedulerrestart"><code>/api/scheduler/restart</code></h3>
-<p>Submits data or triggers an action at <code>/api/scheduler/restart</code>.</p>
+<h3 id="apischedulerdisable"><code>/api/scheduler/disable</code></h3>
+<p>Submits data or triggers an action at <code>/api/scheduler/disable</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-110-1" name="__codelineno-110-1" href="#__codelineno-110-1"></a><span class="p">{</span>
@@ -8401,8 +8425,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-110-3" name="__codelineno-110-3" href="#__codelineno-110-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apischedulerrun-now"><code>/api/scheduler/run-now</code></h3>
-<p>Submits data or triggers an action at <code>/api/scheduler/run-now</code>.</p>
+<h3 id="apischedulerrestart"><code>/api/scheduler/restart</code></h3>
+<p>Submits data or triggers an action at <code>/api/scheduler/restart</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-111-1" name="__codelineno-111-1" href="#__codelineno-111-1"></a><span class="p">{</span>
@@ -8410,8 +8434,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-111-3" name="__codelineno-111-3" href="#__codelineno-111-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiqueue"><code>/api/queue</code></h3>
-<p>Retrieves data from <code>/api/queue</code>.</p>
+<h3 id="apischedulerrun-now"><code>/api/scheduler/run-now</code></h3>
+<p>Submits data or triggers an action at <code>/api/scheduler/run-now</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-112-1" name="__codelineno-112-1" href="#__codelineno-112-1"></a><span class="p">{</span>
@@ -8419,8 +8443,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-112-3" name="__codelineno-112-3" href="#__codelineno-112-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiqueueitem_id"><code>/api/queue/{item_id}</code></h3>
-<p>Deletes a resource at <code>/api/queue/{item_id}</code>.</p>
+<h3 id="apiqueue"><code>/api/queue</code></h3>
+<p>Retrieves data from <code>/api/queue</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-113-1" name="__codelineno-113-1" href="#__codelineno-113-1"></a><span class="p">{</span>
@@ -8428,8 +8452,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-113-3" name="__codelineno-113-3" href="#__codelineno-113-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiqueueclear"><code>/api/queue/clear</code></h3>
-<p>Submits data or triggers an action at <code>/api/queue/clear</code>.</p>
+<h3 id="apiqueueitem_id"><code>/api/queue/{item_id}</code></h3>
+<p>Deletes a resource at <code>/api/queue/{item_id}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-114-1" name="__codelineno-114-1" href="#__codelineno-114-1"></a><span class="p">{</span>
@@ -8437,8 +8461,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-114-3" name="__codelineno-114-3" href="#__codelineno-114-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiqueuerun"><code>/api/queue/run</code></h3>
-<p>Submits data or triggers an action at <code>/api/queue/run</code>.</p>
+<h3 id="apiqueueclear"><code>/api/queue/clear</code></h3>
+<p>Submits data or triggers an action at <code>/api/queue/clear</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-115-1" name="__codelineno-115-1" href="#__codelineno-115-1"></a><span class="p">{</span>
@@ -8446,13 +8470,22 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-115-3" name="__codelineno-115-3" href="#__codelineno-115-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiqueuedelete"><code>/api/queue/delete</code></h3>
-<p>Submits data or triggers an action at <code>/api/queue/delete</code>.</p>
+<h3 id="apiqueuerun"><code>/api/queue/run</code></h3>
+<p>Submits data or triggers an action at <code>/api/queue/run</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-116-1" name="__codelineno-116-1" href="#__codelineno-116-1"></a><span class="p">{</span>
 <a id="__codelineno-116-2" name="__codelineno-116-2" href="#__codelineno-116-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-116-3" name="__codelineno-116-3" href="#__codelineno-116-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apiqueuedelete"><code>/api/queue/delete</code></h3>
+<p>Submits data or triggers an action at <code>/api/queue/delete</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-117-1" name="__codelineno-117-1" href="#__codelineno-117-1"></a><span class="p">{</span>
+<a id="__codelineno-117-2" name="__codelineno-117-2" href="#__codelineno-117-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-117-3" name="__codelineno-117-3" href="#__codelineno-117-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -8461,22 +8494,13 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Submits data or triggers an action at <code>/api/overlayfiles/upload</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-117-1" name="__codelineno-117-1" href="#__codelineno-117-1"></a><span class="p">{</span>
-<a id="__codelineno-117-2" name="__codelineno-117-2" href="#__codelineno-117-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-117-3" name="__codelineno-117-3" href="#__codelineno-117-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apioverlayfilesfilename"><code>/api/overlayfiles/{filename}</code></h3>
-<p>Deletes a resource at <code>/api/overlayfiles/{filename}</code>.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-118-1" name="__codelineno-118-1" href="#__codelineno-118-1"></a><span class="p">{</span>
 <a id="__codelineno-118-2" name="__codelineno-118-2" href="#__codelineno-118-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-118-3" name="__codelineno-118-3" href="#__codelineno-118-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apioverlayfilespreviewfilename"><code>/api/overlayfiles/preview/{filename}</code></h3>
-<p>Retrieves data from <code>/api/overlayfiles/preview/{filename}</code>.</p>
+<h3 id="apioverlayfilesfilename"><code>/api/overlayfiles/{filename}</code></h3>
+<p>Deletes a resource at <code>/api/overlayfiles/{filename}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-119-1" name="__codelineno-119-1" href="#__codelineno-119-1"></a><span class="p">{</span>
@@ -8484,8 +8508,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-119-3" name="__codelineno-119-3" href="#__codelineno-119-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apifonts"><code>/api/fonts</code></h3>
-<p>Retrieves data from <code>/api/fonts</code>.</p>
+<h3 id="apioverlayfilespreviewfilename"><code>/api/overlayfiles/preview/{filename}</code></h3>
+<p>Retrieves data from <code>/api/overlayfiles/preview/{filename}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-120-1" name="__codelineno-120-1" href="#__codelineno-120-1"></a><span class="p">{</span>
@@ -8493,8 +8517,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-120-3" name="__codelineno-120-3" href="#__codelineno-120-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apifontsupload"><code>/api/fonts/upload</code></h3>
-<p>Submits data or triggers an action at <code>/api/fonts/upload</code>.</p>
+<h3 id="apifonts"><code>/api/fonts</code></h3>
+<p>Retrieves data from <code>/api/fonts</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-121-1" name="__codelineno-121-1" href="#__codelineno-121-1"></a><span class="p">{</span>
@@ -8502,8 +8526,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-121-3" name="__codelineno-121-3" href="#__codelineno-121-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apifontsfilename"><code>/api/fonts/{filename}</code></h3>
-<p>Deletes a resource at <code>/api/fonts/{filename}</code>.</p>
+<h3 id="apifontsupload"><code>/api/fonts/upload</code></h3>
+<p>Submits data or triggers an action at <code>/api/fonts/upload</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-122-1" name="__codelineno-122-1" href="#__codelineno-122-1"></a><span class="p">{</span>
@@ -8511,8 +8535,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-122-3" name="__codelineno-122-3" href="#__codelineno-122-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apifontsdownloadfilename"><code>/api/fonts/download/{filename}</code></h3>
-<p>Retrieves data from <code>/api/fonts/download/{filename}</code>.</p>
+<h3 id="apifontsfilename"><code>/api/fonts/{filename}</code></h3>
+<p>Deletes a resource at <code>/api/fonts/{filename}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-123-1" name="__codelineno-123-1" href="#__codelineno-123-1"></a><span class="p">{</span>
@@ -8520,8 +8544,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-123-3" name="__codelineno-123-3" href="#__codelineno-123-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apifontspreviewfilename"><code>/api/fonts/preview/{filename}</code></h3>
-<p>Retrieves data from <code>/api/fonts/preview/{filename}</code>.</p>
+<h3 id="apifontsdownloadfilename"><code>/api/fonts/download/{filename}</code></h3>
+<p>Retrieves data from <code>/api/fonts/download/{filename}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-124-1" name="__codelineno-124-1" href="#__codelineno-124-1"></a><span class="p">{</span>
@@ -8529,8 +8553,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-124-3" name="__codelineno-124-3" href="#__codelineno-124-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apioverlay-creatorpreview"><code>/api/overlay-creator/preview</code></h3>
-<p>Submits data or triggers an action at <code>/api/overlay-creator/preview</code>.</p>
+<h3 id="apifontspreviewfilename"><code>/api/fonts/preview/{filename}</code></h3>
+<p>Retrieves data from <code>/api/fonts/preview/{filename}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-125-1" name="__codelineno-125-1" href="#__codelineno-125-1"></a><span class="p">{</span>
@@ -8538,13 +8562,22 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-125-3" name="__codelineno-125-3" href="#__codelineno-125-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apioverlay-creatorsave"><code>/api/overlay-creator/save</code></h3>
-<p>Submits data or triggers an action at <code>/api/overlay-creator/save</code>.</p>
+<h3 id="apioverlay-creatorpreview"><code>/api/overlay-creator/preview</code></h3>
+<p>Submits data or triggers an action at <code>/api/overlay-creator/preview</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-126-1" name="__codelineno-126-1" href="#__codelineno-126-1"></a><span class="p">{</span>
 <a id="__codelineno-126-2" name="__codelineno-126-2" href="#__codelineno-126-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-126-3" name="__codelineno-126-3" href="#__codelineno-126-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apioverlay-creatorsave"><code>/api/overlay-creator/save</code></h3>
+<p>Submits data or triggers an action at <code>/api/overlay-creator/save</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-127-1" name="__codelineno-127-1" href="#__codelineno-127-1"></a><span class="p">{</span>
+<a id="__codelineno-127-2" name="__codelineno-127-2" href="#__codelineno-127-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-127-3" name="__codelineno-127-3" href="#__codelineno-127-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -8553,22 +8586,13 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Retrieves data from <code>/api/runtime-stats</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-127-1" name="__codelineno-127-1" href="#__codelineno-127-1"></a><span class="p">{</span>
-<a id="__codelineno-127-2" name="__codelineno-127-2" href="#__codelineno-127-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-127-3" name="__codelineno-127-3" href="#__codelineno-127-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apiruntime-summary"><code>/api/runtime-summary</code></h3>
-<p>Retrieves data from <code>/api/runtime-summary</code>.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-128-1" name="__codelineno-128-1" href="#__codelineno-128-1"></a><span class="p">{</span>
 <a id="__codelineno-128-2" name="__codelineno-128-2" href="#__codelineno-128-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-128-3" name="__codelineno-128-3" href="#__codelineno-128-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiruntime-historycleanup"><code>/api/runtime-history/cleanup</code></h3>
-<p>Deletes a resource at <code>/api/runtime-history/cleanup</code>.</p>
+<h3 id="apiruntime-summary"><code>/api/runtime-summary</code></h3>
+<p>Retrieves data from <code>/api/runtime-summary</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-129-1" name="__codelineno-129-1" href="#__codelineno-129-1"></a><span class="p">{</span>
@@ -8576,8 +8600,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-129-3" name="__codelineno-129-3" href="#__codelineno-129-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiruntime-historymigrate"><code>/api/runtime-history/migrate</code></h3>
-<p>Submits data or triggers an action at <code>/api/runtime-history/migrate</code>.</p>
+<h3 id="apiruntime-historycleanup"><code>/api/runtime-history/cleanup</code></h3>
+<p>Deletes a resource at <code>/api/runtime-history/cleanup</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-130-1" name="__codelineno-130-1" href="#__codelineno-130-1"></a><span class="p">{</span>
@@ -8585,8 +8609,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-130-3" name="__codelineno-130-3" href="#__codelineno-130-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiruntime-historymigration-status"><code>/api/runtime-history/migration-status</code></h3>
-<p>Retrieves data from <code>/api/runtime-history/migration-status</code>.</p>
+<h3 id="apiruntime-historymigrate"><code>/api/runtime-history/migrate</code></h3>
+<p>Submits data or triggers an action at <code>/api/runtime-history/migrate</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-131-1" name="__codelineno-131-1" href="#__codelineno-131-1"></a><span class="p">{</span>
@@ -8594,8 +8618,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-131-3" name="__codelineno-131-3" href="#__codelineno-131-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiruntime-historymigrate-format"><code>/api/runtime-history/migrate-format</code></h3>
-<p>Submits data or triggers an action at <code>/api/runtime-history/migrate-format</code>.</p>
+<h3 id="apiruntime-historymigration-status"><code>/api/runtime-history/migration-status</code></h3>
+<p>Retrieves data from <code>/api/runtime-history/migration-status</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-132-1" name="__codelineno-132-1" href="#__codelineno-132-1"></a><span class="p">{</span>
@@ -8603,8 +8627,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-132-3" name="__codelineno-132-3" href="#__codelineno-132-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiruntime-historyimport-json"><code>/api/runtime-history/import-json</code></h3>
-<p>Submits data or triggers an action at <code>/api/runtime-history/import-json</code>.</p>
+<h3 id="apiruntime-historymigrate-format"><code>/api/runtime-history/migrate-format</code></h3>
+<p>Submits data or triggers an action at <code>/api/runtime-history/migrate-format</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-133-1" name="__codelineno-133-1" href="#__codelineno-133-1"></a><span class="p">{</span>
@@ -8612,8 +8636,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-133-3" name="__codelineno-133-3" href="#__codelineno-133-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiplex-exportlibrary"><code>/api/plex-export/library</code></h3>
-<p>Retrieves data from <code>/api/plex-export/library</code>.</p>
+<h3 id="apiruntime-historyimport-json"><code>/api/runtime-history/import-json</code></h3>
+<p>Submits data or triggers an action at <code>/api/runtime-history/import-json</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-134-1" name="__codelineno-134-1" href="#__codelineno-134-1"></a><span class="p">{</span>
@@ -8621,8 +8645,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-134-3" name="__codelineno-134-3" href="#__codelineno-134-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiplex-exportepisodes"><code>/api/plex-export/episodes</code></h3>
-<p>Retrieves data from <code>/api/plex-export/episodes</code>.</p>
+<h3 id="apiplex-exportlibrary"><code>/api/plex-export/library</code></h3>
+<p>Retrieves data from <code>/api/plex-export/library</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-135-1" name="__codelineno-135-1" href="#__codelineno-135-1"></a><span class="p">{</span>
@@ -8630,8 +8654,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-135-3" name="__codelineno-135-3" href="#__codelineno-135-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiplex-exportimport"><code>/api/plex-export/import</code></h3>
-<p>Submits data or triggers an action at <code>/api/plex-export/import</code>.</p>
+<h3 id="apiplex-exportepisodes"><code>/api/plex-export/episodes</code></h3>
+<p>Retrieves data from <code>/api/plex-export/episodes</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-136-1" name="__codelineno-136-1" href="#__codelineno-136-1"></a><span class="p">{</span>
@@ -8639,8 +8663,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-136-3" name="__codelineno-136-3" href="#__codelineno-136-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiother-media-exportlibrary"><code>/api/other-media-export/library</code></h3>
-<p>Retrieves data from <code>/api/other-media-export/library</code>.</p>
+<h3 id="apiplex-exportimport"><code>/api/plex-export/import</code></h3>
+<p>Submits data or triggers an action at <code>/api/plex-export/import</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-137-1" name="__codelineno-137-1" href="#__codelineno-137-1"></a><span class="p">{</span>
@@ -8648,8 +8672,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-137-3" name="__codelineno-137-3" href="#__codelineno-137-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiother-media-exportepisodes"><code>/api/other-media-export/episodes</code></h3>
-<p>Retrieves data from <code>/api/other-media-export/episodes</code>.</p>
+<h3 id="apiother-media-exportlibrary"><code>/api/other-media-export/library</code></h3>
+<p>Retrieves data from <code>/api/other-media-export/library</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-138-1" name="__codelineno-138-1" href="#__codelineno-138-1"></a><span class="p">{</span>
@@ -8657,13 +8681,22 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-138-3" name="__codelineno-138-3" href="#__codelineno-138-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiother-media-exportimport"><code>/api/other-media-export/import</code></h3>
-<p>Submits data or triggers an action at <code>/api/other-media-export/import</code>.</p>
+<h3 id="apiother-media-exportepisodes"><code>/api/other-media-export/episodes</code></h3>
+<p>Retrieves data from <code>/api/other-media-export/episodes</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-139-1" name="__codelineno-139-1" href="#__codelineno-139-1"></a><span class="p">{</span>
 <a id="__codelineno-139-2" name="__codelineno-139-2" href="#__codelineno-139-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-139-3" name="__codelineno-139-3" href="#__codelineno-139-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apiother-media-exportimport"><code>/api/other-media-export/import</code></h3>
+<p>Submits data or triggers an action at <code>/api/other-media-export/import</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-140-1" name="__codelineno-140-1" href="#__codelineno-140-1"></a><span class="p">{</span>
+<a id="__codelineno-140-2" name="__codelineno-140-2" href="#__codelineno-140-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-140-3" name="__codelineno-140-3" href="#__codelineno-140-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -8672,22 +8705,13 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Submits data or triggers an action at <code>/api/config/backup</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-140-1" name="__codelineno-140-1" href="#__codelineno-140-1"></a><span class="p">{</span>
-<a id="__codelineno-140-2" name="__codelineno-140-2" href="#__codelineno-140-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-140-3" name="__codelineno-140-3" href="#__codelineno-140-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apiconfigexport"><code>/api/config/export</code></h3>
-<p>Retrieves data from <code>/api/config/export</code>.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-141-1" name="__codelineno-141-1" href="#__codelineno-141-1"></a><span class="p">{</span>
 <a id="__codelineno-141-2" name="__codelineno-141-2" href="#__codelineno-141-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-141-3" name="__codelineno-141-3" href="#__codelineno-141-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiconfigimport"><code>/api/config/import</code></h3>
-<p>Submits data or triggers an action at <code>/api/config/import</code>.</p>
+<h3 id="apiconfigexport"><code>/api/config/export</code></h3>
+<p>Retrieves data from <code>/api/config/export</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-142-1" name="__codelineno-142-1" href="#__codelineno-142-1"></a><span class="p">{</span>
@@ -8695,8 +8719,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-142-3" name="__codelineno-142-3" href="#__codelineno-142-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apicustom-blueprints"><code>/api/custom-blueprints</code></h3>
-<p>Retrieves data from <code>/api/custom-blueprints</code>.</p>
+<h3 id="apiconfigimport"><code>/api/config/import</code></h3>
+<p>Submits data or triggers an action at <code>/api/config/import</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-143-1" name="__codelineno-143-1" href="#__codelineno-143-1"></a><span class="p">{</span>
@@ -8704,8 +8728,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-143-3" name="__codelineno-143-3" href="#__codelineno-143-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apicustom-blueprints_1"><code>/api/custom-blueprints</code></h3>
-<p>Submits data or triggers an action at <code>/api/custom-blueprints</code>.</p>
+<h3 id="apicustom-blueprints"><code>/api/custom-blueprints</code></h3>
+<p>Retrieves data from <code>/api/custom-blueprints</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-144-1" name="__codelineno-144-1" href="#__codelineno-144-1"></a><span class="p">{</span>
@@ -8713,8 +8737,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-144-3" name="__codelineno-144-3" href="#__codelineno-144-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiconfig-dbstatus"><code>/api/config-db/status</code></h3>
-<p>Retrieves data from <code>/api/config-db/status</code>.</p>
+<h3 id="apicustom-blueprints_1"><code>/api/custom-blueprints</code></h3>
+<p>Submits data or triggers an action at <code>/api/custom-blueprints</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-145-1" name="__codelineno-145-1" href="#__codelineno-145-1"></a><span class="p">{</span>
@@ -8722,8 +8746,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-145-3" name="__codelineno-145-3" href="#__codelineno-145-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiconfig-dbsectionsection"><code>/api/config-db/section/{section}</code></h3>
-<p>Retrieves data from <code>/api/config-db/section/{section}</code>.</p>
+<h3 id="apiconfig-dbstatus"><code>/api/config-db/status</code></h3>
+<p>Retrieves data from <code>/api/config-db/status</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-146-1" name="__codelineno-146-1" href="#__codelineno-146-1"></a><span class="p">{</span>
@@ -8731,8 +8755,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-146-3" name="__codelineno-146-3" href="#__codelineno-146-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiconfig-dbvaluesectionkey"><code>/api/config-db/value/{section}/{key}</code></h3>
-<p>Retrieves data from <code>/api/config-db/value/{section}/{key}</code>.</p>
+<h3 id="apiconfig-dbsectionsection"><code>/api/config-db/section/{section}</code></h3>
+<p>Retrieves data from <code>/api/config-db/section/{section}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-147-1" name="__codelineno-147-1" href="#__codelineno-147-1"></a><span class="p">{</span>
@@ -8740,8 +8764,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-147-3" name="__codelineno-147-3" href="#__codelineno-147-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiconfig-dbsync"><code>/api/config-db/sync</code></h3>
-<p>Submits data or triggers an action at <code>/api/config-db/sync</code>.</p>
+<h3 id="apiconfig-dbvaluesectionkey"><code>/api/config-db/value/{section}/{key}</code></h3>
+<p>Retrieves data from <code>/api/config-db/value/{section}/{key}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-148-1" name="__codelineno-148-1" href="#__codelineno-148-1"></a><span class="p">{</span>
@@ -8749,8 +8773,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-148-3" name="__codelineno-148-3" href="#__codelineno-148-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiconfig-dbexport"><code>/api/config-db/export</code></h3>
-<p>Retrieves data from <code>/api/config-db/export</code>.</p>
+<h3 id="apiconfig-dbsync"><code>/api/config-db/sync</code></h3>
+<p>Submits data or triggers an action at <code>/api/config-db/sync</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-149-1" name="__codelineno-149-1" href="#__codelineno-149-1"></a><span class="p">{</span>
@@ -8758,8 +8782,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-149-3" name="__codelineno-149-3" href="#__codelineno-149-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiwebui-settings"><code>/api/webui-settings</code></h3>
-<p>Retrieves data from <code>/api/webui-settings</code>.</p>
+<h3 id="apiconfig-dbexport"><code>/api/config-db/export</code></h3>
+<p>Retrieves data from <code>/api/config-db/export</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-150-1" name="__codelineno-150-1" href="#__codelineno-150-1"></a><span class="p">{</span>
@@ -8767,13 +8791,22 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-150-3" name="__codelineno-150-3" href="#__codelineno-150-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiwebui-settings_1"><code>/api/webui-settings</code></h3>
-<p>Submits data or triggers an action at <code>/api/webui-settings</code>.</p>
+<h3 id="apiwebui-settings"><code>/api/webui-settings</code></h3>
+<p>Retrieves data from <code>/api/webui-settings</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-151-1" name="__codelineno-151-1" href="#__codelineno-151-1"></a><span class="p">{</span>
 <a id="__codelineno-151-2" name="__codelineno-151-2" href="#__codelineno-151-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-151-3" name="__codelineno-151-3" href="#__codelineno-151-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apiwebui-settings_1"><code>/api/webui-settings</code></h3>
+<p>Submits data or triggers an action at <code>/api/webui-settings</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-152-1" name="__codelineno-152-1" href="#__codelineno-152-1"></a><span class="p">{</span>
+<a id="__codelineno-152-2" name="__codelineno-152-2" href="#__codelineno-152-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-152-3" name="__codelineno-152-3" href="#__codelineno-152-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -8782,22 +8815,13 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Submits data or triggers an action at <code>/api/logs/ui</code>.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-152-1" name="__codelineno-152-1" href="#__codelineno-152-1"></a><span class="p">{</span>
-<a id="__codelineno-152-2" name="__codelineno-152-2" href="#__codelineno-152-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-152-3" name="__codelineno-152-3" href="#__codelineno-152-3"></a><span class="p">}</span>
-</code></pre></div>
-</details>
-<h3 id="apilogsuibatch"><code>/api/logs/ui/batch</code></h3>
-<p>Submits data or triggers an action at <code>/api/logs/ui/batch</code>.</p>
-<details class="example">
-<summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-153-1" name="__codelineno-153-1" href="#__codelineno-153-1"></a><span class="p">{</span>
 <a id="__codelineno-153-2" name="__codelineno-153-2" href="#__codelineno-153-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-153-3" name="__codelineno-153-3" href="#__codelineno-153-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilogslog_name"><code>/api/logs/{log_name}</code></h3>
-<p>Retrieves data from <code>/api/logs/{log_name}</code>.</p>
+<h3 id="apilogsuibatch"><code>/api/logs/ui/batch</code></h3>
+<p>Submits data or triggers an action at <code>/api/logs/ui/batch</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-154-1" name="__codelineno-154-1" href="#__codelineno-154-1"></a><span class="p">{</span>
@@ -8805,8 +8829,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-154-3" name="__codelineno-154-3" href="#__codelineno-154-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilogslog_nameexists"><code>/api/logs/{log_name}/exists</code></h3>
-<p>Retrieves data from <code>/api/logs/{log_name}/exists</code>.</p>
+<h3 id="apilogslog_name"><code>/api/logs/{log_name}</code></h3>
+<p>Retrieves data from <code>/api/logs/{log_name}</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-155-1" name="__codelineno-155-1" href="#__codelineno-155-1"></a><span class="p">{</span>
@@ -8814,8 +8838,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-155-3" name="__codelineno-155-3" href="#__codelineno-155-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilogsuiunified"><code>/api/logs/ui/unified</code></h3>
-<p>Retrieves data from <code>/api/logs/ui/unified</code>.</p>
+<h3 id="apilogslog_nameexists"><code>/api/logs/{log_name}/exists</code></h3>
+<p>Retrieves data from <code>/api/logs/{log_name}/exists</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-156-1" name="__codelineno-156-1" href="#__codelineno-156-1"></a><span class="p">{</span>
@@ -8823,8 +8847,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-156-3" name="__codelineno-156-3" href="#__codelineno-156-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiupload-diagnostics"><code>/api/upload-diagnostics</code></h3>
-<p>Retrieves data from <code>/api/upload-diagnostics</code>.</p>
+<h3 id="apilogsuiunified"><code>/api/logs/ui/unified</code></h3>
+<p>Retrieves data from <code>/api/logs/ui/unified</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-157-1" name="__codelineno-157-1" href="#__codelineno-157-1"></a><span class="p">{</span>
@@ -8832,8 +8856,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-157-3" name="__codelineno-157-3" href="#__codelineno-157-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiadminsupport-zip"><code>/api/admin/support-zip</code></h3>
-<p>Submits data or triggers an action at <code>/api/admin/support-zip</code>.</p>
+<h3 id="apiupload-diagnostics"><code>/api/upload-diagnostics</code></h3>
+<p>Retrieves data from <code>/api/upload-diagnostics</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-158-1" name="__codelineno-158-1" href="#__codelineno-158-1"></a><span class="p">{</span>
@@ -8841,8 +8865,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-158-3" name="__codelineno-158-3" href="#__codelineno-158-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apilogs-watcherstatus"><code>/api/logs-watcher/status</code></h3>
-<p>Retrieves data from <code>/api/logs-watcher/status</code>.</p>
+<h3 id="apiadminsupport-zip"><code>/api/admin/support-zip</code></h3>
+<p>Submits data or triggers an action at <code>/api/admin/support-zip</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-159-1" name="__codelineno-159-1" href="#__codelineno-159-1"></a><span class="p">{</span>
@@ -8850,8 +8874,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-159-3" name="__codelineno-159-3" href="#__codelineno-159-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apianalyticsproviders"><code>/api/analytics/providers</code></h3>
-<p>Retrieves data from <code>/api/analytics/providers</code>.</p>
+<h3 id="apilogs-watcherstatus"><code>/api/logs-watcher/status</code></h3>
+<p>Retrieves data from <code>/api/logs-watcher/status</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-160-1" name="__codelineno-160-1" href="#__codelineno-160-1"></a><span class="p">{</span>
@@ -8859,8 +8883,8 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-160-3" name="__codelineno-160-3" href="#__codelineno-160-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apirunning-file"><code>/api/running-file</code></h3>
-<p>Deletes a resource at <code>/api/running-file</code>.</p>
+<h3 id="apianalyticsproviders"><code>/api/analytics/providers</code></h3>
+<p>Retrieves data from <code>/api/analytics/providers</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-161-1" name="__codelineno-161-1" href="#__codelineno-161-1"></a><span class="p">{</span>
@@ -8868,13 +8892,22 @@ modification-time ordering; pagination limits the response, not the database sca
 <a id="__codelineno-161-3" name="__codelineno-161-3" href="#__codelineno-161-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
-<h3 id="apiversion-ui"><code>/api/version-ui</code></h3>
-<p>Retrieves data from <code>/api/version-ui</code>.</p>
+<h3 id="apirunning-file"><code>/api/running-file</code></h3>
+<p>Deletes a resource at <code>/api/running-file</code>.</p>
 <details class="example">
 <summary>View Response</summary>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-162-1" name="__codelineno-162-1" href="#__codelineno-162-1"></a><span class="p">{</span>
 <a id="__codelineno-162-2" name="__codelineno-162-2" href="#__codelineno-162-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
 <a id="__codelineno-162-3" name="__codelineno-162-3" href="#__codelineno-162-3"></a><span class="p">}</span>
+</code></pre></div>
+</details>
+<h3 id="apiversion-ui"><code>/api/version-ui</code></h3>
+<p>Retrieves data from <code>/api/version-ui</code>.</p>
+<details class="example">
+<summary>View Response</summary>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-163-1" name="__codelineno-163-1" href="#__codelineno-163-1"></a><span class="p">{</span>
+<a id="__codelineno-163-2" name="__codelineno-163-2" href="#__codelineno-163-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-163-3" name="__codelineno-163-3" href="#__codelineno-163-3"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <hr />
@@ -8883,14 +8916,14 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Get collection presets from the configuration database.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-163-1" name="__codelineno-163-1" href="#__codelineno-163-1"></a><span class="p">[</span>
-<a id="__codelineno-163-2" name="__codelineno-163-2" href="#__codelineno-163-2"></a><span class="w">  </span><span class="p">{</span>
-<a id="__codelineno-163-3" name="__codelineno-163-3" href="#__codelineno-163-3"></a><span class="w">    </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1234567890"</span><span class="p">,</span>
-<a id="__codelineno-163-4" name="__codelineno-163-4" href="#__codelineno-163-4"></a><span class="w">    </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"My Custom Blue Preset"</span><span class="p">,</span>
-<a id="__codelineno-163-5" name="__codelineno-163-5" href="#__codelineno-163-5"></a><span class="w">    </span><span class="nt">"bgType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"texture"</span><span class="p">,</span>
-<a id="__codelineno-163-6" name="__codelineno-163-6" href="#__codelineno-163-6"></a><span class="w">    </span><span class="nt">"overlayImage"</span><span class="p">:</span><span class="w"> </span><span class="s2">"data:image/png;base64,..."</span>
-<a id="__codelineno-163-7" name="__codelineno-163-7" href="#__codelineno-163-7"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-163-8" name="__codelineno-163-8" href="#__codelineno-163-8"></a><span class="p">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-164-1" name="__codelineno-164-1" href="#__codelineno-164-1"></a><span class="p">[</span>
+<a id="__codelineno-164-2" name="__codelineno-164-2" href="#__codelineno-164-2"></a><span class="w">  </span><span class="p">{</span>
+<a id="__codelineno-164-3" name="__codelineno-164-3" href="#__codelineno-164-3"></a><span class="w">    </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1234567890"</span><span class="p">,</span>
+<a id="__codelineno-164-4" name="__codelineno-164-4" href="#__codelineno-164-4"></a><span class="w">    </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"My Custom Blue Preset"</span><span class="p">,</span>
+<a id="__codelineno-164-5" name="__codelineno-164-5" href="#__codelineno-164-5"></a><span class="w">    </span><span class="nt">"bgType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"texture"</span><span class="p">,</span>
+<a id="__codelineno-164-6" name="__codelineno-164-6" href="#__codelineno-164-6"></a><span class="w">    </span><span class="nt">"overlayImage"</span><span class="p">:</span><span class="w"> </span><span class="s2">"data:image/png;base64,..."</span>
+<a id="__codelineno-164-7" name="__codelineno-164-7" href="#__codelineno-164-7"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-164-8" name="__codelineno-164-8" href="#__codelineno-164-8"></a><span class="p">]</span>
 </code></pre></div>
 </details>
 <h3 id="post-apicollectionspresets"><code>POST /api/collections/presets</code></h3>
@@ -8905,77 +8938,77 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Uploads a single local collection poster directly to Plex via PMS REST API and updates the local push cache database (<code>database/plex_push_cache.db</code>).</p>
 <details class="example">
 <summary>View Request</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-164-1" name="__codelineno-164-1" href="#__codelineno-164-1"></a><span class="p">{</span>
-<a id="__codelineno-164-2" name="__codelineno-164-2" href="#__codelineno-164-2"></a><span class="w">  </span><span class="nt">"rating_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12345"</span><span class="p">,</span>
-<a id="__codelineno-164-3" name="__codelineno-164-3" href="#__codelineno-164-3"></a><span class="w">  </span><span class="nt">"local_path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/assets/Collections/Star Wars Collection.png"</span><span class="p">,</span>
-<a id="__codelineno-164-4" name="__codelineno-164-4" href="#__codelineno-164-4"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://192.168.1.50:32400"</span><span class="p">,</span>
-<a id="__codelineno-164-5" name="__codelineno-164-5" href="#__codelineno-164-5"></a><span class="w">  </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plex-token"</span><span class="p">,</span>
-<a id="__codelineno-164-6" name="__codelineno-164-6" href="#__codelineno-164-6"></a><span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Star Wars Collection"</span>
-<a id="__codelineno-164-7" name="__codelineno-164-7" href="#__codelineno-164-7"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-165-1" name="__codelineno-165-1" href="#__codelineno-165-1"></a><span class="p">{</span>
+<a id="__codelineno-165-2" name="__codelineno-165-2" href="#__codelineno-165-2"></a><span class="w">  </span><span class="nt">"rating_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12345"</span><span class="p">,</span>
+<a id="__codelineno-165-3" name="__codelineno-165-3" href="#__codelineno-165-3"></a><span class="w">  </span><span class="nt">"local_path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/assets/Collections/Star Wars Collection.png"</span><span class="p">,</span>
+<a id="__codelineno-165-4" name="__codelineno-165-4" href="#__codelineno-165-4"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://192.168.1.50:32400"</span><span class="p">,</span>
+<a id="__codelineno-165-5" name="__codelineno-165-5" href="#__codelineno-165-5"></a><span class="w">  </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plex-token"</span><span class="p">,</span>
+<a id="__codelineno-165-6" name="__codelineno-165-6" href="#__codelineno-165-6"></a><span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Star Wars Collection"</span>
+<a id="__codelineno-165-7" name="__codelineno-165-7" href="#__codelineno-165-7"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-165-1" name="__codelineno-165-1" href="#__codelineno-165-1"></a><span class="p">{</span>
-<a id="__codelineno-165-2" name="__codelineno-165-2" href="#__codelineno-165-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-165-3" name="__codelineno-165-3" href="#__codelineno-165-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pushed poster for 'Star Wars Collection' to Plex"</span><span class="p">,</span>
-<a id="__codelineno-165-4" name="__codelineno-165-4" href="#__codelineno-165-4"></a><span class="w">  </span><span class="nt">"rating_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12345"</span><span class="p">,</span>
-<a id="__codelineno-165-5" name="__codelineno-165-5" href="#__codelineno-165-5"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"synced"</span>
-<a id="__codelineno-165-6" name="__codelineno-165-6" href="#__codelineno-165-6"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-166-1" name="__codelineno-166-1" href="#__codelineno-166-1"></a><span class="p">{</span>
+<a id="__codelineno-166-2" name="__codelineno-166-2" href="#__codelineno-166-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-166-3" name="__codelineno-166-3" href="#__codelineno-166-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pushed poster for 'Star Wars Collection' to Plex"</span><span class="p">,</span>
+<a id="__codelineno-166-4" name="__codelineno-166-4" href="#__codelineno-166-4"></a><span class="w">  </span><span class="nt">"rating_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12345"</span><span class="p">,</span>
+<a id="__codelineno-166-5" name="__codelineno-166-5" href="#__codelineno-166-5"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"synced"</span>
+<a id="__codelineno-166-6" name="__codelineno-166-6" href="#__codelineno-166-6"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="post-apiplexcollectionspush-batch"><code>POST /api/plex/collections/push-batch</code></h3>
 <p>Concurrently uploads multiple out-of-sync collection posters to Plex. Uses a controlled concurrency semaphore to prevent overwhelming the Plex Media Server.</p>
 <details class="example">
 <summary>View Request</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-166-1" name="__codelineno-166-1" href="#__codelineno-166-1"></a><span class="p">{</span>
-<a id="__codelineno-166-2" name="__codelineno-166-2" href="#__codelineno-166-2"></a><span class="w">  </span><span class="nt">"items"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<a id="__codelineno-166-3" name="__codelineno-166-3" href="#__codelineno-166-3"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-166-4" name="__codelineno-166-4" href="#__codelineno-166-4"></a><span class="w">      </span><span class="nt">"rating_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12345"</span><span class="p">,</span>
-<a id="__codelineno-166-5" name="__codelineno-166-5" href="#__codelineno-166-5"></a><span class="w">      </span><span class="nt">"local_path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/assets/Collections/Star Wars Collection.png"</span><span class="p">,</span>
-<a id="__codelineno-166-6" name="__codelineno-166-6" href="#__codelineno-166-6"></a><span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Star Wars Collection"</span>
-<a id="__codelineno-166-7" name="__codelineno-166-7" href="#__codelineno-166-7"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-166-8" name="__codelineno-166-8" href="#__codelineno-166-8"></a><span class="w">  </span><span class="p">],</span>
-<a id="__codelineno-166-9" name="__codelineno-166-9" href="#__codelineno-166-9"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://192.168.1.50:32400"</span><span class="p">,</span>
-<a id="__codelineno-166-10" name="__codelineno-166-10" href="#__codelineno-166-10"></a><span class="w">  </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plex-token"</span>
-<a id="__codelineno-166-11" name="__codelineno-166-11" href="#__codelineno-166-11"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-167-1" name="__codelineno-167-1" href="#__codelineno-167-1"></a><span class="p">{</span>
+<a id="__codelineno-167-2" name="__codelineno-167-2" href="#__codelineno-167-2"></a><span class="w">  </span><span class="nt">"items"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-167-3" name="__codelineno-167-3" href="#__codelineno-167-3"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-167-4" name="__codelineno-167-4" href="#__codelineno-167-4"></a><span class="w">      </span><span class="nt">"rating_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12345"</span><span class="p">,</span>
+<a id="__codelineno-167-5" name="__codelineno-167-5" href="#__codelineno-167-5"></a><span class="w">      </span><span class="nt">"local_path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/assets/Collections/Star Wars Collection.png"</span><span class="p">,</span>
+<a id="__codelineno-167-6" name="__codelineno-167-6" href="#__codelineno-167-6"></a><span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Star Wars Collection"</span>
+<a id="__codelineno-167-7" name="__codelineno-167-7" href="#__codelineno-167-7"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-167-8" name="__codelineno-167-8" href="#__codelineno-167-8"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-167-9" name="__codelineno-167-9" href="#__codelineno-167-9"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://192.168.1.50:32400"</span><span class="p">,</span>
+<a id="__codelineno-167-10" name="__codelineno-167-10" href="#__codelineno-167-10"></a><span class="w">  </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plex-token"</span>
+<a id="__codelineno-167-11" name="__codelineno-167-11" href="#__codelineno-167-11"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-167-1" name="__codelineno-167-1" href="#__codelineno-167-1"></a><span class="p">{</span>
-<a id="__codelineno-167-2" name="__codelineno-167-2" href="#__codelineno-167-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-167-3" name="__codelineno-167-3" href="#__codelineno-167-3"></a><span class="w">  </span><span class="nt">"total"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-167-4" name="__codelineno-167-4" href="#__codelineno-167-4"></a><span class="w">  </span><span class="nt">"pushed"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-167-5" name="__codelineno-167-5" href="#__codelineno-167-5"></a><span class="w">  </span><span class="nt">"failed"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-167-6" name="__codelineno-167-6" href="#__codelineno-167-6"></a><span class="w">  </span><span class="nt">"results"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<a id="__codelineno-167-7" name="__codelineno-167-7" href="#__codelineno-167-7"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-167-8" name="__codelineno-167-8" href="#__codelineno-167-8"></a><span class="w">      </span><span class="nt">"rating_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12345"</span><span class="p">,</span>
-<a id="__codelineno-167-9" name="__codelineno-167-9" href="#__codelineno-167-9"></a><span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Star Wars Collection"</span><span class="p">,</span>
-<a id="__codelineno-167-10" name="__codelineno-167-10" href="#__codelineno-167-10"></a><span class="w">      </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"synced"</span>
-<a id="__codelineno-167-11" name="__codelineno-167-11" href="#__codelineno-167-11"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-167-12" name="__codelineno-167-12" href="#__codelineno-167-12"></a><span class="w">  </span><span class="p">]</span>
-<a id="__codelineno-167-13" name="__codelineno-167-13" href="#__codelineno-167-13"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-168-1" name="__codelineno-168-1" href="#__codelineno-168-1"></a><span class="p">{</span>
+<a id="__codelineno-168-2" name="__codelineno-168-2" href="#__codelineno-168-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-168-3" name="__codelineno-168-3" href="#__codelineno-168-3"></a><span class="w">  </span><span class="nt">"total"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-168-4" name="__codelineno-168-4" href="#__codelineno-168-4"></a><span class="w">  </span><span class="nt">"pushed"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-168-5" name="__codelineno-168-5" href="#__codelineno-168-5"></a><span class="w">  </span><span class="nt">"failed"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-168-6" name="__codelineno-168-6" href="#__codelineno-168-6"></a><span class="w">  </span><span class="nt">"results"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-168-7" name="__codelineno-168-7" href="#__codelineno-168-7"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-168-8" name="__codelineno-168-8" href="#__codelineno-168-8"></a><span class="w">      </span><span class="nt">"rating_key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"12345"</span><span class="p">,</span>
+<a id="__codelineno-168-9" name="__codelineno-168-9" href="#__codelineno-168-9"></a><span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Star Wars Collection"</span><span class="p">,</span>
+<a id="__codelineno-168-10" name="__codelineno-168-10" href="#__codelineno-168-10"></a><span class="w">      </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"synced"</span>
+<a id="__codelineno-168-11" name="__codelineno-168-11" href="#__codelineno-168-11"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-168-12" name="__codelineno-168-12" href="#__codelineno-168-12"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-168-13" name="__codelineno-168-13" href="#__codelineno-168-13"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="post-apiplexsyncrun"><code>POST /api/plex/sync/run</code></h3>
 <p>Triggers an on-demand, lightweight background Plex artwork sync in Python (without invoking PowerShell). Scans for modified or missing assets according to specified library and asset types, pushes them to Plex, and writes execution logs to <code>UILogs/PlexSync.log</code>.</p>
 <details class="example">
 <summary>View Request</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-168-1" name="__codelineno-168-1" href="#__codelineno-168-1"></a><span class="p">{</span>
-<a id="__codelineno-168-2" name="__codelineno-168-2" href="#__codelineno-168-2"></a><span class="w">  </span><span class="nt">"library"</span><span class="p">:</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span>
-<a id="__codelineno-168-3" name="__codelineno-168-3" href="#__codelineno-168-3"></a><span class="w">  </span><span class="nt">"asset_types"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"collection"</span><span class="p">,</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span><span class="w"> </span><span class="s2">"season"</span><span class="p">,</span><span class="w"> </span><span class="s2">"titlecard"</span><span class="p">,</span><span class="w"> </span><span class="s2">"background"</span><span class="p">]</span>
-<a id="__codelineno-168-4" name="__codelineno-168-4" href="#__codelineno-168-4"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-169-1" name="__codelineno-169-1" href="#__codelineno-169-1"></a><span class="p">{</span>
+<a id="__codelineno-169-2" name="__codelineno-169-2" href="#__codelineno-169-2"></a><span class="w">  </span><span class="nt">"library"</span><span class="p">:</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span>
+<a id="__codelineno-169-3" name="__codelineno-169-3" href="#__codelineno-169-3"></a><span class="w">  </span><span class="nt">"asset_types"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"collection"</span><span class="p">,</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span><span class="w"> </span><span class="s2">"season"</span><span class="p">,</span><span class="w"> </span><span class="s2">"titlecard"</span><span class="p">,</span><span class="w"> </span><span class="s2">"background"</span><span class="p">]</span>
+<a id="__codelineno-169-4" name="__codelineno-169-4" href="#__codelineno-169-4"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-169-1" name="__codelineno-169-1" href="#__codelineno-169-1"></a><span class="p">{</span>
-<a id="__codelineno-169-2" name="__codelineno-169-2" href="#__codelineno-169-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-169-3" name="__codelineno-169-3" href="#__codelineno-169-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Plex sync started in background"</span><span class="p">,</span>
-<a id="__codelineno-169-4" name="__codelineno-169-4" href="#__codelineno-169-4"></a><span class="w">  </span><span class="nt">"library"</span><span class="p">:</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span>
-<a id="__codelineno-169-5" name="__codelineno-169-5" href="#__codelineno-169-5"></a><span class="w">  </span><span class="nt">"asset_types"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"collection"</span><span class="p">,</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span><span class="w"> </span><span class="s2">"season"</span><span class="p">,</span><span class="w"> </span><span class="s2">"titlecard"</span><span class="p">,</span><span class="w"> </span><span class="s2">"background"</span><span class="p">]</span>
-<a id="__codelineno-169-6" name="__codelineno-169-6" href="#__codelineno-169-6"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-170-1" name="__codelineno-170-1" href="#__codelineno-170-1"></a><span class="p">{</span>
+<a id="__codelineno-170-2" name="__codelineno-170-2" href="#__codelineno-170-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-170-3" name="__codelineno-170-3" href="#__codelineno-170-3"></a><span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Plex sync started in background"</span><span class="p">,</span>
+<a id="__codelineno-170-4" name="__codelineno-170-4" href="#__codelineno-170-4"></a><span class="w">  </span><span class="nt">"library"</span><span class="p">:</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span>
+<a id="__codelineno-170-5" name="__codelineno-170-5" href="#__codelineno-170-5"></a><span class="w">  </span><span class="nt">"asset_types"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"collection"</span><span class="p">,</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span><span class="w"> </span><span class="s2">"season"</span><span class="p">,</span><span class="w"> </span><span class="s2">"titlecard"</span><span class="p">,</span><span class="w"> </span><span class="s2">"background"</span><span class="p">]</span>
+<a id="__codelineno-170-6" name="__codelineno-170-6" href="#__codelineno-170-6"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="get-apistudio-logos"><code>GET /api/studio-logos</code></h3>
@@ -8992,18 +9025,18 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Get folders from the assets directory. If <code>library_name</code> is provided, returns all media folders within that library; otherwise returns all top-level library directories.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-170-1" name="__codelineno-170-1" href="#__codelineno-170-1"></a><span class="p">{</span>
-<a id="__codelineno-170-2" name="__codelineno-170-2" href="#__codelineno-170-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-170-3" name="__codelineno-170-3" href="#__codelineno-170-3"></a><span class="w">  </span><span class="nt">"folders"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<a id="__codelineno-170-4" name="__codelineno-170-4" href="#__codelineno-170-4"></a><span class="w">    </span><span class="p">{</span>
-<a id="__codelineno-170-5" name="__codelineno-170-5" href="#__codelineno-170-5"></a><span class="w">      </span><span class="nt">"folderName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception (2010) {tmdb-27205}"</span><span class="p">,</span>
-<a id="__codelineno-170-6" name="__codelineno-170-6" href="#__codelineno-170-6"></a><span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception"</span><span class="p">,</span>
-<a id="__codelineno-170-7" name="__codelineno-170-7" href="#__codelineno-170-7"></a><span class="w">      </span><span class="nt">"year"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2010"</span><span class="p">,</span>
-<a id="__codelineno-170-8" name="__codelineno-170-8" href="#__codelineno-170-8"></a><span class="w">      </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies/Inception (2010) {tmdb-27205}"</span>
-<a id="__codelineno-170-9" name="__codelineno-170-9" href="#__codelineno-170-9"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-170-10" name="__codelineno-170-10" href="#__codelineno-170-10"></a><span class="w">  </span><span class="p">],</span>
-<a id="__codelineno-170-11" name="__codelineno-170-11" href="#__codelineno-170-11"></a><span class="w">  </span><span class="nt">"library"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies"</span>
-<a id="__codelineno-170-12" name="__codelineno-170-12" href="#__codelineno-170-12"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-171-1" name="__codelineno-171-1" href="#__codelineno-171-1"></a><span class="p">{</span>
+<a id="__codelineno-171-2" name="__codelineno-171-2" href="#__codelineno-171-2"></a><span class="w">  </span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-171-3" name="__codelineno-171-3" href="#__codelineno-171-3"></a><span class="w">  </span><span class="nt">"folders"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-171-4" name="__codelineno-171-4" href="#__codelineno-171-4"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-171-5" name="__codelineno-171-5" href="#__codelineno-171-5"></a><span class="w">      </span><span class="nt">"folderName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception (2010) {tmdb-27205}"</span><span class="p">,</span>
+<a id="__codelineno-171-6" name="__codelineno-171-6" href="#__codelineno-171-6"></a><span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception"</span><span class="p">,</span>
+<a id="__codelineno-171-7" name="__codelineno-171-7" href="#__codelineno-171-7"></a><span class="w">      </span><span class="nt">"year"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2010"</span><span class="p">,</span>
+<a id="__codelineno-171-8" name="__codelineno-171-8" href="#__codelineno-171-8"></a><span class="w">      </span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies/Inception (2010) {tmdb-27205}"</span>
+<a id="__codelineno-171-9" name="__codelineno-171-9" href="#__codelineno-171-9"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-171-10" name="__codelineno-171-10" href="#__codelineno-171-10"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-171-11" name="__codelineno-171-11" href="#__codelineno-171-11"></a><span class="w">  </span><span class="nt">"library"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies"</span>
+<a id="__codelineno-171-12" name="__codelineno-171-12" href="#__codelineno-171-12"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="get-apiassetsskipped"><code>GET /api/assets/skipped</code></h3>
@@ -9018,14 +9051,14 @@ modification-time ordering; pagination limits the response, not the database sca
 <p>Fetch paginated items from a connected media server (Plex, Jellyfin, Emby) with clearLogo presence detection and proxied image URLs.</p>
 <details class="example">
 <summary>View Request</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-171-1" name="__codelineno-171-1" href="#__codelineno-171-1"></a><span class="p">{</span>
-<a id="__codelineno-171-2" name="__codelineno-171-2" href="#__codelineno-171-2"></a><span class="w">  </span><span class="nt">"server_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plex"</span><span class="p">,</span>
-<a id="__codelineno-171-3" name="__codelineno-171-3" href="#__codelineno-171-3"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://192.168.1.50:32400"</span><span class="p">,</span>
-<a id="__codelineno-171-4" name="__codelineno-171-4" href="#__codelineno-171-4"></a><span class="w">  </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plex-token-here"</span><span class="p">,</span>
-<a id="__codelineno-171-5" name="__codelineno-171-5" href="#__codelineno-171-5"></a><span class="w">  </span><span class="nt">"library_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span>
-<a id="__codelineno-171-6" name="__codelineno-171-6" href="#__codelineno-171-6"></a><span class="w">  </span><span class="nt">"start"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-171-7" name="__codelineno-171-7" href="#__codelineno-171-7"></a><span class="w">  </span><span class="nt">"limit"</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span>
-<a id="__codelineno-171-8" name="__codelineno-171-8" href="#__codelineno-171-8"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-172-1" name="__codelineno-172-1" href="#__codelineno-172-1"></a><span class="p">{</span>
+<a id="__codelineno-172-2" name="__codelineno-172-2" href="#__codelineno-172-2"></a><span class="w">  </span><span class="nt">"server_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plex"</span><span class="p">,</span>
+<a id="__codelineno-172-3" name="__codelineno-172-3" href="#__codelineno-172-3"></a><span class="w">  </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://192.168.1.50:32400"</span><span class="p">,</span>
+<a id="__codelineno-172-4" name="__codelineno-172-4" href="#__codelineno-172-4"></a><span class="w">  </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plex-token-here"</span><span class="p">,</span>
+<a id="__codelineno-172-5" name="__codelineno-172-5" href="#__codelineno-172-5"></a><span class="w">  </span><span class="nt">"library_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span>
+<a id="__codelineno-172-6" name="__codelineno-172-6" href="#__codelineno-172-6"></a><span class="w">  </span><span class="nt">"start"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-172-7" name="__codelineno-172-7" href="#__codelineno-172-7"></a><span class="w">  </span><span class="nt">"limit"</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span>
+<a id="__codelineno-172-8" name="__codelineno-172-8" href="#__codelineno-172-8"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="post-apimedia-servercheck-logos"><code>POST /api/media-server/check-logos</code></h3>
@@ -9054,13 +9087,13 @@ modification-time ordering; pagination limits the response, not the database sca
 - Requires <code>X-API-Key: YOUR_KEY</code> or <code>Authorization: Bearer YOUR_KEY</code> HTTP header.</p>
 <details class="example">
 <summary>View Response</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-172-1" name="__codelineno-172-1" href="#__codelineno-172-1"></a><span class="p">{</span>
-<a id="__codelineno-172-2" name="__codelineno-172-2" href="#__codelineno-172-2"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"online"</span><span class="p">,</span>
-<a id="__codelineno-172-3" name="__codelineno-172-3" href="#__codelineno-172-3"></a><span class="w">  </span><span class="nt">"websocket"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
-<a id="__codelineno-172-4" name="__codelineno-172-4" href="#__codelineno-172-4"></a><span class="w">  </span><span class="nt">"endpoint"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/ws/events"</span><span class="p">,</span>
-<a id="__codelineno-172-5" name="__codelineno-172-5" href="#__codelineno-172-5"></a><span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2.0"</span><span class="p">,</span>
-<a id="__codelineno-172-6" name="__codelineno-172-6" href="#__codelineno-172-6"></a><span class="w">  </span><span class="nt">"authenticated"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
-<a id="__codelineno-172-7" name="__codelineno-172-7" href="#__codelineno-172-7"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-173-1" name="__codelineno-173-1" href="#__codelineno-173-1"></a><span class="p">{</span>
+<a id="__codelineno-173-2" name="__codelineno-173-2" href="#__codelineno-173-2"></a><span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"online"</span><span class="p">,</span>
+<a id="__codelineno-173-3" name="__codelineno-173-3" href="#__codelineno-173-3"></a><span class="w">  </span><span class="nt">"websocket"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-173-4" name="__codelineno-173-4" href="#__codelineno-173-4"></a><span class="w">  </span><span class="nt">"endpoint"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/ws/events"</span><span class="p">,</span>
+<a id="__codelineno-173-5" name="__codelineno-173-5" href="#__codelineno-173-5"></a><span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2.0"</span><span class="p">,</span>
+<a id="__codelineno-173-6" name="__codelineno-173-6" href="#__codelineno-173-6"></a><span class="w">  </span><span class="nt">"authenticated"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-173-7" name="__codelineno-173-7" href="#__codelineno-173-7"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="websocket-wsevents"><code>WebSocket /ws/events</code></h3>
@@ -9073,23 +9106,23 @@ modification-time ordering; pagination limits the response, not the database sca
 - <code>asset_updated</code>: Dispatched when an asset is modified, newly created, or overlay processing completes.</p>
 <details class="example">
 <summary>View Event Payload (<code>asset_updated</code>)</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-173-1" name="__codelineno-173-1" href="#__codelineno-173-1"></a><span class="p">{</span>
-<a id="__codelineno-173-2" name="__codelineno-173-2" href="#__codelineno-173-2"></a><span class="w">  </span><span class="nt">"event"</span><span class="p">:</span><span class="w"> </span><span class="s2">"asset_updated"</span><span class="p">,</span>
-<a id="__codelineno-173-3" name="__codelineno-173-3" href="#__codelineno-173-3"></a><span class="w">  </span><span class="nt">"library_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies"</span><span class="p">,</span>
-<a id="__codelineno-173-4" name="__codelineno-173-4" href="#__codelineno-173-4"></a><span class="w">  </span><span class="nt">"folder_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception (2010) [tmdb-27205]"</span><span class="p">,</span>
-<a id="__codelineno-173-5" name="__codelineno-173-5" href="#__codelineno-173-5"></a><span class="w">  </span><span class="nt">"asset_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span>
-<a id="__codelineno-173-6" name="__codelineno-173-6" href="#__codelineno-173-6"></a><span class="w">  </span><span class="nt">"season_number"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
-<a id="__codelineno-173-7" name="__codelineno-173-7" href="#__codelineno-173-7"></a><span class="w">  </span><span class="nt">"episode_number"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
-<a id="__codelineno-173-8" name="__codelineno-173-8" href="#__codelineno-173-8"></a><span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception"</span><span class="p">,</span>
-<a id="__codelineno-173-9" name="__codelineno-173-9" href="#__codelineno-173-9"></a><span class="w">  </span><span class="nt">"relative_path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies/Inception (2010) [tmdb-27205]/poster.jpg"</span><span class="p">,</span>
-<a id="__codelineno-173-10" name="__codelineno-173-10" href="#__codelineno-173-10"></a><span class="w">  </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-09-10T07:12:00Z"</span><span class="p">,</span>
-<a id="__codelineno-173-11" name="__codelineno-173-11" href="#__codelineno-173-11"></a><span class="w">  </span><span class="nt">"libraryName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies"</span><span class="p">,</span>
-<a id="__codelineno-173-12" name="__codelineno-173-12" href="#__codelineno-173-12"></a><span class="w">  </span><span class="nt">"folderName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception (2010) [tmdb-27205]"</span><span class="p">,</span>
-<a id="__codelineno-173-13" name="__codelineno-173-13" href="#__codelineno-173-13"></a><span class="w">  </span><span class="nt">"assetType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span>
-<a id="__codelineno-173-14" name="__codelineno-173-14" href="#__codelineno-173-14"></a><span class="w">  </span><span class="nt">"seasonNumber"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
-<a id="__codelineno-173-15" name="__codelineno-173-15" href="#__codelineno-173-15"></a><span class="w">  </span><span class="nt">"episodeNumber"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
-<a id="__codelineno-173-16" name="__codelineno-173-16" href="#__codelineno-173-16"></a><span class="w">  </span><span class="nt">"relativePath"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies/Inception (2010) [tmdb-27205]/poster.jpg"</span>
-<a id="__codelineno-173-17" name="__codelineno-173-17" href="#__codelineno-173-17"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-174-1" name="__codelineno-174-1" href="#__codelineno-174-1"></a><span class="p">{</span>
+<a id="__codelineno-174-2" name="__codelineno-174-2" href="#__codelineno-174-2"></a><span class="w">  </span><span class="nt">"event"</span><span class="p">:</span><span class="w"> </span><span class="s2">"asset_updated"</span><span class="p">,</span>
+<a id="__codelineno-174-3" name="__codelineno-174-3" href="#__codelineno-174-3"></a><span class="w">  </span><span class="nt">"library_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies"</span><span class="p">,</span>
+<a id="__codelineno-174-4" name="__codelineno-174-4" href="#__codelineno-174-4"></a><span class="w">  </span><span class="nt">"folder_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception (2010) [tmdb-27205]"</span><span class="p">,</span>
+<a id="__codelineno-174-5" name="__codelineno-174-5" href="#__codelineno-174-5"></a><span class="w">  </span><span class="nt">"asset_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span>
+<a id="__codelineno-174-6" name="__codelineno-174-6" href="#__codelineno-174-6"></a><span class="w">  </span><span class="nt">"season_number"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-174-7" name="__codelineno-174-7" href="#__codelineno-174-7"></a><span class="w">  </span><span class="nt">"episode_number"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-174-8" name="__codelineno-174-8" href="#__codelineno-174-8"></a><span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception"</span><span class="p">,</span>
+<a id="__codelineno-174-9" name="__codelineno-174-9" href="#__codelineno-174-9"></a><span class="w">  </span><span class="nt">"relative_path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies/Inception (2010) [tmdb-27205]/poster.jpg"</span><span class="p">,</span>
+<a id="__codelineno-174-10" name="__codelineno-174-10" href="#__codelineno-174-10"></a><span class="w">  </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-09-10T07:12:00Z"</span><span class="p">,</span>
+<a id="__codelineno-174-11" name="__codelineno-174-11" href="#__codelineno-174-11"></a><span class="w">  </span><span class="nt">"libraryName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies"</span><span class="p">,</span>
+<a id="__codelineno-174-12" name="__codelineno-174-12" href="#__codelineno-174-12"></a><span class="w">  </span><span class="nt">"folderName"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Inception (2010) [tmdb-27205]"</span><span class="p">,</span>
+<a id="__codelineno-174-13" name="__codelineno-174-13" href="#__codelineno-174-13"></a><span class="w">  </span><span class="nt">"assetType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span>
+<a id="__codelineno-174-14" name="__codelineno-174-14" href="#__codelineno-174-14"></a><span class="w">  </span><span class="nt">"seasonNumber"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-174-15" name="__codelineno-174-15" href="#__codelineno-174-15"></a><span class="w">  </span><span class="nt">"episodeNumber"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-174-16" name="__codelineno-174-16" href="#__codelineno-174-16"></a><span class="w">  </span><span class="nt">"relativePath"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies/Inception (2010) [tmdb-27205]/poster.jpg"</span>
+<a id="__codelineno-174-17" name="__codelineno-174-17" href="#__codelineno-174-17"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="post-apiinternalasset-event"><code>POST /api/internal/asset-event</code></h3>
@@ -9098,13 +9131,13 @@ modification-time ordering; pagination limits the response, not the database sca
 - Bypassed for loopback connections (<code>127.0.0.1</code>, <code>::1</code>) or requires standard API key authentication.</p>
 <details class="example">
 <summary>View Request Body</summary>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-174-1" name="__codelineno-174-1" href="#__codelineno-174-1"></a><span class="p">{</span>
-<a id="__codelineno-174-2" name="__codelineno-174-2" href="#__codelineno-174-2"></a><span class="w">  </span><span class="nt">"library_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies"</span><span class="p">,</span>
-<a id="__codelineno-174-3" name="__codelineno-174-3" href="#__codelineno-174-3"></a><span class="w">  </span><span class="nt">"folder_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Gladiator II (2024)"</span><span class="p">,</span>
-<a id="__codelineno-174-4" name="__codelineno-174-4" href="#__codelineno-174-4"></a><span class="w">  </span><span class="nt">"asset_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span>
-<a id="__codelineno-174-5" name="__codelineno-174-5" href="#__codelineno-174-5"></a><span class="w">  </span><span class="nt">"relative_path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies/Gladiator II (2024)/poster.jpg"</span><span class="p">,</span>
-<a id="__codelineno-174-6" name="__codelineno-174-6" href="#__codelineno-174-6"></a><span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Gladiator II"</span>
-<a id="__codelineno-174-7" name="__codelineno-174-7" href="#__codelineno-174-7"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-175-1" name="__codelineno-175-1" href="#__codelineno-175-1"></a><span class="p">{</span>
+<a id="__codelineno-175-2" name="__codelineno-175-2" href="#__codelineno-175-2"></a><span class="w">  </span><span class="nt">"library_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies"</span><span class="p">,</span>
+<a id="__codelineno-175-3" name="__codelineno-175-3" href="#__codelineno-175-3"></a><span class="w">  </span><span class="nt">"folder_name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Gladiator II (2024)"</span><span class="p">,</span>
+<a id="__codelineno-175-4" name="__codelineno-175-4" href="#__codelineno-175-4"></a><span class="w">  </span><span class="nt">"asset_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"poster"</span><span class="p">,</span>
+<a id="__codelineno-175-5" name="__codelineno-175-5" href="#__codelineno-175-5"></a><span class="w">  </span><span class="nt">"relative_path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Movies/Gladiator II (2024)/poster.jpg"</span><span class="p">,</span>
+<a id="__codelineno-175-6" name="__codelineno-175-6" href="#__codelineno-175-6"></a><span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Gladiator II"</span>
+<a id="__codelineno-175-7" name="__codelineno-175-7" href="#__codelineno-175-7"></a><span class="p">}</span>
 </code></pre></div>
 </details>
 <h3 id="websocket-wslogs"><code>WebSocket /ws/logs</code></h3>
