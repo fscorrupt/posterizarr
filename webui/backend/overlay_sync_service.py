@@ -3960,6 +3960,34 @@ def build_overlay_layers_for_item(
                     "vertical_offset": int(m_vars.get("vertical_offset", 24)),
                 })
 
+    # 5d. Release Year Pill Badge (Movies & TV Shows)
+    if ("release_year" in rule_names or "year" in rule_names) and not is_season:
+        y_vars = rule_names.get("release_year") if isinstance(rule_names.get("release_year"), dict) else (
+            rule_names.get("year") if isinstance(rule_names.get("year"), dict) else {}
+        )
+        raw_year = item_metadata.get("year")
+        year_str = str(raw_year).strip() if raw_year not in (None, "", 0, "0") else ""
+        if year_str:
+            y_text = str(y_vars.get("text") or year_str).replace("<<year>>", year_str).replace("{year}", year_str)
+            layers.append({
+                "name": "release_year",
+                "type": "text",
+                "text": y_text,
+                "font_path": str(colus_font) if colus_font.exists() else font_to_use,
+                "font_size": int(y_vars.get("font_size", 46 if not is_landscape else 34)),
+                "font_color": str(y_vars.get("font_color") or "#FFFFFF"),
+                "back_color": str(y_vars.get("back_color") or "#000000AA"),
+                "back_radius": int(y_vars.get("back_radius", 12)),
+                "back_width": int(y_vars["back_width"]) if y_vars.get("back_width") else None,
+                "back_height": int(y_vars["back_height"]) if y_vars.get("back_height") else (76 if not is_landscape else 56),
+                "back_padding": int(y_vars.get("back_padding", 24)),
+                "back_align": str(y_vars.get("back_align") or "center"),
+                "horizontal_align": str(y_vars.get("horizontal_align") or "right"),
+                "horizontal_offset": int(y_vars.get("horizontal_offset", 24)),
+                "vertical_align": str(y_vars.get("vertical_align") or y_vars.get("vertical_position") or "bottom"),
+                "vertical_offset": int(y_vars.get("vertical_offset", 24)),
+            })
+
     # 6. Ratings Badge (Audience/Critic Score - ONLY if explicitly configured in rules!)
     if "ratings" in rule_names or "rating" in rule_names:
         raw_rating = item_metadata.get("rating")

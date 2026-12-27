@@ -784,6 +784,7 @@ Both overlays render as customizable pill badges (English defaults, no hardcoded
 - **`added` / `added_at` / `recently_added` filters**: Custom Kometa-style `plex_search` / `filters` blocks also support `added`, `added_at`, `recently_added`, `.not`, `.gt`, `.gte`, `.lt`, and `.lte` (accepting integer days, `"14d"`, `"today"`, or `YYYY-MM-DD`).
 - **`maintainerr` / `leaving_soon`** (default text: `"Leaving in {days}d"` / `"Leaving Today"`): Queries Maintainerr's `GET /api/collections/overlay-data` once per sync run without touching media-server collections. Configure `UseMaintainerr: true`, `MaintainerrUrl`, and optional `MaintainerrAPIKey` in `config.json`. Supported `template_variables`: `collection` (or `collections`), `max_days` (or `days`), `text` (or `template` with `{days}`, `{collection}`, `{date}`), `today_text`, plus the same styling/alignment variables as `recently_added`.
 - **`leaving_soon` / `maintainerr` filters**: Custom `plex_search` / `filters` blocks support `leaving_soon`, `maintainerr`, `maintainerr_collection`, and `maintainerr_days_left` (`.lte`, `.lt`, `.gte`, `.gt`).
+- **`release_year` / `year` & `<<year>>` token**: Displays the release year badge for movies and TV shows (skipped when an item has no year). Custom text overlays also support `text(<<year>>)`.
 
 ```yaml
 - default: recently_added

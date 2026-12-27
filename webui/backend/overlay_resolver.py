@@ -5204,6 +5204,12 @@ class OverlayConfigEngine:
         res = res.replace("<<edition>>", ed)
         res = res.replace("<<cut>>", ed)
         res = res.replace("<<version>>", ed)
+
+        year_val = meta.get("year")
+        year_str = str(year_val).strip() if year_val not in (None, "", 0, "0") else ""
+        if not year_str and "<<year>>" in res:
+            return ""
+        res = res.replace("<<year>>", year_str)
         return res
 
 
