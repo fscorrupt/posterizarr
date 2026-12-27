@@ -665,6 +665,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Silo (Experimental)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#maintainerr-optional-leaving-soon-overlays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Maintainerr (Optional Leaving Soon Overlays)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1934,6 +1951,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Silo (Experimental)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#maintainerr-optional-leaving-soon-overlays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Maintainerr (Optional Leaving Soon Overlays)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2234,6 +2268,15 @@ PowerShell output keep their existing English format.</p>
 <li><code>SiloPart.SiloProfileId</code>: Optional primary household profile ID; auto-discovered
     when blank. Account/profile restrictions still apply.</li>
 <li><code>SiloPart.LibstoExclude</code>: Library names excluded from generation and overlay sync.</li>
+</ul>
+<h3 id="maintainerr-optional-leaving-soon-overlays">Maintainerr (Optional Leaving Soon Overlays)</h3>
+<ul>
+<li><code>MaintainerrPart.UseMaintainerr</code>: <code>"true"</code> to enable querying Maintainerr's
+    <code>GET /api/collections/overlay-data</code> endpoint during Dynamic Overlays sync.</li>
+<li><code>MaintainerrPart.MaintainerrUrl</code>: Base URL of your Maintainerr instance
+    (for example <code>http://maintainerr:6246</code>).</li>
+<li><code>ApiPart.MaintainerrAPIKey</code>: Optional API key sent in the <code>X-Api-Key</code> header
+    if your Maintainerr endpoint sits behind authentication.</li>
 </ul>
 <p>Normal generation uses existing provider and naming settings. The existing global
 <code>PrerequisitePart.PlexUpload</code> setting also controls direct Silo uploads despite its
