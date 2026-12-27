@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T11:32:17.779691+00:00",
+  "generatedAt": "2026-12-27T17:41:42.039182+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1013,
+    "stars": 1014,
     "forks": 44,
     "openIssues": 9,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3890612,
-    "totalPullsFormatted": "3.89M",
-    "last30dPulls": 1125831,
+    "totalPulls": 3901758,
+    "totalPullsFormatted": "3.9M",
+    "last30dPulls": 1136977,
     "last30dDays": 30,
-    "avgDailyPulls": 37528,
+    "avgDailyPulls": 37899,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-27",
-        "pulls": 20581
+        "pulls": 31727
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2527,
-        "humanCommits": 1188,
+        "totalCommits": 2529,
+        "humanCommits": 1189,
         "mergeCommits": 207,
-        "botCommits": 1132,
-        "linesAdded": 302705,
-        "linesDeleted": 150838,
-        "netLines": 151867,
+        "botCommits": 1133,
+        "linesAdded": 302816,
+        "linesDeleted": 150840,
+        "netLines": 151976,
         "filesTouched": 534,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          85
+          86
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          47909
+          48020
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1055,9 +1055,9 @@
           233,
           178,
           77,
-          50
+          51
         ],
-        "weekendSharePct": 10.7,
+        "weekendSharePct": 10.8,
         "hourlyCommits": [
           6,
           3,
@@ -1077,7 +1077,7 @@
           90,
           51,
           26,
-          34,
+          35,
           29,
           25,
           34,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-27",
-          "hash": "07f4221d",
-          "subject": "Add Maintainerr config and fix search route"
+          "hash": "d19bd7a5",
+          "subject": "fix(overlays): add fast-lane so slow secondary servers never block targeted syncs"
         },
         "contributors": {
           "total": 14,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1154,
+              "commits": 1155,
               "sharePct": 97.1,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1003,
-            "linesAdded": 172231,
+            "touches": 1004,
+            "linesAdded": 172342,
             "sharePct": 22.2
           },
           {
@@ -1206,9 +1206,9 @@
           {
             "id": "other",
             "label": "Config & Other",
-            "touches": 210,
-            "linesAdded": 154751,
-            "sharePct": 4.6
+            "touches": 211,
+            "linesAdded": 154862,
+            "sharePct": 4.7
           },
           {
             "id": "infra",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 753
+            "commits": 754
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 228
+            "commits": 229
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1355,18 +1355,18 @@
             ]
           }
         ],
-        "starsGained": 342,
-        "cumulativeStars": 1013
+        "starsGained": 343,
+        "cumulativeStars": 1014
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 6.0,
-        "commitsDelta": 67,
+        "commitsDeltaPct": 6.1,
+        "commitsDelta": 68,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 9,
-        "linesDeltaPct": 19.2,
-        "starsDeltaPct": -33.5,
+        "linesDeltaPct": 19.3,
+        "starsDeltaPct": -33.3,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1431,13 +1431,13 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1188,
-      "totalCommits": 2527,
-      "linesAdded": 302705,
+      "humanCommits": 1189,
+      "totalCommits": 2529,
+      "linesAdded": 302816,
       "releases": 71,
       "contributors": 14,
       "activeDays": 229,
-      "starsGained": 342,
+      "starsGained": 343,
       "mergedPRs": 163,
       "closedIssues": 86,
       "totalFiles": 510
