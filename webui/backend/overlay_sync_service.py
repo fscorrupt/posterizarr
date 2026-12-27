@@ -8142,6 +8142,8 @@ async def detect_media_changes(
                                                             nl = LANGUAGE_MAP.get(lc.lower(), lc.lower())
                                                             if nl not in cur_langs:
                                                                 cur_langs.append(nl)
+                                                cur_res = None
+                                                cur_audio_codec = None
                                                 for v_node in m_root.findall(".//Video"):
                                                     if v_node.get("editionTitle"):
                                                         ed_val = v_node.get("editionTitle")
@@ -8150,6 +8152,12 @@ async def detect_media_changes(
                                                         rt_mins = dur_node // 60000
                                                     if not status_val and v_node.get("status"):
                                                         status_val = v_node.get("status")
+                                                    for med_node in v_node.findall("Media"):
+                                                        cand_res = _plex_media_resolution(med_node)
+                                                        if cand_res and _resolution_rank(cand_res) > _resolution_rank(cur_res):
+                                                            cur_res = cand_res
+                                                        if not cur_audio_codec and med_node.get("audioCodec"):
+                                                            cur_audio_codec = str(med_node.get("audioCodec")).strip().lower()
 
                                                 if sec_type == "movie":
                                                     cached_langs = sorted([l.strip().lower() for l in (cached.get("detected_languages") or "").split(",") if l.strip()])
@@ -8170,6 +8178,18 @@ async def detect_media_changes(
                                                         item_changes.append("edition")
                                                         detail_notes.append(f"Edition: '{cached_ed or 'Standard'}' -> '{ed_val}'")
                                                         summary["editions"] += 1
+
+                                                    cached_res = str(cached.get("detected_resolution") or "").strip()
+                                                    if cur_res and cached_res and cur_res.lower() != cached_res.lower():
+                                                        if "metadata" not in item_changes:
+                                                            item_changes.append("metadata")
+                                                        detail_notes.append(f"Resolution: '{cached_res}' -> '{cur_res}'")
+
+                                                    cached_ac = str(cached.get("detected_audio_codec") or "").strip().lower()
+                                                    if cur_audio_codec and cached_ac and cur_audio_codec != cached_ac:
+                                                        if "metadata" not in item_changes:
+                                                            item_changes.append("metadata")
+                                                        detail_notes.append(f"Audio codec: '{cached_ac}' -> '{cur_audio_codec}'")
 
                                                 cached_st = cached.get("show_status")
                                                 if status_val and cached_st and status_val.strip().lower() != cached_st.strip().lower():
