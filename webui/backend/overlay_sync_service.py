@@ -1907,6 +1907,10 @@ async def resolve_streaming_providers(tmdb_id, media_type, tmdb_token, http_clie
             f"https://api.themoviedb.org/3/{endpoint_type}/{tmdb_id}/watch/providers",
             headers=headers, params=params, timeout=10.0
         )
+        if response.status_code == 404:
+            logger.info("[OverlaySync] TMDb watch/providers returned 404 for %s %s; treating as no streaming providers", endpoint_type, tmdb_id)
+            ratings_cache.save_watch_providers(endpoint_type, str(tmdb_id), {})
+            return {}
         response.raise_for_status()
         results = response.json().get("results")
         if not isinstance(results, dict):
@@ -2401,7 +2405,7 @@ def find_titlecard(
 
     if tc_map is None:
         tc_map = {}
-        tag_re = re.compile(r'(?i)\bs?(\d{1,3})[ex](\d{1,3})\b')
+        tag_re = re.compile(r'(?i)\bs?(\d{1,4})[ex](\d{1,4})\b')
         img_exts = {".jpg", ".jpeg", ".png", ".webp"}
 
         try:
@@ -4675,7 +4679,7 @@ def _overlay_target_provider_ids(item):
         if normalized not in ("", "false", "none", "null", "0"):
             identifiers[provider] = normalized.removeprefix(f"{provider}://")
     root = str(item.get("Rootfolder") or item.get("root_folder") or "")
-    for provider, value in re.findall(r"\[(tmdb|tvdb|imdb)[-=:]([^\]]+)\]", root, re.IGNORECASE):
+    for provider, value in re.findall(r"[\[{](tmdb|tvdb|imdb)[-=:]([^\]}]+)[\]}]", root, re.IGNORECASE):
         identifiers.setdefault(provider.lower(), value.strip().lower())
     return identifiers
 
@@ -7915,13 +7919,17 @@ async def detect_media_changes(
                                     if sec_type == "show" and "status" not in item_changes:
                                         try:
                                             st_cached = ratings_cache.get_show_status(s_type, str(rk))
+                                            cached_st = str(cached.get("show_status") or "").strip().lower()
                                             if st_cached and st_cached.get("status"):
                                                 cur_status = st_cached["status"].strip().lower()
-                                                cached_st = str(cached.get("show_status") or "").strip().lower()
                                                 if cached_st and cur_status and cur_status != cached_st:
                                                     item_changes.append("status")
                                                     detail_notes.append(f"Show status changed: '{cached_st}' -> '{cur_status}'")
                                                     summary["status"] += 1
+                                            elif st_cached is None and cached_st and cached_st not in ("ended", "canceled", "cancelled", "concluded", "finished"):
+                                                item_changes.append("status")
+                                                detail_notes.append(f"Show status cache expired ('{cached_st}'); refreshing from TMDB")
+                                                summary["status"] += 1
                                         except Exception:
                                             pass
 
@@ -8130,13 +8138,17 @@ async def detect_media_changes(
                                     if str(it_type or "").lower() == "show" and "status" not in item_changes:
                                         try:
                                             st_cached = ratings_cache.get_show_status(s_type, str(it_id))
+                                            cached_st_val = str(cached.get("show_status") or "").strip().lower()
                                             if st_cached and st_cached.get("status"):
                                                 cur_status = st_cached["status"].strip().lower()
-                                                cached_st_val = str(cached.get("show_status") or "").strip().lower()
                                                 if cached_st_val and cur_status and cur_status != cached_st_val:
                                                     item_changes.append("status")
                                                     detail_notes.append(f"Show status changed: '{cached_st_val}' -> '{cur_status}'")
                                                     summary["status"] += 1
+                                            elif st_cached is None and cached_st_val and cached_st_val not in ("ended", "canceled", "cancelled", "concluded", "finished"):
+                                                item_changes.append("status")
+                                                detail_notes.append(f"Show status cache expired ('{cached_st_val}'); refreshing from TMDB")
+                                                summary["status"] += 1
                                         except Exception:
                                             pass
 

@@ -4227,6 +4227,21 @@ class OverlayConfigEngine:
                     for managed in ("overlays_movies.yml", "overlays_tv.yml")
                 )
 
+                raw_suppress = ov_data.get("suppress")
+                if raw_suppress is None:
+                    raw_suppress = []
+                suppress_list = [raw_suppress] if isinstance(raw_suppress, str) else list(raw_suppress) if isinstance(raw_suppress, list) else []
+                for extra_supp in (expanded_ov.get("suppress_overlays"), ov_def.get("suppress_overlays")):
+                    cleaned_supp = _clean_val(extra_supp)
+                    if isinstance(cleaned_supp, str):
+                        if cleaned_supp not in suppress_list:
+                            suppress_list.append(cleaned_supp)
+                    elif isinstance(cleaned_supp, list):
+                        for item_supp in cleaned_supp:
+                            item_clean = _clean_val(item_supp)
+                            if item_clean and item_clean not in suppress_list:
+                                suppress_list.append(item_clean)
+
                 mapping_name = f"{ov_key}"
                 resolved_ov = {
                     "mapping_name": mapping_name,
@@ -4238,7 +4253,7 @@ class OverlayConfigEngine:
                     "group": _clean_val(ov_data.get("group")) or ("commonsense" if is_commonsense_rule else None),
                     "queue": _clean_val(ov_data.get("queue") or file_vars.get("queue")),
                     "weight": _clean_int(ov_data.get("weight")),
-                    "suppress": ov_data.get("suppress", []),
+                    "suppress": suppress_list,
                     "horizontal_align": _clean_val(ov_data.get("horizontal_align") or ov_data.get("horizontal_position") or file_vars.get("horizontal_align") or file_vars.get("horizontal_position"), "left"),
                     "horizontal_offset": _clean_int(ov_data.get("horizontal_offset") if ov_data.get("horizontal_offset") is not None else (file_vars.get("horizontal_offset") if file_vars.get("horizontal_offset") is not None else 0), 0),
                     "vertical_align": _clean_val(ov_data.get("vertical_align") or ov_data.get("vertical_position") or file_vars.get("vertical_align") or file_vars.get("vertical_position"), "top"),
@@ -4942,14 +4957,14 @@ class OverlayConfigEngine:
         if k == "has_hdr":
             has_hdr = meta.get("has_hdr") or ("hdr" in str(meta.get("video_format", "")).lower())
             return bool(v) == bool(has_hdr)
-        if k in ("studio.is", "network.is"):
+        if k in ("studio.is", "network.is", "network"):
             raw_values = meta.get("studio") if k == "studio.is" else (meta.get("networks") or meta.get("network"))
             values = raw_values if isinstance(raw_values, list) else [raw_values]
             candidates = {str(value).strip().casefold() for value in values if value}
             targets = {str(value).strip().casefold() for value in (v if isinstance(v, list) else [v]) if value}
             return bool(candidates.intersection(targets))
-        if k in ("studio", "network"):
-            raw_values = meta.get("studio") if k == "studio" else (meta.get("networks") or meta.get("network"))
+        if k == "studio":
+            raw_values = meta.get("studio")
             raw_vals = raw_values if isinstance(raw_values, list) else [raw_values]
             val_strs = [r.strip().lower() for r in raw_vals if r]
             targets = [str(x).strip().lower() for x in (v if isinstance(v, list) else [v])]
