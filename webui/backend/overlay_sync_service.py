@@ -4315,6 +4315,40 @@ def _resolution_rank(res: Optional[str]) -> int:
     return int(digits) if digits else 1
 
 
+def _silo_item_quality_rank(item: Dict[str, Any]) -> tuple:
+    """Rank duplicate Silo library entries sharing one content_id so 4K/DV/HDR always wins."""
+    res_rank = _resolution_rank(item.get("resolution"))
+    lib_name = str(item.get("library_name") or "").lower()
+    is_4k_lib = 1 if any(k in lib_name for k in ("4k", "uhd", "2160")) else 0
+    has_dv = 1 if item.get("has_dolby_vision") else 0
+    has_hdr = 1 if item.get("has_hdr") else 0
+    return (res_rank, is_4k_lib, has_dv, has_hdr)
+
+
+def _dedupe_silo_items_prefer_best(items: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
+    """
+    Deduplicate Silo items that share the same content_id across libraries
+    (e.g. '4K Movies' and 'Movies'). Keeps the highest-quality version so
+    dynamic_overlay_cache and Silo's single artwork slot never ping-pong
+    between 4K and 1080p on every sync run.
+    """
+    best_by_id: Dict[str, Dict[str, Any]] = {}
+    order: List[str] = []
+    dropped = 0
+    for item in items:
+        cid = str(item.get("id") or "").strip()
+        if not cid:
+            continue
+        if cid not in best_by_id:
+            best_by_id[cid] = item
+            order.append(cid)
+        else:
+            dropped += 1
+            if _silo_item_quality_rank(item) > _silo_item_quality_rank(best_by_id[cid]):
+                best_by_id[cid] = item
+    return [best_by_id[cid] for cid in order], dropped
+
+
 def _plex_media_resolution(media) -> Optional[str]:
     width = int(media.get("width") or 0)
     height = int(media.get("height") or 0)
@@ -5399,6 +5433,10 @@ async def _run_overlay_sync_task(
                                 require_stream_details=(folder["type"] == "movie"),
                                 progress_callback=write_log,
                             ))
+                    if len(media_items) > 1:
+                        media_items, deduped_count = _dedupe_silo_items_prefer_best(media_items)
+                        if deduped_count > 0:
+                            write_log(f"  [i] SILO: Deduplicated {deduped_count} multi-library item(s) sharing the same content_id (keeping highest quality).")
                     write_log(f"  [+] SILO: Discovered {len(media_items)} movie/show items.")
                 elif s_type == "plex":
                     token = creds.get("token")
