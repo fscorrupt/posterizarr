@@ -122,3 +122,4 @@ webui/backend/test_recently_added_overlay.py
 webui/backend/test_codeecb_bugfixes.py
 webui/backend/test_maintainerr_client.py
 webui/backend/test_tracearr_webhook.py
+webui/backend/test_overlay_fast_lane.py

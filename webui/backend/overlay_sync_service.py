@@ -4108,11 +4108,15 @@ def build_overlay_layers_for_item(
 # MAIN SYNC WORKER
 # ==============================================================================# Global execution state
 _is_sync_running = False
+_active_sync_server: Optional[str] = None
 _cancel_requested = False
 _last_sync_result = None
 _sync_condition = threading.Condition()
 _pending_sync_requests = []
 _sync_queue_worker_active = False
+_fast_lane_condition = threading.Condition()
+_fast_lane_requests: List[Dict[str, Any]] = []
+_fast_lane_worker_active = False
 
 
 def is_overlay_sync_running() -> bool:
@@ -4126,6 +4130,8 @@ def stop_overlay_sync() -> bool:
     with _sync_condition:
         _cancel_requested = True
         _pending_sync_requests.clear()
+    with _fast_lane_condition:
+        _fast_lane_requests.clear()
         _sync_condition.notify_all()
     return True
 
@@ -4143,6 +4149,69 @@ def get_last_sync_result() -> Optional[Dict[str, Any]]:
     return _last_sync_result
 
 
+def _enqueue_fast_lane(request: Dict[str, Any]) -> bool:
+    """Queue a targeted instant sync for a server that is NOT currently busy in the main worker."""
+    global _fast_lane_worker_active
+    fast_req = dict(request)
+    if fast_req.get("target_items"):
+        fast_req["target_items"] = [dict(t) for t in fast_req["target_items"]]
+    execution_keys = ("target_server", "scope", "library", "base_dir", "assets_dir", "config_path", "log_file_path", "asset_type", "force_reapply")
+    req_key = tuple(str(fast_req.get(k) or "") for k in execution_keys)
+    with _fast_lane_condition:
+        pending = next(
+            (
+                item for item in _fast_lane_requests
+                if item.get("target_items")
+                and tuple(str(item.get(k) or "") for k in execution_keys) == req_key
+            ),
+            None,
+        )
+        if pending is not None:
+            seen = {json.dumps(t, sort_keys=True, default=str) for t in pending["target_items"]}
+            for target in fast_req["target_items"]:
+                identity = json.dumps(target, sort_keys=True, default=str)
+                if identity not in seen:
+                    pending["target_items"].append(target)
+                    seen.add(identity)
+        else:
+            _fast_lane_requests.append(fast_req)
+        if not _fast_lane_worker_active:
+            _fast_lane_worker_active = True
+            try:
+                threading.Thread(target=_run_fast_lane_queue, daemon=True).start()
+            except Exception:
+                _fast_lane_worker_active = False
+                if fast_req in _fast_lane_requests:
+                    _fast_lane_requests.remove(fast_req)
+                raise
+        _fast_lane_condition.notify_all()
+    return True
+
+
+def _run_fast_lane_queue():
+    global _fast_lane_worker_active
+    while True:
+        with _fast_lane_condition:
+            if not _fast_lane_requests:
+                _fast_lane_worker_active = False
+                _fast_lane_condition.notify_all()
+                return
+            request = _fast_lane_requests.pop(0)
+        try:
+            # Skip only if the main sync is actively working on this exact same server
+            req_srv = str(request.get("target_server") or "").strip().lower()
+            with _sync_condition:
+                from plex_image_cleanup import is_cleanup_running
+                same_server_busy = (_is_sync_running and (_active_sync_server is None or _active_sync_server == req_srv)) or is_cleanup_running()
+            if same_server_busy:
+                with _sync_condition:
+                    _pending_sync_requests.append(request)
+                continue
+            asyncio.run(_run_overlay_sync_task(**request, _fast_lane=True))
+        except Exception:
+            logger.exception("[OverlaySync] Fast-lane targeted overlay sync failed.")
+
+
 def submit_overlay_sync_task(**options):
     global _sync_queue_worker_active
     targets = options.get("target_items")
@@ -4153,11 +4222,33 @@ def submit_overlay_sync_task(**options):
         request["target_items"] = [dict(target) for target in targets]
     execution_keys = ("target_server", "scope", "library", "base_dir", "assets_dir", "config_path", "log_file_path", "asset_type", "force_reapply")
     request_key = tuple(str(request.get(key) or "") for key in execution_keys)
+    dispatched_fast_lane_server: Optional[str] = None
     with _sync_condition:
         from plex_image_cleanup import is_cleanup_running
         busy = _is_sync_running or _sync_queue_worker_active or is_cleanup_running()
         if busy and not targets:
             return {"success": False, "is_running": True, "error": "A dynamic overlay sync task is already running."}
+        # If the main worker is busy on a DIFFERENT server (e.g. a long SILO full scan),
+        # dispatch targeted instant syncs for the idle server immediately via the fast-lane
+        # so new Plex/primary titlecards and posters are never blocked for hours.
+        if busy and targets and _is_sync_running and not is_cleanup_running() and _active_sync_server:
+            req_srv = str(request.get("target_server") or "all").strip().lower()
+            target_srvs = {
+                str(t.get("server_type") or "").strip().lower()
+                for t in targets
+                if str(t.get("server_type") or "").strip()
+            }
+            candidate_srv = None
+            if req_srv not in ("", "all") and req_srv != _active_sync_server:
+                candidate_srv = req_srv
+            elif req_srv in ("", "all") and len(target_srvs) == 1:
+                only_srv = next(iter(target_srvs))
+                if only_srv != _active_sync_server:
+                    candidate_srv = only_srv
+            elif req_srv in ("", "all") and not target_srvs and _active_sync_server != "plex":
+                candidate_srv = "plex"
+            if candidate_srv:
+                dispatched_fast_lane_server = candidate_srv
         pending = next((item for item in _pending_sync_requests
                         if item.get("target_items") and
                         tuple(str(item.get(key) or "") for key in execution_keys) == request_key), None)
@@ -4179,6 +4270,17 @@ def submit_overlay_sync_task(**options):
                 _pending_sync_requests.remove(request)
                 raise
         _sync_condition.notify_all()
+    if dispatched_fast_lane_server:
+        try:
+            fast_opts = dict(request)
+            fast_opts["target_server"] = dispatched_fast_lane_server
+            _enqueue_fast_lane(fast_opts)
+            logger.info(
+                "[OverlaySync] Fast-lane dispatched %d target item(s) directly to %s while %s sync is running.",
+                len(targets), dispatched_fast_lane_server.upper(), _active_sync_server.upper() if _active_sync_server else "OTHER",
+            )
+        except Exception as fl_err:
+            logger.warning("[OverlaySync] Could not dispatch fast-lane sync for %s: %s", dispatched_fast_lane_server, fl_err)
     logger.info("[OverlaySync] %s sync request for %s target item(s).", "Queued" if busy else "Accepted", len(targets) if targets else "all")
     return {"success": True, "queued": busy, "message": "Dynamic overlay sync queued." if busy else "Dynamic overlay sync started."}
 
@@ -4934,7 +5036,7 @@ async def run_overlay_sync_task(
     asset_type: Optional[str] = None,
     force_reapply: bool = False
 ) -> Dict[str, Any]:
-    global _is_sync_running
+    global _is_sync_running, _active_sync_server
     try:
         from dynamic_overlays_service import get_dynamic_overlays_settings
         if not get_dynamic_overlays_settings().get("enabled", False):
@@ -4956,6 +5058,7 @@ async def run_overlay_sync_task(
     finally:
         with _sync_condition:
             _is_sync_running = False
+            _active_sync_server = None
             _sync_condition.notify_all()
 
 
@@ -4969,7 +5072,8 @@ async def _run_overlay_sync_task(
     log_file_path: Optional[Path] = None,
     target_items: Optional[List[Dict[str, Any]]] = None,
     asset_type: Optional[str] = None,
-    force_reapply: bool = False
+    force_reapply: bool = False,
+    _fast_lane: bool = False,
 ) -> Dict[str, Any]:
     """
     Main execution worker for Dynamic Overlay Sync.
@@ -5227,6 +5331,10 @@ async def _run_overlay_sync_task(
                 total_m = len((maintainerr_index or {}).get("by_server_id") or {})
                 write_log(f"[Maintainerr] Loaded {total_m} indexed item(s) from active collections.")
             for s_type in servers_to_run:
+                global _active_sync_server
+                if not _fast_lane:
+                    with _sync_condition:
+                        _active_sync_server = s_type
                 write_log(f"\n>>> Processing Server: {s_type.upper()} <<<")
                 creds = server_creds[s_type]
                 s_url = creds["url"]
