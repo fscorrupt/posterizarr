@@ -121,8 +121,23 @@ class SiloClient:
                     method, self.url + "/api/v2" + path, headers=headers,
                     follow_redirects=False, **kwargs
                 )
-            except httpx.HTTPError:
-                raise SiloError("Silo request failed; writes with an uncertain outcome must not be replayed automatically") from None
+            except httpx.HTTPError as exc:
+                err_detail = f"{type(exc).__name__}: {exc}".strip()
+                if is_read and attempt < 2:
+                    attempt += 1
+                    is_retry = True
+                    delay = 0.5 * attempt
+                    logger.warning(
+                        "Silo %s %s failed (%s). Retrying in %.1fs... (Attempt %d/2)",
+                        method, path, err_detail, delay, attempt,
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                if is_read:
+                    raise SiloError(f"Silo GET {path} failed ({err_detail})") from None
+                raise SiloError(
+                    f"Silo {method} {path} failed ({err_detail}); writes with an uncertain outcome must not be replayed automatically"
+                ) from None
             if response.status_code == 429 and is_read and attempt < self.MAX_RATE_LIMIT_RETRIES:
                 attempt += 1
                 is_retry = True
