@@ -4922,6 +4922,44 @@ class OverlayConfigEngine:
             return norm_st in norm_targets or raw_st in targets or norm_st in targets
         if k == "episode_air_date":
             return matches_episode_air_date(v, meta)
+        if k in ("leaving_soon", "maintainerr"):
+            m_info = meta.get("maintainerr") or {}
+            cols = m_info.get("collections") or []
+            if isinstance(v, bool):
+                return bool(cols) == v
+            if isinstance(v, (int, float)) or (isinstance(v, str) and v.strip().rstrip("d").isdigit()):
+                days_left = m_info.get("days_left")
+                if days_left is None:
+                    return False
+                return int(days_left) <= int(str(v).strip().rstrip("d"))
+            return bool(cols)
+        if k in ("maintainerr_collection", "maintainerr.collection"):
+            m_info = meta.get("maintainerr") or {}
+            cols = m_info.get("collections") or []
+            targets = {str(x).strip().casefold() for x in (v if isinstance(v, list) else [v]) if str(x).strip()}
+            return any(
+                str(c.get("collection_title") or "").casefold() in targets
+                or str(c.get("collection_id") or "").casefold() in targets
+                for c in cols
+            )
+        if k.startswith("maintainerr_days_left"):
+            m_info = meta.get("maintainerr") or {}
+            days_left = m_info.get("days_left")
+            if days_left is None:
+                return False
+            try:
+                target_days = int(str(v).strip().rstrip("d"))
+            except (ValueError, TypeError):
+                return False
+            if k.endswith(".gte"):
+                return int(days_left) >= target_days
+            if k.endswith(".lte"):
+                return int(days_left) <= target_days
+            if k.endswith(".gt"):
+                return int(days_left) > target_days
+            if k.endswith(".lt"):
+                return int(days_left) < target_days
+            return int(days_left) == target_days
         if k in ("added", "added_at", "recently_added"):
             return matches_added_at(v, meta)
         if k in ("added.not", "added_at.not", "recently_added.not"):

@@ -53,6 +53,7 @@ from overlay_engine import (
 )
 from overlay_resolver import (
     matches_artwork_type,
+    matches_added_at,
     matches_episode_air_date,
     normalize_language_tag,
     language_base_code,
@@ -67,6 +68,12 @@ from dynamic_overlays_service import get_dynamic_overlays_settings, season_ratin
 from plex_push_service import get_asset_path_from_config
 from plex_guid_utils import extract_plex_guids
 from silo_client import SiloClient, get_silo_credentials
+from maintainerr_client import (
+    fetch_maintainerr_overlay_index,
+    format_maintainerr_badge_text,
+    get_maintainerr_credentials,
+    lookup_maintainerr_entries,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -3872,6 +3879,84 @@ def build_overlay_layers_for_item(
                     "vertical_offset": int(status_vars.get("vertical_offset", 23))
                 })
 
+    # 5b. Recently Added Pill Badge (Movies & TV Shows)
+    if "recently_added" in rule_names and not is_season:
+        ra_vars = rule_names["recently_added"]
+        if isinstance(ra_vars, dict):
+            ra_days = ra_vars.get("days", 14)
+            if matches_added_at(ra_days, item_metadata):
+                ra_text = str(ra_vars.get("text") or ra_vars.get("label") or "Recently Added")
+                ra_font_size = int(ra_vars.get("font_size", 46 if not is_landscape else 34))
+                ra_back_height = int(ra_vars["back_height"]) if ra_vars.get("back_height") else (76 if not is_landscape else 56)
+                ra_back_width = int(ra_vars["back_width"]) if ra_vars.get("back_width") else None
+                layers.append({
+                    "name": "recently_added",
+                    "type": "text",
+                    "text": ra_text,
+                    "font_path": str(colus_font) if colus_font.exists() else font_to_use,
+                    "font_size": ra_font_size,
+                    "font_color": str(ra_vars.get("font_color") or "#FFFFFF"),
+                    "back_color": str(ra_vars.get("back_color") or "#E50914"),
+                    "back_radius": int(ra_vars.get("back_radius", 16)),
+                    "back_width": ra_back_width,
+                    "back_height": ra_back_height,
+                    "back_padding": int(ra_vars.get("back_padding", 28)),
+                    "back_align": str(ra_vars.get("back_align") or "center"),
+                    "horizontal_align": str(ra_vars.get("horizontal_align") or "right"),
+                    "horizontal_offset": int(ra_vars.get("horizontal_offset", 24)),
+                    "vertical_align": str(ra_vars.get("vertical_align") or ra_vars.get("vertical_position") or "top"),
+                    "vertical_offset": int(ra_vars.get("vertical_offset", 24)),
+                })
+
+    # 5c. Maintainerr / Leaving Soon Pill Badge (Movies & TV Shows)
+    if ("maintainerr" in rule_names or "leaving_soon" in rule_names) and not is_season:
+        m_vars = rule_names.get("maintainerr") if isinstance(rule_names.get("maintainerr"), dict) else (
+            rule_names.get("leaving_soon") if isinstance(rule_names.get("leaving_soon"), dict) else {}
+        )
+        m_info = item_metadata.get("maintainerr") or {}
+        m_cols = m_info.get("collections") or []
+        col_filter = m_vars.get("collection") or m_vars.get("collections")
+        if col_filter:
+            wanted = {col_filter.strip().casefold()} if isinstance(col_filter, str) else {str(x).strip().casefold() for x in col_filter if str(x).strip()}
+            m_cols = [
+                c for c in m_cols
+                if str(c.get("collection_title") or "").casefold() in wanted
+                or str(c.get("collection_id") or "").casefold() in wanted
+            ]
+        if m_cols:
+            primary_m = m_cols[0]
+            max_days = m_vars.get("max_days") or m_vars.get("days")
+            days_ok = True
+            if max_days is not None and primary_m.get("days_left") is not None:
+                try:
+                    days_ok = int(primary_m["days_left"]) <= int(str(max_days).strip().rstrip("d"))
+                except (ValueError, TypeError):
+                    days_ok = True
+            if days_ok:
+                m_text = format_maintainerr_badge_text(
+                    primary_m,
+                    template=m_vars.get("text") or m_vars.get("label") or m_vars.get("template"),
+                    today_text=m_vars.get("today_text"),
+                )
+                layers.append({
+                    "name": "maintainerr",
+                    "type": "text",
+                    "text": m_text,
+                    "font_path": str(colus_font) if colus_font.exists() else font_to_use,
+                    "font_size": int(m_vars.get("font_size", 46 if not is_landscape else 34)),
+                    "font_color": str(m_vars.get("font_color") or "#FFFFFF"),
+                    "back_color": str(m_vars.get("back_color") or "#E50914"),
+                    "back_radius": int(m_vars.get("back_radius", 16)),
+                    "back_width": int(m_vars["back_width"]) if m_vars.get("back_width") else None,
+                    "back_height": int(m_vars["back_height"]) if m_vars.get("back_height") else (76 if not is_landscape else 56),
+                    "back_padding": int(m_vars.get("back_padding", 28)),
+                    "back_align": str(m_vars.get("back_align") or "center"),
+                    "horizontal_align": str(m_vars.get("horizontal_align") or "right"),
+                    "horizontal_offset": int(m_vars.get("horizontal_offset", 24)),
+                    "vertical_align": str(m_vars.get("vertical_align") or m_vars.get("vertical_position") or "top"),
+                    "vertical_offset": int(m_vars.get("vertical_offset", 24)),
+                })
+
     # 6. Ratings Badge (Audience/Critic Score - ONLY if explicitly configured in rules!)
     if "ratings" in rule_names or "rating" in rule_names:
         raw_rating = item_metadata.get("rating")
@@ -5121,6 +5206,26 @@ async def _run_overlay_sync_task(
 
         provider_run_state = RatingsProviderRunState()
         async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=15.0)) as http_client:
+            maintainerr_index = None
+            raw_cfg = {}
+            if config_path and config_path.exists():
+                try:
+                    with open(config_path, "r", encoding="utf-8") as cfg_f:
+                        parsed_cfg = json.load(cfg_f)
+                    if isinstance(parsed_cfg, dict):
+                        raw_cfg = parsed_cfg
+                except Exception as cfg_err:
+                    logger.debug(f"[Maintainerr] Could not read config.json: {cfg_err}")
+            maintainerr_creds = get_maintainerr_credentials(raw_cfg)
+            if maintainerr_creds["enabled"]:
+                write_log(f"[Maintainerr] Fetching collection overlay data from {maintainerr_creds['url']}...")
+                maintainerr_index = await fetch_maintainerr_overlay_index(
+                    http_client,
+                    maintainerr_creds["url"],
+                    maintainerr_creds["api_key"],
+                )
+                total_m = len((maintainerr_index or {}).get("by_server_id") or {})
+                write_log(f"[Maintainerr] Loaded {total_m} indexed item(s) from active collections.")
             for s_type in servers_to_run:
                 write_log(f"\n>>> Processing Server: {s_type.upper()} <<<")
                 creds = server_creds[s_type]
@@ -5456,6 +5561,16 @@ async def _run_overlay_sync_task(
                         await _inc_stats(skipped=1)
                         write_log(f"  [-] {w_tag}Skipped: '{title}' ({lib_name}) -> No library overlay rules configured")
                         return
+
+                    if maintainerr_index:
+                        m_entries = lookup_maintainerr_entries(maintainerr_index, item)
+                        if m_entries:
+                            item["maintainerr"] = {
+                                "collections": m_entries,
+                                "collection_title": m_entries[0].get("collection_title"),
+                                "days_left": m_entries[0].get("days_left"),
+                                "delete_date": m_entries[0].get("delete_date"),
+                            }
 
                     item_targets = [
                         target for target in target_items

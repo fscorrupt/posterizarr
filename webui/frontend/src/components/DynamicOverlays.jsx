@@ -327,6 +327,8 @@ const DEFAULT_OVERLAY_PRESETS = [
   { id: "ratings", label: "Audience / Critic Rating", desc: "IMDb / Rotten Tomatoes / TMDB / Metacritic score badges", level: "library", category: "Core Overlays" },
   { id: "network", label: "Network Logo", desc: "TV network logos on season posters (HBO, Netflix, Apple TV+, etc.)", level: "season", category: "Core Overlays" },
   { id: "status", label: "Series Status", desc: "Airing, Returning, Ended, Canceled banner for TV series", level: "show", category: "Core Overlays" },
+  { id: "recently_added", label: "Recently Added", desc: "Pill badge for newly added items (auto-expires after X days, customizable text & colors)", level: "library", category: "Core Overlays" },
+  { id: "maintainerr", label: "Maintainerr / Leaving Soon", desc: "Pill badge for items in Maintainerr collections (customizable text template like 'Leaving in {days}d')", level: "library", category: "Core Overlays" },
   { id: "commonsense", label: "Common Sense Media", desc: "Age rating badge (e.g. 10+, 14+, 18+)", level: "library", category: "Core Overlays" },
   { id: "resolution", label: "Quality / Resolution Ribbon", desc: "4K, 1080p, HDR badges (used in overlays_movies.yml / overlays_tv.yml)", level: "library", category: "Quality & Codecs" },
   { id: "ribbon", label: "Award / Chart Ribbon", desc: "Corner ribbons for awards & charts (Oscars, Emmys, Golden Globes, IMDb Top 250, Rotten Tomatoes, Metacritic)", level: "library", category: "Core Overlays" },
