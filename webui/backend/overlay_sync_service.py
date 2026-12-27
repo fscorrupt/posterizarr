@@ -2248,15 +2248,18 @@ def find_clean_asset(
                 if (c_noyear, y_str) in idx.by_stripped_noyear:
                     return [idx.by_stripped_noyear[(c_noyear, y_str)]]
 
-        # Fallback linear scan if index had an unforeseen edge case
+        # Fallback linear scan if index had an unforeseen edge case (exact ID boundaries)
         subdirs = idx.subdirs
+        imdb_norm = str(imdb_id).lower().strip() if imdb_id else ""
+        tmdb_norm = str(tmdb_id).lower().strip() if tmdb_id else ""
+        tvdb_norm = str(tvdb_id).lower().strip() if tvdb_id else ""
         for d in subdirs:
             dl = d.name.lower()
-            if imdb_id and f"imdb-{str(imdb_id).lower()}" in dl:
+            if imdb_norm and re.search(rf"imdb-{re.escape(imdb_norm)}(?![a-z0-9])", dl):
                 return [d]
-            if tmdb_id and f"tmdb-{str(tmdb_id).lower()}" in dl:
+            if tmdb_norm and re.search(rf"tmdb-{re.escape(tmdb_norm)}(?![0-9])", dl):
                 return [d]
-            if tvdb_id and f"tvdb-{str(tvdb_id).lower()}" in dl:
+            if tvdb_norm and re.search(rf"tvdb-{re.escape(tvdb_norm)}(?![0-9])", dl):
                 return [d]
 
         for cand in folder_candidates:
