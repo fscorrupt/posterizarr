@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T17:44:27.722156+00:00",
+  "generatedAt": "2026-12-27T18:27:41.489741+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1014,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3901769,
+    "totalPulls": 3903563,
     "totalPullsFormatted": "3.9M",
-    "last30dPulls": 1136988,
+    "last30dPulls": 1138782,
     "last30dDays": 30,
-    "avgDailyPulls": 37900,
+    "avgDailyPulls": 37959,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-27",
-        "pulls": 31738
+        "pulls": 33532
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2531,
-        "humanCommits": 1190,
+        "totalCommits": 2533,
+        "humanCommits": 1191,
         "mergeCommits": 207,
-        "botCommits": 1134,
-        "linesAdded": 302854,
-        "linesDeleted": 150840,
-        "netLines": 152014,
+        "botCommits": 1135,
+        "linesAdded": 302861,
+        "linesDeleted": 150844,
+        "netLines": 152017,
         "filesTouched": 534,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          87
+          88
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          48058
+          48065
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1055,9 +1055,9 @@
           233,
           178,
           77,
-          52
+          53
         ],
-        "weekendSharePct": 10.8,
+        "weekendSharePct": 10.9,
         "hourlyCommits": [
           6,
           3,
@@ -1078,7 +1078,7 @@
           51,
           26,
           36,
-          29,
+          30,
           25,
           34,
           22,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-27",
-          "hash": "19a4ab9d",
-          "subject": "fix(silo): deduplicate multi-library items by content_id to stop 4K/1080p cache ping-pong"
+          "hash": "db1a0abe",
+          "subject": "fix(overlays): enforce exact provider ID boundaries in find_clean_asset fallback"
         },
         "contributors": {
           "total": 14,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1156,
+              "commits": 1157,
               "sharePct": 97.1,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1005,
-            "linesAdded": 172380,
+            "touches": 1006,
+            "linesAdded": 172387,
             "sharePct": 22.2
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 755
+            "commits": 756
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 230
+            "commits": 231
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1361,7 +1361,7 @@
       "vsPrevYear": {
         "prevYear": "2025",
         "commitsDeltaPct": 6.2,
-        "commitsDelta": 69,
+        "commitsDelta": 70,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 9,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1190,
-      "totalCommits": 2531,
-      "linesAdded": 302854,
+      "humanCommits": 1191,
+      "totalCommits": 2533,
+      "linesAdded": 302861,
       "releases": 71,
       "contributors": 14,
       "activeDays": 229,
