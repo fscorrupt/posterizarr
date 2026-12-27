@@ -23798,7 +23798,7 @@ async def remove_dynamic_overlay_library(req: RemoveLibraryRequest):
 @app.get("/api/dynamic-overlays/sync/items")
 async def get_dynamic_overlay_sync_items(
     query: str = Query(..., min_length=2, max_length=150),
-    target_server: str = Query("all", pattern="^(all|plex|jellyfin|emby)$"),
+    target_server: str = Query("all", pattern="^(all|plex|jellyfin|emby|silo)$"),
     library: str = Query("all", max_length=300),
 ):
     if not kometa_resolver:
@@ -23815,7 +23815,7 @@ async def get_dynamic_overlay_sync_items(
 
 
 class DynamicOverlaysSyncRequest(BaseModel):
-    target_server: str = "all"  # "all", "plex", "jellyfin", "emby"
+    target_server: str = "all"  # "all", "plex", "jellyfin", "emby", "silo"
     scope: str = "incremental"   # "incremental" (changes only) or "all" (all assets)
     library: str = "all"        # "all" or specific library name
     target_items: Optional[List[Dict[str, Any]]] = None
