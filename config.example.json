@@ -15,6 +15,7 @@
     "JellyfinAPIKey": "JELLYFINAPIKEY",
     "EmbyAPIKey": "EMBYAPIKEY",
     "SiloAPIKey": "",
+    "MaintainerrAPIKey": "",
     "FavProvider": "tmdb",
     "ProviderPriorityMode": "Simple",
     "ProviderOrder": [
@@ -132,6 +133,10 @@
     "SiloUrl": "",
     "SiloProfileId": "",
     "LibstoExclude": []
+  },
+  "MaintainerrPart": {
+    "UseMaintainerr": "false",
+    "MaintainerrUrl": ""
   },
   "Notification": {
     "SendNotification": "false",

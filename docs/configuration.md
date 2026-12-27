@@ -75,6 +75,15 @@ PowerShell output keep their existing English format.
     when blank. Account/profile restrictions still apply.
 - `SiloPart.LibstoExclude`: Library names excluded from generation and overlay sync.
 
+### Maintainerr (Optional Leaving Soon Overlays)
+
+- `MaintainerrPart.UseMaintainerr`: `"true"` to enable querying Maintainerr's
+    `GET /api/collections/overlay-data` endpoint during Dynamic Overlays sync.
+- `MaintainerrPart.MaintainerrUrl`: Base URL of your Maintainerr instance
+    (for example `http://maintainerr:6246`).
+- `ApiPart.MaintainerrAPIKey`: Optional API key sent in the `X-Api-Key` header
+    if your Maintainerr endpoint sits behind authentication.
+
 Normal generation uses existing provider and naming settings. The existing global
 `PrerequisitePart.PlexUpload` setting also controls direct Silo uploads despite its
 historical name. When Dynamic Overlays is enabled, generation keeps clean assets

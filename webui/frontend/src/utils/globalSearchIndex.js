@@ -322,9 +322,9 @@ export function buildStaticSearchItems({ t, themes = {}, setTheme }) {
       id: "page:auto-triggers",
       title: t("nav.autoTriggers", "Auto Triggers"),
       subtitle: t("globalSearch.categories.pages", "Page"),
-      route: "/auto-triggers",
+      route: "/how-it-works?tab=auto-triggers",
       iconKey: "zap",
-      keywords: "webhook sonarr radarr tautulli trigger automation arr",
+      keywords: "webhook sonarr radarr tautulli tracearr trigger automation arr",
     },
     {
       id: "page:export-plex",
