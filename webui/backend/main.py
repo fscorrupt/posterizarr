@@ -20211,6 +20211,112 @@ async def tautulli_webhook(request: Request):
         logger.error(f"Error processing Tautulli webhook: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
 
+
+@app.post("/api/webhook/tracearr")
+async def tracearr_webhook(request: Request):
+    """
+    Accepts JSON Webhooks from Tracearr (at /api/webhook/tracearr),
+    maps `data` fields into Posterizarr's Arr trigger format, and drops
+    a .posterizarr trigger file in the watcher folder.
+    Works across Plex, Jellyfin, Emby, and Silo.
+    """
+    try:
+        payload = await request.json()
+        if not isinstance(payload, dict) or not payload:
+            return {"success": False, "message": "Empty payload"}
+
+        event_name = str(payload.get("event") or payload.get("eventType") or "").strip().lower()
+        if event_name == "test":
+            logger.info("Received Test Webhook from Tracearr")
+            return {"success": True, "message": "Test successful"}
+
+        data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+        if not data or all(not str(v).strip() for v in data.values() if not isinstance(v, (dict, list))):
+            logger.info("Received Test/Empty Webhook from Tracearr")
+            return {"success": True, "message": "Test successful"}
+
+        media_type = str(
+            data.get("media_type") or data.get("mediaType") or data.get("type") or ""
+        ).strip().lower()
+        title = str(
+            data.get("title") or data.get("series_title") or data.get("show_title") or data.get("name") or ""
+        ).strip()
+        year = data.get("year") or ""
+        tmdb_id = data.get("tmdb_id") or data.get("tmdbId") or ""
+        tvdb_id = data.get("tvdb_id") or data.get("tvdbId") or ""
+        imdb_id = data.get("imdb_id") or data.get("imdbId") or ""
+        file_info = data.get("file") if isinstance(data.get("file"), dict) else {}
+        media_path = data.get("path") or data.get("file_path") or file_info.get("path") or ""
+
+        if not title and not tmdb_id and not tvdb_id and not imdb_id:
+            return {"success": True, "message": "Ignored Tracearr payload without media title or provider IDs"}
+
+        data_map: Dict[str, Any] = {
+            "arr_platform": "Tracearr",
+            "event": "Download",
+        }
+        server_info = data.get("server") if isinstance(data.get("server"), dict) else {}
+        if server_info.get("type"):
+            data_map["tracearr_server_type"] = str(server_info.get("type")).strip().lower()
+        if data.get("library"):
+            data_map["tracearr_library"] = str(data.get("library")).strip()
+
+        if media_type == "movie":
+            data_map["arr_movie_title"] = title
+            data_map["arr_movie_tmdb"] = tmdb_id
+            data_map["arr_movie_imdb"] = imdb_id
+            data_map["arr_movie_year"] = year
+            if media_path:
+                data_map["arr_moviefile_path"] = media_path
+        elif media_type in ("show", "series", "episode"):
+            series_title = str(data.get("series_title") or data.get("show_title") or title).strip()
+            data_map["arr_series_title"] = series_title
+            data_map["arr_series_tvdb"] = tvdb_id
+            if tmdb_id:
+                data_map["arr_series_tmdb"] = tmdb_id
+            if imdb_id:
+                data_map["arr_series_imdb"] = imdb_id
+            if year:
+                data_map["arr_sonarr_series_year"] = year
+            season_num = data.get("season_number") or data.get("seasonNumber") or data.get("season")
+            ep_num = data.get("episode_number") or data.get("episodeNumber") or data.get("episode")
+            if season_num is not None and str(season_num).strip() != "":
+                data_map["arr_episode_season"] = season_num
+            if ep_num is not None and str(ep_num).strip() != "":
+                data_map["arr_episode_numbers"] = ep_num
+            ep_title = data.get("episode_title") or data.get("episodeTitle")
+            if ep_title:
+                data_map["arr_episode_titles"] = ep_title
+            if media_path:
+                data_map["arr_episode_path"] = media_path
+        else:
+            logger.warning(f"Unsupported Tracearr media_type received: {media_type!r}")
+            return {"success": True, "message": f"Ignored unsupported media_type: {media_type}"}
+
+        watcher_dir = BASE_DIR / "watcher"
+        watcher_dir.mkdir(parents=True, exist_ok=True)
+
+        timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")[:-3]
+        rand_str = os.urandom(3).hex()
+        filename = f"tracearr_trigger_{timestamp}_{rand_str}.posterizarr"
+        file_path = watcher_dir / filename
+
+        logger.info(f"Creating Tracearr trigger file: {file_path}")
+        with open(file_path, "w", encoding="utf-8") as f:
+            for key, value in data_map.items():
+                if value is not None and str(value).strip() != "":
+                    f.write(f"[{key}]: {value}\n")
+
+        return {
+            "success": True,
+            "message": "Tracearr trigger queued",
+            "file": str(file_path),
+        }
+
+    except Exception as e:
+        logger.error(f"Error processing Tracearr webhook: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
 # ============================================================================
 # OVERLAY CREATOR ENDPOINTS
 # ============================================================================

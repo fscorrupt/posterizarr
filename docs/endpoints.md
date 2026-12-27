@@ -918,6 +918,18 @@ Endpoint for Tautulli notifications. Maps incoming JSON keys directly to script 
       "file": "/config/watcher/tautulli_trigger_20251125120000_x9y8z7.posterizarr"
     }
     ```
+
+### `/api/webhook/tracearr`
+Endpoint for Tracearr JSON webhooks (*New media added* / *Media upgraded*). Maps `data` fields into Posterizarr's existing Arr trigger format (`.posterizarr` file in `/config/watcher/`), supporting **Plex**, **Jellyfin**, **Emby**, and **Silo**. Requires the Posterizarr API key (`?api_key=`, `X-API-Key`, or `Authorization: Bearer <API_KEY>`).
+
+??? example "View Response"
+    ```json
+    {
+      "success": true,
+      "message": "Tracearr trigger queued",
+      "file": "/config/watcher/tracearr_trigger_20261227104500123_a1b2c3.posterizarr"
+    }
+    ```
 ---
 
 ## 🔐 Authentication & Onboarding
