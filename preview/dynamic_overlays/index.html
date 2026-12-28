@@ -929,6 +929,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#target-language-upgrade-actions-optional-per-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Target Language Upgrade Actions (Optional, Per Library)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#overlay-cache-ratings-cache" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1840,6 +1851,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#target-language-upgrade-actions-optional-per-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Target Language Upgrade Actions (Optional, Per Library)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#overlay-cache-ratings-cache" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2180,6 +2202,27 @@ interval, Dry Run switch, and standalone <strong>Upload to media server</strong>
 Dynamic Overlays is enabled, recreated artwork is automatically passed through
 targeted overlay sync before upload. Read the full <strong><a href="../asset_title_review/">Asset Title Review
 guide</a></strong>.</p>
+<h3 id="target-language-upgrade-actions-optional-per-library">Target Language Upgrade Actions (Optional, Per Library)</h3>
+<p>Under <strong>Change Detection</strong>, I added optional <strong>Target Language Upgrade Actions</strong>
+(disabled by default). For each library you enable, configure one or more
+target ISO audio language codes (for example <code>de</code> — aliases such as <code>ger</code>,
+<code>deu</code>, <code>de-DE</code>, and <code>German</code> are normalized automatically) and independently
+enable any combination of:</p>
+<ul>
+<li><strong>Notification:</strong> Sends a single grouped Discord or Apprise notification per
+  sync run when a previously scanned item gains a target audio language.</li>
+<li><strong>Label / Tag:</strong> Applies a customizable label/tag (default <code>Updated-{LANG}</code>)
+  on Plex, Jellyfin, and Emby so you can build Smart Collections for recently
+  upgraded titles. An optional expiry (days, <code>0</code> = never) removes the label
+  automatically during later syncs or via <strong>Clean Up Expired Labels</strong>.</li>
+<li><strong>Bump DateCreated (Jellyfin / Emby only):</strong> Opt-in REST API update that sets
+  <code>DateCreated</code> to the current UTC timestamp so upgraded items reappear under
+  <em>Recently Added</em>. (Skipped on Plex because the Plex HTTP API does not expose
+  write access to <code>addedAt</code>.)</li>
+</ul>
+<p>Upgrades are tracked in <code>database/overlay_cache.db</code> (deduplicated per server,
+item, and target language), and the card includes a collapsible activity drawer
+showing recent upgrades and active expiring labels.</p>
 <h3 id="overlay-cache-ratings-cache">Overlay Cache &amp; Ratings Cache</h3>
 <p><img alt="Separate Overlay Cache view with cache statistics and recently updated artwork" src="../images/46-overlay-cache.png" /></p>
 <p><em>Open <strong>Sync &amp; Maintenance &gt; Overlay Cache</strong> to inspect cache statistics,
