@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T12:22:28.400861+00:00",
+  "generatedAt": "2026-12-28T12:25:21.055104+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1013,
@@ -12,9 +12,9 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3935197,
+    "totalPulls": 3935205,
     "totalPullsFormatted": "3.94M",
-    "last30dPulls": 1130392,
+    "last30dPulls": 1130400,
     "last30dDays": 30,
     "avgDailyPulls": 37680,
     "peakDay": {
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-28",
-        "pulls": 22375
+        "pulls": 22383
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2548,
-        "humanCommits": 1198,
+        "totalCommits": 2550,
+        "humanCommits": 1199,
         "mergeCommits": 208,
-        "botCommits": 1142,
-        "linesAdded": 303417,
-        "linesDeleted": 150862,
-        "netLines": 152555,
+        "botCommits": 1143,
+        "linesAdded": 303477,
+        "linesDeleted": 150873,
+        "netLines": 152604,
         "filesTouched": 535,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          95
+          96
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          48621
+          48681
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1049,7 +1049,7 @@
           "commits": 177
         },
         "weekdayCommits": [
-          229,
+          230,
           218,
           205,
           234,
@@ -1072,7 +1072,7 @@
           127,
           77,
           87,
-          60,
+          61,
           78,
           90,
           51,
@@ -1104,9 +1104,9 @@
           "subject": "Fix missing Gradient on specific set of settings."
         },
         "lastCommit": {
-          "date": "2026-12-24",
-          "hash": "e6b4495f",
-          "subject": "Keep logos and thumbs as local assets and serve them through the plugins"
+          "date": "2026-12-28",
+          "hash": "80e63fd2",
+          "subject": "Add Plex clearLogo upload and ThumbAssets precedence"
         },
         "contributors": {
           "total": 15,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1163,
+              "commits": 1164,
               "sharePct": 97.1,
               "isNew": false
             },
@@ -1180,27 +1180,27 @@
             "label": "WebUI Frontend",
             "touches": 1485,
             "linesAdded": 174338,
-            "sharePct": 32.6
+            "sharePct": 32.5
           },
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1121,
-            "linesAdded": 177928,
+            "touches": 1124,
+            "linesAdded": 177988,
             "sharePct": 24.6
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1016,
-            "linesAdded": 172943,
+            "touches": 1017,
+            "linesAdded": 173003,
             "sharePct": 22.3
           },
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 656,
-            "linesAdded": 117512,
+            "touches": 657,
+            "linesAdded": 117572,
             "sharePct": 14.4
           },
           {
@@ -1228,11 +1228,11 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 763
+            "commits": 764
           },
           {
             "label": "Docs & Guides",
-            "commits": 243
+            "commits": 244
           },
           {
             "label": "Dynamic Overlays",
@@ -1256,7 +1256,7 @@
           },
           {
             "label": "Plex",
-            "commits": 76
+            "commits": 77
           }
         ],
         "codebaseSnapshot": {
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 6.9,
-        "commitsDelta": 77,
+        "commitsDeltaPct": 7.0,
+        "commitsDelta": 78,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 10,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1198,
-      "totalCommits": 2548,
-      "linesAdded": 303417,
+      "humanCommits": 1199,
+      "totalCommits": 2550,
+      "linesAdded": 303477,
       "releases": 71,
       "contributors": 15,
       "activeDays": 230,
