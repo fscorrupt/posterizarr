@@ -256,18 +256,24 @@ def image_cleanup_candidates(metadata_dir, selected, minimum_age_days=7, now=Non
 
 def _read_current_selection(plex_root, options, credentials, work_dir, client, progress=None):
     snapshot = Path(work_dir) / "selected-artwork.db"
+    for suffix in ("-wal", "-shm", "-journal"):
+        Path(str(snapshot) + suffix).unlink(missing_ok=True)
     source = options.get("database_source", "plex")
     if source == "local":
         if progress:
-            progress("Creating a fresh read-only snapshot of the local Plex database")
+            progress("Copying the local Plex database file for read-only inspection")
         database = plex_root / "Plug-in Support" / "Databases" / "com.plexapp.plugins.library.db"
         if not database.is_file() or not database.resolve().is_relative_to(plex_root):
             raise ValueError("Plex library database was not found inside the configured data directory")
         if any(Path(str(database) + suffix).exists() for suffix in ("-wal", "-shm")):
             raise ValueError("Local database mode requires Plex to be stopped: WAL/SHM files are present")
-        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as original:
-            with closing(sqlite3.connect(snapshot)) as backup:
-                original.backup(backup)
+        before_stat = database.stat()
+        if before_stat.st_size > MAX_DATABASE_BYTES:
+            raise ValueError("Plex library database exceeds the 20 GiB safety limit")
+        shutil.copyfile(database, snapshot)
+        after_stat = database.stat()
+        if (after_stat.st_size, after_stat.st_mtime_ns) != (before_stat.st_size, before_stat.st_mtime_ns):
+            raise ValueError("Plex library database changed while copying; cleanup aborted")
         if any(Path(str(database) + suffix).exists() for suffix in ("-wal", "-shm")):
             raise ValueError("Plex started while copying the local database; cleanup aborted")
     elif source == "plex":
