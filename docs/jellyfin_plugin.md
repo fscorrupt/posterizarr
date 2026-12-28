@@ -48,7 +48,7 @@ same artwork.
 1. After restarting, go to **Plugins** → **Installed Plugins** and click **Posterizarr**.
 2. Click on **Settings**.
 3. Configure your **Root Asset Folder Path** (the directory where your curated images are stored, e.g., `/assets`).
-4. **Image Target Types:** Choose which artwork types to automatically apply (Posters, Season Posters, Titlecards, Backdrops, Thumbnails).
+4. **Image Target Types:** Choose which artwork types to automatically apply (Posters, Season Posters, Titlecards, Backdrops, Thumbnails, Logos). Thumbnails use `thumb.*` when Posterizarr stored one (`ThumbAssets`), otherwise the background; Logos use `logo.*` (`LogoAssets`).
 5. **Real-Time Sync (WebSocket) Settings:**
     *   **Enable Real-Time Sync (WebSocket):** Check this box to enable instant updates.
     *   **Posterizarr URL:** Enter the base URL of your Posterizarr server (e.g., `http://192.168.1.50:8000` or `http://localhost:8000`).

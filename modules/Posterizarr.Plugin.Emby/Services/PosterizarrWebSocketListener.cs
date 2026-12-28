@@ -749,6 +749,11 @@ namespace Posterizarr.Plugin.Services
                     {
                         imageType = ImageType.Thumb;
                     }
+                    // Handle Logos
+                    else if (assetTypeLower.Contains("logo"))
+                    {
+                        imageType = ImageType.Logo;
+                    }
 
                     // Apply updated image in Emby
                     targetItem.SetImage(new ItemImageInfo

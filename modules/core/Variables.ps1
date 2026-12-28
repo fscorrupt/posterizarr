@@ -317,6 +317,7 @@ $global:PreferredSeasonLanguageOrder = $config.ApiPart.PreferredSeasonLanguageOr
 $global:PreferredTCLanguageOrder = $config.ApiPart.PreferredTCLanguageOrder
 $global:PreferredBackgroundLanguageOrder = $config.ApiPart.PreferredBackgroundLanguageOrder
 $global:PreferredSquareArtLanguageOrder = if ($config.ApiPart.PreferredSquareArtLanguageOrder) { $config.ApiPart.PreferredSquareArtLanguageOrder } else { @('PleaseFillMe') }
+$global:PreferredThumbLanguageOrder = if ($config.ApiPart.PreferredThumbLanguageOrder) { $config.ApiPart.PreferredThumbLanguageOrder } else { @('PleaseFillMe') }
 $global:LogoLanguageOrder = $config.ApiPart.LogoLanguageOrder
 $global:TmdbLanguageMappings = $config.ApiPart.TmdbLanguageMappings
 
@@ -330,12 +331,16 @@ if ($global:PreferredTCLanguageOrder -eq 'PleaseFillMe') {
 if ($global:PreferredSquareArtLanguageOrder -eq 'PleaseFillMe') {
     $global:PreferredSquareArtLanguageOrder = $global:PreferredLanguageOrder
 }
+if ($global:PreferredThumbLanguageOrder -eq 'PleaseFillMe') {
+    $global:PreferredThumbLanguageOrder = $global:PreferredLanguageOrder
+}
 # Initialize all settings, function will validate and set defaults if needed
 Initialize-LanguageSettings -SettingName "PreferredLanguageOrder"           -Label "Poster"
 Initialize-LanguageSettings -SettingName "PreferredSeasonLanguageOrder"     -Label "Season"
 Initialize-LanguageSettings -SettingName "PreferredTCLanguageOrder"         -Label "TC"
 Initialize-LanguageSettings -SettingName "PreferredBackgroundLanguageOrder" -Label "Background"
 Initialize-LanguageSettings -SettingName "PreferredSquareArtLanguageOrder"  -Label "SquareArt"
+Initialize-LanguageSettings -SettingName "PreferredThumbLanguageOrder"      -Label "Thumb"
 Initialize-LanguageSettings -SettingName "LogoLanguageOrder"                -Label "Logo"
 
 # Library-specific language override support
@@ -347,6 +352,7 @@ $global:DefaultPreferredSeasonLanguageOrder = $global:PreferredSeasonLanguageOrd
 $global:DefaultPreferredTCLanguageOrder = $global:PreferredTCLanguageOrder
 $global:DefaultPreferredBackgroundLanguageOrder = $global:PreferredBackgroundLanguageOrder
 $global:DefaultPreferredSquareArtLanguageOrder = $global:PreferredSquareArtLanguageOrder
+$global:DefaultPreferredThumbLanguageOrder = $global:PreferredThumbLanguageOrder
 $global:DefaultLogoLanguageOrder = $global:LogoLanguageOrder
 
 # default to TMDB if favprovider missing
@@ -590,6 +596,8 @@ $global:SquareArt = if ($config.PrerequisitePart.SquareArt) { "$($config.Prerequ
 $global:SquareArtFileName = if ($config.PrerequisitePart.SquareArtFileName) { [string]$config.PrerequisitePart.SquareArtFileName } else { 'squareArt.jpg' }
 $global:SquareArtSourceMode = if ($config.PrerequisitePart.SquareArtSourceMode) { [string]$config.PrerequisitePart.SquareArtSourceMode } else { 'NativeFirst' }
 $global:SquareArtCount = 0
+$global:LogoAssets = if ($config.PrerequisitePart.LogoAssets) { "$($config.PrerequisitePart.LogoAssets)".ToLower() } else { 'false' }
+$global:ThumbAssets = if ($config.PrerequisitePart.ThumbAssets) { "$($config.PrerequisitePart.ThumbAssets)".ToLower() } else { 'false' }
 $SkipTBA = "$($config.PrerequisitePart.SkipTBA)".ToLower()
 $SkipJapTitle = "$($config.PrerequisitePart.SkipJapTitle)".ToLower()
 $AssetCleanup = "$($config.PrerequisitePart.AssetCleanup)".ToLower()

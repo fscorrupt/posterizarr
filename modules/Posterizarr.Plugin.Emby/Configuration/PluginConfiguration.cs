@@ -12,6 +12,7 @@ namespace Posterizarr.Plugin.Configuration
         public bool UpdateTitlecard { get; set; }
         public bool UpdateBackdrop { get; set; }
         public bool UpdateThumbnail { get; set; }
+        public bool UpdateLogo { get; set; }
         public bool UpdateCollection { get; set; }
         public string PosterizarrApiUrl { get; set; }
         public string PosterizarrApiKey { get; set; }
@@ -38,6 +39,7 @@ namespace Posterizarr.Plugin.Configuration
             UpdateTitlecard = true;
             UpdateBackdrop = true;
             UpdateThumbnail = false;
+            UpdateLogo = false;
             UpdateCollection = false;
             PosterizarrApiUrl = string.Empty;
             PosterizarrApiKey = string.Empty;

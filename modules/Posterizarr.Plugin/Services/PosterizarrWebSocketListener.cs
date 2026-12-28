@@ -834,6 +834,11 @@ public class PosterizarrWebSocketListener : IHostedService, IDisposable
                 {
                     imageType = ImageType.Thumb;
                 }
+                // Handle Logos
+                else if (assetTypeLower.Contains("logo"))
+                {
+                    imageType = ImageType.Logo;
+                }
 
                 // Stream and save image directly to Jellyfin item
                 using (var stream = new FileStream(sourceFileInfo.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan))
