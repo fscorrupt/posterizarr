@@ -268,8 +268,13 @@ def _read_current_selection(plex_root, options, credentials, work_dir, client, p
         if any(Path(str(database) + suffix).exists() for suffix in ("-wal", "-shm")):
             raise ValueError("Local database mode requires Plex to be stopped: WAL/SHM files are present")
         before_stat = database.stat()
-        if before_stat.st_size > MAX_DATABASE_BYTES:
-            raise ValueError("Plex library database exceeds the 20 GiB safety limit")
+        free_bytes = shutil.disk_usage(work_dir).free
+        required_bytes = before_stat.st_size + 100 * 1024 * 1024
+        if free_bytes < required_bytes:
+            raise ValueError(
+                f"Not enough free space in temporary directory to copy local Plex database "
+                f"({free_bytes / 1024**3:.2f} GiB free, {required_bytes / 1024**3:.2f} GiB required)"
+            )
         shutil.copyfile(database, snapshot)
         after_stat = database.stat()
         if (after_stat.st_size, after_stat.st_mtime_ns) != (before_stat.st_size, before_stat.st_mtime_ns):
