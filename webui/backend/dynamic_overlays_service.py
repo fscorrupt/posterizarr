@@ -376,6 +376,8 @@ def get_dynamic_overlays_settings() -> Dict[str, Any]:
         "title_change_upload_to_server": True,
         "title_change_notify": False,
         "change_detection_dry_run": True,  # Detect changes without automatically applying overlays
+        "language_upgrade_enabled": False, # Master opt-in toggle for target language upgrade actions
+        "language_upgrade_libraries": {},  # Per-library target languages + optional actions
         "fast_bulk_query_enabled": True, # Bulk section-level query optimization
         "wizard_dismissed": False,       # Onboarding wizard dismissed state
         "last_change_detection_at": None,
@@ -434,6 +436,13 @@ def save_dynamic_overlays_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
             for s in raw_extra
             if str(s).strip().lower() in allowed_servers
         ))
+    if "language_upgrade_libraries" in settings:
+        from language_upgrade_service import sanitize_language_upgrade_libraries
+        cur["language_upgrade_libraries"] = sanitize_language_upgrade_libraries(
+            settings.get("language_upgrade_libraries")
+        )
+    if "language_upgrade_enabled" in settings:
+        cur["language_upgrade_enabled"] = bool(settings.get("language_upgrade_enabled", False))
     cur["updated_at"] = os.environ.get("CURRENT_TIME", "")
 
     if "wizard_dismissed" in settings:

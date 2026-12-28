@@ -5374,6 +5374,13 @@ async def _run_overlay_sync_task(
         total_failed = 0
 
         provider_run_state = RatingsProviderRunState()
+        from language_upgrade_service import LanguageUpgradeCollector
+        language_upgrade_collector = LanguageUpgradeCollector(
+            base_dir=base_dir,
+            config_path=config_path,
+            settings=sync_settings,
+            write_log=write_log,
+        )
         async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=15.0)) as http_client:
             maintainerr_index = None
             raw_cfg = {}
@@ -5403,6 +5410,7 @@ async def _run_overlay_sync_task(
                 write_log(f"\n>>> Processing Server: {s_type.upper()} <<<")
                 creds = server_creds[s_type]
                 s_url = creds["url"]
+                language_upgrade_collector.register_server_creds(s_type, s_url, creds)
                 excluded = creds.get("excluded_libs", [])
 
                 # Discover items
@@ -6300,6 +6308,26 @@ async def _run_overlay_sync_task(
                                 write_log(f"  [!] {w_tag}Could not aggregate episode audio metadata for '{title}'; using item-level metadata")
                         except Exception as stream_error:
                             write_log(f"  [!] {w_tag}Could not aggregate episode audio metadata for '{title}': {format_sync_error(stream_error, phase='aggregating episode streams')}")
+
+                    # Check per-library target language upgrades (works for movies & shows across all scopes)
+                    if language_upgrade_collector.enabled:
+                        _lu_cached = cached_entry or (cache_map.get((s_type.lower(), str(item_id), "poster")) if cache_map is not None else None)
+                        if _lu_cached is not None:
+                            _cached_lang_str = _lu_cached.get("detected_languages") or ""
+                            _old_langs = [l.strip() for l in _cached_lang_str.split(",") if l.strip()]
+                            _new_langs = item.get("audio_languages") or []
+                            if _old_langs and _new_langs:
+                                language_upgrade_collector.check_item(
+                                    server_type=s_type,
+                                    server_url=s_url,
+                                    creds=creds,
+                                    item_id=str(item_id),
+                                    title=title,
+                                    library_name=lib_name,
+                                    media_type=m_type,
+                                    old_langs=_old_langs,
+                                    new_langs=_new_langs,
+                                )
 
                     # -------------------------------------------------------------
                     # 2A. PROCESS POSTER OVERLAYS
@@ -7784,6 +7812,18 @@ async def _run_overlay_sync_task(
                 if _cancel_requested:
                     write_log("Dynamic overlay sync was stopped by user. Halting.")
                     break
+
+            if not _cancel_requested and language_upgrade_collector.enabled:
+                try:
+                    lu_stats = await language_upgrade_collector.finalize(http_client)
+                    if any(lu_stats.values()):
+                        write_log(
+                            f"[LangUpgrade] Summary: {lu_stats['detected']} upgraded | "
+                            f"{lu_stats['notified']} notified | {lu_stats['labeled']} labeled | "
+                            f"{lu_stats['date_bumped']} date-bumped | {lu_stats['expired_removed']} expired label(s) removed"
+                        )
+                except Exception as lu_err:
+                    logger.warning("[OverlaySync] Language upgrade actions failed: %s", lu_err)
 
         try:
             cache.prune_recipe_snapshots()

@@ -24456,6 +24456,8 @@ class DynamicOverlaysSettingsRequest(BaseModel):
     title_change_upload_to_server: Optional[bool] = None
     title_change_notify: Optional[bool] = None
     change_detection_dry_run: Optional[bool] = None
+    language_upgrade_enabled: Optional[bool] = None
+    language_upgrade_libraries: Optional[Dict[str, Dict[str, Any]]] = None
     fast_bulk_query_enabled: Optional[bool] = None
     debug_logging: Optional[bool] = None
     concurrency: Optional[int] = None
@@ -24488,6 +24490,52 @@ async def _overlay_bundle_context(resolve_libraries=False):
         "visual": await asyncio.to_thread(load_visual_config), "anime": anime,
         "libraries": libraries, "server": server,
     }
+
+
+@app.get("/api/dynamic-overlays/language-upgrades/status")
+async def get_language_upgrades_status():
+    """Return recent target-language upgrade events and currently active expiring labels."""
+    from language_upgrade_service import LanguageUpgradeStore
+    try:
+        db_path = Path(BASE_DIR) / "database" / "overlay_cache.db"
+        store = LanguageUpgradeStore(db_path)
+        events = await asyncio.to_thread(store.get_recent_events, 50)
+        labels = await asyncio.to_thread(store.get_active_labels, 100)
+        return {"success": True, "events": events, "active_labels": labels}
+    except Exception as exc:
+        logger.error("Error fetching language upgrade status: %s", exc)
+        return {"success": False, "error": str(exc), "events": [], "active_labels": []}
+
+
+@app.post("/api/dynamic-overlays/language-upgrades/cleanup")
+async def trigger_language_upgrade_label_cleanup():
+    """Manually trigger cleanup of expired language-upgrade labels/tags across configured servers."""
+    from language_upgrade_service import cleanup_expired_labels
+    from overlay_sync_service import get_server_credentials
+    try:
+        base_dir = Path(BASE_DIR)
+        config_path = Path(CONFIG_PATH)
+        server_info = get_server_credentials(config_path)
+        creds_map = {}
+        for s_name in ("plex", "jellyfin", "emby"):
+            s_data = server_info.get(s_name) or {}
+            has_auth = bool(s_data.get("token") if s_name == "plex" else s_data.get("api_key"))
+            if s_data.get("url") and has_auth:
+                creds_map[s_name] = {
+                    "url": s_data.get("url"),
+                    "token": s_data.get("token"),
+                    "api_key": s_data.get("api_key"),
+                }
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+            removed = await cleanup_expired_labels(
+                base_dir=base_dir,
+                server_creds_map=creds_map,
+                http_client=client,
+            )
+        return {"success": True, "removed": removed}
+    except Exception as exc:
+        logger.error("Error cleaning up expired language upgrade labels: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.get("/api/dynamic-overlays/bundle/export")

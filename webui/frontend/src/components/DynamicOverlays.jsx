@@ -21,6 +21,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import ImdbDatasetPanel from "./ImdbDatasetPanel";
 import OverlayBundleTransfer from "./OverlayBundleTransfer";
 import CommunityGallery from "./CommunityGallery";
+import LanguageUpgradeSettingsCard from "./LanguageUpgradeSettingsCard";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -759,7 +760,9 @@ export default function DynamicOverlays() {
     ratings_auto_refresh_enabled: true,
     ratings_auto_refresh_interval_hours: 1,
     additional_servers: [],
-    change_detection_dry_run: true
+    change_detection_dry_run: true,
+    language_upgrade_enabled: false,
+    language_upgrade_libraries: {}
   });
   const isChangeDetectionDryRun = featureSettings?.change_detection_dry_run !== false;
   const [isUpdatingFeatureSettings, setIsUpdatingFeatureSettings] = useState(false);
@@ -12380,6 +12383,14 @@ export default function DynamicOverlays() {
                 </div>
               </div>
             </div>
+
+            {/* Per-library Target Language Upgrade Actions (Notifications, Labels/Tags, DateCreated bump) */}
+            <LanguageUpgradeSettingsCard
+              featureSettings={featureSettings}
+              libraries={configuredLibraries}
+              onUpdateSettings={handleUpdateDynamicSettings}
+              disabled={isUpdatingFeatureSettings}
+            />
 
             {/* Last Scan Summary Banner & Counter Badges */}
             <div className="p-3.5 rounded-xl bg-theme-hover/30 border border-theme flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">

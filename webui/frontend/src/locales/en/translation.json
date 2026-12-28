@@ -608,6 +608,26 @@
       "starColorLabel": "Star Color",
       "backColorLabel": "Background Color",
       "levelLabel": "Builder Level"
+    },
+    "languageUpgrades": {
+      "title": "Target Language Upgrade Actions",
+      "description": "Optionally trigger notifications, media server labels/tags, or Jellyfin/Emby DateCreated bumps per library when a target audio language is newly added.",
+      "noLibraries": "No libraries detected yet. Configure libraries in the Visual Studio tab or run a scan first.",
+      "targetLanguagesLabel": "Target languages (ISO codes, e.g. de, en, fr)",
+      "notifyTitle": "Notification",
+      "notifyDesc": "Grouped Discord / Apprise alert.",
+      "labelTitle": "Label / Tag",
+      "labelDesc": "Plex, Jellyfin & Emby. Supports {LANG}.",
+      "expiryTitle": "Expiry in days (0 = never)",
+      "daysShort": "d",
+      "dateBumpTitle": "Bump DateCreated",
+      "dateBumpDesc": "Jellyfin / Emby only. Moves item to Recently Added.",
+      "viewActivity": "View Recent Upgrades & Active Labels",
+      "cleanupButton": "Clean Up Expired Labels",
+      "cleanupDone": "Removed {{count}} expired label(s).",
+      "noActivity": "No target-language upgrades or active labels recorded yet.",
+      "activeLabelsHeading": "Active Labels",
+      "recentEventsHeading": "Recent Upgrades"
     }
   },
   "runModes": {

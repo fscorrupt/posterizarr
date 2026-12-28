@@ -161,6 +161,29 @@ Dynamic Overlays is enabled, recreated artwork is automatically passed through
 targeted overlay sync before upload. Read the full **[Asset Title Review
 guide](asset_title_review.md)**.
 
+### Target Language Upgrade Actions (Optional, Per Library)
+
+Under **Change Detection**, I added optional **Target Language Upgrade Actions**
+(disabled by default). For each library you enable, configure one or more
+target ISO audio language codes (for example `de` — aliases such as `ger`,
+`deu`, `de-DE`, and `German` are normalized automatically) and independently
+enable any combination of:
+
+- **Notification:** Sends a single grouped Discord or Apprise notification per
+  sync run when a previously scanned item gains a target audio language.
+- **Label / Tag:** Applies a customizable label/tag (default `Updated-{LANG}`)
+  on Plex, Jellyfin, and Emby so you can build Smart Collections for recently
+  upgraded titles. An optional expiry (days, `0` = never) removes the label
+  automatically during later syncs or via **Clean Up Expired Labels**.
+- **Bump DateCreated (Jellyfin / Emby only):** Opt-in REST API update that sets
+  `DateCreated` to the current UTC timestamp so upgraded items reappear under
+  *Recently Added*. (Skipped on Plex because the Plex HTTP API does not expose
+  write access to `addedAt`.)
+
+Upgrades are tracked in `database/overlay_cache.db` (deduplicated per server,
+item, and target language), and the card includes a collapsible activity drawer
+showing recent upgrades and active expiring labels.
+
 ### Overlay Cache & Ratings Cache
 
 ![Separate Overlay Cache view with cache statistics and recently updated artwork](images/46-overlay-cache.png)

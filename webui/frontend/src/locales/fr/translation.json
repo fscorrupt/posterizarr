@@ -608,6 +608,26 @@
       "starColorLabel": "Couleur de l’étoile",
       "backColorLabel": "Couleur d’arrière-plan",
       "levelLabel": "Niveau du builder"
+    },
+    "languageUpgrades": {
+      "title": "Actions de mise à niveau de langue cible",
+      "description": "Déclenchez optionnellement des notifications, des labels/tags serveur ou une mise à jour de DateCreated (Jellyfin/Emby) par bibliothèque lorsqu’une langue audio cible est ajoutée.",
+      "noLibraries": "Aucune bibliothèque détectée pour le moment. Configurez les bibliothèques dans Visual Studio ou lancez une analyse.",
+      "targetLanguagesLabel": "Langues cibles (codes ISO, ex. fr, en, de)",
+      "notifyTitle": "Notification",
+      "notifyDesc": "Alerte Discord / Apprise groupée.",
+      "labelTitle": "Label / Tag",
+      "labelDesc": "Plex, Jellyfin & Emby. Prend en charge {LANG}.",
+      "expiryTitle": "Expiration en jours (0 = jamais)",
+      "daysShort": "j",
+      "dateBumpTitle": "Mettre à jour DateCreated",
+      "dateBumpDesc": "Jellyfin / Emby uniquement. Remonte l’élément dans Ajouts récents.",
+      "viewActivity": "Voir les mises à niveau récentes et labels actifs",
+      "cleanupButton": "Nettoyer les labels expirés",
+      "cleanupDone": "{{count}} label(s) expiré(s) supprimé(s).",
+      "noActivity": "Aucune mise à niveau de langue cible ni label actif enregistré.",
+      "activeLabelsHeading": "Labels actifs",
+      "recentEventsHeading": "Mises à niveau récentes"
     }
   },
   "runModes": {
