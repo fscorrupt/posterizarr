@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T07:54:44.643599+00:00",
+  "generatedAt": "2026-12-28T07:56:35.473883+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1013,
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2543,
-        "humanCommits": 1196,
+        "totalCommits": 2545,
+        "humanCommits": 1197,
         "mergeCommits": 207,
-        "botCommits": 1140,
-        "linesAdded": 302947,
-        "linesDeleted": 150853,
-        "netLines": 152094,
+        "botCommits": 1141,
+        "linesAdded": 302955,
+        "linesDeleted": 150856,
+        "netLines": 152099,
         "filesTouched": 534,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          93
+          94
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          48151
+          48159
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1049,7 +1049,7 @@
           "commits": 177
         },
         "weekdayCommits": [
-          228,
+          229,
           218,
           205,
           233,
@@ -1067,7 +1067,7 @@
           4,
           9,
           117,
-          155,
+          156,
           152,
           127,
           77,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-28",
-          "hash": "95b477e4",
-          "subject": "Copy local Plex database for cleanup snapshots"
+          "hash": "0b011525",
+          "subject": "Check temp space before copying Plex database"
         },
         "contributors": {
           "total": 14,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1162,
+              "commits": 1163,
               "sharePct": 97.2,
               "isNew": false
             },
@@ -1187,20 +1187,20 @@
             "label": "Core Engine (PowerShell)",
             "touches": 1105,
             "linesAdded": 177466,
-            "sharePct": 24.4
+            "sharePct": 24.3
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1012,
-            "linesAdded": 172473,
+            "touches": 1013,
+            "linesAdded": 172481,
             "sharePct": 22.3
           },
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 652,
-            "linesAdded": 117042,
+            "touches": 653,
+            "linesAdded": 117050,
             "sharePct": 14.4
           },
           {
@@ -1208,7 +1208,7 @@
             "label": "Config & Other",
             "touches": 211,
             "linesAdded": 154862,
-            "sharePct": 4.7
+            "sharePct": 4.6
           },
           {
             "id": "infra",
@@ -1228,11 +1228,11 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 761
+            "commits": 762
           },
           {
             "label": "Docs & Guides",
-            "commits": 241
+            "commits": 242
           },
           {
             "label": "Dynamic Overlays",
@@ -1256,7 +1256,7 @@
           },
           {
             "label": "Plex",
-            "commits": 75
+            "commits": 76
           }
         ],
         "codebaseSnapshot": {
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 6.7,
-        "commitsDelta": 75,
+        "commitsDeltaPct": 6.8,
+        "commitsDelta": 76,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 9,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1196,
-      "totalCommits": 2543,
-      "linesAdded": 302947,
+      "humanCommits": 1197,
+      "totalCommits": 2545,
+      "linesAdded": 302955,
       "releases": 71,
       "contributors": 14,
       "activeDays": 230,
