@@ -182,7 +182,7 @@ function UploadOtherMediaServerArtwork {
         $apiUrl = "$OtherMediaServerUrl/items/$itemId/images/$imageType/"
 
         if ($imageType -eq "Backdrop") {
-            $isExclusive = ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ReplaceThumbwithBackdropExclusively -eq 'true')
+            $isExclusive = ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ReplaceThumbwithBackdropExclusively -eq 'true' -and $global:ThumbAssets -ne 'true')
 
             if (-not $isExclusive) {
                 $deletedBackdrops = Clear-OtherMediaServerBackdrops -ItemId $itemId -ExistingImageInfo $Imageinfo
@@ -191,7 +191,7 @@ function UploadOtherMediaServerArtwork {
                 }
             }
 
-            if ($global:ReplaceThumbwithBackdrop -eq 'true') {
+            if ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ThumbAssets -ne 'true') {
                 # Make the API request to upload the Thumb image
                 $thumbapiUrl = "$OtherMediaServerUrl/items/$itemId/images/Thumb/"
                 try {

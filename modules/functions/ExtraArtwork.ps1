@@ -103,6 +103,47 @@ function GetFanartThumb {
     return $null
 }
 
+function Upload-PlexClearLogo {
+    param(
+        [Parameter(Mandatory = $true)][string]$RatingKey,
+        [Parameter(Mandatory = $true)][string]$ImagePath,
+        [string]$TitleText = ''
+    )
+
+    if (-not $RatingKey -or -not (Test-Path -LiteralPath $ImagePath)) { return $false }
+
+    $ext = [System.IO.Path]::GetExtension($ImagePath).ToLowerInvariant()
+    $contentType = switch ($ext) {
+        '.png' { 'image/png' }
+        '.webp' { 'image/webp' }
+        '.jpg' { 'image/jpeg' }
+        '.jpeg' { 'image/jpeg' }
+        default {
+            Write-Entry -Subtext "Skipping Plex clearLogo upload for '$TitleText': unsupported image format '$ext'" -Path $global:configLogging -Color Yellow -log Warning
+            return $false
+        }
+    }
+
+    $uri = "$PlexUrl/library/metadata/$RatingKey/clearLogos"
+    try {
+        Write-Entry -Subtext "Uploading Logo to Plex..." -Path $global:configLogging -Color DarkMagenta -log Info
+        $headers = if ($extraPlexHeaders) { $extraPlexHeaders } else { $PlexHeaders }
+        $uploadResp = Invoke-WebRequest -Uri $uri -Method Post -Headers $headers -InFile ([Management.Automation.WildcardPattern]::Escape($ImagePath)) -ContentType $contentType -SkipHttpErrorCheck -ErrorAction Stop
+        if ($uploadResp.StatusCode -in @(200, 201)) {
+            $logTitle = if ($TitleText) { "$TitleText | " } else { '' }
+            Write-Entry -Subtext "${logTitle}Logo successfully uploaded to Plex." -Path $global:configLogging -Color Green -log Info
+            $global:UploadCount = Increment-GlobalStat 'UploadCount'
+            return $true
+        }
+        Write-Entry -Subtext "Plex clearLogos upload returned HTTP $($uploadResp.StatusCode)." -Path $global:configLogging -Color Yellow -log Warning
+        return $false
+    }
+    catch {
+        Write-Entry -Subtext "Plex clearLogos upload failed: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
+        return $false
+    }
+}
+
 function Invoke-ExtraArtworkCreation {
     <#
         Keeps a local master copy of an extra artwork type (Logo or Thumb) in the asset folder,
@@ -127,7 +168,8 @@ function Invoke-ExtraArtworkCreation {
     $libraryName = [string]$Entry.'Library Name'
     $extraFolder = [string]$Entry.extraFolder
     $rootFolderName = [string]$Entry.RootFoldername
-    $canUpload = ($UsePlex -ne 'true' -and $Entry.Id)
+    $canUploadOther = ($UsePlex -ne 'true' -and $Entry.Id)
+    $canUploadPlexLogo = ($Kind -eq 'Logo' -and $UsePlex -eq 'true' -and $Upload2Plex -eq 'true' -and $Entry.ratingkey)
 
     # Asset and manual paths, following the poster/background layout
     if ($LibraryFolders -eq 'true') {
@@ -160,9 +202,13 @@ function Invoke-ExtraArtworkCreation {
 
     # 1. Existing master copy: only re-push it
     if ($existsOnDisk -and -not $forceTrigger -and -not $manualFile) {
-        if ($global:UploadExistingAssets -eq 'true' -and $canUpload) {
+        if ($global:UploadExistingAssets -eq 'true' -and $canUploadOther) {
             Write-Entry -Subtext "Uploading existing $($spec.Label) for: $titleText" -Path $global:configLogging -Color White -log Info
             UploadOtherMediaServerArtwork -itemId $Entry.Id -imageType $spec.ImageType -imagePath $assetFile
+        }
+        elseif ($global:UploadExistingAssets -eq 'true' -and $canUploadPlexLogo) {
+            Write-Entry -Subtext "Uploading existing $($spec.Label) to Plex for: $titleText" -Path $global:configLogging -Color White -log Info
+            $null = Upload-PlexClearLogo -RatingKey $Entry.ratingkey -ImagePath $assetFile -TitleText $titleText
         }
         elseif ($show_skipped -eq 'true') {
             Write-Entry -Subtext "Already exists: $assetFile" -Path $global:configLogging -Color Cyan -log Info
@@ -303,8 +349,11 @@ function Invoke-ExtraArtworkCreation {
         return
     }
 
-    if ($canUpload) {
+    if ($canUploadOther) {
         UploadOtherMediaServerArtwork -itemId $Entry.Id -imageType $spec.ImageType -imagePath $assetFile -SkipExifCheck
+    }
+    elseif ($canUploadPlexLogo) {
+        $null = Upload-PlexClearLogo -RatingKey $Entry.ratingkey -ImagePath $assetFile -TitleText $titleText
     }
 
     $row = New-Object psobject
