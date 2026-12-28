@@ -115,9 +115,12 @@ Additional native Silo workflows are available in PowerShell and the UI:
     Silo. They do not delete uploaded images or recover an unknown previous selection.
     If no provider candidate exists, the current image is retained.
 - **Sync Silo** in Run Modes, or `Posterizarr.ps1 -SyncSilo`, mirrors Plex artwork to
-    matched Silo movies/shows/seasons/episodes. Configure Plex URL/token while leaving
-    Silo as the enabled primary server. Matches require a unique external ID; identical
-    bytes are skipped. This can replace existing Silo artwork and is also schedulable.
+    matched Silo movies/shows/seasons/episodes. Works the same way as Sync Jelly/Emby:
+    keep Plex as the primary server (`UsePlex: true`) and configure `SiloUrl` and
+    `SiloAPIKey` (plus optional `SiloProfileId` and `SiloPart.LibstoExclude`). Running
+    with `UseSilo: true` and Plex URL/token configured also remains supported. Matches
+    require a unique external ID; identical bytes are skipped. This can replace existing
+    Silo artwork and is also schedulable.
 
 Episode ratings refresh and episode IMDb mapping remain excluded, while episode
 titlecards can be uploaded as native Silo episode stills. Native episode metadata

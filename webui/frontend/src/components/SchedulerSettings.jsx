@@ -167,9 +167,14 @@ const SchedulerSettings = () => {
     );
   };
 
-  const canMirrorSilo = () =>
-    isSiloConfigured() &&
-    Boolean((appConfig?.PlexUrl || appConfig?.PlexPart?.PlexUrl) && (appConfig?.PlexToken || appConfig?.ApiPart?.PlexToken));
+  const canMirrorSilo = () => {
+    if (!appConfig) return false;
+    const siloUrl = appConfig.SiloUrl || appConfig.SiloPart?.SiloUrl;
+    const siloApiKey = appConfig.SiloAPIKey || appConfig.ApiPart?.SiloAPIKey;
+    const plexUrl = appConfig.PlexUrl || appConfig.PlexPart?.PlexUrl;
+    const plexToken = appConfig.PlexToken || appConfig.ApiPart?.PlexToken;
+    return Boolean(siloUrl && siloApiKey && plexUrl && plexToken);
+  };
 
   const isAnyServerConfigured = () =>
     isPlexConfigured() || isJellyfinConfigured() || isEmbyConfigured() || isSiloConfigured();

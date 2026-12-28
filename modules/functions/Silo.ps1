@@ -322,7 +322,22 @@ function Reset-SiloArtwork {
 }
 
 function Invoke-SiloPlexMirror {
-    if ($UseSilo -ne 'true' -or -not $PlexUrl -or -not $PlexToken) { throw 'Plex-to-Silo sync requires Silo enabled and Plex URL/token configured.' }
+    $OtherMediaServerUrl = [string]$config.SiloPart.SiloUrl
+    $OtherMediaServerApiKey = [string]$config.ApiPart.SiloAPIKey
+    $global:SiloProfileId = $config.SiloPart.SiloProfileId
+    $LibstoExclude = $config.SiloPart.LibstoExclude
+    if ($OtherMediaServerApiKey) {
+        $global:OtherMediaServerHeaders = @{ Authorization = "Bearer $OtherMediaServerApiKey" }
+    }
+    if (-not $PlexUrl -or -not $PlexToken) {
+        throw 'Plex-to-Silo sync requires Plex URL and token configured.'
+    }
+    if (-not $OtherMediaServerUrl -or -not $OtherMediaServerApiKey) {
+        throw 'Plex-to-Silo sync requires Silo URL and API key configured.'
+    }
+    if (-not $global:SiloItems -or $global:SiloItems.Count -eq 0) {
+        Initialize-SiloCatalog
+    }
     $global:Mode = 'syncsilo'
     $sourceItems = [System.Collections.Generic.List[object]]::new()
     [xml]$sourceLibraries = CheckPlexAccess -PlexUrl $PlexUrl
