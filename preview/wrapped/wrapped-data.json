@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T12:25:21.055104+00:00",
+  "generatedAt": "2026-12-28T16:50:34.364357+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1013,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3935205,
+    "totalPulls": 3942627,
     "totalPullsFormatted": "3.94M",
-    "last30dPulls": 1130400,
+    "last30dPulls": 1137822,
     "last30dDays": 30,
-    "avgDailyPulls": 37680,
+    "avgDailyPulls": 37927,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-28",
-        "pulls": 22383
+        "pulls": 29805
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2550,
-        "humanCommits": 1199,
+        "totalCommits": 2552,
+        "humanCommits": 1200,
         "mergeCommits": 208,
-        "botCommits": 1143,
-        "linesAdded": 303477,
-        "linesDeleted": 150873,
-        "netLines": 152604,
+        "botCommits": 1144,
+        "linesAdded": 303507,
+        "linesDeleted": 150880,
+        "netLines": 152627,
         "filesTouched": 535,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          96
+          97
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          48681
+          48711
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1049,7 +1049,7 @@
           "commits": 177
         },
         "weekdayCommits": [
-          230,
+          231,
           218,
           205,
           234,
@@ -1076,7 +1076,7 @@
           78,
           90,
           51,
-          26,
+          27,
           36,
           30,
           27,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-28",
-          "hash": "80e63fd2",
-          "subject": "Add Plex clearLogo upload and ThumbAssets precedence"
+          "hash": "bff37615",
+          "subject": "Allow Sync Silo with Plex as primary server"
         },
         "contributors": {
           "total": 15,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1164,
+              "commits": 1165,
               "sharePct": 97.1,
               "isNew": false
             },
@@ -1139,13 +1139,13 @@
             {
               "name": "Matteo Rancilio",
               "commits": 3,
-              "sharePct": 0.3,
+              "sharePct": 0.2,
               "isNew": true
             },
             {
               "name": "benjohngf",
               "commits": 3,
-              "sharePct": 0.3,
+              "sharePct": 0.2,
               "isNew": true
             },
             {
@@ -1178,15 +1178,15 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1485,
-            "linesAdded": 174338,
+            "touches": 1486,
+            "linesAdded": 174368,
             "sharePct": 32.5
           },
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1124,
-            "linesAdded": 177988,
+            "touches": 1125,
+            "linesAdded": 178018,
             "sharePct": 24.6
           },
           {
@@ -1199,8 +1199,8 @@
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 657,
-            "linesAdded": 117572,
+            "touches": 658,
+            "linesAdded": 117602,
             "sharePct": 14.4
           },
           {
@@ -1228,11 +1228,11 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 764
+            "commits": 765
           },
           {
             "label": "Docs & Guides",
-            "commits": 244
+            "commits": 245
           },
           {
             "label": "Dynamic Overlays",
@@ -1256,7 +1256,7 @@
           },
           {
             "label": "Plex",
-            "commits": 77
+            "commits": 78
           }
         ],
         "codebaseSnapshot": {
@@ -1361,7 +1361,7 @@
       "vsPrevYear": {
         "prevYear": "2025",
         "commitsDeltaPct": 7.0,
-        "commitsDelta": 78,
+        "commitsDelta": 79,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 10,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1199,
-      "totalCommits": 2550,
-      "linesAdded": 303477,
+      "humanCommits": 1200,
+      "totalCommits": 2552,
+      "linesAdded": 303507,
       "releases": 71,
       "contributors": 15,
       "activeDays": 230,
