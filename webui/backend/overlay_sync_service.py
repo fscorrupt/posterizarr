@@ -8259,6 +8259,41 @@ async def detect_media_changes(
                                                             item_changes.append("metadata")
                                                         detail_notes.append(f"Audio codec: '{cached_ac}' -> '{cur_audio_codec}'")
 
+                                                elif sec_type == "show":
+                                                    # Show-level Plex XML omits episode streams; aggregate episodes when updatedAt changed
+                                                    has_cached_streams = bool(
+                                                        cached.get("detected_languages")
+                                                        or cached.get("detected_resolution")
+                                                        or cached.get("detected_audio_codec")
+                                                    )
+                                                    if has_cached_streams:
+                                                        show_streams = await fetch_show_episode_stream_data(
+                                                            http_client, s_type, s_url, str(rk), creds, cache_map,
+                                                            language_order=_configured_language_order(library_rules_map.get(str(sec_title or "").lower()) or [])
+                                                        )
+                                                        if show_streams:
+                                                            agg = show_streams.get("aggregate") or {}
+                                                            agg_langs = sorted([str(l).strip().lower() for l in (agg.get("audio_languages") or []) if str(l).strip()])
+                                                            cached_langs = sorted([l.strip().lower() for l in (cached.get("detected_languages") or "").split(",") if l.strip()])
+                                                            if agg_langs and cached_langs and agg_langs != cached_langs:
+                                                                item_changes.append("languages")
+                                                                detail_notes.append(f"Audio languages: {cached_langs} -> {agg_langs}")
+                                                                summary["languages"] += 1
+
+                                                            agg_res = str(agg.get("resolution") or "").strip()
+                                                            cached_res = str(cached.get("detected_resolution") or "").strip()
+                                                            if agg_res and cached_res and agg_res.lower() != cached_res.lower():
+                                                                if "metadata" not in item_changes:
+                                                                    item_changes.append("metadata")
+                                                                detail_notes.append(f"Resolution: '{cached_res}' -> '{agg_res}'")
+
+                                                            agg_ac = str(agg.get("audio_codec") or "").strip().lower()
+                                                            cached_ac = str(cached.get("detected_audio_codec") or "").strip().lower()
+                                                            if agg_ac and cached_ac and agg_ac != cached_ac:
+                                                                if "metadata" not in item_changes:
+                                                                    item_changes.append("metadata")
+                                                                detail_notes.append(f"Audio codec: '{cached_ac}' -> '{agg_ac}'")
+
                                                 cached_st = cached.get("show_status")
                                                 if status_val and cached_st and status_val.strip().lower() != cached_st.strip().lower():
                                                     item_changes.append("status")
@@ -8480,6 +8515,44 @@ async def detect_media_changes(
                                             item_changes.append("edition")
                                             detail_notes.append(f"Edition: '{cached_ed or 'Standard'}' -> '{ed_val}'")
                                             summary["editions"] += 1
+
+                                    elif str(it_type or "").lower() == "show":
+                                        cached_up = cached.get("server_updated_at")
+                                        has_cached_streams = bool(
+                                            cached.get("detected_languages")
+                                            or cached.get("detected_resolution")
+                                            or cached.get("detected_audio_codec")
+                                        )
+                                        if has_cached_streams and s_up_at and cached_up and str(s_up_at) != str(cached_up):
+                                            try:
+                                                show_streams = await fetch_show_episode_stream_data(
+                                                    http_client, s_type, s_url, str(it_id), creds, cache_map,
+                                                    language_order=_configured_language_order(library_rules_map.get(str(lib_name or "").lower()) or [])
+                                                )
+                                                if show_streams:
+                                                    agg = show_streams.get("aggregate") or {}
+                                                    agg_langs = sorted([str(l).strip().lower() for l in (agg.get("audio_languages") or []) if str(l).strip()])
+                                                    cached_langs = sorted([l.strip().lower() for l in (cached.get("detected_languages") or "").split(",") if l.strip()])
+                                                    if agg_langs and cached_langs and agg_langs != cached_langs:
+                                                        item_changes.append("languages")
+                                                        detail_notes.append(f"Audio languages: {cached_langs} -> {agg_langs}")
+                                                        summary["languages"] += 1
+
+                                                    agg_res = str(agg.get("resolution") or "").strip()
+                                                    cached_res = str(cached.get("detected_resolution") or "").strip()
+                                                    if agg_res and cached_res and agg_res.lower() != cached_res.lower():
+                                                        if "metadata" not in item_changes:
+                                                            item_changes.append("metadata")
+                                                        detail_notes.append(f"Resolution: '{cached_res}' -> '{agg_res}'")
+
+                                                    agg_ac = str(agg.get("audio_codec") or "").strip().lower()
+                                                    cached_ac = str(cached.get("detected_audio_codec") or "").strip().lower()
+                                                    if agg_ac and cached_ac and agg_ac != cached_ac:
+                                                        if "metadata" not in item_changes:
+                                                            item_changes.append("metadata")
+                                                        detail_notes.append(f"Audio codec: '{cached_ac}' -> '{agg_ac}'")
+                                            except Exception as show_stream_err:
+                                                logger.debug(f"[DetectChanges] {s_type} show {it_id} episode stream check error: {show_stream_err}")
 
                                     cached_st = cached.get("show_status")
                                     if status_val and cached_st and str(status_val).strip().lower() != str(cached_st).strip().lower():
