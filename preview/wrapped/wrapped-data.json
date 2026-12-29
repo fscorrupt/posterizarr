@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T07:50:22.907846+00:00",
+  "generatedAt": "2026-12-29T17:59:05.372122+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1014,
-    "forks": 43,
+    "forks": 42,
     "openIssues": 12,
     "createdAt": "2024-02-02T10:09:57Z",
     "homepage": "https://fscorrupt.github.io/posterizarr/"
@@ -12,135 +12,135 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3970475,
-    "totalPullsFormatted": "3.97M",
-    "last30dPulls": 1133420,
+    "totalPulls": 3976475,
+    "totalPullsFormatted": "3.98M",
+    "last30dPulls": 1139420,
     "last30dDays": 30,
-    "avgDailyPulls": 37781,
+    "avgDailyPulls": 37981,
     "peakDay": {
-      "date": "2026-12-21",
+      "date": "2026-12-22",
       "pulls": 46336
     },
     "dailyPulls": [
       {
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "pulls": 8194
       },
       {
-        "date": "2026-11-30",
+        "date": "2026-12-01",
         "pulls": 6512
       },
       {
-        "date": "2026-12-01",
+        "date": "2026-12-02",
         "pulls": 5661
       },
       {
-        "date": "2026-12-02",
+        "date": "2026-12-03",
         "pulls": 36480
       },
       {
-        "date": "2026-12-03",
+        "date": "2026-12-04",
         "pulls": 41355
       },
       {
-        "date": "2026-12-04",
+        "date": "2026-12-05",
         "pulls": 42723
       },
       {
-        "date": "2026-12-05",
+        "date": "2026-12-06",
         "pulls": 40300
       },
       {
-        "date": "2026-12-06",
+        "date": "2026-12-07",
         "pulls": 41899
       },
       {
-        "date": "2026-12-07",
+        "date": "2026-12-08",
         "pulls": 39988
       },
       {
-        "date": "2026-12-08",
+        "date": "2026-12-09",
         "pulls": 41109
       },
       {
-        "date": "2026-12-09",
+        "date": "2026-12-10",
         "pulls": 43154
       },
       {
-        "date": "2026-12-10",
+        "date": "2026-12-11",
         "pulls": 41426
       },
       {
-        "date": "2026-12-11",
+        "date": "2026-12-12",
         "pulls": 42084
       },
       {
-        "date": "2026-12-12",
+        "date": "2026-12-13",
         "pulls": 42776
       },
       {
-        "date": "2026-12-13",
+        "date": "2026-12-14",
         "pulls": 42936
       },
       {
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "pulls": 44128
       },
       {
-        "date": "2026-12-15",
+        "date": "2026-12-16",
         "pulls": 43150
       },
       {
-        "date": "2026-12-16",
+        "date": "2026-12-17",
         "pulls": 42247
       },
       {
-        "date": "2026-12-17",
+        "date": "2026-12-18",
         "pulls": 42721
       },
       {
-        "date": "2026-12-18",
+        "date": "2026-12-19",
         "pulls": 40962
       },
       {
-        "date": "2026-12-19",
+        "date": "2026-12-20",
         "pulls": 41003
       },
       {
-        "date": "2026-12-20",
+        "date": "2026-12-21",
         "pulls": 43257
       },
       {
-        "date": "2026-12-21",
+        "date": "2026-12-22",
         "pulls": 46336
       },
       {
-        "date": "2026-12-22",
+        "date": "2026-12-23",
         "pulls": 43551
       },
       {
-        "date": "2026-12-23",
+        "date": "2026-12-24",
         "pulls": 42476
       },
       {
-        "date": "2026-12-24",
+        "date": "2026-12-25",
         "pulls": 42405
       },
       {
-        "date": "2026-12-25",
+        "date": "2026-12-26",
         "pulls": 44143
       },
       {
-        "date": "2026-12-26",
+        "date": "2026-12-27",
         "pulls": 42791
       },
       {
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "pulls": 42841
       },
       {
-        "date": "2026-12-28",
-        "pulls": 14812
+        "date": "2026-12-29",
+        "pulls": 20812
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2556,
-        "humanCommits": 1202,
+        "totalCommits": 2558,
+        "humanCommits": 1203,
         "mergeCommits": 208,
-        "botCommits": 1146,
-        "linesAdded": 305223,
-        "linesDeleted": 150881,
-        "netLines": 154342,
+        "botCommits": 1147,
+        "linesAdded": 305433,
+        "linesDeleted": 150905,
+        "netLines": 154528,
         "filesTouched": 537,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          99
+          100
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          50427
+          50637
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1050,7 +1050,7 @@
         },
         "weekdayCommits": [
           232,
-          219,
+          220,
           205,
           234,
           178,
@@ -1077,7 +1077,7 @@
           90,
           51,
           27,
-          36,
+          37,
           30,
           28,
           34,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-29",
-          "hash": "6b362507",
-          "subject": "Detect show episode stream changes"
+          "hash": "8fc8f1d5",
+          "subject": "Speed up Silo lookups and episode artwork"
         },
         "contributors": {
           "total": 15,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1167,
+              "commits": 1168,
               "sharePct": 97.1,
               "isNew": false
             },
@@ -1185,9 +1185,9 @@
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1125,
-            "linesAdded": 178018,
-            "sharePct": 24.5
+            "touches": 1128,
+            "linesAdded": 178228,
+            "sharePct": 24.6
           },
           {
             "id": "backend",
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 7.2,
-        "commitsDelta": 81,
+        "commitsDeltaPct": 7.3,
+        "commitsDelta": 82,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 10,
-        "linesDeltaPct": 20.2,
+        "linesDeltaPct": 20.3,
         "starsDeltaPct": -32.9,
         "prevMonthlyCommits": [
           36,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1202,
-      "totalCommits": 2556,
-      "linesAdded": 305223,
+      "humanCommits": 1203,
+      "totalCommits": 2558,
+      "linesAdded": 305433,
       "releases": 71,
       "contributors": 15,
       "activeDays": 231,
