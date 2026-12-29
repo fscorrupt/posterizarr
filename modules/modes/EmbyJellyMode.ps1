@@ -590,13 +590,12 @@
             }
 
             $OtherMediaServerTitleCardUrlsList = [System.Collections.Generic.List[string]]::new()
-            foreach ($epId in ($EpisodeIds -split ',')) {
-                if ($epId) {
+            foreach ($ep in $SeasonEpisodes) {
+                if ($ep.Id) {
                     if ($UseSilo -eq 'true') {
-                        $nativeEpisode = $global:SiloItems.Values | Where-Object Id -eq $epId | Select-Object -First 1
-                        $OtherMediaServerTitleCardUrlsList.Add([string]$nativeEpisode.ImageTags.Primary)
+                        $OtherMediaServerTitleCardUrlsList.Add([string]$ep.ImageTags.Primary)
                     } else {
-                        $OtherMediaServerTitleCardUrlsList.Add("$OtherMediaServerUrl/Items/$epId/Images/Primary")
+                        $OtherMediaServerTitleCardUrlsList.Add("$OtherMediaServerUrl/Items/$($ep.Id)/Images/Primary")
                     }
                 }
             }

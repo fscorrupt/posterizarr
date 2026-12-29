@@ -343,7 +343,10 @@ if (!$SyncJelly -and !$SyncEmby) {
         CheckEmbyAccess -EmbyUrl $EmbyUrl -EmbyAPI $EmbyAPIKey
     }
     if ($UseSilo -eq 'true') {
-        try { Initialize-SiloCatalog }
+        try {
+            if ($ArrTrigger) { Initialize-SiloSession }
+            else { Initialize-SiloCatalog }
+        }
         catch { HandleScriptExit -Message "Silo access failed: $($_.Exception.Message)" }
     }
 }
