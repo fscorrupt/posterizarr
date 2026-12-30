@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T15:28:45.300669+00:00",
+  "generatedAt": "2026-12-30T15:59:24.127710+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1015,
+    "stars": 1016,
     "forks": 43,
     "openIssues": 12,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3985553,
+    "totalPulls": 3985602,
     "totalPullsFormatted": "3.99M",
-    "last30dPulls": 1140304,
+    "last30dPulls": 1140353,
     "last30dDays": 30,
-    "avgDailyPulls": 38010,
+    "avgDailyPulls": 38012,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 7380
+        "pulls": 7429
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2611,
-        "humanCommits": 1233,
-        "mergeCommits": 222,
-        "botCommits": 1156,
-        "linesAdded": 307118,
-        "linesDeleted": 151181,
-        "netLines": 155937,
+        "totalCommits": 2618,
+        "humanCommits": 1236,
+        "mergeCommits": 225,
+        "botCommits": 1157,
+        "linesAdded": 307154,
+        "linesDeleted": 151196,
+        "netLines": 155958,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          130
+          133
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          52322
+          52358
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,13 +1051,13 @@
         "weekdayCommits": [
           232,
           220,
-          235,
+          238,
           234,
           178,
           77,
           57
         ],
-        "weekendSharePct": 10.9,
+        "weekendSharePct": 10.8,
         "hourlyCommits": [
           6,
           3,
@@ -1075,7 +1075,7 @@
           70,
           91,
           90,
-          53,
+          56,
           27,
           37,
           30,
@@ -1085,7 +1085,7 @@
           4
         ],
         "peakHour": 8,
-        "nightOwlPct": 5.8,
+        "nightOwlPct": 5.7,
         "codingPersona": "Early Bird Engineer",
         "activeDays": 232,
         "longestStreak": {
@@ -1094,9 +1094,9 @@
           "endDate": "2026-11-12"
         },
         "busiestDay": {
-          "date": "2026-01-28",
-          "commits": 30,
-          "sampleSubject": "Fix Magick escaping in Manual Mode"
+          "date": "2026-12-30",
+          "commits": 33,
+          "sampleSubject": "Batch SILO detail fetches safely"
         },
         "firstCommit": {
           "date": "2026-01-06",
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-30",
-          "hash": "3fa2b8dd",
-          "subject": "Keep Silo library selections intact when the cache responds late"
+          "hash": "a38b7a15",
+          "subject": "Respect background language preferences for Fanart movie and show text fallbacks"
         },
         "contributors": {
           "total": 17,
@@ -1115,13 +1115,13 @@
             {
               "name": "FSCorrupt",
               "commits": 1174,
-              "sharePct": 95.2,
+              "sharePct": 95.0,
               "isNew": false
             },
             {
               "name": "nichtlegacy",
-              "commits": 23,
-              "sharePct": 1.9,
+              "commits": 26,
+              "sharePct": 2.1,
               "isNew": true
             },
             {
@@ -1185,9 +1185,9 @@
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1152,
-            "linesAdded": 178476,
-            "sharePct": 24.8
+            "touches": 1155,
+            "linesAdded": 178512,
+            "sharePct": 24.9
           },
           {
             "id": "backend",
@@ -1240,15 +1240,15 @@
           },
           {
             "label": "AniMetaFill & Metadata",
-            "commits": 170
+            "commits": 172
           },
           {
             "label": "Translations & i18n",
-            "commits": 151
+            "commits": 152
           },
           {
             "label": "Collections & Title Cards",
-            "commits": 104
+            "commits": 106
           },
           {
             "label": "Docker & CI",
@@ -1295,7 +1295,7 @@
         ]
       },
       "github": {
-        "mergedPRs": 179,
+        "mergedPRs": 182,
         "closedIssues": 88,
         "githubReleases": 71,
         "releaseHighlights": [
@@ -1355,18 +1355,18 @@
             ]
           }
         ],
-        "starsGained": 345,
-        "cumulativeStars": 1015
+        "starsGained": 346,
+        "cumulativeStars": 1016
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 10.0,
-        "commitsDelta": 112,
+        "commitsDeltaPct": 10.3,
+        "commitsDelta": 115,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 12,
-        "linesDeltaPct": 20.9,
-        "starsDeltaPct": -32.7,
+        "linesDeltaPct": 21.0,
+        "starsDeltaPct": -32.6,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1431,14 +1431,14 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1233,
-      "totalCommits": 2611,
-      "linesAdded": 307118,
+      "humanCommits": 1236,
+      "totalCommits": 2618,
+      "linesAdded": 307154,
       "releases": 71,
       "contributors": 17,
       "activeDays": 232,
-      "starsGained": 345,
-      "mergedPRs": 179,
+      "starsGained": 346,
+      "mergedPRs": 182,
       "closedIssues": 88,
       "totalFiles": 516
     }
