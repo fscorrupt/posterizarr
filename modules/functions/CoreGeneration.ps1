@@ -3881,12 +3881,12 @@ function Invoke-ShowPosterCreation {
                                         # Lets just try to grab a show poster.
                                         Write-Entry -Subtext "Fallback to Show Poster..." -Path $global:configLogging -Color DarkMagenta -log Info
                                         switch -Wildcard ($global:EffectivePrimaryProvider) {
-                                            'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
-                                            'FANART' { $global:posterurl = GetFanartShowPoster }
-                                            'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
-                                            'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster } }
+                                            'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart } }
+                                            'FANART' { $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart }
+                                            'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart } }
+                                            'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart } }
                                             'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
-                                            Default { $global:posterurl = GetFanartShowPoster }
+                                            Default { $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart }
                                         }
                                         if ($global:posterurl) {
                                             Write-Entry -Subtext "Using the Show Poster as Season Fallback..." -Path $global:configLogging -Color Yellow -log Warning
@@ -3911,7 +3911,7 @@ function Invoke-ShowPosterCreation {
                                                 }
                                             }
                                             if ($global:EffectivePrimaryProvider -ne 'FANART' -and !$global:posterurl) {
-                                                $global:posterurl = GetFanartShowPoster
+                                                $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart
                                                 if ($global:posterurl) {
                                                     Write-Entry -Subtext "Using the Show Poster as Season Fallback..." -Path $global:configLogging -Color Yellow -log Warning
                                                     $global:IsFallback = $true
@@ -3973,12 +3973,12 @@ function Invoke-ShowPosterCreation {
                                     # Lets just try to grab a show poster.
                                     Write-Entry -Subtext "Fallback to Show Poster..." -Path $global:configLogging -Color DarkMagenta -log Info
                                     switch -Wildcard ($global:EffectivePrimaryProvider) {
-                                        'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
-                                        'FANART' { $global:posterurl = GetFanartShowPoster }
-                                        'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster } }
-                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster } }
+                                        'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }Else { Write-Entry -Subtext "Can't search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart } }
+                                        'FANART' { $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart }
+                                        'TVDB' { if ($entry.tvdbid) { $global:posterurl = GetTVDBShowPoster }Else { Write-Entry -Subtext "Can't search on TVDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning; $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart } }
+                                        'MEDIUX' { if ($entry.tmdbid) { $global:posterurl = GetMediuxShowPoster }; if (!$global:posterurl -and $entry.tmdbid) { $global:posterurl = GetTMDBShowPoster }; if (!$global:posterurl) { $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart } }
                                         'PLEX' { if ($ArtUrl) { GetPlexArtwork -Type ' a Show Poster' -ArtUrl $Arturl -TempImage $PosterImage } }
-                                        Default { $global:posterurl = GetFanartShowPoster }
+                                        Default { $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart }
                                     }
                                     if ($global:posterurl) {
                                         Write-Entry -Subtext "Using the Show Poster as Season Fallback..." -Path $global:configLogging -Color Yellow -log Warning
@@ -4003,7 +4003,7 @@ function Invoke-ShowPosterCreation {
                                             }
                                         }
                                         if ($global:EffectivePrimaryProvider -ne 'FANART' -and !$global:posterurl) {
-                                            $global:posterurl = GetFanartShowPoster
+                                            $global:posterurl = GetFanartShowPoster -LanguageOrder $global:PreferredSeasonLanguageOrderFanart
                                             if ($global:posterurl) {
                                                 Write-Entry -Subtext "Using the Show Poster as Season Fallback..." -Path $global:configLogging -Color Yellow -log Warning
                                                 $global:IsFallback = $true

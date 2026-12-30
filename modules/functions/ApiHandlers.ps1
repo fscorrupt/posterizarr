@@ -1567,7 +1567,7 @@ function GetFanartMoviePoster {
                 }
                 if ($entrytemp -and $entrytemp.movieposter) {
                     foreach ($lang in $global:PreferredLanguageOrderFanart) {
-                        $match = $entrytemp.movieposter | Where-Object { $_.lang -eq $lang -and $_.url } | Select-Object -First 1
+                        $match = $entrytemp.movieposter | Where-Object { $_.lang -eq $lang -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
                         if ($match) {
                             $global:posterurl = $match.url
                             if ($lang -eq '00') {
@@ -1660,6 +1660,7 @@ function GetFanartMovieBackground {
 
 }
 function GetFanartShowPoster {
+    param ([string[]]$LanguageOrder = $global:PreferredLanguageOrderFanart)
     if (-not $global:FanartTvAPIKey) { return }
     $global:Fallback = $null
     Write-Entry -Subtext "Searching on Fanart.tv for a show poster" -Path $global:configLogging -Color Cyan -log Info
@@ -1735,8 +1736,8 @@ function GetFanartShowPoster {
                 $entrytemp = $null
             }
             if ($entrytemp -and $entrytemp.tvposter) {
-                foreach ($lang in $global:PreferredLanguageOrderFanart) {
-                    $match = $entrytemp.tvposter | Where-Object { $_.lang -eq $lang -and $_.url } | Select-Object -First 1
+                foreach ($lang in $LanguageOrder) {
+                    $match = $entrytemp.tvposter | Where-Object { $_.lang -eq $lang -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
                     if ($match) {
                         $global:posterurl = $match.url
                         if ($lang -eq '00') {
