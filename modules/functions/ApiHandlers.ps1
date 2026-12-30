@@ -2787,6 +2787,7 @@ function GetPlexArtwork {
 
     Write-Entry -Subtext "Checking Plex metadata for $Type..." -Path $global:configLogging -Color Cyan -log Info
 
+    $fullImageDownloaded = $false
     $ExifFound = $false
 
     try {
@@ -2819,6 +2820,7 @@ function GetPlexArtwork {
         Write-Entry -Subtext "Fast-Scan failed for $Type. Error: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
         try {
             Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $requestHeaders
+            $fullImageDownloaded = $true
             $magickcommand = "& `"$magick`" identify -verbose `"$TempImage`""
             if (Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
                 $ExifFound = $true
@@ -2840,6 +2842,10 @@ function GetPlexArtwork {
         if (Test-Path -LiteralPath $TempImage) {
             Remove-Item -LiteralPath $TempImage -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Out-Null
         }
+    }
+    elseif ($fullImageDownloaded) {
+        $global:PlexartworkDownloaded = $true
+        $global:posterurl = $ArtUrl
     }
     else {
         # Only download the FULL image if needed
