@@ -34,6 +34,7 @@ function Get-AssetHashtable {
                 System.IO.DirectoryInfo
             ]]::new()
 
+            $aliases = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[string]]]::new()
             $pending.Push($rootDir)
 
             while ($pending.Count -gt 0) {
@@ -63,15 +64,39 @@ function Get-AssetHashtable {
                         continue
                     }
 
-                    # Do not traverse directory symlinks in this branch.
+                    # Record direct aliases without descending into them. Cleanup uses
+                    # cache keys as deletion paths, so keep its inventory unchanged.
                     if (
                         ($childDir.Attributes -band
                             [System.IO.FileAttributes]::ReparsePoint) -ne 0
                     ) {
+                        if ($AssetCleanup -ne 'true' -and $childDir.LinkTarget) {
+                            $target = [System.IO.Path]::GetFullPath($childDir.LinkTarget, $currentDir.FullName)
+                            $target = [System.IO.Path]::TrimEndingDirectorySeparator($target)
+                            if (-not $aliases.ContainsKey($target)) {
+                                $aliases[$target] = [System.Collections.Generic.List[string]]::new()
+                            }
+                            $aliases[$target].Add($childDir.FullName)
+                        }
                         continue
                     }
 
                     $pending.Push($childDir)
+                }
+            }
+
+            # Only mirror files found by the physical scan. Snapshot the keys so
+            # aliases cannot feed other aliases or inflate the byte count.
+            if ($aliases.Count) {
+                foreach ($key in @($directoryHashtable.Keys)) {
+                    $directory = [System.IO.Path]::GetDirectoryName($key)
+                    if ($aliases.ContainsKey($directory)) {
+                        $basename = [System.IO.Path]::GetFileName($key)
+                        foreach ($alias in $aliases[$directory]) {
+                            $aliasKey = [System.IO.Path]::Combine($alias, $basename)
+                            $directoryHashtable[$aliasKey] = $true
+                        }
+                    }
                 }
             }
         }
