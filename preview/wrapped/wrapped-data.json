@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T12:02:28.215109+00:00",
+  "generatedAt": "2026-12-30T15:14:04.002962+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1015,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3984721,
-    "totalPullsFormatted": "3.98M",
-    "last30dPulls": 1139472,
+    "totalPulls": 3985531,
+    "totalPullsFormatted": "3.99M",
+    "last30dPulls": 1140282,
     "last30dDays": 30,
-    "avgDailyPulls": 37982,
+    "avgDailyPulls": 38009,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 6548
+        "pulls": 7358
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2572,
-        "humanCommits": 1210,
-        "mergeCommits": 208,
-        "botCommits": 1154,
-        "linesAdded": 306885,
-        "linesDeleted": 151008,
-        "netLines": 155877,
+        "totalCommits": 2608,
+        "humanCommits": 1232,
+        "mergeCommits": 221,
+        "botCommits": 1155,
+        "linesAdded": 307109,
+        "linesDeleted": 151177,
+        "netLines": 155932,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          107
+          129
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          52089
+          52313
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,13 +1051,13 @@
         "weekdayCommits": [
           232,
           220,
-          212,
+          234,
           234,
           178,
           77,
           57
         ],
-        "weekendSharePct": 11.1,
+        "weekendSharePct": 10.9,
         "hourlyCommits": [
           6,
           3,
@@ -1072,10 +1072,10 @@
           130,
           77,
           88,
-          62,
-          78,
+          70,
+          91,
           90,
-          51,
+          52,
           27,
           37,
           30,
@@ -1085,7 +1085,7 @@
           4
         ],
         "peakHour": 8,
-        "nightOwlPct": 5.9,
+        "nightOwlPct": 5.8,
         "codingPersona": "Early Bird Engineer",
         "activeDays": 232,
         "longestStreak": {
@@ -1105,23 +1105,29 @@
         },
         "lastCommit": {
           "date": "2026-12-30",
-          "hash": "68ee168b",
-          "subject": "Fix existing posters being regenerated through directory symlinks (#761)"
+          "hash": "12d7f41f",
+          "subject": "Keep all Silo libraries included after saving and reloading"
         },
         "contributors": {
-          "total": 16,
-          "newContributors": 14,
+          "total": 17,
+          "newContributors": 15,
           "topContributors": [
             {
               "name": "FSCorrupt",
               "commits": 1174,
-              "sharePct": 97.0,
+              "sharePct": 95.3,
               "isNew": false
+            },
+            {
+              "name": "nichtlegacy",
+              "commits": 22,
+              "sharePct": 1.8,
+              "isNew": true
             },
             {
               "name": "Marcus Isdahl",
               "commits": 8,
-              "sharePct": 0.7,
+              "sharePct": 0.6,
               "isNew": true
             },
             {
@@ -1165,12 +1171,6 @@
               "commits": 1,
               "sharePct": 0.1,
               "isNew": true
-            },
-            {
-              "name": "Rollbacke",
-              "commits": 1,
-              "sharePct": 0.1,
-              "isNew": true
             }
           ]
         },
@@ -1178,29 +1178,29 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1506,
-            "linesAdded": 177374,
-            "sharePct": 32.7
+            "touches": 1507,
+            "linesAdded": 177377,
+            "sharePct": 32.5
           },
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1129,
-            "linesAdded": 178255,
-            "sharePct": 24.5
+            "touches": 1152,
+            "linesAdded": 178476,
+            "sharePct": 24.9
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
             "touches": 1028,
             "linesAdded": 175925,
-            "sharePct": 22.3
+            "sharePct": 22.2
           },
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 661,
-            "linesAdded": 120416,
+            "touches": 664,
+            "linesAdded": 120485,
             "sharePct": 14.3
           },
           {
@@ -1228,11 +1228,11 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 772
+            "commits": 773
           },
           {
             "label": "Docs & Guides",
-            "commits": 248
+            "commits": 251
           },
           {
             "label": "Dynamic Overlays",
@@ -1240,15 +1240,15 @@
           },
           {
             "label": "AniMetaFill & Metadata",
-            "commits": 159
+            "commits": 170
           },
           {
             "label": "Translations & i18n",
-            "commits": 147
+            "commits": 151
           },
           {
             "label": "Collections & Title Cards",
-            "commits": 98
+            "commits": 104
           },
           {
             "label": "Docker & CI",
@@ -1256,7 +1256,7 @@
           },
           {
             "label": "Plex",
-            "commits": 78
+            "commits": 83
           }
         ],
         "codebaseSnapshot": {
@@ -1295,8 +1295,8 @@
         ]
       },
       "github": {
-        "mergedPRs": 165,
-        "closedIssues": 86,
+        "mergedPRs": 178,
+        "closedIssues": 87,
         "githubReleases": 71,
         "releaseHighlights": [
           {
@@ -1360,11 +1360,11 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 7.9,
-        "commitsDelta": 89,
+        "commitsDeltaPct": 9.9,
+        "commitsDelta": 111,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
-        "contributorsDelta": 11,
+        "contributorsDelta": 12,
         "linesDeltaPct": 20.9,
         "starsDeltaPct": -32.7,
         "prevMonthlyCommits": [
@@ -1431,15 +1431,15 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1210,
-      "totalCommits": 2572,
-      "linesAdded": 306885,
+      "humanCommits": 1232,
+      "totalCommits": 2608,
+      "linesAdded": 307109,
       "releases": 71,
-      "contributors": 16,
+      "contributors": 17,
       "activeDays": 232,
       "starsGained": 345,
-      "mergedPRs": 165,
-      "closedIssues": 86,
+      "mergedPRs": 178,
+      "closedIssues": 87,
       "totalFiles": 516
     }
   ],

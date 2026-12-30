@@ -2452,7 +2452,7 @@ may require adapter updates.</p>
 <h4 id="plexpart">PlexPart</h4>
 <ul>
 <li><code>LibstoExclude</code>: Libraries, by name, to exclude from processing.</li>
-<li><code>PlexUrl</code>: Plex server URL (i.e. "<a href="http://192.168.1.1:32400">http://192.168.1.1:32400</a>" or "<a href="http://myplexserver.com:32400">http://myplexserver.com:32400</a>").</li>
+<li><code>PlexUrl</code>: Plex server URL (i.e. "<a href="http://192.168.1.1:32400">http://192.168.1.1:32400</a>" or "<a href="http://myplexserver.com:32400">http://myplexserver.com:32400</a>"). For artwork scans, a bare <code>host:port</code> defaults to HTTP. Specify <code>https://</code> explicitly for secure connections.</li>
 <li><code>UsePlex</code>: If set to <code>true</code>, you tell the script to use a Plex Server (Default value is: <code>true</code>)</li>
 <li><code>UploadExistingAssets</code>: If set to <code>true</code>, the script will check local assets and upload them to Plex, but only if Plex does not already have EXIF data from Posterizarr, Kometa, or TCM for the artwork being uploaded.</li>
 </ul>

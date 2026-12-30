@@ -2452,7 +2452,8 @@
 </code></pre></div>
 - <strong><code>[INFO]</code></strong>: The log severity level.
 - <strong><code>[T32]</code></strong>: The <strong>Worker ID</strong> (Runspace ID). Because multiple media items are processed in parallel, logs from different items will be mixed together. To track the execution flow of a single item, look for lines that share the exact same Worker ID (e.g., all lines with <code>[T32]</code>).
-- <strong><code>|ApiHandlers.ps1:L.439 |</code></strong>: The source script and line number where the log entry was generated.</p>
+- <strong><code>|ApiHandlers.ps1:L.439 |</code></strong>: The source script and line number where the log entry was generated.
+- <strong><code>[ERROR-HERE]</code></strong>: For generation failures reported by CoreGeneration, the marker includes the title and failed operation. Use its worker ID to find the corresponding details when other jobs log messages in between.</p>
 
 
 
