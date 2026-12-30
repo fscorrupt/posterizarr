@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T15:59:24.127710+00:00",
+  "generatedAt": "2026-12-30T16:11:05.057947+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1016,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3985602,
+    "totalPulls": 3985770,
     "totalPullsFormatted": "3.99M",
-    "last30dPulls": 1140353,
+    "last30dPulls": 1140521,
     "last30dDays": 30,
-    "avgDailyPulls": 38012,
+    "avgDailyPulls": 38017,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 7429
+        "pulls": 7597
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2618,
-        "humanCommits": 1236,
-        "mergeCommits": 225,
-        "botCommits": 1157,
-        "linesAdded": 307154,
-        "linesDeleted": 151196,
-        "netLines": 155958,
+        "totalCommits": 2625,
+        "humanCommits": 1239,
+        "mergeCommits": 228,
+        "botCommits": 1158,
+        "linesAdded": 307189,
+        "linesDeleted": 151220,
+        "netLines": 155969,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          133
+          136
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          52358
+          52393
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           232,
           220,
-          238,
+          241,
           234,
           178,
           77,
@@ -1075,7 +1075,7 @@
           70,
           91,
           90,
-          56,
+          59,
           27,
           37,
           30,
@@ -1095,7 +1095,7 @@
         },
         "busiestDay": {
           "date": "2026-12-30",
-          "commits": 33,
+          "commits": 36,
           "sampleSubject": "Batch SILO detail fetches safely"
         },
         "firstCommit": {
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-30",
-          "hash": "a38b7a15",
-          "subject": "Respect background language preferences for Fanart movie and show text fallbacks"
+          "hash": "50d25bca",
+          "subject": "Skip blank TVDb image URLs when selecting show posters"
         },
         "contributors": {
           "total": 17,
@@ -1115,13 +1115,13 @@
             {
               "name": "FSCorrupt",
               "commits": 1174,
-              "sharePct": 95.0,
+              "sharePct": 94.8,
               "isNew": false
             },
             {
               "name": "nichtlegacy",
-              "commits": 26,
-              "sharePct": 2.1,
+              "commits": 29,
+              "sharePct": 2.3,
               "isNew": true
             },
             {
@@ -1185,16 +1185,16 @@
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1155,
-            "linesAdded": 178512,
-            "sharePct": 24.9
+            "touches": 1160,
+            "linesAdded": 178547,
+            "sharePct": 25.0
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
             "touches": 1028,
             "linesAdded": 175925,
-            "sharePct": 22.2
+            "sharePct": 22.1
           },
           {
             "id": "docs",
@@ -1240,7 +1240,7 @@
           },
           {
             "label": "AniMetaFill & Metadata",
-            "commits": 172
+            "commits": 175
           },
           {
             "label": "Translations & i18n",
@@ -1248,7 +1248,7 @@
           },
           {
             "label": "Collections & Title Cards",
-            "commits": 106
+            "commits": 108
           },
           {
             "label": "Docker & CI",
@@ -1295,7 +1295,7 @@
         ]
       },
       "github": {
-        "mergedPRs": 182,
+        "mergedPRs": 185,
         "closedIssues": 88,
         "githubReleases": 71,
         "releaseHighlights": [
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 10.3,
-        "commitsDelta": 115,
+        "commitsDeltaPct": 10.5,
+        "commitsDelta": 118,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 12,
@@ -1431,14 +1431,14 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1236,
-      "totalCommits": 2618,
-      "linesAdded": 307154,
+      "humanCommits": 1239,
+      "totalCommits": 2625,
+      "linesAdded": 307189,
       "releases": 71,
       "contributors": 17,
       "activeDays": 232,
       "starsGained": 346,
-      "mergedPRs": 182,
+      "mergedPRs": 185,
       "closedIssues": 88,
       "totalFiles": 516
     }
