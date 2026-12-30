@@ -2787,6 +2787,13 @@ function GetPlexArtwork {
 
     Write-Entry -Subtext "Checking Plex metadata for $Type..." -Path $global:configLogging -Color Cyan -log Info
 
+    # Match the HTTP default used by Invoke-WebRequest for a bare Plex host and port.
+    # Never rewrite absolute URLs or artwork supplied by other media servers.
+    if ($PlexUrl -match '^[a-z0-9._-]+:[0-9]+/?$' -and
+        $ArtUrl.StartsWith("$($PlexUrl.TrimEnd('/'))/library/", [StringComparison]::OrdinalIgnoreCase)) {
+        $ArtUrl = "http://$ArtUrl"
+    }
+
     $ExifFound = $false
 
     try {

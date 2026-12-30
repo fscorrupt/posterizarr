@@ -240,7 +240,7 @@ may require adapter updates.
     #### PlexPart
 
     - `LibstoExclude`: Libraries, by name, to exclude from processing.
-    - `PlexUrl`: Plex server URL (i.e. "http://192.168.1.1:32400" or "http://myplexserver.com:32400").
+    - `PlexUrl`: Plex server URL (i.e. "http://192.168.1.1:32400" or "http://myplexserver.com:32400"). For artwork scans, a bare `host:port` defaults to HTTP. Specify `https://` explicitly for secure connections.
     - `UsePlex`: If set to `true`, you tell the script to use a Plex Server (Default value is: `true`)
     - `UploadExistingAssets`: If set to `true`, the script will check local assets and upload them to Plex, but only if Plex does not already have EXIF data from Posterizarr, Kometa, or TCM for the artwork being uploaded.
 
