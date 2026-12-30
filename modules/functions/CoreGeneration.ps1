@@ -805,7 +805,7 @@ function Invoke-MoviePosterCreation {
                                 Write-Entry -Subtext "Skipping [$Titletext] - local asset missing and online fetch is disabled." -Path $global:configLogging -Color Yellow -log Warning
                             }
                             Else {
-                                Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
+                                Write-Entry -Subtext "Missing movie poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
                                 $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie poster for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
@@ -1619,7 +1619,7 @@ function Invoke-MoviePosterCreation {
                                 Write-Entry -Subtext "Skipping [$Titletext] - local asset missing and online fetch is disabled." -Path $global:configLogging -Color Yellow -log Warning
                             }
                             Else {
-                                Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
+                                Write-Entry -Subtext "Missing movie background URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
                                 $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie background for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
@@ -2586,7 +2586,7 @@ function Invoke-ShowPosterCreation {
                             Write-Entry -Subtext "Skipping [$Titletext] - local asset missing and online fetch is disabled." -Path $global:configLogging -Color Yellow -log Warning
                         }
                         Else {
-                            Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
+                            Write-Entry -Subtext "Missing show poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
                             $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show poster for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
@@ -3445,7 +3445,7 @@ function Invoke-ShowPosterCreation {
                             Write-Entry -Subtext "Skipping [$Titletext] - local asset missing and online fetch is disabled." -Path $global:configLogging -Color Yellow -log Warning
                         }
                         Else {
-                            Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
+                            Write-Entry -Subtext "Missing show background URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
                             $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show background for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
@@ -4568,7 +4568,7 @@ function Invoke-ShowPosterCreation {
                                 Write-Entry -Subtext "Skipping [$Titletext] - local asset missing and online fetch is disabled." -Path $global:configLogging -Color Yellow -log Warning
                             }
                             Else {
-                                Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
+                                Write-Entry -Subtext "Missing season $global:SeasonNumber poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
                                 $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Season $global:SeasonNumber poster for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
