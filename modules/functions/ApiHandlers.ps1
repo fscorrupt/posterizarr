@@ -168,6 +168,7 @@ function GetTMDBMoviePoster {
     Write-Entry -Subtext "Searching on TMDB for a movie poster - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if ($global:PosterPreferTextless -eq $true) {
         try {
@@ -375,6 +376,7 @@ function GetTMDBMovieBackground {
     Write-Entry -Subtext "Searching on TMDB for a movie background - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if ($global:BackgroundPreferTextless -eq $true) {
         try {
@@ -1058,6 +1060,7 @@ function GetTMDBShowBackground {
     Write-Entry -Subtext "Searching on TMDB for a show background - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if ($global:BackgroundPreferTextless -eq $true) {
         try {
@@ -1304,6 +1307,7 @@ function GetTMDBTitleCard {
     Write-Entry -Subtext "Searching on TMDB for: $global:show_name 'Season $global:season_number - Episode $global:episodenumber' Title Card - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if ($global:TCPreferTextless -eq $true) {
         try {
@@ -1545,8 +1549,9 @@ function GetFanartMoviePoster {
                 }
             }
         }
-        if ($null -eq $ids[0] -and $null -eq $ids[1]) {
+        if (!$ids[0] -and !$ids[1]) {
             Write-Entry -Subtext "Cannot search on FANART, missing IDs..." -Path $global:configLogging -Color Yellow -log Warning
+            return
         }
         if (!$global:posterurl) {
             Write-Entry -Subtext "No movie match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1588,8 +1593,9 @@ function GetFanartMoviePoster {
                 }
             }
         }
-        if ($null -eq $ids[0] -and $null -eq $ids[1]) {
+        if (!$ids[0] -and !$ids[1]) {
             Write-Entry -Subtext "Cannot search on FANART, missing IDs..." -Path $global:configLogging -Color Yellow -log Warning
+            return
         }
         if (!$global:posterurl) {
             Write-Entry -Subtext "No movie match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1647,8 +1653,9 @@ function GetFanartMovieBackground {
             }
         }
     }
-    if ($null -eq $ids[0] -and $null -eq $ids[1]) {
+    if (!$ids[0] -and !$ids[1]) {
         Write-Entry -Subtext "Cannot search on FANART, missing IDs..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if (!$global:posterurl) {
         Write-Entry -Subtext "No movie match or background found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1713,6 +1720,7 @@ function GetFanartShowPoster {
             if ($global:EffectivePrimaryProvider -eq 'FANART') {
                 $global:Fallback = "TMDB"
             }
+            return
         }
         if (!$global:posterurl) {
             Write-Entry -Subtext "No show match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1757,6 +1765,8 @@ function GetFanartShowPoster {
         }
         Else {
             Write-Entry -Subtext "Cannot search on FANART, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+            if ($global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = 'TMDB' }
+            return
         }
         if (!$global:posterurl) {
             Write-Entry -Subtext "No show match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1817,6 +1827,7 @@ function GetFanartShowBackground {
     }
     Else {
         Write-Entry -Subtext "Cannot search on FANART, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if (!$global:posterurl) {
         Write-Entry -Subtext "No show match or background found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1920,6 +1931,7 @@ function GetFanartSeasonPoster {
         }
         Else {
             Write-Entry -Subtext "Cannot search on FANART, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+            return
         }
         if ($global:posterurl) {
             Write-Entry -Subtext "Found season poster on Fanart" -Path $global:configLogging -Color Cyan -log Info
@@ -1970,6 +1982,7 @@ function GetFanartSeasonPoster {
         }
         Else {
             Write-Entry -Subtext "Cannot search on FANART, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+            return
         }
         if ($global:posterurl) {
             return $global:posterurl
