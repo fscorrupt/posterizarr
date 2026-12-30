@@ -2160,6 +2160,34 @@ class DirectoryIndex:
                     self.by_stripped_noyear[(s_noyear, y_val)] = d
 
 
+_ASSET_PROVIDER_ID_RE = re.compile(r'[\[\{](imdb|tmdb|tvdb)-([a-z0-9]+)[\]\}]', re.IGNORECASE)
+
+
+def _cached_asset_matches_item(
+    cached_path: Path,
+    root_folder: str = "",
+    imdb_id: Optional[str] = None,
+    tmdb_id: Optional[str] = None,
+    tvdb_id: Optional[str] = None,
+) -> bool:
+    """Return False if a cached asset folder embeds a provider ID that contradicts the item."""
+    folder_name = cached_path.parent.name
+    if root_folder and folder_name.lower() == str(root_folder).strip().lower():
+        return True
+    item_ids = {
+        "imdb": str(imdb_id).lower().strip() if imdb_id else "",
+        "tmdb": str(tmdb_id).lower().strip() if tmdb_id else "",
+        "tvdb": str(tvdb_id).lower().strip() if tvdb_id else "",
+    }
+    for match in _ASSET_PROVIDER_ID_RE.finditer(folder_name):
+        provider = match.group(1).lower()
+        folder_val = match.group(2).lower()
+        expected = item_ids.get(provider)
+        if expected and folder_val != expected:
+            return False
+    return True
+
+
 def find_clean_asset(
     assets_dir: Path,
     library_name: str,
@@ -5819,7 +5847,13 @@ async def _run_overlay_sync_task(
                     if _asset_type_includes(asset_type_filter, "poster"):
                         if cached_entry and cached_entry.get("clean_asset_path"):
                             c_p = Path(cached_entry["clean_asset_path"])
-                            if c_p.is_file():
+                            if c_p.is_file() and _cached_asset_matches_item(
+                                c_p,
+                                root_folder=root_f,
+                                imdb_id=item.get("imdb_id"),
+                                tmdb_id=item.get("tmdb_id"),
+                                tvdb_id=item.get("tvdb_id"),
+                            ):
                                 clean_asset = c_p
 
                         if not clean_asset:
@@ -5853,7 +5887,13 @@ async def _run_overlay_sync_task(
                     if backdrop_enabled and _asset_type_includes(asset_type_filter, "background"):
                         if cached_backdrop_entry and cached_backdrop_entry.get("clean_asset_path"):
                             cb_p = Path(cached_backdrop_entry["clean_asset_path"])
-                            if cb_p.is_file():
+                            if cb_p.is_file() and _cached_asset_matches_item(
+                                cb_p,
+                                root_folder=root_f,
+                                imdb_id=item.get("imdb_id"),
+                                tmdb_id=item.get("tmdb_id"),
+                                tvdb_id=item.get("tvdb_id"),
+                            ):
                                 clean_backdrop = cb_p
                         if not clean_backdrop:
                             clean_backdrop = find_clean_asset(
