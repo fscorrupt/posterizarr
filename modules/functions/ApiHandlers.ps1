@@ -2743,19 +2743,29 @@ function GetTVDBTitleCard {
     if ($global:tvdbid) {
         $global:TVDBAssetChangeUrl = "https://thetvdb.com/dereferrer/series/$global:tvdbid"
         Write-Entry -Subtext "Searching on TVDB for: $global:show_name 'Season $global:season_number - Episode $global:episodenumber' Title Card - TVDBID: $global:tvdbid" -Path $global:configLogging -Color Cyan -log Info
-        $allEpisodes = [System.Collections.Generic.List[object]]::new()
+        $slug = $null
+        $response = $null
         $page = 0
 
         do {
             try {
                 $response = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/series/$($global:tvdbid)/episodes/default?page=$page" -Method GET -Headers $global:tvdbheader).content | ConvertFrom-Json
                 $episodes = $response.data.episodes
-                $seriesData = $response.data
+                if ($response.data.series.slug) { $slug = $response.data.series.slug }
+                $global:NoLangImageUrl = $episodes | Where-Object {
+                    $_.seasonNumber -eq $global:season_number -and $_.number -eq $global:episodenumber -and
+                    -not [string]::IsNullOrWhiteSpace($_.image)
+                } | Select-Object -First 1
+                if ($global:NoLangImageUrl) {
+                    $global:posterurl = $global:NoLangImageUrl.image
+                    Write-Entry -Subtext "Found Title Card on TVDB" -Path $global:configLogging -Color Blue -log Info
+                    $global:TextlessPoster = $true
+                    $global:PosterWithText = $null
+                    $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$slug/episodes/$($global:NoLangImageUrl.id)"
 
-                if ($episodes) {
-                    $allEpisodes.Add($seriesData)
-                    $page++
+                    return $global:NoLangImageUrl.image
                 }
+                $page++
             }
             catch {
                 Write-AssetProviderRequestFailure -Provider 'TVDB' -ErrorRecord $_
@@ -2765,31 +2775,9 @@ function GetTVDBTitleCard {
             }
         } while ($episodes -and $episodes.Count -gt 0)
 
-        # Now $allEpisodes contains all the episodes retrieved from the API
-
         if ($response) {
-            if ($allEpisodes.episodes) {
-                $global:NoLangImageUrl = $allEpisodes.episodes | Where-Object { $_.seasonNumber -eq $global:season_number -and $_.number -eq $global:episodenumber }
-                if ($global:NoLangImageUrl.image) {
-                    $global:posterurl = $global:NoLangImageUrl.image
-                    Write-Entry -Subtext "Found Title Card on TVDB" -Path $global:configLogging -Color Blue -log Info
-                    $global:TextlessPoster = $true
-                    $global:PosterWithText = $null
-                    $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($allEpisodes[0].series.slug)/episodes/$($global:NoLangImageUrl.id)"
-
-                    return $global:NoLangImageUrl.image
-                }
-                Else {
-                    Write-Entry -Subtext "No Title Card found on TVDB" -Path $global:configLogging -Color Yellow -log Warning
-                    $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($allEpisodes[0].series.slug)/#artwork"
-
-                }
-            }
-            Else {
-                Write-Entry -Subtext "No Title Card found on TVDB" -Path $global:configLogging -Color Yellow -log Warning
-                $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($allEpisodes[0].series.slug)/#artwork"
-
-            }
+            Write-Entry -Subtext "No Title Card found on TVDB" -Path $global:configLogging -Color Yellow -log Warning
+            if ($slug) { $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$slug/#artwork" }
         }
         Else {
             Write-Entry -Subtext "TVDB API response is null" -Path $global:configLogging -Color Yellow -log Warning
