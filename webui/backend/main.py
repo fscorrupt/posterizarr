@@ -20339,11 +20339,33 @@ async def tautulli_webhook(request: Request):
 
         logger.info(f"Creating Tautulli trigger file: {file_path}")
 
+        allowed_tautulli_keys = {
+            "ratingkey": "RatingKey",
+            "parentratingkey": "parentratingkey",
+            "grandparentratingkey": "grandparentratingkey",
+            "mediatype": "mediatype",
+        }
+
+        sanitized_lines = []
+        for key, value in payload.items():
+            if not value:
+                continue
+            canonical_key = allowed_tautulli_keys.get(str(key).strip().lower())
+            if not canonical_key:
+                logger.warning(f"Ignoring disallowed Tautulli webhook key: {key}")
+                continue
+            val_str = str(value).strip()
+            if not val_str:
+                continue
+            if any(ch in val_str for ch in ("\r", "\n", "\x00")):
+                raise HTTPException(status_code=400, detail=f"Invalid characters in Tautulli parameter '{canonical_key}'")
+            sanitized_lines.append(f"[{canonical_key}]: {val_str}\n")
+
+        if not sanitized_lines:
+            raise HTTPException(status_code=400, detail="No valid Tautulli parameters provided")
+
         with open(file_path, "w", encoding="utf-8") as f:
-            for key, value in payload.items():
-                # Only write keys that have values.
-                if value:
-                    f.write(f"[{key}]: {value}\n")
+            f.writelines(sanitized_lines)
 
         return {
             "success": True,
@@ -20351,6 +20373,8 @@ async def tautulli_webhook(request: Request):
             "file": str(file_path)
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error processing Tautulli webhook: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")

@@ -178,12 +178,18 @@ function ScriptSchedule {
                     }
                 } Else {
                     $IsTautulli = $true
-                    $ScriptArgs = "-Tautulli"
+                    $ScriptArgs = @("-Tautulli")
+                    $AllowedTautulliArgs = @("RatingKey", "parentratingkey", "grandparentratingkey", "mediatype")
                     foreach ($line in $triggerargs) {
-                        if ($line -match '^\[(.+)\]: (.+)$') {
+                        if ($line -match '^\[([A-Za-z0-9_]+)\]: (.+)$') {
                             $arg_name = $matches[1]
-                            $arg_value = $matches[2]
-                            $Scriptargs += " -$arg_name $arg_value"
+                            $arg_value = $matches[2].Trim()
+                            if ($AllowedTautulliArgs -icontains $arg_name) {
+                                $ScriptArgs += "-$arg_name"
+                                $ScriptArgs += $arg_value
+                            } else {
+                                Write-Warning "Ignoring disallowed Tautulli trigger argument: $arg_name"
+                            }
                         }
                     }
                 }
@@ -202,8 +208,8 @@ function ScriptSchedule {
 
                     $global:LASTEXITCODE = 0
                     if ($IsTautulli) {
-                        Write-Host "Calling Posterizarr with these args: $ScriptArgs"
-                        pwsh -Command "$env:APP_ROOT/Posterizarr.ps1 $ScriptArgs"
+                        Write-Host "Calling Posterizarr with these args: $($ScriptArgs -join ' ')"
+                        pwsh -File "$env:APP_ROOT/Posterizarr.ps1" @ScriptArgs
                     } else {
                         Write-Host "Calling Posterizarr with these args: $($ScriptArgs -join ' ')"
 
