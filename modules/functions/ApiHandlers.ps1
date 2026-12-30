@@ -1057,12 +1057,14 @@ function GetTMDBSeasonPoster {
     }
 }
 function GetTMDBShowBackground {
+    param ([ref]$LookupCompleted)
     Write-Entry -Subtext "Searching on TMDB for a show background - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
         return
     }
     if ($global:BackgroundPreferTextless -eq $true) {
+        $response = $null
         try {
             $response = (Invoke-WebRequest -Uri "https://api.themoviedb.org/3/tv/$($global:tmdbid)?append_to_response=images&language=xx&include_image_language=$($global:PreferredBackgroundLanguageOrderTMDB -join ',')" -Method GET -Headers $global:headers -ErrorAction SilentlyContinue -WarningAction SilentlyContinue).content | ConvertFrom-Json -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         }
@@ -1071,6 +1073,7 @@ function GetTMDBShowBackground {
             $global:TMDBAssetChangeUrl = "https://www.themoviedb.org/tv/$($global:tmdbid)/images/backdrops"
 
         }
+        if ($LookupCompleted -and $response.images.backdrops -is [array]) { $LookupCompleted.Value = $true }
         if ($response) {
             if ($response.images.backdrops) {
                 if ($global:WidthHeightFilter -eq 'true') {
@@ -1819,6 +1822,7 @@ function GetFanartShowPoster {
     }
 }
 function GetFanartShowBackground {
+    param ([ref]$LookupCompleted)
     if (-not $global:FanartTvAPIKey) { return }
     $global:Fallback = $null
     Write-Entry -Subtext "Searching on Fanart.tv for a Background poster" -Path $global:configLogging -Color Cyan -log Info
@@ -1830,6 +1834,7 @@ function GetFanartShowBackground {
             Write-AssetProviderRequestFailure -Provider 'Fanart.tv' -ErrorRecord $_ -WarningOnly -SuppressNotFoundWarning
             $entrytemp = $null
         }
+        if ($LookupCompleted -and $null -ne $entrytemp) { $LookupCompleted.Value = $true }
         if ($entrytemp -and $entrytemp.showbackground) {
             $plain = $entrytemp.showbackground | Where-Object { $_.lang -eq '' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
             if (!$plain) {

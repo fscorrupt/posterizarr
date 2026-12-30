@@ -2911,6 +2911,9 @@ function Invoke-ShowPosterCreation {
                                 'TMDB' { if ($entry.tmdbid) { $global:posterurl = GetTMDBShowBackground } }
                                 'FANART' { $global:posterurl = GetFanartShowBackground }
                             }
+                            # Textless-only mode also prefers textless. Retry failed requests, but skip completed lookups.
+                            $tmdbBackgroundChecked = $false
+                            $fanartBackgroundChecked = $false
                             if ($global:BackgroundPreferTextless -eq $true) {
                                 if (!$global:TextlessPoster -and $global:fanartfallbackposterurl) {
                                     $global:posterurl = $global:fanartfallbackposterurl
@@ -2924,14 +2927,14 @@ function Invoke-ShowPosterCreation {
                                 }
                                 if ($global:EffectivePrimaryProvider -eq 'TVDB' -and !$global:posterurl) {
                                     if ($entry.tmdbid) {
-                                        $global:posterurl = GetTMDBShowBackground
+                                        $global:posterurl = GetTMDBShowBackground -LookupCompleted ([ref]$tmdbBackgroundChecked)
                                         if ($global:posterurl) {
                                             $global:IsFallback = $true
                                         }
                                         $global:FallbackText = 'True-Background'
                                     }
                                     if (!$global:posterurl) {
-                                        $global:posterurl = GetFanartShowBackground
+                                        $global:posterurl = GetFanartShowBackground -LookupCompleted ([ref]$fanartBackgroundChecked)
                                         if ($global:posterurl) {
                                             $global:IsFallback = $true
                                         }
@@ -2941,12 +2944,12 @@ function Invoke-ShowPosterCreation {
                             }
                             if ($global:BackgroundOnlyTextless -and !$global:posterurl) {
                                 if ($global:EffectivePrimaryProvider -eq 'TVDB') {
-                                    if ($entry.tmdbid) {
+                                    if ($entry.tmdbid -and !$tmdbBackgroundChecked) {
                                         $global:posterurl = GetTMDBShowBackground
                                         $global:IsFallback = $true
                                         $global:FallbackText = 'True-Background'
                                     }
-                                    if (!$global:posterurl) {
+                                    if (!$global:posterurl -and !$fanartBackgroundChecked) {
                                         $global:posterurl = GetFanartShowBackground
                                         $global:IsFallback = $true
                                         $global:FallbackText = 'True-Background'
