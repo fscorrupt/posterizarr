@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T20:31:06.367816+00:00",
+  "generatedAt": "2026-12-30T22:16:15.977039+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1016,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3988445,
+    "totalPulls": 3988884,
     "totalPullsFormatted": "3.99M",
-    "last30dPulls": 1143196,
+    "last30dPulls": 1143635,
     "last30dDays": 30,
-    "avgDailyPulls": 38107,
+    "avgDailyPulls": 38121,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 10272
+        "pulls": 10711
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2636,
-        "humanCommits": 1244,
+        "totalCommits": 2638,
+        "humanCommits": 1245,
         "mergeCommits": 231,
-        "botCommits": 1161,
-        "linesAdded": 307571,
-        "linesDeleted": 151263,
-        "netLines": 156308,
+        "botCommits": 1162,
+        "linesAdded": 307613,
+        "linesDeleted": 151265,
+        "netLines": 156348,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          141
+          142
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          52775
+          52817
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           232,
           220,
-          246,
+          247,
           234,
           178,
           77,
@@ -1082,10 +1082,10 @@
           28,
           35,
           24,
-          4
+          5
         ],
         "peakHour": 8,
-        "nightOwlPct": 5.8,
+        "nightOwlPct": 5.9,
         "codingPersona": "Early Bird Engineer",
         "activeDays": 232,
         "longestStreak": {
@@ -1095,7 +1095,7 @@
         },
         "busiestDay": {
           "date": "2026-12-30",
-          "commits": 41,
+          "commits": 42,
           "sampleSubject": "Batch SILO detail fetches safely"
         },
         "firstCommit": {
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-30",
-          "hash": "00b2a577",
-          "subject": "fix(security): authenticate /ws/logs and redact validation error logs"
+          "hash": "9a80a3d3",
+          "subject": "Validate cached asset provider IDs"
         },
         "contributors": {
           "total": 17,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1176,
+              "commits": 1177,
               "sharePct": 94.5,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1032,
-            "linesAdded": 176295,
+            "touches": 1033,
+            "linesAdded": 176337,
             "sharePct": 22.2
           },
           {
@@ -1201,14 +1201,14 @@
             "label": "Documentation",
             "touches": 664,
             "linesAdded": 120485,
-            "sharePct": 14.3
+            "sharePct": 14.2
           },
           {
             "id": "other",
             "label": "Config & Other",
             "touches": 212,
             "linesAdded": 155324,
-            "sharePct": 4.6
+            "sharePct": 4.5
           },
           {
             "id": "infra",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 776
+            "commits": 777
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 242
+            "commits": 243
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 11.0,
-        "commitsDelta": 123,
+        "commitsDeltaPct": 11.1,
+        "commitsDelta": 124,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 12,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1244,
-      "totalCommits": 2636,
-      "linesAdded": 307571,
+      "humanCommits": 1245,
+      "totalCommits": 2638,
+      "linesAdded": 307613,
       "releases": 71,
       "contributors": 17,
       "activeDays": 232,
