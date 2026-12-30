@@ -11409,7 +11409,7 @@ export default function DynamicOverlays() {
                     {/* Guidelines Overlay (Rule of Thirds, Center Crosshair, Snap Guides) */}
                     {renderGuidelinesOverlay(isLandscapeFormat(previewTemplate))}
                     {showAssetGuides && <AssetPreviewGuides config={serverConfig} template={previewTemplate} />}
-                    {showSiloLiveBadges && <SiloLiveBadgesOverlay siloOverlays={siloLiveOverlays} />}
+                    {showSiloLiveBadges && <SiloLiveBadgesOverlay siloOverlays={siloLiveOverlays} template={previewTemplate} />}
                     {previewSprites?.template_type === previewTemplate && previewSprites.sprites.flatMap((sprite) => {
                       const bounds = getBadgeBounds(sprite.key);
                       return (sprite.parts || [{ ...sprite, order: 0 }]).map((part) => ({
@@ -11483,7 +11483,7 @@ export default function DynamicOverlays() {
                         }`}
                       />
                       {showAssetGuides && <AssetPreviewGuides config={serverConfig} template={previewTemplate} />}
-                    {showSiloLiveBadges && <SiloLiveBadgesOverlay siloOverlays={siloLiveOverlays} />}
+                    {showSiloLiveBadges && <SiloLiveBadgesOverlay siloOverlays={siloLiveOverlays} template={previewTemplate} />}
                     </div>
 
                     {/* Drag-and-drop file dropzone overlay in Rendered mode */}
