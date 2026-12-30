@@ -6788,7 +6788,7 @@ function Invoke-TitleCardCreation {
                                                                 $statusCode = $_.Exception.Message
                                                             }
                                                             Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                         }
                                                         Write-Entry -Subtext "Title Card url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -6985,7 +6985,7 @@ function Invoke-TitleCardCreation {
                                                                 $statusCode = $_.Exception.Message
                                                             }
                                                             Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                         }
                                                         Write-Entry -Subtext "Title Card url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -7068,7 +7068,7 @@ function Invoke-TitleCardCreation {
                                                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                                    Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                                 }
                                                             }
                                                             try {
@@ -7086,7 +7086,7 @@ function Invoke-TitleCardCreation {
                                                                 # Log the error if the move operation fails
                                                                 Write-Entry -Subtext "Failed to move $EpisodeImage to $EpisodeImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                                                 Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                             }
                                                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
@@ -7130,7 +7130,7 @@ function Invoke-TitleCardCreation {
                                             }
                                             Else {
                                                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                 if ($global:BackgroundOnlyTextless) {
                                                     $episodetemp = New-Object psobject
                                                     $episodetemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $($global:FileNaming + " | " + $global:EPTitle)
@@ -7202,7 +7202,7 @@ function Invoke-TitleCardCreation {
                                                         Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                         $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                        Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                        Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                     }
                                                 }
                                                 elseif ($global:episodeid) {
