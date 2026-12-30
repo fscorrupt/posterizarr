@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T08:03:52.037781+00:00",
+  "generatedAt": "2026-12-30T08:23:36.111732+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1015,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3982061,
+    "totalPulls": 3982108,
     "totalPullsFormatted": "3.98M",
-    "last30dPulls": 1136812,
+    "last30dPulls": 1136859,
     "last30dDays": 30,
-    "avgDailyPulls": 37894,
+    "avgDailyPulls": 37895,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 3888
+        "pulls": 3935
       }
     ]
   },
@@ -1007,14 +1007,14 @@
         ]
       },
       "git": {
-        "totalCommits": 2560,
-        "humanCommits": 1204,
+        "totalCommits": 2562,
+        "humanCommits": 1205,
         "mergeCommits": 208,
-        "botCommits": 1148,
-        "linesAdded": 305495,
-        "linesDeleted": 150913,
-        "netLines": 154582,
-        "filesTouched": 537,
+        "botCommits": 1149,
+        "linesAdded": 306639,
+        "linesDeleted": 150926,
+        "netLines": 155713,
+        "filesTouched": 540,
         "monthlyCommits": [
           130,
           67,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          101
+          102
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          50699
+          51843
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           232,
           220,
-          206,
+          207,
           234,
           178,
           77,
@@ -1068,7 +1068,7 @@
           9,
           117,
           157,
-          153,
+          154,
           127,
           77,
           87,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-30",
-          "hash": "ec050c57",
-          "subject": "Batch SILO detail fetches safely"
+          "hash": "a87f7973",
+          "subject": "Add Silo live badge integration"
         },
         "contributors": {
           "total": 15,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1169,
+              "commits": 1170,
               "sharePct": 97.1,
               "isNew": false
             },
@@ -1178,30 +1178,30 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1493,
-            "linesAdded": 176011,
-            "sharePct": 32.5
+            "touches": 1502,
+            "linesAdded": 177155,
+            "sharePct": 32.6
           },
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
             "touches": 1128,
             "linesAdded": 178228,
-            "sharePct": 24.6
+            "sharePct": 24.5
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1024,
-            "linesAdded": 174781,
+            "touches": 1028,
+            "linesAdded": 175925,
             "sharePct": 22.3
           },
           {
             "id": "docs",
             "label": "Documentation",
-            "touches": 659,
-            "linesAdded": 119245,
-            "sharePct": 14.4
+            "touches": 660,
+            "linesAdded": 120389,
+            "sharePct": 14.3
           },
           {
             "id": "other",
@@ -1228,15 +1228,15 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 768
+            "commits": 769
           },
           {
             "label": "Docs & Guides",
-            "commits": 246
+            "commits": 247
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 237
+            "commits": 238
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1244,7 +1244,7 @@
           },
           {
             "label": "Translations & i18n",
-            "commits": 146
+            "commits": 147
           },
           {
             "label": "Collections & Title Cards",
@@ -1260,9 +1260,9 @@
           }
         ],
         "codebaseSnapshot": {
-          "totalFiles": 513,
+          "totalFiles": 516,
           "psModules": 29,
-          "frontendComponents": 118,
+          "frontendComponents": 120,
           "docPages": 37
         }
       },
@@ -1360,12 +1360,12 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 7.4,
-        "commitsDelta": 83,
+        "commitsDeltaPct": 7.5,
+        "commitsDelta": 84,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 10,
-        "linesDeltaPct": 20.3,
+        "linesDeltaPct": 20.8,
         "starsDeltaPct": -32.7,
         "prevMonthlyCommits": [
           36,
@@ -1431,16 +1431,16 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1204,
-      "totalCommits": 2560,
-      "linesAdded": 305495,
+      "humanCommits": 1205,
+      "totalCommits": 2562,
+      "linesAdded": 306639,
       "releases": 71,
       "contributors": 15,
       "activeDays": 232,
       "starsGained": 345,
       "mergedPRs": 164,
       "closedIssues": 86,
-      "totalFiles": 513
+      "totalFiles": 516
     }
   ],
   "telemetry": null
