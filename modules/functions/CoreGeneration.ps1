@@ -360,7 +360,7 @@ function Invoke-MoviePosterCreation {
                                             $statusCode = $_.Exception.Message
                                         }
                                         Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie poster for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                     }
                                     Write-Entry -Subtext "Poster url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -579,7 +579,7 @@ function Invoke-MoviePosterCreation {
                                                             $statusCode = $_.Exception.Message
                                                         }
                                                         Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie poster for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                     }
                                                     # Only apply color if enabled AND color is defined
                                                     $_chkLogo = if ($LogoImage -and (Test-Path $LogoImage)) { $LogoImage } elseif ($LogoSource -and (Test-Path $LogoSource)) { $LogoSource } else { $null }
@@ -744,7 +744,7 @@ function Invoke-MoviePosterCreation {
                                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                    Write-Entry -Subtext "[ERROR-HERE] Movie poster for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                 }
                                             }
                                             try {
@@ -762,7 +762,7 @@ function Invoke-MoviePosterCreation {
                                                 # Log the error if the move operation fails
                                                 Write-Entry -Subtext "Failed to move $PosterImage to $PosterImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                                 Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie poster for '$($entry.title)' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                             }
                                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
@@ -807,7 +807,7 @@ function Invoke-MoviePosterCreation {
                             Else {
                                 Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie poster for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                 $movietemp = New-Object psobject
                                 $movietemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $Titletext
@@ -877,7 +877,7 @@ function Invoke-MoviePosterCreation {
                                         Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                         $global:errorCount = Increment-GlobalStat 'errorCount'
-                                        Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        Write-Entry -Subtext "[ERROR-HERE] Movie poster for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                     }
                                 }
                                 elseif ($entry.Id) {
@@ -1175,7 +1175,7 @@ function Invoke-MoviePosterCreation {
                                             $statusCode = $_.Exception.Message
                                         }
                                         Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie background for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                     }
                                     Write-Entry -Subtext "Poster url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -1394,7 +1394,7 @@ function Invoke-MoviePosterCreation {
                                                             $statusCode = $_.Exception.Message
                                                         }
                                                         Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie background for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                     }
                                                     # Only apply color if enabled AND color is defined
@@ -1558,7 +1558,7 @@ function Invoke-MoviePosterCreation {
                                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                    Write-Entry -Subtext "[ERROR-HERE] Movie background for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                 }
                                             }
                                             try {
@@ -1576,7 +1576,7 @@ function Invoke-MoviePosterCreation {
                                                 # Log the error if the move operation fails
                                                 Write-Entry -Subtext "Failed to move $backgroundImage to $backgroundImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                                 Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie background for '$($entry.title)' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                             }
                                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
@@ -1621,7 +1621,7 @@ function Invoke-MoviePosterCreation {
                             Else {
                                 Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie background for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                 $moviebackgroundtemp = New-Object psobject
                                 $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $Titletext
@@ -1690,7 +1690,7 @@ function Invoke-MoviePosterCreation {
                                         Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                         $global:errorCount = Increment-GlobalStat 'errorCount'
-                                        Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        Write-Entry -Subtext "[ERROR-HERE] Movie background for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                     }
                                 }
                                 elseif ($entry.Id) {
@@ -1725,14 +1725,14 @@ function Invoke-MoviePosterCreation {
                 Write-Entry -Message "Rootfolder value: $($entry.RootFoldername)" -Path $global:configLogging -Color Cyan -log Debug
                 Write-Entry -Message "Path value: $($entry.Path)" -Path $global:configLogging -Color Cyan -log Debug
                 Write-Entry -Message "Missing RootFolder for: $($entry.title) - you have to manually create the poster for it..." -Path $global:configLogging -Color Red -log Error
-                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie for '$($entry.title)' - missing root folder. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
             }
         }
         catch {
             Write-Entry -Subtext "Error processing movie '$($entry.title)': $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
             write-Entry -Subtext "At line $($_.InvocationInfo.ScriptLineNumber)" -Path $global:configLogging -Color Red -log Error
-            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Movie for '$($entry.title)' - processing failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
             if ($global:PosterOnlyTextless) {
                 $moviebackgroundtemp = New-Object psobject
                 $moviebackgroundtemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $Titletext
@@ -2114,7 +2114,7 @@ function Invoke-ShowPosterCreation {
                                         $statusCode = $_.Exception.Message
                                     }
                                     Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show poster for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                 }
                                 Write-Entry -Subtext "Poster url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -2361,7 +2361,7 @@ function Invoke-ShowPosterCreation {
                                                         $statusCode = $_.Exception.Message
                                                     }
                                                     Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show poster for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                 }
                                                 # Only apply color if enabled AND color is defined
@@ -2526,7 +2526,7 @@ function Invoke-ShowPosterCreation {
                                                 Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                 $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                Write-Entry -Subtext "[ERROR-HERE] Show poster for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                             }
                                         }
                                         try {
@@ -2544,7 +2544,7 @@ function Invoke-ShowPosterCreation {
                                             # Log the error if the move operation fails
                                             Write-Entry -Subtext "Failed to move $PosterImage to $PosterImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                             Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show poster for '$($entry.title)' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                         }
                                         Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
@@ -2588,7 +2588,7 @@ function Invoke-ShowPosterCreation {
                         Else {
                             Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show poster for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                             $showtemp = New-Object psobject
                             $showtemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $Titletext
@@ -2658,7 +2658,7 @@ function Invoke-ShowPosterCreation {
                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                    Write-Entry -Subtext "[ERROR-HERE] Show poster for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                 }
                             }
                             elseif ($entry.Id) {
@@ -3011,7 +3011,7 @@ function Invoke-ShowPosterCreation {
                                         $statusCode = $_.Exception.Message
                                     }
                                     Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show background for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                 }
                                 Write-Entry -Subtext "Poster url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -3220,7 +3220,7 @@ function Invoke-ShowPosterCreation {
                                                         $statusCode = $_.Exception.Message
                                                     }
                                                     Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show background for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                 }
                                                 # Only apply color if enabled AND color is defined
@@ -3384,7 +3384,7 @@ function Invoke-ShowPosterCreation {
                                                 Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                 $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                Write-Entry -Subtext "[ERROR-HERE] Show background for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                             }
                                         }
                                         try {
@@ -3402,7 +3402,7 @@ function Invoke-ShowPosterCreation {
                                             # Log the error if the move operation fails
                                             Write-Entry -Subtext "Failed to move $backgroundImage to $backgroundImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                             Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show background for '$($entry.title)' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                         }
                                         $global:BackgroundCount = Increment-GlobalStat 'BackgroundCount'
@@ -3447,7 +3447,7 @@ function Invoke-ShowPosterCreation {
                         Else {
                             Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show background for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                             $showbackgroundtemp = New-Object psobject
                             $showbackgroundtemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $Titletext
@@ -3516,7 +3516,7 @@ function Invoke-ShowPosterCreation {
                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                    Write-Entry -Subtext "[ERROR-HERE] Show background for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                 }
                             }
                             elseif ($entry.Id) {
@@ -4084,7 +4084,7 @@ function Invoke-ShowPosterCreation {
                                                 $statusCode = $_.Exception.Message
                                             }
                                             Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Season $global:SeasonNumber poster for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                         }
                                         Write-Entry -Subtext "Poster url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -4325,7 +4325,7 @@ function Invoke-ShowPosterCreation {
                                                                         $statusCode = $_.Exception.Message
                                                                     }
                                                                     Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Season $global:SeasonNumber poster for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                                 }
 
                                                                 $_chkLogo = if ($LogoImage -and (Test-Path $LogoImage)) { $LogoImage } elseif ($LogoSource -and (Test-Path $LogoSource)) { $LogoSource } else { $null }
@@ -4410,7 +4410,7 @@ function Invoke-ShowPosterCreation {
                                                 $statusCode = $_.Exception.Message
                                             }
                                             Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Season $global:SeasonNumber poster for '$($entry.title)' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                         }
                                         Write-Entry -Subtext "Poster url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -4506,7 +4506,7 @@ function Invoke-ShowPosterCreation {
                                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                    Write-Entry -Subtext "[ERROR-HERE] Season $global:SeasonNumber poster for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                 }
                                             }
                                             try {
@@ -4524,7 +4524,7 @@ function Invoke-ShowPosterCreation {
                                                 # Log the error if the move operation fails
                                                 Write-Entry -Subtext "Failed to move $SeasonImage to $SeasonImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                                 Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Season $global:SeasonNumber poster for '$($entry.title)' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                             }
                                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
@@ -4570,7 +4570,7 @@ function Invoke-ShowPosterCreation {
                             Else {
                                 Write-Entry -Subtext "Missing poster URL for: $($entry.title)" -Path $global:configLogging  -Color Red -log Error
                                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Season $global:SeasonNumber poster for '$($entry.title)' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                 $seasontemp = New-Object psobject
                                 $loggedSeasonTitle = if (-not [string]::IsNullOrWhiteSpace($global:seasonTitle)) { $global:seasonTitle } else { "Season " + $global:SeasonNumber }
@@ -4640,7 +4640,7 @@ function Invoke-ShowPosterCreation {
                                         Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                         $global:errorCount = Increment-GlobalStat 'errorCount'
-                                        Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        Write-Entry -Subtext "[ERROR-HERE] Season $global:SeasonNumber poster for '$($entry.title)' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                     }
                                 }
                                 elseif ($UseOtherMediaServer -eq 'true' -and $global:SeasonRatingKey) {
@@ -4667,7 +4667,7 @@ function Invoke-ShowPosterCreation {
             Write-Entry -Message "Rootfolder value: $($entry.RootFoldername)" -Path $global:configLogging -Color Cyan -log Debug
             Write-Entry -Message "Path value: $($entry.Path)" -Path $global:configLogging -Color Cyan -log Debug
             Write-Entry -Message "Missing RootFolder for: $($entry.title) - you have to manually create the poster for it..." -Path $global:configLogging -Color Red -log Error
-            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Show for '$($entry.title)' - missing root folder. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
         }
 
@@ -5171,7 +5171,7 @@ function Invoke-TitleCardCreation {
                                             $statusCode = $_.Exception.Message
                                         }
                                         Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                     }
                                     if ($global:TempImagecopied -ne 'true') {
@@ -5213,7 +5213,7 @@ function Invoke-TitleCardCreation {
                                 # Check temp image
                                 if ((Get-ChildItem -LiteralPath $EpisodeTempImage -ErrorAction SilentlyContinue).length -eq '0') {
                                     Write-Entry -Subtext "Temp image is corrupt, cannot proceed" -Path $global:configLogging -Color Red -log Error
-                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                    $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - corrupt temporary image. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                 }
                                 Else {
@@ -5386,7 +5386,7 @@ function Invoke-TitleCardCreation {
                                             $statusCode = $_.Exception.Message
                                         }
                                         Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                     }
                                     Write-Entry -Subtext "Title Card url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -5469,7 +5469,7 @@ function Invoke-TitleCardCreation {
                                                 Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                 $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                             }
                                         }
                                         try {
@@ -5497,7 +5497,7 @@ function Invoke-TitleCardCreation {
                                             # Log the error if the move operation fails
                                             Write-Entry -Subtext "Failed to move $EpisodeImage to $EpisodeImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                             Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                         }
                                         Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
@@ -5541,7 +5541,7 @@ function Invoke-TitleCardCreation {
                         }
                         Else {
                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                             if ($global:BackgroundOnlyTextless) {
                                 $episodetemp = New-Object psobject
                                 $episodetemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $($global:FileNaming + " | " + $global:EPTitle)
@@ -5614,7 +5614,7 @@ function Invoke-TitleCardCreation {
                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                    Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                 }
                             }
                             elseif ($global:episodeid) {
@@ -5970,7 +5970,7 @@ function Invoke-TitleCardCreation {
                                             $statusCode = $_.Exception.Message
                                         }
                                         Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                     }
                                     Write-Entry -Subtext "Title Card url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -6170,7 +6170,7 @@ function Invoke-TitleCardCreation {
                                             $statusCode = $_.Exception.Message
                                         }
                                         Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                        $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                     }
                                     Write-Entry -Subtext "Title Card url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -6253,7 +6253,7 @@ function Invoke-TitleCardCreation {
                                                 Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                 $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                             }
                                         }
                                         try {
@@ -6281,7 +6281,7 @@ function Invoke-TitleCardCreation {
                                             # Log the error if the move operation fails
                                             Write-Entry -Subtext "Failed to move $EpisodeImage to $EpisodeImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                             Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                         }
                                         Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
@@ -6325,7 +6325,7 @@ function Invoke-TitleCardCreation {
                         }
                         Else {
                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                             if ($global:BackgroundOnlyTextless) {
                                 $episodetemp = New-Object psobject
                                 $episodetemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $($global:FileNaming + " | " + $global:EPTitle)
@@ -6397,7 +6397,7 @@ function Invoke-TitleCardCreation {
                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                    Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                 }
                             }
                             elseif ($global:episodeid) {
@@ -6788,7 +6788,7 @@ function Invoke-TitleCardCreation {
                                                                 $statusCode = $_.Exception.Message
                                                             }
                                                             Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                         }
                                                         Write-Entry -Subtext "Title Card url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -6985,7 +6985,7 @@ function Invoke-TitleCardCreation {
                                                                 $statusCode = $_.Exception.Message
                                                             }
                                                             Write-Entry -Subtext "An error occurred while downloading the artwork: $statusCode" -Path $global:configLogging -Color Red -log Error
-                                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                            $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - download failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                         }
                                                         Write-Entry -Subtext "Title Card url: $(RedactMediaServerUrl -url $global:posterurl)" -Path $global:configLogging -Color White -log Info
@@ -7068,7 +7068,7 @@ function Invoke-TitleCardCreation {
                                                                     Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                                     $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                                    Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                                    Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                                 }
                                                             }
                                                             try {
@@ -7086,7 +7086,7 @@ function Invoke-TitleCardCreation {
                                                                 # Log the error if the move operation fails
                                                                 Write-Entry -Subtext "Failed to move $EpisodeImage to $EpisodeImageoriginal." -Path $global:configLogging -Color Red -Log Error
                                                                 Write-Entry -Subtext "Error: $_" -Path $global:configLogging -Color Red -Log Error
-                                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - failed to move file. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
 
                                                             }
                                                             Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
@@ -7130,7 +7130,7 @@ function Invoke-TitleCardCreation {
                                             }
                                             Else {
                                                 Write-Entry -Subtext "--------------------------------------------------------------------------------" -Path $global:configLogging  -Color White -log Info
-                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                $global:errorCount = Increment-GlobalStat 'errorCount'; Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - no artwork URL. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                 if ($global:BackgroundOnlyTextless) {
                                                     $episodetemp = New-Object psobject
                                                     $episodetemp | Add-Member -MemberType NoteProperty -Name "Title" -Value $($global:FileNaming + " | " + $global:EPTitle)
@@ -7202,7 +7202,7 @@ function Invoke-TitleCardCreation {
                                                         Write-Entry -Subtext "Invoke-WebRequest failed at transport level: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
 
                                                         $global:errorCount = Increment-GlobalStat 'errorCount'
-                                                        Write-Entry -Subtext "[ERROR-HERE] See above. ^^^ errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
+                                                        Write-Entry -Subtext "[ERROR-HERE] Title card for '$($episode.'Show Name') S$global:season_number E$global:episodenumber' - upload failed. errorCount: $errorCount" -Path $global:configLogging -Color Red -log Error
                                                     }
                                                 }
                                                 elseif ($global:episodeid) {

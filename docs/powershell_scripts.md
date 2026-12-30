@@ -210,3 +210,4 @@ When reading the `Scriptlog.log` file, especially during parallel execution, you
 - **`[INFO]`**: The log severity level.
 - **`[T32]`**: The **Worker ID** (Runspace ID). Because multiple media items are processed in parallel, logs from different items will be mixed together. To track the execution flow of a single item, look for lines that share the exact same Worker ID (e.g., all lines with `[T32]`).
 - **`|ApiHandlers.ps1:L.439 |`**: The source script and line number where the log entry was generated.
+- **`[ERROR-HERE]`**: For artwork generation errors, read the title and failed operation on the marker line. Use its worker ID to find the corresponding details when other jobs log messages in between.
