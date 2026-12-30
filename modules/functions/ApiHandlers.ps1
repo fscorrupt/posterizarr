@@ -1496,6 +1496,18 @@ function GetTMDBTitleCard {
         }
     }
 }
+function Get-FanartTextPoster {
+    param ($Posters)
+
+    $available = $Posters | Where-Object { -not [string]::IsNullOrWhiteSpace($_.url) }
+    foreach ($lang in $global:PreferredLanguageOrderFanart) {
+        $match = $available | Where-Object lang -eq $lang | Select-Object -First 1
+        if ($match) { return $match }
+    }
+    # Keep the provider's first usable poster when none of the preferred languages match.
+    return $available | Select-Object -First 1
+}
+
 function GetFanartMoviePoster {
     if (-not $global:FanartTvAPIKey) { return }
     $global:Fallback = $null
@@ -1511,19 +1523,22 @@ function GetFanartMoviePoster {
                     $entrytemp = $null
                 }
                 if ($entrytemp -and $entrytemp.movieposter) {
-                    if (!($entrytemp.movieposter | Where-Object lang -eq '00')) {
+                    $plain = $entrytemp.movieposter | Where-Object { $_.lang -eq '00' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                    if (!$plain) {
                         Write-Entry -Subtext "PreferTextless Value: $global:PosterPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                         Write-Entry -Subtext "OnlyTextless Value: $global:PosterOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                         if ($global:PosterOnlyTextless -eq $false) {
-                            $global:posterurl = ($entrytemp.movieposter)[0].url
+                            $poster = Get-FanartTextPoster -Posters $entrytemp.movieposter
+                            if (!$poster) { continue }
+                            $global:posterurl = $poster.url
                             Write-Entry -Subtext "Found Poster with text on Fanart.tv"  -Path $global:configLogging -Color Blue -log Info
                             $global:PosterWithText = $true
-                            $global:FANARTAssetTextLang = ($entrytemp.movieposter)[0].lang
+                            $global:FANARTAssetTextLang = $poster.lang
                             $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
 
                             if ($global:EffectivePrimaryProvider -eq 'FANART') {
                                 $global:Fallback = "TMDB"
-                                $global:fanartfallbackposterurl = ($entrytemp.movieposter)[0].url
+                                $global:fanartfallbackposterurl = $poster.url
                             }
                         }
                         Else {
@@ -1534,7 +1549,7 @@ function GetFanartMoviePoster {
                         continue
                     }
                     Else {
-                        $global:posterurl = ($entrytemp.movieposter | Where-Object lang -eq '00')[0].url
+                        $global:posterurl = $plain.url
                         Write-Entry -Subtext "Found Textless Poster on Fanart.tv" -Path $global:configLogging -Color Green -log Info
                         $global:TextlessPoster = $true
                         $global:PosterWithText = $null
@@ -1671,20 +1686,23 @@ function GetFanartShowPoster {
                 $entrytemp = $null
             }
             if ($entrytemp -and $entrytemp.tvposter) {
-                if (!($entrytemp.tvposter | Where-Object lang -eq '00')) {
+                $plain = $entrytemp.tvposter | Where-Object { $_.lang -eq '00' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                if (!$plain) {
                     Write-Entry -Subtext "PreferTextless Value: $global:PosterPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                     Write-Entry -Subtext "OnlyTextless Value: $global:PosterOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                     if ($global:PosterOnlyTextless -eq $false) {
-                        $global:posterurl = ($entrytemp.tvposter)[0].url
+                        $poster = Get-FanartTextPoster -Posters $entrytemp.tvposter
+                        if (!$poster) { return }
+                        $global:posterurl = $poster.url
 
                         Write-Entry -Subtext "Found Poster with text on Fanart.tv" -Path $global:configLogging -Color Blue -log Info
                         $global:PosterWithText = $true
-                        $global:FANARTAssetTextLang = ($entrytemp.tvposter)[0].lang
+                        $global:FANARTAssetTextLang = $poster.lang
                         $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
 
                         if ($global:EffectivePrimaryProvider -eq 'FANART') {
                             $global:Fallback = "TMDB"
-                            $global:fanartfallbackposterurl = ($entrytemp.tvposter)[0].url
+                            $global:fanartfallbackposterurl = $poster.url
                         }
                     }
                     Else {
@@ -1698,7 +1716,7 @@ function GetFanartShowPoster {
                     continue
                 }
                 Else {
-                    $global:posterurl = ($entrytemp.tvposter | Where-Object lang -eq '00')[0].url
+                    $global:posterurl = $plain.url
                     Write-Entry -Subtext "Found Textless Poster on Fanart.tv" -Path $global:configLogging -Color Green -log Info
                     $global:TextlessPoster = $true
                     $global:PosterWithText = $null
