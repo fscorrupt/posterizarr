@@ -1567,8 +1567,9 @@ function GetFanartMoviePoster {
                 }
                 if ($entrytemp -and $entrytemp.movieposter) {
                     foreach ($lang in $global:PreferredLanguageOrderFanart) {
-                        if (($entrytemp.movieposter | Where-Object lang -eq "$lang")) {
-                            $global:posterurl = ($entrytemp.movieposter)[0].url
+                        $match = $entrytemp.movieposter | Where-Object { $_.lang -eq $lang -and $_.url } | Select-Object -First 1
+                        if ($match) {
+                            $global:posterurl = $match.url
                             if ($lang -eq '00') {
                                 Write-Entry -Subtext "Found Poster without Language on FANART" -Path $global:configLogging -Color Blue -log Info
                                 $global:TextlessPoster = $true
@@ -1734,9 +1735,10 @@ function GetFanartShowPoster {
                 $entrytemp = $null
             }
             if ($entrytemp -and $entrytemp.tvposter) {
-                foreach ($lang in $global:PreferredSeasonLanguageOrderFanart) {
-                    if (($entrytemp.tvposter | Where-Object lang -eq "$lang")) {
-                        $global:posterurl = ($entrytemp.tvposter)[0].url
+                foreach ($lang in $global:PreferredLanguageOrderFanart) {
+                    $match = $entrytemp.tvposter | Where-Object { $_.lang -eq $lang -and $_.url } | Select-Object -First 1
+                    if ($match) {
+                        $global:posterurl = $match.url
                         if ($lang -eq '00') {
                             Write-Entry -Subtext "Found Poster without Language on FANART" -Path $global:configLogging -Color Blue -log Info
                             $global:TextlessPoster = $true
