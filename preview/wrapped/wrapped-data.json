@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T08:23:36.111732+00:00",
+  "generatedAt": "2026-12-30T09:21:12.505540+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1015,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3982108,
+    "totalPulls": 3982364,
     "totalPullsFormatted": "3.98M",
-    "last30dPulls": 1136859,
+    "last30dPulls": 1137115,
     "last30dDays": 30,
-    "avgDailyPulls": 37895,
+    "avgDailyPulls": 37904,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 3935
+        "pulls": 4191
       }
     ]
   },
@@ -1007,12 +1007,12 @@
         ]
       },
       "git": {
-        "totalCommits": 2562,
-        "humanCommits": 1205,
+        "totalCommits": 2564,
+        "humanCommits": 1206,
         "mergeCommits": 208,
-        "botCommits": 1149,
-        "linesAdded": 306639,
-        "linesDeleted": 150926,
+        "botCommits": 1150,
+        "linesAdded": 306654,
+        "linesDeleted": 150941,
         "netLines": 155713,
         "filesTouched": 540,
         "monthlyCommits": [
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          102
+          103
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          51843
+          51858
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           232,
           220,
-          207,
+          208,
           234,
           178,
           77,
@@ -1069,7 +1069,7 @@
           117,
           157,
           154,
-          127,
+          128,
           77,
           87,
           61,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-30",
-          "hash": "a87f7973",
-          "subject": "Add Silo live badge integration"
+          "hash": "61e20861",
+          "subject": "Fix Silo overlay effect initialization"
         },
         "contributors": {
           "total": 15,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1170,
+              "commits": 1171,
               "sharePct": 97.1,
               "isNew": false
             },
@@ -1178,9 +1178,9 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1502,
-            "linesAdded": 177155,
-            "sharePct": 32.6
+            "touches": 1503,
+            "linesAdded": 177170,
+            "sharePct": 32.7
           },
           {
             "id": "core",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 769
+            "commits": 770
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 238
+            "commits": 239
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 7.5,
-        "commitsDelta": 84,
+        "commitsDeltaPct": 7.6,
+        "commitsDelta": 85,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 10,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1205,
-      "totalCommits": 2562,
-      "linesAdded": 306639,
+      "humanCommits": 1206,
+      "totalCommits": 2564,
+      "linesAdded": 306654,
       "releases": 71,
       "contributors": 15,
       "activeDays": 232,
