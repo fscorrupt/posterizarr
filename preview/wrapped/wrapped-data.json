@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T12:00:12.934277+00:00",
+  "generatedAt": "2026-12-30T12:02:28.215109+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1015,
     "forks": 43,
-    "openIssues": 14,
+    "openIssues": 13,
     "createdAt": "2024-02-02T10:09:57Z",
     "homepage": "https://fscorrupt.github.io/posterizarr/"
   },
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3984571,
+    "totalPulls": 3984721,
     "totalPullsFormatted": "3.98M",
-    "last30dPulls": 1139322,
+    "last30dPulls": 1139472,
     "last30dDays": 30,
-    "avgDailyPulls": 37977,
+    "avgDailyPulls": 37982,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 6398
+        "pulls": 6548
       }
     ]
   },
@@ -1007,10 +1007,10 @@
         ]
       },
       "git": {
-        "totalCommits": 2570,
-        "humanCommits": 1209,
+        "totalCommits": 2572,
+        "humanCommits": 1210,
         "mergeCommits": 208,
-        "botCommits": 1153,
+        "botCommits": 1154,
         "linesAdded": 306885,
         "linesDeleted": 151008,
         "netLines": 155877,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          106
+          107
         ],
         "monthlyLines": [
           5224,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           232,
           220,
-          211,
+          212,
           234,
           178,
           77,
@@ -1072,7 +1072,7 @@
           130,
           77,
           88,
-          61,
+          62,
           78,
           90,
           51,
@@ -1105,17 +1105,17 @@
         },
         "lastCommit": {
           "date": "2026-12-30",
-          "hash": "c7f6aaae",
-          "subject": "Index assets through directory aliases"
+          "hash": "68ee168b",
+          "subject": "Fix existing posters being regenerated through directory symlinks (#761)"
         },
         "contributors": {
-          "total": 15,
-          "newContributors": 13,
+          "total": 16,
+          "newContributors": 14,
           "topContributors": [
             {
               "name": "FSCorrupt",
               "commits": 1174,
-              "sharePct": 97.1,
+              "sharePct": 97.0,
               "isNew": false
             },
             {
@@ -1295,7 +1295,7 @@
         ]
       },
       "github": {
-        "mergedPRs": 164,
+        "mergedPRs": 165,
         "closedIssues": 86,
         "githubReleases": 71,
         "releaseHighlights": [
@@ -1361,10 +1361,10 @@
       "vsPrevYear": {
         "prevYear": "2025",
         "commitsDeltaPct": 7.9,
-        "commitsDelta": 88,
+        "commitsDelta": 89,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
-        "contributorsDelta": 10,
+        "contributorsDelta": 11,
         "linesDeltaPct": 20.9,
         "starsDeltaPct": -32.7,
         "prevMonthlyCommits": [
@@ -1431,14 +1431,14 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1209,
-      "totalCommits": 2570,
+      "humanCommits": 1210,
+      "totalCommits": 2572,
       "linesAdded": 306885,
       "releases": 71,
-      "contributors": 15,
+      "contributors": 16,
       "activeDays": 232,
       "starsGained": 345,
-      "mergedPRs": 164,
+      "mergedPRs": 165,
       "closedIssues": 86,
       "totalFiles": 516
     }
