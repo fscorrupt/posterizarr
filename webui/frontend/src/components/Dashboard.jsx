@@ -138,6 +138,7 @@ function Dashboard() {
   const [allLogs, setAllLogs] = useState([]);
   const [runtimeStatsRefreshTrigger, setRuntimeStatsRefreshTrigger] = useState(0);
   const wsRef = useRef(null);
+  const wsConnectingRef = useRef(false);
   const reconnectTimeoutRef = useRef(null);
   const logContainerRef = useRef(null);
   const userHasScrolled = useRef(false);
@@ -272,11 +273,27 @@ function Dashboard() {
     } catch(e){}
   }
 
-  const connectDashboardWebSocket = () => {
-    if (wsRef.current) return;
+  const connectDashboardWebSocket = async () => {
+    if (wsRef.current || wsConnectingRef.current) return;
+    wsConnectingRef.current = true;
     try {
       const logFile = status.current_mode ? getLogFileForMode(status.current_mode) : "Scriptlog.log";
-      const ws = new WebSocket(getWebSocketURL(logFile));
+      let wsUrl = getWebSocketURL(logFile);
+      try {
+        const tokenRes = await fetch(`${API_URL}/auth/ws-token`, { method: "POST" });
+        if (tokenRes.status === 401) {
+          setWsConnected(false);
+          return;
+        }
+        if (tokenRes.ok) {
+          const tokenData = await tokenRes.json();
+          if (tokenData.auth_required && tokenData.token) {
+            wsUrl += `&token=${encodeURIComponent(tokenData.token)}`;
+          }
+        }
+      } catch (e) {}
+      if (wsRef.current) return;
+      const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
       ws.onopen = () => setWsConnected(true);
       ws.onmessage = (event) => {
@@ -307,6 +324,7 @@ function Dashboard() {
         }, 3000);
       };
     } catch (e) { setWsConnected(false); wsRef.current = null; }
+    finally { wsConnectingRef.current = false; }
   };
 
   const disconnectDashboardWebSocket = () => {

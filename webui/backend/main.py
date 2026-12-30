@@ -2523,17 +2523,155 @@ app = FastAPI(title="Posterizarr Web UI", lifespan=lifespan)
 # Add exception handler for validation errors
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+import secrets
+
+_SENSITIVE_QUERY_KEYS = frozenset({
+    "api_key",
+    "apikey",
+    "secret",
+    "token",
+    "access_token",
+    "auth",
+    "password",
+    "pass",
+    "key",
+})
+
+_WS_LOG_TOKENS: Dict[str, float] = {}
+_WS_LOG_TOKEN_TTL_SECONDS = 60.0
+_WS_LOG_TOKEN_MAX = 256
+
+
+def _redact_url_for_log(raw_url: str) -> str:
+    """Redact sensitive query parameter values before writing URLs to logs."""
+    try:
+        parts = urlsplit(str(raw_url))
+        if not parts.query:
+            return str(raw_url)
+        pairs = parse_qsl(parts.query, keep_blank_values=True)
+        redacted = [
+            (k, "***REDACTED***" if k.lower() in _SENSITIVE_QUERY_KEYS else v)
+            for k, v in pairs
+        ]
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(redacted), parts.fragment))
+    except Exception:
+        return str(raw_url).split("?", 1)[0]
+
+
+def _prune_ws_log_tokens(now: Optional[float] = None) -> None:
+    current = time.monotonic() if now is None else now
+    expired = [tok for tok, exp in _WS_LOG_TOKENS.items() if exp <= current]
+    for tok in expired:
+        _WS_LOG_TOKENS.pop(tok, None)
+    if len(_WS_LOG_TOKENS) > _WS_LOG_TOKEN_MAX:
+        overflow = sorted(_WS_LOG_TOKENS.items(), key=lambda kv: kv[1])[: len(_WS_LOG_TOKENS) - _WS_LOG_TOKEN_MAX]
+        for tok, _ in overflow:
+            _WS_LOG_TOKENS.pop(tok, None)
+
+
+def _issue_ws_log_token() -> str:
+    now = time.monotonic()
+    _prune_ws_log_tokens(now)
+    token = secrets.token_urlsafe(32)
+    _WS_LOG_TOKENS[token] = now + _WS_LOG_TOKEN_TTL_SECONDS
+    return token
+
+
+def _consume_ws_log_token(token: Optional[str]) -> bool:
+    if not token:
+        return False
+    now = time.monotonic()
+    _prune_ws_log_tokens(now)
+    for existing in list(_WS_LOG_TOKENS.keys()):
+        if secrets.compare_digest(existing, token):
+            exp = _WS_LOG_TOKENS.pop(existing, 0.0)
+            return exp > now
+    return False
+
+
+def _is_ws_logs_authorized(websocket: WebSocket, token: Optional[str]) -> bool:
+    """Enforce Basic Auth, API Key, or one-time WS ticket on /ws/logs when Basic Auth is enabled."""
+    if not AUTH_MIDDLEWARE_AVAILABLE:
+        return True
+    try:
+        from auth_middleware import load_auth_config, verify_basic_auth_header
+        auth_cfg = load_auth_config(CONFIG_PATH)
+        if not auth_cfg.get("enabled"):
+            return True
+    except Exception:
+        # Fail closed if auth status cannot be checked safely while middleware is active
+        return False
+
+    headers = websocket.headers
+    api_key = headers.get("x-api-key") or headers.get("X-API-Key")
+    auth_header = headers.get("authorization") or headers.get("Authorization") or ""
+    if not api_key and auth_header.lower().startswith("bearer "):
+        api_key = auth_header[7:].strip()
+
+    if api_key and config_db:
+        try:
+            if config_db.validate_api_key(api_key):
+                return True
+        except Exception:
+            pass
+
+    if auth_header.lower().startswith("basic "):
+        if verify_basic_auth_header(auth_header, CONFIG_PATH):
+            return True
+
+    if _consume_ws_log_token(token):
+        return True
+
+    return False
+
+
+@app.post("/api/auth/ws-token")
+async def create_ws_log_token():
+    """Issue a short-lived single-use ticket for browser /ws/logs WebSocket upgrades."""
+    auth_enabled = False
+    if AUTH_MIDDLEWARE_AVAILABLE:
+        try:
+            from auth_middleware import load_auth_config
+            auth_enabled = bool(load_auth_config(CONFIG_PATH).get("enabled"))
+        except Exception:
+            auth_enabled = False
+    if not auth_enabled:
+        return {"auth_required": False, "token": None}
+    return {"auth_required": True, "token": _issue_ws_log_token()}
+
+
+def _sanitize_validation_errors(errors: list) -> list:
+    """Redact input values for sensitive fields in Pydantic validation errors."""
+    sanitized = []
+    for err in errors:
+        if not isinstance(err, dict):
+            sanitized.append(err)
+            continue
+        item = dict(err)
+        loc = [str(part).lower() for part in (item.get("loc") or ())]
+        if "input" in item and any(
+            part in _SENSITIVE_QUERY_KEYS
+            or any(s in part for s in ("apikey", "api_key", "token", "secret", "password"))
+            for part in loc
+        ):
+            item["input"] = "***REDACTED***"
+        sanitized.append(item)
+    return sanitized
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Custom handler for validation errors with detailed logging"""
-    logger.error(f"Validation error for {request.method} {request.url}")
-    logger.error(f"Request body: {await request.body()}")
-    logger.error(f"Validation errors: {exc.errors()}")
+    """Custom handler for validation errors with secret-safe logging"""
+    raw_body = await request.body()
+    safe_url = _redact_url_for_log(str(request.url))
+    safe_errors = _sanitize_validation_errors(exc.errors())
+    logger.error(f"Validation error for {request.method} {safe_url}")
+    logger.error(f"Request body length: {len(raw_body)} bytes")
+    logger.error(f"Validation errors: {safe_errors}")
     return JSONResponse(
         status_code=400,
-        content={"detail": exc.errors(), "body": str(exc.body)},
+        content={"detail": safe_errors},
     )
 
 
@@ -11171,6 +11309,7 @@ async def websocket_logs(
     websocket: WebSocket,
     log_file: Optional[str] = Query("Scriptlog.log"),
     reconnect: Optional[bool] = Query(False),
+    token: Optional[str] = Query(None),
 ):
     """
     WebSocket endpoint for REAL-TIME log streaming
@@ -11180,6 +11319,11 @@ async def websocket_logs(
     - Backend won't override user's manual selection
     - Only auto-switches if user is watching the "active" log for current mode
     """
+    if not _is_ws_logs_authorized(websocket, token):
+        logger.warning(f"[WS-Logs] Rejected unauthenticated connection for log: {log_file}")
+        await websocket.close(code=1008, reason="Unauthorized")
+        return
+
     await websocket.accept()
     logger.info(f"WebSocket connection established for log: {log_file} (reconnect={reconnect})")
 
