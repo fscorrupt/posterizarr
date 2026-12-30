@@ -161,6 +161,7 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
             "/api/dynamic-overlays/sample-image",
             "/api/dynamic-overlays/custom-preview-image",
             "/api/dynamic-overlays/dry-run-preview/",
+            "/api/dynamic-overlays/silo-overlay-image/",
             "/poster_assets/",
             "/manual_poster_assets/",
             "/backup_assets/",

@@ -297,7 +297,7 @@ def credential_values(value):
     return result
 
 
-def export_profile(config_root, overlays_dir, settings, visual, anime, library_types=None, imdb_enabled=False, private_config=None, official_catalog=None):
+def export_profile(config_root, overlays_dir, settings, visual, anime, library_types=None, imdb_enabled=False, private_config=None, official_catalog=None, silo_overlays=None, silo_overlay_files=None):
     config_root, overlays_dir = Path(config_root).resolve(), Path(overlays_dir).resolve()
     primary = overlays_dir / "configs" / "config.yml"
     if not primary.is_file():
@@ -499,6 +499,11 @@ def export_profile(config_root, overlays_dir, settings, visual, anime, library_t
             "animetafill": name in (anime.get("target_libraries") or []) and bool(anime.get("enabled")),
             "season_ratings": name in (settings.get("season_rating_libraries") or []),
         })
+    if isinstance(silo_overlay_files, dict):
+        for rel_path, raw_bytes in silo_overlay_files.items():
+            if not isinstance(raw_bytes, (bytes, bytearray)):
+                continue
+            files["files/" + str(rel_path).lstrip("/")] = bytes(raw_bytes)
     manifest = {
         "kind": "posterizarr-overlay-bundle", "version": SCHEMA_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -508,6 +513,7 @@ def export_profile(config_root, overlays_dir, settings, visual, anime, library_t
         "animetafill": transform_strings(portable_anime, portable_reference),
         "imdb_dataset": bool(imdb_enabled),
         "official_dependencies": official_dependencies,
+        "silo_overlays": sanitize(silo_overlays, secrets) if isinstance(silo_overlays, dict) else None,
         "checksums": {name: hashlib.sha256(payload).hexdigest() for name, payload in files.items()},
     }
     return pack_bundle(manifest, files)
@@ -549,10 +555,13 @@ def inspect_profile(payload, overlays_dir, local_libraries):
 
     conflicts = []
     for name, data in files.items():
+        if name.startswith("files/silo_overlay_images/"):
+            continue
         relative = bundle_path(name).relative_to("files")
         destination = Path(overlays_dir) / relative
         if destination.exists() and name != "files/configs/config.yml" and destination.read_bytes() != data:
             conflicts.append(relative.as_posix())
+    silo_section = manifest.get("silo_overlays") if isinstance(manifest.get("silo_overlays"), dict) else None
     return {
         "libraries": profiles, "local_libraries": local_libraries,
         "file_count": len(files), "asset_count": sum(PurePosixPath(name).suffix.lower() in ASSET_EXTENSIONS for name in files),
@@ -561,11 +570,18 @@ def inspect_profile(payload, overlays_dir, local_libraries):
         "missing_official_dependency_count": missing_total,
         "missing_official_dependencies": missing_counts,
         "conflicts": conflicts,
+        "silo_overlays": {
+            "included": bool(silo_section),
+            "enabled": bool(silo_section.get("enabled")) if silo_section else False,
+            "active_badge_count": int(silo_section.get("active_badge_count") or 0) if silo_section else 0,
+            "image_count": len(silo_section.get("images") or []) if silo_section else 0,
+        },
         "features": {
             "dynamic_overlays": bool((manifest.get("settings") or {}).get("enabled")),
             "animetafill": bool((manifest.get("animetafill") or {}).get("enabled")),
             "imdb_dataset": bool(manifest.get("imdb_dataset")),
             "rating_sources": (manifest.get("settings") or {}).get("rating_sources") or [],
+            "silo_overlays": bool(silo_section),
         },
     }
 
@@ -639,6 +655,8 @@ def prepare_import(payload, overlays_dir, local_libraries, mapping, anime_librar
     writes = {}
     imported_main = {}
     for name, data in files.items():
+        if name.startswith("files/silo_overlay_images/"):
+            continue
         relative = bundle_path(name).relative_to("files")
         destination = root / relative
         if not destination.resolve().is_relative_to(root):

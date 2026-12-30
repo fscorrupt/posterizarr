@@ -24538,16 +24538,153 @@ async def trigger_language_upgrade_label_cleanup():
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+@app.get("/api/dynamic-overlays/silo-overlays")
+async def get_silo_live_overlays():
+    """Return live Silo global badge config and collision analysis against Dynamic Overlays."""
+    from dynamic_overlays_service import get_dynamic_overlays_settings, load_visual_config
+    from overlay_sync_service import get_server_credentials
+    from silo_overlays_service import (
+        detect_silo_overlay_collisions,
+        fetch_silo_overlay_config,
+        is_silo_active_for_overlays,
+        parse_silo_overlay_config,
+    )
+    try:
+        server_creds = get_server_credentials(Path(CONFIG_PATH))
+        feature_settings = get_dynamic_overlays_settings()
+        if not is_silo_active_for_overlays(server_creds, feature_settings):
+            return {
+                "success": True,
+                "active": False,
+                "enabled": False,
+                "preset": "band",
+                "active_badges": [],
+                "custom_overlays": [],
+                "collisions": {"has_collisions": False, "duplicate_badges": [], "position_conflicts": []},
+            }
+        silo_info = server_creds["silo"]
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
+            raw = await fetch_silo_overlay_config(client, silo_info["url"], silo_info["api_key"])
+        parsed = parse_silo_overlay_config(raw)
+        visual_cfg = await asyncio.to_thread(load_visual_config)
+        collisions = detect_silo_overlay_collisions(parsed, visual_cfg, feature_settings)
+        available_images = [
+            {
+                "ref": str(img.get("ref")),
+                "name": str(img.get("name") or img.get("ref")),
+                "width": img.get("width"),
+                "height": img.get("height"),
+                "preview_url": f"/api/dynamic-overlays/silo-overlay-image/{img.get('ref')}",
+            }
+            for img in (parsed.get("images") or [])
+            if isinstance(img, dict) and img.get("ref")
+        ]
+        return {
+            "success": True,
+            "active": True,
+            "enabled": parsed["enabled"],
+            "preset": parsed["preset"],
+            "order": parsed["order"],
+            "active_badges": parsed["active_badges"],
+            "images": available_images,
+            "custom_overlays": parsed["custom_overlays"],
+            "collisions": collisions,
+        }
+    except Exception as exc:
+        logger.debug("Could not fetch live Silo overlay config: %s", exc)
+        return {
+            "success": False,
+            "active": False,
+            "enabled": False,
+            "error": str(exc),
+            "active_badges": [],
+            "images": [],
+            "custom_overlays": [],
+            "collisions": {"has_collisions": False, "duplicate_badges": [], "position_conflicts": []},
+        }
+
+
+class SiloBadgeImportRequest(BaseModel):
+    refs: Optional[List[str]] = None
+    overwrite: bool = False
+
+
+@app.post("/api/dynamic-overlays/silo-overlays/import-badges")
+async def import_silo_custom_badges(body: SiloBadgeImportRequest):
+    """Download selected (or all) Silo overlay badge images into Overlayfiles/dynamic_overlays/images/silo/."""
+    from dynamic_overlays_service import get_overlays_dir
+    from overlay_sync_service import get_server_credentials
+    from silo_overlays_service import import_silo_badge_images
+    server_creds = get_server_credentials(Path(CONFIG_PATH))
+    silo_info = server_creds.get("silo") or {}
+    if not silo_info.get("url") or not silo_info.get("api_key"):
+        raise HTTPException(status_code=400, detail="Silo is not configured.")
+    target_dir = Path(get_overlays_dir()) / "images" / "silo"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+            result = await import_silo_badge_images(
+                client,
+                silo_info["url"],
+                silo_info["api_key"],
+                target_dir,
+                refs=body.refs,
+                overwrite=bool(body.overwrite),
+            )
+        return {"success": True, **result}
+    except Exception as exc:
+        logger.error("Error importing Silo badge images: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/dynamic-overlays/silo-overlay-image/{image_ref}")
+async def proxy_silo_overlay_image(image_ref: str):
+    """Strictly validated same-origin proxy for Silo live overlay badge icons."""
+    from overlay_sync_service import get_server_credentials
+    from silo_overlays_service import fetch_silo_overlay_image, is_valid_silo_image_ref
+    if not is_valid_silo_image_ref(image_ref):
+        raise HTTPException(status_code=400, detail="Invalid image reference.")
+    server_creds = get_server_credentials(Path(CONFIG_PATH))
+    silo_info = server_creds.get("silo") or {}
+    if not silo_info.get("url") or not silo_info.get("api_key"):
+        raise HTTPException(status_code=404, detail="Silo is not configured.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
+            content, content_type = await fetch_silo_overlay_image(
+                client, silo_info["url"], silo_info["api_key"], image_ref
+            )
+        return Response(content=content, media_type=content_type, headers={"Cache-Control": "private, max-age=3600"})
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid image reference.")
+    except Exception:
+        raise HTTPException(status_code=404, detail="Silo overlay image not found.")
+
+
 @app.get("/api/dynamic-overlays/bundle/export")
-async def export_dynamic_overlay_bundle():
+async def export_dynamic_overlay_bundle(include_silo_overlays: bool = True):
     from overlay_bundle import BundleError, export_profile, read_document
+    from overlay_sync_service import get_server_credentials
+    from silo_overlays_service import export_silo_overlays_bundle_section, is_silo_active_for_overlays
     try:
         context = await _overlay_bundle_context()
         from ratings_service import imdb_dataset
         private_config = await asyncio.to_thread(read_document, CONFIG_PATH)
+        silo_section = None
+        silo_files = None
+        if include_silo_overlays:
+            server_creds = get_server_credentials(Path(CONFIG_PATH))
+            if is_silo_active_for_overlays(server_creds, context["settings"]):
+                try:
+                    silo_info = server_creds["silo"]
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+                        silo_section, silo_files = await export_silo_overlays_bundle_section(
+                            client, silo_info["url"], silo_info["api_key"]
+                        )
+                except Exception as silo_err:
+                    logger.warning("Could not include Silo overlay settings in bundle export: %s", silo_err)
         payload = await asyncio.to_thread(
             export_profile, context["root"], context["overlays"], context["settings"], context["visual"],
-            context["anime"], imdb_enabled=imdb_dataset.status().get("enabled", False), private_config=private_config,
+            context["anime"], imdb_enabled=imdb_dataset.status().get("enabled", False),
+            private_config=private_config, silo_overlays=silo_section, silo_overlay_files=silo_files,
         )
         return Response(payload, media_type="application/zip", headers={
             "Content-Disposition": 'attachment; filename="posterizarr-overlays.zip"', "Cache-Control": "no-store",
@@ -24575,6 +24712,9 @@ async def _build_overlay_bundle_preview_response(payload: bytes) -> dict:
     if summary["features"]["imdb_dataset"]:
         warnings.append("The local IMDb dataset must be downloaded separately; its index is not included.")
         warning_codes.append("imdbDownload")
+    if summary.get("silo_overlays", {}).get("included"):
+        warnings.append("This bundle includes global Silo live badge/overlay settings. Enabling the import option will overwrite your Silo overlay configuration.")
+        warning_codes.append("siloOverlaysIncluded")
     if not context["libraries"]:
         warnings.append("No destination libraries are available. Refresh the libraries for your configured media server first.")
         warning_codes.append("noLibraries")
@@ -24589,6 +24729,7 @@ async def _execute_overlay_bundle_import(
     import_settings: bool,
     replace_files: bool,
     fetch_dependencies: bool = True,
+    apply_silo_overlays: bool = False,
 ) -> dict:
     from overlay_bundle import IMPORT_LOCK, commit_import, fetch_official_dependencies, prepare_import
     from overlay_resolver import OverlayResolver, clear_yaml_cache
@@ -24679,6 +24820,36 @@ async def _execute_overlay_bundle_import(
             }
 
         from dynamic_overlays_service import get_dynamic_overlays_settings
+        silo_import_summary = {"applied": False, "skipped_reason": None}
+        if apply_silo_overlays:
+            try:
+                from overlay_bundle import unpack_bundle
+                from overlay_sync_service import get_server_credentials
+                from silo_overlays_service import apply_silo_overlays_bundle_section, is_silo_active_for_overlays
+                manifest_silo, bundle_files = await asyncio.to_thread(unpack_bundle, payload)
+                silo_sec = manifest_silo.get("silo_overlays")
+                if not isinstance(silo_sec, dict):
+                    silo_import_summary = {"applied": False, "skipped_reason": "not_in_bundle"}
+                else:
+                    saved_for_silo = await asyncio.to_thread(get_dynamic_overlays_settings)
+                    creds_for_silo = get_server_credentials(Path(CONFIG_PATH))
+                    if not is_silo_active_for_overlays(creds_for_silo, saved_for_silo):
+                        silo_import_summary = {"applied": False, "skipped_reason": "silo_inactive"}
+                    else:
+                        silo_info = creds_for_silo["silo"]
+                        silo_imgs = {
+                            k[len("files/"):]: v
+                            for k, v in bundle_files.items()
+                            if k.startswith("files/silo_overlay_images/")
+                        }
+                        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+                            silo_import_summary = await apply_silo_overlays_bundle_section(
+                                client, silo_info["url"], silo_info["api_key"], silo_sec, silo_imgs
+                            )
+            except Exception as silo_imp_err:
+                logger.warning("Could not apply Silo overlay settings during bundle import: %s", silo_imp_err)
+                silo_import_summary = {"applied": False, "error": str(silo_imp_err)}
+
         saved = await asyncio.to_thread(get_dynamic_overlays_settings)
         if (saved.get("enabled", False) and saved.get("change_detection_enabled", True)) or saved.get("regenerate_assets_on_title_change", False):
             start_overlay_change_detector_background(base_dir=BASE_DIR, config_path=CONFIG_PATH, logs_dir=UI_LOGS_DIR)
@@ -24686,6 +24857,7 @@ async def _execute_overlay_bundle_import(
             "success": True,
             **result,
             "dependencies": dependencies_summary,
+            "silo_overlays": silo_import_summary,
             "message": "Overlay bundle imported in Dry Run. No artwork was uploaded.",
         }
     finally:
@@ -24711,6 +24883,7 @@ async def import_dynamic_overlay_bundle(
     anime_libraries: str = Form("[]"), season_libraries: str = Form("[]"),
     import_settings: bool = Form(True), replace_files: bool = Form(False),
     fetch_dependencies: bool = Form(True),
+    apply_silo_overlays: bool = Form(False),
 ):
     from overlay_bundle import BundleError, MAX_BUNDLE_BYTES
     try:
@@ -24729,6 +24902,7 @@ async def import_dynamic_overlay_bundle(
             import_settings,
             replace_files,
             fetch_dependencies,
+            apply_silo_overlays,
         )
     except BundleError as error:
         raise HTTPException(status_code=400, detail={"code": error.code, "message": str(error)})

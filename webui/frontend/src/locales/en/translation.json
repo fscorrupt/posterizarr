@@ -76,7 +76,8 @@
       "simklRequired": "AniMetaFill needs a SIMKL Client ID configured on this installation.",
       "imdbDownload": "Download the local IMDb dataset separately; its index is not included.",
       "noLibraries": "No destination libraries are available. Refresh the libraries for your configured media server first.",
-      "unknown": "Some imported features may need local credentials or additional data. Review the destination settings."
+      "unknown": "Some imported features may need local credentials or additional data. Review the destination settings.",
+      "siloOverlaysIncluded": "This bundle includes global Silo live badge/overlay settings. Enabling the import option will overwrite your Silo overlay configuration."
     },
     "fetchDependencies": "Automatically download missing official Kometa dependencies (defaults, images, and fonts)",
     "fetchDependenciesMissing": "{{missing}} of {{total}} official Kometa files missing locally ({{defaults}} defaults, {{images}} images, {{fonts}} fonts).",
@@ -88,7 +89,8 @@
     "partialDepsTitle": "Bundle imported with missing dependencies",
     "partialDepsSummary": "The overlay bundle was imported in Dry Run ({{downloaded}} downloaded, {{failed}} failed). You can retry missing files later in the Dynamic Overlays configuration.",
     "failedDependencies": "Failed dependency downloads",
-    "doneReload": "Done & reload"
+    "doneReload": "Done & reload",
+    "applySiloOverlays": "Apply included Silo live badge settings ({{count}} active badges) — overwrites global Silo overlay configuration."
   },
   "imdbDataset": {
     "help": {
@@ -628,6 +630,22 @@
       "noActivity": "No target-language upgrades or active labels recorded yet.",
       "activeLabelsHeading": "Active Labels",
       "recentEventsHeading": "Recent Upgrades"
+    },
+    "siloLiveBadges": {
+      "toggle": "Silo live badges",
+      "collisionTitle": "Silo Live Badge Overlap Detected",
+      "duplicateLabel": "Duplicate badges:",
+      "positionLabel": "Zone conflicts:"
+    },
+    "siloBadgeImporter": {
+      "title": "Import Custom Badges from Silo",
+      "description": "Downloads selected Silo badge icons into Overlayfiles/dynamic_overlays/images/silo/ for use in Visual Studio.",
+      "selectAll": "Select All",
+      "deselectAll": "Deselect All",
+      "importButton": "Import ({{count}})",
+      "overwrite": "Overwrite existing files with the same name",
+      "done": "Imported {{imported}} badge(s) ({{skipped}} skipped).",
+      "failed": "Import failed."
     }
   },
   "runModes": {

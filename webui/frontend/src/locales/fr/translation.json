@@ -76,7 +76,8 @@
       "simklRequired": "AniMetaFill nécessite un identifiant client SIMKL configuré sur cette installation.",
       "imdbDownload": "Téléchargez séparément le jeu de données IMDb local ; son index n'est pas inclus.",
       "noLibraries": "Aucune bibliothèque de destination disponible. Actualisez d'abord les bibliothèques de votre serveur multimédia.",
-      "unknown": "Certaines fonctions importées peuvent nécessiter des identifiants locaux ou des données supplémentaires. Vérifiez les paramètres de destination."
+      "unknown": "Certaines fonctions importées peuvent nécessiter des identifiants locaux ou des données supplémentaires. Vérifiez les paramètres de destination.",
+      "siloOverlaysIncluded": "Ce bundle inclut des paramètres globaux de badges/overlays Silo. Activer l’option d’importation écrasera votre configuration Silo."
     },
     "fetchDependencies": "Télécharger automatiquement les dépendances Kometa officielles manquantes (modèles, images et polices)",
     "fetchDependenciesMissing": "{{missing}} sur {{total}} fichiers Kometa officiels manquent localement ({{defaults}} modèles, {{images}} images, {{fonts}} polices).",
@@ -88,7 +89,8 @@
     "partialDepsTitle": "Paquet importé avec des dépendances manquantes",
     "partialDepsSummary": "Le paquet de superpositions a été importé en simulation ({{downloaded}} téléchargées, {{failed}} échouées). Vous pourrez réessayer plus tard depuis la configuration Dynamic Overlays.",
     "failedDependencies": "Téléchargements de dépendances échoués",
-    "doneReload": "Terminer et actualiser"
+    "doneReload": "Terminer et actualiser",
+    "applySiloOverlays": "Appliquer les paramètres de badges Silo inclus ({{count}} badges actifs) — écrase la configuration globale d’overlays Silo."
   },
   "imdbDataset": {
     "help": {
@@ -628,6 +630,22 @@
       "noActivity": "Aucune mise à niveau de langue cible ni label actif enregistré.",
       "activeLabelsHeading": "Labels actifs",
       "recentEventsHeading": "Mises à niveau récentes"
+    },
+    "siloLiveBadges": {
+      "toggle": "Badges en direct Silo",
+      "collisionTitle": "Chevauchement détecté avec les badges Silo",
+      "duplicateLabel": "Badges en double :",
+      "positionLabel": "Conflits de zone :"
+    },
+    "siloBadgeImporter": {
+      "title": "Importer des badges personnalisés depuis Silo",
+      "description": "Télécharge les icônes de badges Silo sélectionnées dans Overlayfiles/dynamic_overlays/images/silo/ pour Visual Studio.",
+      "selectAll": "Tout sélectionner",
+      "deselectAll": "Tout désélectionner",
+      "importButton": "Importer ({{count}})",
+      "overwrite": "Écraser les fichiers existants du même nom",
+      "done": "{{imported}} badge(s) importé(s) ({{skipped}} ignoré(s)).",
+      "failed": "Échec de l’importation."
     }
   },
   "runModes": {

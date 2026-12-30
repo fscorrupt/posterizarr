@@ -39,6 +39,7 @@ export default function OverlayBundleTransfer({
   const [includeSettings, setIncludeSettings] = useState(true);
   const [replaceFiles, setReplaceFiles] = useState(false);
   const [fetchDependencies, setFetchDependencies] = useState(true);
+  const [applySiloOverlays, setApplySiloOverlays] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [communitySource, setCommunitySource] = useState(null);
@@ -54,6 +55,7 @@ export default function OverlayBundleTransfer({
     setIncludeSettings(true);
     setReplaceFiles(false);
     setFetchDependencies(true);
+    setApplySiloOverlays(false);
     setImportResult(null);
     setPreview({ ...data, warning_codes: data.warning_codes || (data.warnings?.length ? ["unknown"] : []) });
   }, []);
@@ -217,6 +219,7 @@ export default function OverlayBundleTransfer({
               import_settings: includeSettings,
               replace_files: replaceFiles,
               fetch_dependencies: fetchDependencies,
+              apply_silo_overlays: applySiloOverlays,
             }),
           }),
           t
@@ -230,6 +233,7 @@ export default function OverlayBundleTransfer({
         form.append("import_settings", String(includeSettings));
         form.append("replace_files", String(replaceFiles));
         form.append("fetch_dependencies", String(fetchDependencies));
+        form.append("apply_silo_overlays", String(applySiloOverlays));
         data = await responseData(await fetch(`${API}/import`, { method: "POST", body: form }), t);
       }
       const deps = data?.dependencies;
@@ -419,6 +423,25 @@ export default function OverlayBundleTransfer({
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={replaceFiles} onChange={(event) => setReplaceFiles(event.target.checked)} disabled={Boolean(busy)} />{t("overlayBundle.replaceFiles", { count: preview.conflicts.length })}</label>
                 <details className="text-xs text-theme-muted"><summary className="cursor-pointer">{t("overlayBundle.conflicts")}</summary><ul className="mt-2 space-y-1">{preview.conflicts.map((path) => <li key={path} className="break-all font-mono">{path}</li>)}</ul></details>
               </div>}
+              {preview.silo_overlays?.included && (
+                <div className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 space-y-1.5">
+                  <label className="flex items-start gap-2 text-xs font-medium text-theme-text">
+                    <input
+                      type="checkbox"
+                      checked={applySiloOverlays}
+                      onChange={(event) => setApplySiloOverlays(event.target.checked)}
+                      disabled={Boolean(busy)}
+                      className="mt-0.5 accent-sky-500"
+                    />
+                    <span>
+                      {t("overlayBundle.applySiloOverlays", {
+                        count: preview.silo_overlays.active_badge_count || 0,
+                        defaultValue: `Apply included Silo live badge settings (${preview.silo_overlays.active_badge_count || 0} active badges) — overwrites global Silo overlay configuration.`,
+                      })}
+                    </span>
+                  </label>
+                </div>
+              )}
             </div>
             <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-theme p-4">
               <button type="button" className={buttonClass} disabled={Boolean(busy)} onClick={closePreview}>{t("overlayBundle.cancel")}</button>

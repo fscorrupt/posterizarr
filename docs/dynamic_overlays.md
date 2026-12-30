@@ -184,6 +184,31 @@ Upgrades are tracked in `database/overlay_cache.db` (deduplicated per server,
 item, and target language), and the card includes a collapsible activity drawer
 showing recent upgrades and active expiring labels.
 
+### Silo Live Badge Integration (Collision Detection, Preview & Bundles)
+
+When Silo is configured as the primary server (`UseSilo`) or enabled as an
+additional Dynamic Overlays target (`additional_servers`), Posterizarr queries
+`GET /api/v2/settings/overlay-config` to inspect Silo's globally enabled live
+badges (`top-left`, `bottom-left`, `bottom-right`, `left-edge`, `right-edge`):
+
+- **Collision Detection:** Highlights duplicate badge types (such as
+  `resolution`, `hdr`, `rating_imdb`, `rating_rt_audience`, or `show_status`)
+  and zone overlaps right above the Dynamic Overlays preview stage.
+- **Preview Reference Toggle:** Use the **Silo live badges** checkbox next to
+  **Asset boundaries** to show/hide Silo's live badges as a dashed reference
+  layer inside the preview canvas (icons are served via the validated
+  same-origin proxy `/api/dynamic-overlays/silo-overlay-image/{ref}`).
+- **Custom Badge Importer (`/dynamic-overlays?tab=importer`):** When Silo is
+  active, you can preview and download Silo's custom badge icons directly into
+  `Overlayfiles/dynamic_overlays/images/silo/` via
+  `POST /api/dynamic-overlays/silo-overlays/import-badges`.
+- **Blueprint / Bundle Export & Import:** Exporting an overlay bundle while
+  Silo is active automatically embeds `silo_overlays` and its referenced badge
+  images. During import, an explicit opt-in checkbox warns that applying the
+  included Silo settings overwrites the destination server's global Silo
+  overlay configuration via `PUT /api/v2/admin/settings/{key}` and
+  `POST /api/v2/admin/overlay-images`.
+
 ### Overlay Cache & Ratings Cache
 
 ![Separate Overlay Cache view with cache statistics and recently updated artwork](images/46-overlay-cache.png)

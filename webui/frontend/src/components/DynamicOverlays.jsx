@@ -22,6 +22,7 @@ import ImdbDatasetPanel from "./ImdbDatasetPanel";
 import OverlayBundleTransfer from "./OverlayBundleTransfer";
 import CommunityGallery from "./CommunityGallery";
 import LanguageUpgradeSettingsCard from "./LanguageUpgradeSettingsCard";
+import SiloLiveBadgesOverlay from "./SiloLiveBadgesOverlay";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -1041,6 +1042,23 @@ export default function DynamicOverlays() {
   // Preview controls
   const [previewTemplate, setPreviewTemplate] = useState("movie_poster");
   const [showAssetGuides, setShowAssetGuides] = useState(true);
+  const [showSiloLiveBadges, setShowSiloLiveBadges] = useState(true);
+  const [siloLiveOverlays, setSiloLiveOverlays] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    const loadSiloOverlays = async () => {
+      try {
+        const res = await fetch("/api/dynamic-overlays/silo-overlays");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setSiloLiveOverlays(data);
+      } catch {
+        // Silo optional / offline
+      }
+    };
+    loadSiloOverlays();
+    return () => { cancelled = true; };
+  }, [featureSettings?.additional_servers, serverConfig?.SiloPart?.UseSilo]);
   const [applyAssetOverlay, setApplyAssetOverlay] = useState(true);
   const [previewRating, setPreviewRating] = useState("8.4");
   const [previewRatingMode, setPreviewRatingMode] = useState("providers");
@@ -11078,6 +11096,17 @@ export default function DynamicOverlays() {
                   }} className="accent-amber-500" />
                   Asset boundaries
                 </label>
+                {siloLiveOverlays?.active && siloLiveOverlays?.enabled && (
+                  <label className="flex items-center gap-2 px-2 py-1.5 text-xs font-semibold text-sky-400">
+                    <input
+                      type="checkbox"
+                      checked={showSiloLiveBadges}
+                      onChange={(event) => setShowSiloLiveBadges(event.target.checked)}
+                      className="accent-sky-500"
+                    />
+                    {t("dynamicOverlays.siloLiveBadges.toggle", "Silo live badges")}
+                  </label>
+                )}
                 {showAssetGuides && (
                   <button type="button" onClick={async () => { await fetchServerConfig(); setSampleImageRevision(Date.now()); setPreviewTimestamp(Date.now()); }} title="Reload asset boundaries and overlay from saved configuration" aria-label="Reload asset boundaries" className="p-1.5 rounded-lg text-theme-muted hover:text-theme-text">
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -11303,6 +11332,34 @@ export default function DynamicOverlays() {
               </div>
             </div>
 
+            {/* Silo Live Badge Collision Warning Banner */}
+            {siloLiveOverlays?.active && siloLiveOverlays?.enabled && siloLiveOverlays?.collisions?.has_collisions && (
+              <div className="mb-3 p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-200 flex flex-col gap-1.5">
+                <div className="font-semibold flex items-center gap-1.5 text-amber-300">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  {t("dynamicOverlays.siloLiveBadges.collisionTitle", "Silo Live Badge Overlap Detected")}
+                </div>
+                {siloLiveOverlays.collisions.duplicate_badges?.length > 0 && (
+                  <div className="text-[11px] text-amber-100/90">
+                    {t("dynamicOverlays.siloLiveBadges.duplicateLabel", "Duplicate badges:")}{" "}
+                    {siloLiveOverlays.collisions.duplicate_badges
+                      .slice(0, 6)
+                      .map((d) => `${d.silo_badge} (${d.library})`)
+                      .join(", ")}
+                  </div>
+                )}
+                {siloLiveOverlays.collisions.position_conflicts?.length > 0 && (
+                  <div className="text-[11px] text-amber-100/90">
+                    {t("dynamicOverlays.siloLiveBadges.positionLabel", "Zone conflicts:")}{" "}
+                    {siloLiveOverlays.collisions.position_conflicts
+                      .slice(0, 6)
+                      .map((c) => `${c.posterizarr_overlay} ↔ ${c.zone}`)
+                      .join(", ")}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* CANVAS STAGE */}
             <div className="flex flex-col items-center justify-center py-2">
               {previewMode === "interactive" ? (
@@ -11352,6 +11409,7 @@ export default function DynamicOverlays() {
                     {/* Guidelines Overlay (Rule of Thirds, Center Crosshair, Snap Guides) */}
                     {renderGuidelinesOverlay(isLandscapeFormat(previewTemplate))}
                     {showAssetGuides && <AssetPreviewGuides config={serverConfig} template={previewTemplate} />}
+                    {showSiloLiveBadges && <SiloLiveBadgesOverlay siloOverlays={siloLiveOverlays} />}
                     {previewSprites?.template_type === previewTemplate && previewSprites.sprites.flatMap((sprite) => {
                       const bounds = getBadgeBounds(sprite.key);
                       return (sprite.parts || [{ ...sprite, order: 0 }]).map((part) => ({
@@ -11425,6 +11483,7 @@ export default function DynamicOverlays() {
                         }`}
                       />
                       {showAssetGuides && <AssetPreviewGuides config={serverConfig} template={previewTemplate} />}
+                    {showSiloLiveBadges && <SiloLiveBadgesOverlay siloOverlays={siloLiveOverlays} />}
                     </div>
 
                     {/* Drag-and-drop file dropzone overlay in Rendered mode */}
