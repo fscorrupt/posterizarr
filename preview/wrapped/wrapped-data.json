@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T09:32:32.078335+00:00",
+  "generatedAt": "2026-12-30T09:41:48.823038+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1015,
@@ -12,9 +12,9 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3983962,
+    "totalPulls": 3983971,
     "totalPullsFormatted": "3.98M",
-    "last30dPulls": 1138713,
+    "last30dPulls": 1138722,
     "last30dDays": 30,
     "avgDailyPulls": 37957,
     "peakDay": {
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 5789
+        "pulls": 5798
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2566,
-        "humanCommits": 1207,
+        "totalCommits": 2568,
+        "humanCommits": 1208,
         "mergeCommits": 208,
-        "botCommits": 1151,
-        "linesAdded": 306760,
-        "linesDeleted": 150965,
-        "netLines": 155795,
+        "botCommits": 1152,
+        "linesAdded": 306858,
+        "linesDeleted": 151006,
+        "netLines": 155852,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          104
+          105
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          51964
+          52062
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1051,7 +1051,7 @@
         "weekdayCommits": [
           232,
           220,
-          209,
+          210,
           234,
           178,
           77,
@@ -1069,7 +1069,7 @@
           117,
           157,
           154,
-          129,
+          130,
           77,
           87,
           61,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-30",
-          "hash": "75b25b7b",
-          "subject": "Mirror Silo badge band layout in preview"
+          "hash": "110d1625",
+          "subject": "Align Silo badge preview with live layout"
         },
         "contributors": {
           "total": 15,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1172,
+              "commits": 1173,
               "sharePct": 97.1,
               "isNew": false
             },
@@ -1178,8 +1178,8 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1505,
-            "linesAdded": 177276,
+            "touches": 1506,
+            "linesAdded": 177374,
             "sharePct": 32.7
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 771
+            "commits": 772
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 240
+            "commits": 241
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 7.7,
-        "commitsDelta": 86,
+        "commitsDeltaPct": 7.8,
+        "commitsDelta": 87,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 10,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1207,
-      "totalCommits": 2566,
-      "linesAdded": 306760,
+      "humanCommits": 1208,
+      "totalCommits": 2568,
+      "linesAdded": 306858,
       "releases": 71,
       "contributors": 15,
       "activeDays": 232,
