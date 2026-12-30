@@ -2368,6 +2368,7 @@ function GetTVDBMovieBackground {
 function GetTVDBShowPoster {
     if ($global:tvdbid) {
         Write-Entry -Subtext "Searching on TVDB for a poster - TVDBID: $global:tvdbid" -Path $global:configLogging -Color Cyan -log Info
+        $response = $null
         if ($global:PosterPreferTextless -eq $true) {
             try {
                 $response = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/series/$($global:tvdbid)/artworks" -Method GET -Headers $global:tvdbheader).content | ConvertFrom-Json
@@ -2413,6 +2414,9 @@ function GetTVDBShowPoster {
                             Write-Entry -Subtext "Found Poster with text on TVDB, skipping because you only want textless..." -Path $global:configLogging -Color Yellow -log Info
                             $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
                         }
+                    }
+                    if (!$global:posterurl -and $global:EffectivePrimaryProvider -eq 'TVDB' -and $response.data.artworks -is [array]) {
+                        $global:tvdbalreadysearched = $true
                     }
                     return $global:posterurl
                 }
@@ -2479,6 +2483,9 @@ function GetTVDBShowPoster {
                             return $global:posterurl
                             continue
                         }
+                    }
+                    if ($global:EffectivePrimaryProvider -eq 'TVDB' -and $response.data.artworks -is [array]) {
+                        $global:tvdbalreadysearched = $true
                     }
                 }
                 Else {
