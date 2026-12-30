@@ -90,7 +90,13 @@
     "partialDepsSummary": "O pacote de sobreposições foi importado em simulação ({{downloaded}} descarregadas, {{failed}} falhadas). Pode tentar novamente mais tarde na configuração de Dynamic Overlays.",
     "failedDependencies": "Transferências de dependências falhadas",
     "doneReload": "Concluir e recarregar",
-    "applySiloOverlays": "Aplicar definições de badges ao vivo Silo incluídas ({{count}} badges ativos) — substitui a configuração global de overlays Silo."
+    "applySiloOverlays": "Aplicar definições de badges ao vivo Silo incluídas ({{count}} badges ativos) — substitui a configuração global de overlays Silo.",
+    "siloAdminRequiredHint": "Requer uma chave API do Silo com permissões de administrador para enviar ícones personalizados e atualizar as definições globais.",
+    "siloImportFailedTitle": "As definições de overlay do Silo não foram aplicadas",
+    "siloImportAdminRequired": "A sua chave API do Silo não tem permissões de administrador. Configure uma chave API de administrador nas definições do Silo para enviar badges e ícones.",
+    "siloImportInactive": "O Silo não está ativo nesta instalação, por isso as definições de overlay do Silo foram ignoradas.",
+    "siloImportFailed": "Não foi possível enviar as definições de overlay para o Silo: {{error}}",
+    "siloImportPartialImages": "Definições de overlay do Silo aplicadas, mas {{failed}} imagem(ns) de badge falharam no envio ({{uploaded}} enviadas)."
   },
   "imdbDataset": {
     "help": {

@@ -366,6 +366,7 @@ async def apply_silo_overlays_bundle_section(
     headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
     base = server_url.rstrip("/")
     uploaded_images = 0
+    failed_images = 0
 
     # 1. Check existing images on target Silo so we only upload missing ones
     existing_refs = set()
@@ -397,9 +398,22 @@ async def apply_silo_overlays_bundle_section(
                     follow_redirects=False,
                     timeout=30.0,
                 )
+                if resp.status_code in (401, 403):
+                    return {
+                        "applied": False,
+                        "error_code": "admin_required",
+                        "status_code": resp.status_code,
+                        "uploaded_images": uploaded_images,
+                        "failed_images": failed_images,
+                        "error": "Silo API key lacks admin permissions to update overlay images or settings.",
+                    }
                 if resp.is_success:
                     uploaded_images += 1
+                else:
+                    failed_images += 1
+                    logger.warning("[SiloOverlays] Upload image %s returned HTTP %s", ref, resp.status_code)
             except Exception as exc:
+                failed_images += 1
                 logger.warning("[SiloOverlays] Could not upload image %s: %s", ref, exc)
 
     # 2. Write overlays.enabled and defaults.card_overlays via PUT /api/v2/admin/settings/{key}
@@ -411,6 +425,15 @@ async def apply_silo_overlays_bundle_section(
         follow_redirects=False,
         timeout=15.0,
     )
+    if r1.status_code in (401, 403):
+        return {
+            "applied": False,
+            "error_code": "admin_required",
+            "status_code": r1.status_code,
+            "uploaded_images": uploaded_images,
+            "failed_images": failed_images,
+            "error": "Silo API key lacks admin permissions to update overlay settings.",
+        }
     r1.raise_for_status()
 
     defaults_obj = section.get("defaults")
@@ -422,12 +445,22 @@ async def apply_silo_overlays_bundle_section(
             follow_redirects=False,
             timeout=15.0,
         )
+        if r2.status_code in (401, 403):
+            return {
+                "applied": False,
+                "error_code": "admin_required",
+                "status_code": r2.status_code,
+                "uploaded_images": uploaded_images,
+                "failed_images": failed_images,
+                "error": "Silo API key lacks admin permissions to update overlay defaults.",
+            }
         r2.raise_for_status()
 
     return {
         "applied": True,
         "enabled": bool(section.get("enabled", False)),
         "uploaded_images": uploaded_images,
+        "failed_images": failed_images,
     }
 
 

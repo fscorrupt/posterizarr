@@ -24846,6 +24846,15 @@ async def _execute_overlay_bundle_import(
                             silo_import_summary = await apply_silo_overlays_bundle_section(
                                 client, silo_info["url"], silo_info["api_key"], silo_sec, silo_imgs
                             )
+            except httpx.HTTPStatusError as silo_http_err:
+                status_code = silo_http_err.response.status_code if silo_http_err.response is not None else None
+                logger.warning("Could not apply Silo overlay settings during bundle import (HTTP %s): %s", status_code, silo_http_err)
+                silo_import_summary = {
+                    "applied": False,
+                    "error_code": "admin_required" if status_code in (401, 403) else "http_error",
+                    "status_code": status_code,
+                    "error": str(silo_http_err),
+                }
             except Exception as silo_imp_err:
                 logger.warning("Could not apply Silo overlay settings during bundle import: %s", silo_imp_err)
                 silo_import_summary = {"applied": False, "error": str(silo_imp_err)}

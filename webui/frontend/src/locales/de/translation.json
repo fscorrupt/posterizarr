@@ -90,7 +90,13 @@
     "partialDepsSummary": "Das Overlay-Paket wurde im Testlauf importiert ({{downloaded}} geladen, {{failed}} fehlgeschlagen). Fehlende Dateien können später in den Dynamic-Overlays-Einstellungen nachgeladen werden.",
     "failedDependencies": "Fehlgeschlagene Dependency-Downloads",
     "doneReload": "Fertig & neu laden",
-    "applySiloOverlays": "Enthaltene Silo Live-Badge-Einstellungen übernehmen ({{count}} aktive Badges) — überschreibt die globale Silo-Overlay-Konfiguration."
+    "applySiloOverlays": "Enthaltene Silo Live-Badge-Einstellungen übernehmen ({{count}} aktive Badges) — überschreibt die globale Silo-Overlay-Konfiguration.",
+    "siloAdminRequiredHint": "Erfordert einen Silo-API-Key mit Admin-Rechten, um benutzerdefinierte Badge-Icons hochzuladen und globale Overlay-Einstellungen zu aktualisieren.",
+    "siloImportFailedTitle": "Silo-Overlay-Einstellungen wurden nicht übernommen",
+    "siloImportAdminRequired": "Dein Silo-API-Key hat keine Admin-Rechte. Hinterlege in den Silo-Einstellungen einen Admin-API-Key, um Live-Badge-Einstellungen und Icons zu übertragen.",
+    "siloImportInactive": "Silo ist auf dieser Installation nicht aktiv, daher wurden die Silo-Overlay-Einstellungen übersprungen.",
+    "siloImportFailed": "Die Overlay-Einstellungen konnten nicht an Silo übertragen werden: {{error}}",
+    "siloImportPartialImages": "Silo-Overlay-Einstellungen wurden übernommen, aber {{failed}} Badge-Icon(s) konnten nicht hochgeladen werden ({{uploaded}} hochgeladen)."
   },
   "imdbDataset": {
     "help": {

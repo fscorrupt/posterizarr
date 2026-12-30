@@ -90,7 +90,13 @@
     "partialDepsSummary": "The overlay bundle was imported in Dry Run ({{downloaded}} downloaded, {{failed}} failed). You can retry missing files later in the Dynamic Overlays configuration.",
     "failedDependencies": "Failed dependency downloads",
     "doneReload": "Done & reload",
-    "applySiloOverlays": "Apply included Silo live badge settings ({{count}} active badges) — overwrites global Silo overlay configuration."
+    "applySiloOverlays": "Apply included Silo live badge settings ({{count}} active badges) — overwrites global Silo overlay configuration.",
+    "siloAdminRequiredHint": "Requires a Silo API key with admin permissions to upload custom badge icons and update global overlay settings.",
+    "siloImportFailedTitle": "Silo overlay settings were not applied",
+    "siloImportAdminRequired": "Your Silo API key does not have admin permissions. Configure an admin API key in Silo settings to push live badge settings and icons.",
+    "siloImportInactive": "Silo is not active on this installation, so the Silo overlay settings were skipped.",
+    "siloImportFailed": "Could not push overlay settings to Silo: {{error}}",
+    "siloImportPartialImages": "Silo overlay settings applied, but {{failed}} badge image(s) failed to upload ({{uploaded}} uploaded)."
   },
   "imdbDataset": {
     "help": {

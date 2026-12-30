@@ -90,7 +90,13 @@
     "partialDepsSummary": "Le paquet de superpositions a été importé en simulation ({{downloaded}} téléchargées, {{failed}} échouées). Vous pourrez réessayer plus tard depuis la configuration Dynamic Overlays.",
     "failedDependencies": "Téléchargements de dépendances échoués",
     "doneReload": "Terminer et actualiser",
-    "applySiloOverlays": "Appliquer les paramètres de badges Silo inclus ({{count}} badges actifs) — écrase la configuration globale d’overlays Silo."
+    "applySiloOverlays": "Appliquer les paramètres de badges Silo inclus ({{count}} badges actifs) — écrase la configuration globale d’overlays Silo.",
+    "siloAdminRequiredHint": "Nécessite une clé API Silo avec des droits administrateur pour importer les icônes de badges personnalisées et mettre à jour les paramètres globaux.",
+    "siloImportFailedTitle": "Les paramètres d’overlay Silo n’ont pas été appliqués",
+    "siloImportAdminRequired": "Votre clé API Silo n’a pas les droits administrateur. Configurez une clé API administrateur dans les paramètres Silo pour envoyer les badges et icônes.",
+    "siloImportInactive": "Silo n’est pas actif sur cette installation ; les paramètres d’overlay Silo ont donc été ignorés.",
+    "siloImportFailed": "Impossible d’envoyer les paramètres d’overlay vers Silo : {{error}}",
+    "siloImportPartialImages": "Les paramètres d’overlay Silo ont été appliqués, mais {{failed}} icône(s) de badge n’ont pas pu être envoyées ({{uploaded}} envoyées)."
   },
   "imdbDataset": {
     "help": {
