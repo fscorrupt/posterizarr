@@ -1044,21 +1044,6 @@ export default function DynamicOverlays() {
   const [showAssetGuides, setShowAssetGuides] = useState(true);
   const [showSiloLiveBadges, setShowSiloLiveBadges] = useState(true);
   const [siloLiveOverlays, setSiloLiveOverlays] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    const loadSiloOverlays = async () => {
-      try {
-        const res = await fetch("/api/dynamic-overlays/silo-overlays");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!cancelled) setSiloLiveOverlays(data);
-      } catch {
-        // Silo optional / offline
-      }
-    };
-    loadSiloOverlays();
-    return () => { cancelled = true; };
-  }, [featureSettings?.additional_servers, serverConfig?.SiloPart?.UseSilo]);
   const [applyAssetOverlay, setApplyAssetOverlay] = useState(true);
   const [previewRating, setPreviewRating] = useState("8.4");
   const [previewRatingMode, setPreviewRatingMode] = useState("providers");
@@ -1213,6 +1198,21 @@ export default function DynamicOverlays() {
   const [isStartingRun, setIsStartingRun] = useState(false);
   const [systemRunStatus, setSystemRunStatus] = useState({ running: false, current_mode: null, pid: null });
   const [serverConfig, setServerConfig] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    const loadSiloOverlays = async () => {
+      try {
+        const res = await fetch("/api/dynamic-overlays/silo-overlays");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setSiloLiveOverlays(data);
+      } catch {
+        // Silo optional / offline
+      }
+    };
+    loadSiloOverlays();
+    return () => { cancelled = true; };
+  }, [featureSettings?.additional_servers, serverConfig?.SiloPart?.UseSilo]);
   const [isUpdatingConfig, setIsUpdatingConfig] = useState(false);
 
   // Dedicated Dynamic Overlay Sync state
