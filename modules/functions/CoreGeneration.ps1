@@ -260,7 +260,7 @@ function Invoke-MoviePosterCreation {
                                         Write-Entry -Subtext "Took TVDB Fallback poster because it is your Fav Provider" -Path $global:configLogging -Color Cyan -log Info
                                         $global:IsFallback = $true
                                     }
-                                    if ($global:EffectivePrimaryProvider -eq 'TVDB' -and !$global:posterurl) {
+                                    if ($global:EffectivePrimaryProvider -eq 'TVDB' -and !$global:PosterOnlyTextless -and !$global:posterurl) {
                                         if ($entry.tmdbid) {
                                             $global:posterurl = GetTMDBMoviePoster
                                             $global:IsFallback = $true
