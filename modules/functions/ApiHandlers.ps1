@@ -2788,7 +2788,16 @@ function GetPlexArtwork {
 
     Write-Entry -Subtext "Checking Plex metadata for $Type..." -Path $global:configLogging -Color Cyan -log Info
 
+    # Match the HTTP default used by Invoke-WebRequest for a bare Plex host and port.
+    # Never rewrite absolute URLs or artwork supplied by other media servers.
+    $requestUrl = $ArtUrl
+    if ($PlexUrl -match '^[a-z0-9._-]+:[0-9]+/?$' -and
+        $ArtUrl -match "^$([regex]::Escape($PlexUrl.TrimEnd('/')))/+(library/.*)$") {
+        $requestUrl = "http://$($PlexUrl.TrimEnd('/'))/$($Matches[1])"
+    }
+
     $ExifFound = $false
+    $client = $null
 
     try {
         $client = New-Object System.Net.Http.HttpClient
@@ -2806,9 +2815,8 @@ function GetPlexArtwork {
             $client.DefaultRequestHeaders.TryAddWithoutValidation($key, $requestHeaders[$key])
         }
 
-        $task = $client.GetByteArrayAsync($ArtUrl)
+        $task = $client.GetByteArrayAsync($requestUrl)
         $buffer = $task.GetAwaiter().GetResult()
-        $client.Dispose()
 
         # Check for markers
         $content = [System.Text.Encoding]::UTF8.GetString($buffer)
@@ -2819,7 +2827,7 @@ function GetPlexArtwork {
     catch {
         Write-Entry -Subtext "Fast-Scan failed for $Type. Error: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
         try {
-            Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $requestHeaders
+            Invoke-WebRequest -Uri $requestUrl -OutFile $TempImage -Headers $requestHeaders
             $magickcommand = "& `"$magick`" identify -verbose `"$TempImage`""
             if (Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
                 $ExifFound = $true
@@ -2829,6 +2837,9 @@ function GetPlexArtwork {
             Write-Entry -Subtext "Could not download Artwork from plex: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
             $global:errorCount = Increment-GlobalStat 'errorCount'; return
         }
+    }
+    finally {
+        if ($null -ne $client) { $client.Dispose() }
     }
 
     if ($ExifFound -and $DisableHashValidation -eq 'false') {
@@ -2846,7 +2857,7 @@ function GetPlexArtwork {
         # Only download the FULL image if needed
         Write-Entry -Subtext "No EXIF found or validation disabled, downloading full $Type..." -Path $global:configLogging -Color Green -log Info
         try {
-            Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $requestHeaders
+            Invoke-WebRequest -Uri $requestUrl -OutFile $TempImage -Headers $requestHeaders
             $global:PlexartworkDownloaded = $true
             $global:posterurl = $ArtUrl
         }
