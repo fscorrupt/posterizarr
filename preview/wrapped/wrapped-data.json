@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T22:16:15.977039+00:00",
+  "generatedAt": "2026-12-30T23:08:33.396672+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1016,
+    "stars": 1017,
     "forks": 43,
     "openIssues": 13,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3988884,
+    "totalPulls": 3989132,
     "totalPullsFormatted": "3.99M",
-    "last30dPulls": 1143635,
+    "last30dPulls": 1143883,
     "last30dDays": 30,
-    "avgDailyPulls": 38121,
+    "avgDailyPulls": 38129,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-30",
-        "pulls": 10711
+        "pulls": 10959
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2638,
-        "humanCommits": 1245,
+        "totalCommits": 2640,
+        "humanCommits": 1246,
         "mergeCommits": 231,
-        "botCommits": 1162,
-        "linesAdded": 307613,
-        "linesDeleted": 151265,
-        "netLines": 156348,
+        "botCommits": 1163,
+        "linesAdded": 307653,
+        "linesDeleted": 151275,
+        "netLines": 156378,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          142
+          143
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          52817
+          52857
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,14 +1052,14 @@
           232,
           220,
           247,
-          234,
+          235,
           178,
           77,
           57
         ],
         "weekendSharePct": 10.8,
         "hourlyCommits": [
-          6,
+          7,
           3,
           0,
           0,
@@ -1087,7 +1087,7 @@
         "peakHour": 8,
         "nightOwlPct": 5.9,
         "codingPersona": "Early Bird Engineer",
-        "activeDays": 232,
+        "activeDays": 233,
         "longestStreak": {
           "days": 25,
           "startDate": "2026-10-19",
@@ -1104,9 +1104,9 @@
           "subject": "Fix missing Gradient on specific set of settings."
         },
         "lastCommit": {
-          "date": "2026-12-30",
-          "hash": "9a80a3d3",
-          "subject": "Validate cached asset provider IDs"
+          "date": "2026-12-31",
+          "hash": "9ce434d5",
+          "subject": "Harden Tautulli webhook argument handling"
         },
         "contributors": {
           "total": 17,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1177,
+              "commits": 1178,
               "sharePct": 94.5,
               "isNew": false
             },
@@ -1185,15 +1185,15 @@
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1163,
-            "linesAdded": 178559,
+            "touches": 1164,
+            "linesAdded": 178599,
             "sharePct": 25.0
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1033,
-            "linesAdded": 176337,
+            "touches": 1034,
+            "linesAdded": 176377,
             "sharePct": 22.2
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 777
+            "commits": 778
           },
           {
             "label": "Docs & Guides",
@@ -1355,18 +1355,18 @@
             ]
           }
         ],
-        "starsGained": 346,
-        "cumulativeStars": 1016
+        "starsGained": 347,
+        "cumulativeStars": 1017
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 11.1,
-        "commitsDelta": 124,
+        "commitsDeltaPct": 11.2,
+        "commitsDelta": 125,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 12,
-        "linesDeltaPct": 21.1,
-        "starsDeltaPct": -32.6,
+        "linesDeltaPct": 21.2,
+        "starsDeltaPct": -32.4,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1431,13 +1431,13 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1245,
-      "totalCommits": 2638,
-      "linesAdded": 307613,
+      "humanCommits": 1246,
+      "totalCommits": 2640,
+      "linesAdded": 307653,
       "releases": 71,
       "contributors": 17,
-      "activeDays": 232,
-      "starsGained": 346,
+      "activeDays": 233,
+      "starsGained": 347,
       "mergedPRs": 188,
       "closedIssues": 88,
       "totalFiles": 516
