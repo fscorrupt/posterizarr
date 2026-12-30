@@ -1838,8 +1838,9 @@ function GetFanartSeasonPoster {
                 $entrytemp = $null
             }
             if ($entrytemp.seasonposter) {
-                if ($global:SeasonNumber -match '\b\d{1,2}\b') {
-                    $NoLangPoster = ($entrytemp.seasonposter | Where-Object { $_.lang -eq '00' -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
+                if ($global:SeasonNumber -match '\b\d{1,2}\b' -or
+                    ($global:SeasonNumber -match '^\d{3,4}$' -and $entrytemp.seasonposter.Season -contains $global:SeasonNumber)) {
+                    $NoLangPoster = ($entrytemp.seasonposter | Where-Object { $_.url -and $_.lang -eq '00' -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
                     if ($NoLangPoster) {
                         $global:posterurl = ($NoLangPoster | Sort-Object likes)[0].url
                         Write-Entry -Subtext "Found Season Poster without Language on FANART" -Path $global:configLogging -Color Blue -log Info
@@ -1855,7 +1856,7 @@ function GetFanartSeasonPoster {
                         if (!$global:SeasonOnlyTextless) {
                             Write-Entry -Subtext "No Textless Season Poster on FANART" -Path $global:configLogging -Color Blue -log Info
                             foreach ($lang in $global:PreferredSeasonLanguageOrderFanart) {
-                                $FoundPoster = ($entrytemp.seasonposter | Where-Object { $_.lang -eq "$lang" -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
+                                $FoundPoster = ($entrytemp.seasonposter | Where-Object { $_.url -and $_.lang -eq "$lang" -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
                                 if ($FoundPoster) {
                                     $global:posterurl = $FoundPoster[0].url
                                     Write-Entry -Subtext "Found season Poster with Language '$lang' on FANART" -Path $global:configLogging -Color Blue -log Info
@@ -1942,7 +1943,7 @@ function GetFanartSeasonPoster {
             }
             if ($entrytemp.seasonposter) {
                 foreach ($lang in $global:PreferredSeasonLanguageOrderFanart) {
-                    $FoundPoster = ($entrytemp.seasonposter | Where-Object { $_.lang -eq "$lang" -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
+                    $FoundPoster = ($entrytemp.seasonposter | Where-Object { $_.url -and $_.lang -eq "$lang" -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
                     if ($FoundPoster) {
                         $global:posterurl = $FoundPoster[0].url
                     }
@@ -1952,6 +1953,7 @@ function GetFanartSeasonPoster {
                             $global:TextlessPoster = $true
                             $global:PosterWithText = $null
                             $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
+                            return $global:posterurl
                         }
                         Else {
                             Write-Entry -Subtext "Found season Poster with Language '$lang' on FANART" -Path $global:configLogging -Color Blue -log Info
