@@ -2541,13 +2541,17 @@ function GetTVDBSeasonPoster {
                 $global:TVDBAssetChangeUrl = "https://thetvdb.com/dereferrer/series/$global:tvdbid"
             }
             if ($response.data.seasons) {
-                # Select season id from current Season number
-                $SeasonID = $response.data.seasons | Where-Object { $_.number -eq $global:SeasonNumber -and $_.type.type -eq 'official' }
-                if (!$SeasonID) {
-                    $SeasonID = $response.data.seasons | Where-Object { $_.number -eq $global:SeasonNumber -and $_.type.type -eq 'alternate' }
+                $matchingSeasons = $response.data.seasons | Where-Object { $_.number -eq $global:SeasonNumber -and $_.id -match '^[1-9][0-9]*$' }
+                $seasonId = $matchingSeasons | Where-Object { $_.type.type -eq 'official' } | Select-Object -ExpandProperty id -Unique
+                if (!$seasonId) {
+                    $seasonId = $matchingSeasons | Where-Object { $_.type.type -eq 'alternate' } | Select-Object -ExpandProperty id -Unique
+                }
+                if ($seasonId.Count -ne 1) {
+                    Write-Entry -Subtext "No unique TVDB ID found for season $global:SeasonNumber, skipping season lookup." -Path $global:configLogging -Color Yellow -log Warning
+                    return $global:posterurl
                 }
                 try {
-                    $Seasonresponse = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/seasons/$($SeasonID.id)/extended" -Method GET -Headers $global:tvdbheader).content | ConvertFrom-Json
+                    $Seasonresponse = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/seasons/$seasonId/extended" -Method GET -Headers $global:tvdbheader).content | ConvertFrom-Json
                 }
                 catch {
                     Write-AssetProviderRequestFailure -Provider 'TVDB' -ErrorRecord $_
