@@ -1513,6 +1513,7 @@ function GetFanartMoviePoster {
     $global:Fallback = $null
     Write-Entry -Subtext "Searching on Fanart.tv for a movie poster" -Path $global:configLogging -Color Cyan -log Info
     if ($global:PosterPreferTextless -eq $true) {
+        $emptyPoster = $false
         $ids = @($global:tmdbid, $global:imdbid)
         $entrytemp = $null
 
@@ -1529,7 +1530,10 @@ function GetFanartMoviePoster {
                         Write-Entry -Subtext "OnlyTextless Value: $global:PosterOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                         if ($global:PosterOnlyTextless -eq $false) {
                             $poster = Get-FanartTextPoster -Posters $entrytemp.movieposter
-                            if (!$poster) { continue }
+                            if (!$poster) {
+                                $emptyPoster = $true
+                                continue
+                            }
                             $global:posterurl = $poster.url
                             Write-Entry -Subtext "Found Poster with text on Fanart.tv"  -Path $global:configLogging -Color Blue -log Info
                             $global:PosterWithText = $true
@@ -1564,6 +1568,7 @@ function GetFanartMoviePoster {
             Write-Entry -Subtext "Cannot search on FANART, missing IDs..." -Path $global:configLogging -Color Yellow -log Warning
         }
         if (!$global:posterurl) {
+            if ($emptyPoster -and $global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = "TMDB" }
             Write-Entry -Subtext "No movie match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
         }
         Else {
@@ -1692,7 +1697,10 @@ function GetFanartShowPoster {
                     Write-Entry -Subtext "OnlyTextless Value: $global:PosterOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                     if ($global:PosterOnlyTextless -eq $false) {
                         $poster = Get-FanartTextPoster -Posters $entrytemp.tvposter
-                        if (!$poster) { return }
+                        if (!$poster) {
+                            if ($global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = "TMDB" }
+                            return
+                        }
                         $global:posterurl = $poster.url
 
                         Write-Entry -Subtext "Found Poster with text on Fanart.tv" -Path $global:configLogging -Color Blue -log Info
