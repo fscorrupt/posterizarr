@@ -1501,14 +1501,14 @@ function GetTMDBTitleCard {
     }
 }
 function Get-FanartTextPoster {
-    param ($Posters)
+    param ($Posters, $LanguageOrder = $global:PreferredLanguageOrderFanart)
 
     $available = $Posters | Where-Object { -not [string]::IsNullOrWhiteSpace($_.url) }
-    foreach ($lang in $global:PreferredLanguageOrderFanart) {
+    foreach ($lang in $LanguageOrder) {
         $match = $available | Where-Object lang -eq $lang | Select-Object -First 1
         if ($match) { return $match }
     }
-    # Keep the provider's first usable poster when none of the preferred languages match.
+    # Keep the provider's first usable image when none of the preferred languages match.
     return $available | Select-Object -First 1
 }
 
@@ -1632,6 +1632,7 @@ function GetFanartMovieBackground {
     Write-Entry -Subtext "Searching on Fanart.tv for a Background poster" -Path $global:configLogging -Color Cyan -log Info
     $ids = @($global:tmdbid, $global:imdbid)
     $entrytemp = $null
+    $emptyBackground = $false
 
     foreach ($id in $ids) {
         if ($id) {
@@ -1640,19 +1641,25 @@ function GetFanartMovieBackground {
                 $entrytemp = $null
             }
             if ($entrytemp -and $entrytemp.moviebackground) {
-                if (!($entrytemp.moviebackground | Where-Object lang -eq '')) {
+                $plain = $entrytemp.moviebackground | Where-Object { $_.lang -eq '' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                if (!$plain) {
                     Write-Entry -Subtext "PreferTextless Value: $global:BackgroundPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                     Write-Entry -Subtext "OnlyTextless Value: $global:BackgroundOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                     if ($global:BackgroundOnlyTextless -eq $false) {
-                        $global:posterurl = ($entrytemp.moviebackground)[0].url
+                        $background = Get-FanartTextPoster -Posters $entrytemp.moviebackground -LanguageOrder $global:PreferredBackgroundLanguageOrderFanart
+                        if (!$background) {
+                            $emptyBackground = $true
+                            continue
+                        }
+                        $global:posterurl = $background.url
                         Write-Entry -Subtext "Found Background with text on Fanart.tv"  -Path $global:configLogging -Color Blue -log Info
                         $global:PosterWithText = $true
-                        $global:FANARTAssetTextLang = ($entrytemp.moviebackground)[0].lang
+                        $global:FANARTAssetTextLang = $background.lang
                         $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
 
                         if ($global:EffectivePrimaryProvider -eq 'FANART') {
                             $global:Fallback = "TMDB"
-                            $global:fanartfallbackposterurl = ($entrytemp.moviebackground)[0].url
+                            $global:fanartfallbackposterurl = $background.url
                         }
                     }
                     Else {
@@ -1663,7 +1670,7 @@ function GetFanartMovieBackground {
                     continue
                 }
                 Else {
-                    $global:posterurl = ($entrytemp.moviebackground | Where-Object lang -eq '')[0].url
+                    $global:posterurl = $plain.url
                     Write-Entry -Subtext "Found Textless background on Fanart.tv" -Path $global:configLogging -Color Green -log Info
                     $global:TextlessPoster = $true
                     $global:PosterWithText = $null
@@ -1679,6 +1686,7 @@ function GetFanartMovieBackground {
         return
     }
     if (!$global:posterurl) {
+        if ($emptyBackground -and $global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = "TMDB" }
         Write-Entry -Subtext "No movie match or background found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
     }
     Else {
@@ -1823,30 +1831,36 @@ function GetFanartShowBackground {
             $entrytemp = $null
         }
         if ($entrytemp -and $entrytemp.showbackground) {
-            if (!($entrytemp.showbackground | Where-Object lang -eq '')) {
+            $plain = $entrytemp.showbackground | Where-Object { $_.lang -eq '' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+            if (!$plain) {
                 Write-Entry -Subtext "PreferTextless Value: $global:BackgroundPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                 Write-Entry -Subtext "OnlyTextless Value: $global:BackgroundOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                 if ($global:BackgroundOnlyTextless -eq $false) {
-                    $global:posterurl = ($entrytemp.showbackground)[0].url
+                    $background = Get-FanartTextPoster -Posters $entrytemp.showbackground -LanguageOrder $global:PreferredBackgroundLanguageOrderFanart
+                    if (!$background) {
+                        if ($global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = "TMDB" }
+                        return
+                    }
+                    $global:posterurl = $background.url
                     Write-Entry -Subtext "Found Background with text on Fanart.tv"  -Path $global:configLogging -Color Blue -log Info
                     $global:PosterWithText = $true
-                    $global:FANARTAssetTextLang = ($entrytemp.showbackground)[0].lang
+                    $global:FANARTAssetTextLang = $background.lang
                     $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
 
                     if ($global:EffectivePrimaryProvider -eq 'FANART') {
                         $global:Fallback = "TMDB"
-                        $global:fanartfallbackposterurl = ($entrytemp.showbackground)[0].url
+                        $global:fanartfallbackposterurl = $background.url
                     }
                 }
                 Else {
                     Write-Entry -Subtext "Found Background with text on FANART, skipping because you only want textless..." -Path $global:configLogging -Color Yellow -log Info
-                    $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
+                    $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
                 }
                 return $global:posterurl
                 continue
             }
             Else {
-                $global:posterurl = ($entrytemp.showbackground | Where-Object lang -eq '')[0].url
+                $global:posterurl = $plain.url
                 Write-Entry -Subtext "Found Textless background on Fanart.tv" -Path $global:configLogging -Color Green -log Info
                 $global:TextlessPoster = $true
                 $global:PosterWithText = $null
