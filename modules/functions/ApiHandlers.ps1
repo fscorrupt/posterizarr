@@ -2393,12 +2393,16 @@ function GetTVDBShowPoster {
             }
             if ($response) {
                 if ($response.data) {
+                    if ($response.data.slug) {
+                        $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
+                    }
+                    $posterArtwork = $response.data.artworks | Where-Object { $_.type -eq '2' -and -not [string]::IsNullOrWhiteSpace($_.image) }
                     $defaultImageurl = $response.data.image
                     if ($global:WidthHeightFilter -eq 'true') {
-                        $NoLangImageUrl = $response.data.artworks | Where-Object { $null -eq $_.language -and $_.type -eq '2' -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight }
+                        $NoLangImageUrl = $posterArtwork | Where-Object { $null -eq $_.language -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight }
                     }
                     Else {
-                        $NoLangImageUrl = $response.data.artworks | Where-Object { $null -eq $_.language -and $_.type -eq '2' }
+                        $NoLangImageUrl = $posterArtwork | Where-Object { $null -eq $_.language }
                     }
                     if ($NoLangImageUrl) {
                         $global:posterurl = $NoLangImageUrl[0].image
@@ -2408,15 +2412,13 @@ function GetTVDBShowPoster {
                         Write-Entry -Subtext "Found Textless Poster on TVDB" -Path $global:configLogging -Color Blue -log Info
                         $global:TextlessPoster = $true
                         $global:PosterWithText = $null
-                        $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
                     }
                     Else {
                         Write-Entry -Subtext "PreferTextless Value: $global:PosterPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                         Write-Entry -Subtext "OnlyTextless Value: $global:PosterOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
-                        if ($global:PosterOnlyTextless -eq $false) {
+                        if ($global:PosterOnlyTextless -eq $false -and -not [string]::IsNullOrWhiteSpace($defaultImageurl)) {
                             $global:posterurl = $defaultImageurl
                             Write-Entry -Subtext "Found Poster with text on TVDB" -Path $global:configLogging -Color Blue -log Info
-                            $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
                             if ($global:EffectivePrimaryProvider -ne 'TVDB') {
                                 if (!$global:tmdbsearched) {
                                     $global:Fallback = "TMDB"
@@ -2424,9 +2426,8 @@ function GetTVDBShowPoster {
                                 $global:TVDBfallbackposterurl = $global:posterurl
                             }
                         }
-                        Else {
+                        Elseif ($global:PosterOnlyTextless) {
                             Write-Entry -Subtext "Found Poster with text on TVDB, skipping because you only want textless..." -Path $global:configLogging -Color Yellow -log Info
-                            $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
                         }
                     }
                     if (!$global:posterurl -and $global:EffectivePrimaryProvider -eq 'TVDB' -and $response.data.artworks -is [array]) {
@@ -2459,21 +2460,22 @@ function GetTVDBShowPoster {
                     $global:TVDBAssetChangeUrl = "https://thetvdb.com/dereferrer/series/$global:tvdbid"
                 }
                 if ($response.data) {
+                    $posterArtwork = $response.data.artworks | Where-Object { $_.type -eq '2' -and -not [string]::IsNullOrWhiteSpace($_.image) }
                     foreach ($lang in $global:PreferredLanguageOrderTVDB) {
                         if ($global:WidthHeightFilter -eq 'true') {
                             if ($lang -eq 'null') {
-                                $LangArtwork = ($response.data.artworks | Where-Object { $_.language -like "" -and $_.type -eq '2' -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight } | Sort-Object Score -Descending)
+                                $LangArtwork = ($posterArtwork | Where-Object { $_.language -like "" -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight } | Sort-Object Score -Descending)
                             }
                             Else {
-                                $LangArtwork = ($response.data.artworks | Where-Object { $_.language -like "$lang*" -and $_.type -eq '2' -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight } | Sort-Object Score -Descending)
+                                $LangArtwork = ($posterArtwork | Where-Object { $_.language -like "$lang*" -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight } | Sort-Object Score -Descending)
                             }
                         }
                         Else {
                             if ($lang -eq 'null') {
-                                $LangArtwork = ($response.data.artworks | Where-Object { $_.language -like "" -and $_.type -eq '2' } | Sort-Object Score -Descending)
+                                $LangArtwork = ($posterArtwork | Where-Object { $_.language -like "" } | Sort-Object Score -Descending)
                             }
                             Else {
-                                $LangArtwork = ($response.data.artworks | Where-Object { $_.language -like "$lang*" -and $_.type -eq '2' } | Sort-Object Score -Descending)
+                                $LangArtwork = ($posterArtwork | Where-Object { $_.language -like "$lang*" } | Sort-Object Score -Descending)
                             }
                         }
                         if ($LangArtwork) {
