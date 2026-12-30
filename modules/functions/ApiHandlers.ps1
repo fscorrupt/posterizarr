@@ -1572,8 +1572,9 @@ function GetFanartMoviePoster {
                 }
                 if ($entrytemp -and $entrytemp.movieposter) {
                     foreach ($lang in $global:PreferredLanguageOrderFanart) {
-                        if (($entrytemp.movieposter | Where-Object lang -eq "$lang")) {
-                            $global:posterurl = ($entrytemp.movieposter)[0].url
+                        $match = $entrytemp.movieposter | Where-Object { $_.lang -eq $lang -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                        if ($match) {
+                            $global:posterurl = $match.url
                             if ($lang -eq '00') {
                                 Write-Entry -Subtext "Found Poster without Language on FANART" -Path $global:configLogging -Color Blue -log Info
                                 $global:TextlessPoster = $true
@@ -1666,10 +1667,11 @@ function GetFanartMovieBackground {
 
 }
 function GetFanartShowPoster {
+    param ([switch]$SeasonFallback)
     if (-not $global:FanartTvAPIKey) { return }
     $global:Fallback = $null
     Write-Entry -Subtext "Searching on Fanart.tv for a show poster" -Path $global:configLogging -Color Cyan -log Info
-    if ($global:PosterPreferTextless -eq $true) {
+    if (!$SeasonFallback -and $global:PosterPreferTextless -eq $true) {
         $id = $global:tvdbid
         $entrytemp = $null
         if ($id) {
@@ -1742,9 +1744,12 @@ function GetFanartShowPoster {
                 $entrytemp = $null
             }
             if ($entrytemp -and $entrytemp.tvposter) {
-                foreach ($lang in $global:PreferredSeasonLanguageOrderFanart) {
-                    if (($entrytemp.tvposter | Where-Object lang -eq "$lang")) {
-                        $global:posterurl = ($entrytemp.tvposter)[0].url
+                # The season order includes '00' when textless artwork is preferred or required.
+                $LanguageOrder = if ($SeasonFallback) { $global:PreferredSeasonLanguageOrderFanart } else { $global:PreferredLanguageOrderFanart }
+                foreach ($lang in $LanguageOrder) {
+                    $match = $entrytemp.tvposter | Where-Object { $_.lang -eq $lang -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                    if ($match) {
+                        $global:posterurl = $match.url
                         if ($lang -eq '00') {
                             Write-Entry -Subtext "Found Poster without Language on FANART" -Path $global:configLogging -Color Blue -log Info
                             $global:TextlessPoster = $true
