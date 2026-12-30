@@ -626,7 +626,7 @@ function Initialize-LanguageSettings {
         Write-Entry -Message "$Label search Order contains invalid language code '$inv' (must be exactly 2 chars), removing it." -Path "$global:configLogging" -Color Red -log Error
     }
 
-    $validLangs = $valueToValidate | Where-Object { $_ -eq 'xx' -or ($_ -match '^[a-z]{2}$') }
+    $validLangs = @($valueToValidate | Where-Object { $_ -eq 'xx' -or ($_ -match '^[a-z]{2}$') })
 
     # Fallback to default if empty after filtering
     if (-not $validLangs -or $validLangs.Count -eq 0) {
