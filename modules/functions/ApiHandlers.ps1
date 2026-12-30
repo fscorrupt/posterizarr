@@ -2795,6 +2795,7 @@ function GetPlexArtwork {
     }
 
     $ExifFound = $false
+    $client = $null
 
     try {
         $client = New-Object System.Net.Http.HttpClient
@@ -2814,7 +2815,6 @@ function GetPlexArtwork {
 
         $task = $client.GetByteArrayAsync($ArtUrl)
         $buffer = $task.GetAwaiter().GetResult()
-        $client.Dispose()
 
         # Check for markers
         $content = [System.Text.Encoding]::UTF8.GetString($buffer)
@@ -2835,6 +2835,9 @@ function GetPlexArtwork {
             Write-Entry -Subtext "Could not download Artwork from plex: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
             $global:errorCount = Increment-GlobalStat 'errorCount'; return
         }
+    }
+    finally {
+        if ($null -ne $client) { $client.Dispose() }
     }
 
     if ($ExifFound -and $DisableHashValidation -eq 'false') {
