@@ -2788,6 +2788,7 @@ function Invoke-ShowPosterCreation {
                         $global:tmdbid = $entry.tmdbid
                         $global:tvdbid = $entry.tvdbid
                         $global:imdbid = $entry.imdbid
+                        $global:PlexartworkDownloaded = $null
                         $global:posterurl = $null
                         $global:PosterWithText = $null
                         $global:AssetTextLang = $null
