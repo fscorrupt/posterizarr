@@ -94,11 +94,11 @@ const LibraryExclusionSelector = ({
           setCachedLibraries(data.libraries);
         }
 
-        // Trust the 'value' prop (from the main config) as the source of truth
+        // Silo saves "Include All" as an empty list even when the cache still has exclusions.
         const exclusions =
-          Array.isArray(value) && value.length > 0
+          Array.isArray(value) && (value.length > 0 || mediaServerType === "silo")
             ? value
-            : data.excluded || []; // Fallback to DB cache if 'value' is empty
+            : data.excluded || [];
 
         setCachedExclusions(exclusions);
         setExcludedLibraries(exclusions);
