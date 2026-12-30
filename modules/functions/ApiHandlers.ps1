@@ -2841,6 +2841,7 @@ function GetPlexArtwork {
         $requestUrl = "http://$($PlexUrl.TrimEnd('/'))/$($Matches[1])"
     }
 
+    $fullImageDownloaded = $false
     $ExifFound = $false
     $client = $null
 
@@ -2873,6 +2874,7 @@ function GetPlexArtwork {
         Write-Entry -Subtext "Fast-Scan failed for $Type. Error: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
         try {
             Invoke-WebRequest -Uri $requestUrl -OutFile $TempImage -Headers $requestHeaders
+            $fullImageDownloaded = $true
             $magickcommand = "& `"$magick`" identify -verbose `"$TempImage`""
             if (Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
                 $ExifFound = $true
@@ -2897,6 +2899,10 @@ function GetPlexArtwork {
         if (Test-Path -LiteralPath $TempImage) {
             Remove-Item -LiteralPath $TempImage -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Out-Null
         }
+    }
+    elseif ($fullImageDownloaded) {
+        $global:PlexartworkDownloaded = $true
+        $global:posterurl = $ArtUrl
     }
     else {
         # Only download the FULL image if needed
