@@ -70,8 +70,10 @@ const LibraryExclusionSelector = ({
     }
   }, [autoFetchTrigger, disabled, librariesFetched, loadingLibraries]);
 
-  // Load ONLY exclusion/inclusion info from DB (not for fetching)
+  // A successful live Silo fetch supersedes the pending cache response.
+  const siloFetched = React.useRef(false);
   useEffect(() => {
+    siloFetched.current = false;
     if (!disabled) {
       loadCachedExclusionsForDisplay();
     } else {
@@ -87,6 +89,8 @@ const LibraryExclusionSelector = ({
     try {
       const response = await fetch(`/api/libraries/${mediaServerType}/cached`);
       const data = await response.json();
+
+      if (siloFetched.current) return;
 
       if (data.success) {
         // Store cached libraries for display
@@ -109,6 +113,7 @@ const LibraryExclusionSelector = ({
         }
       }
     } catch (err) {
+      if (siloFetched.current) return;
       console.log("No cached data in database, using config 'value'");
       // If DB query fails, just use the 'value' prop from the config
       if (Array.isArray(value)) {
@@ -157,9 +162,8 @@ const LibraryExclusionSelector = ({
     }
 
     try {
-      // Get the current stale list *from state*. (e.g., your 14 libraries)
-      // This state was populated on load by loadCachedExclusionsForDisplay
-      const staleExclusions = cachedExclusions;
+      // The Silo configuration is available even before the cache has loaded.
+      const staleExclusions = mediaServerType === "silo" && Array.isArray(value) ? value : cachedExclusions;
 
       // Then fetch fresh libraries from server
       const endpoint = `/api/libraries/${mediaServerType}`;
@@ -174,6 +178,7 @@ const LibraryExclusionSelector = ({
       const data = await response.json();
 
       if (data.success && data.libraries) {
+        if (mediaServerType === "silo") siloFetched.current = true;
         const allFetchedLibraries = data.libraries; // Full list (e.g., 12 libs)
 
         // Prune the stale list (14 items) against the fresh list (12 items)
