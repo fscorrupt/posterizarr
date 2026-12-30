@@ -2715,7 +2715,8 @@ function GetTVDBTitleCard {
             catch {
                 Write-AssetProviderRequestFailure -Provider 'TVDB' -ErrorRecord $_
 
-                return
+                if ($page -eq 0) { return }
+                break
             }
         } while ($episodes -and $episodes.Count -gt 0)
 
