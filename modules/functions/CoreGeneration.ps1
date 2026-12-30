@@ -958,6 +958,7 @@ function Invoke-MoviePosterCreation {
                             $global:tmdbid = $entry.tmdbid
                             $global:tvdbid = $entry.tvdbid
                             $global:imdbid = $entry.imdbid
+                            $global:PlexartworkDownloaded = $null
                             $global:posterurl = $null
                             $global:PosterWithText = $null
                             $global:AssetTextLang = $null
@@ -3587,6 +3588,7 @@ function Invoke-ShowPosterCreation {
                         $global:seasontmp = $null
                         $global:TextlessPoster = $null
                         $global:tmdbsearched = $null
+                        $global:PlexartworkDownloaded = $null
                         $global:posterurl = $null
                         $global:IsFallback = $null
                         $global:FallbackText = $null
