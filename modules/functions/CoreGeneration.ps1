@@ -2038,7 +2038,7 @@ function Invoke-ShowPosterCreation {
                                     $global:tvdbalreadysearched = $true
                                 }
                                 if ($global:EffectivePrimaryProvider -eq 'TVDB' -and $global:TextlessPoster -ne 'true') {
-                                    $global:posterurl = GetFanartMoviePoster
+                                    $global:posterurl = GetFanartShowPoster
                                     $global:IsFallback = $true
                                 }
                             }
