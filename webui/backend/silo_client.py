@@ -107,10 +107,10 @@ class SiloClient:
             else:
                 state["min_interval"] = min(state["min_interval"] + 0.1, self.ADAPTIVE_MIN_INTERVAL_MAX)
 
-    async def request(self, method, path, **kwargs):
+    async def request(self, method, path, retry_safe=False, **kwargs):
         headers = dict(self.headers)
         headers.update(kwargs.pop("headers", {}))
-        is_read = str(method).upper() == "GET"
+        is_read = str(method).upper() == "GET" or bool(retry_safe)
         attempt = 0
         is_retry = False
         while True:
@@ -338,8 +338,34 @@ class SiloClient:
             "streams_verified": bool(selected),
         }
 
-    async def normalized_item(self, row, library_name, library_id=None):
-        detail = await self.item(row["content_id"])
+    async def items_batch(self, content_ids, library_id=None):
+        """Batch-fetch up to 100 catalog item details per POST /catalog/items/batch request."""
+        ids = list(dict.fromkeys(str(cid) for cid in (content_ids or []) if cid))
+        if not ids:
+            return {}
+        result = {}
+        headers = await self.profile_headers()
+        for offset in range(0, len(ids), 100):
+            chunk = ids[offset:offset + 100]
+            payload = {"ids": chunk}
+            if library_id is not None:
+                payload["library_id"] = str(library_id)
+            body = await self.request(
+                "POST",
+                "/catalog/items/batch",
+                retry_safe=True,
+                params={"image_size": "original"},
+                json=payload,
+                headers=headers,
+            )
+            for entry in (body or {}).get("items") or []:
+                cid = entry.get("content_id")
+                if cid:
+                    result[str(cid)] = entry
+        return result
+
+    async def normalized_item(self, row, library_name, library_id=None, detail_override=None):
+        detail = detail_override if isinstance(detail_override, dict) else await self.item(row["content_id"])
         files = await self.files(row["content_id"])
         files = [entry for entry in files if library_id is None or str(entry.get("library_id")) == str(library_id)]
         versions = [entry for entry in row.get("versions", []) if library_id is None or str(entry.get("library_id")) == str(library_id)]
@@ -348,6 +374,11 @@ class SiloClient:
         filepath = (files[-1].get("file_path") if files else "") or ""
         roots = detail.get("folder_paths") or []
         root = (files[-1].get("observed_root_path") if files else "") or (roots[0] if media_type == "show" and roots else "")
+        if media_type == "show" and not root and isinstance(detail_override, dict):
+            # Batch payloads omit folder_paths; fetch single detail only when files lacks observed_root_path
+            detail = await self.item(row["content_id"])
+            roots = detail.get("folder_paths") or []
+            root = roots[0] if roots else ""
         if not root and filepath:
             root = str(PurePosixPath(filepath.replace("\\", "/")).parent)
         dynamic_range = version.get("dynamic_range")
@@ -449,6 +480,23 @@ class SiloClient:
         bulk_count = 0
         versions_only_count = 0
         fallback_count = 0
+        # Pre-fetch missing details in batches (100 per POST) to avoid per-item GET storms
+        fallback_ids = []
+        for row in rows:
+            versions = [
+                entry for entry in (row.get("versions") or [])
+                if library.get("id") is None or str(entry.get("library_id")) == str(library["id"])
+            ]
+            has_bulk_path = bool(versions and versions[0].get("file_path"))
+            if not has_bulk_path:
+                fallback_ids.append(str(row["content_id"]))
+        batch_details = {}
+        if len(fallback_ids) > 1:
+            try:
+                batch_details = await self.items_batch(fallback_ids, library_id=library.get("id"))
+            except SiloError as batch_err:
+                logger.warning("Silo batch detail fetch unavailable (%s); falling back to per-item GETs.", batch_err)
+                batch_details = {}
         for idx, row in enumerate(rows, 1):
             versions = [
                 entry for entry in (row.get("versions") or [])
@@ -473,7 +521,10 @@ class SiloClient:
                 if progress_callback and (versions_only_count == 1 or versions_only_count % 25 == 0 or idx == total):
                     progress_callback(f"  [*] SILO: '{library['name']}' — {idx}/{total} items enriched (languages/runtime)...")
             else:
-                items.append(await self.normalized_item(row, library["name"], library["id"]))
+                items.append(await self.normalized_item(
+                    row, library["name"], library["id"],
+                    detail_override=batch_details.get(str(row["content_id"])),
+                ))
                 fallback_count += 1
                 if progress_callback and (fallback_count == 1 or fallback_count % 25 == 0 or idx == total):
                     progress_callback(f"  [*] SILO: '{library['name']}' — {idx}/{total} items loaded (detailed mode)...")

@@ -5082,10 +5082,11 @@ async def _fetch_overlay_target_items(
     return items
 
 
-def _open_overlay_sync_log(log_file_path: Path):
+def _open_overlay_sync_log(log_file_path: Path, *, rotate: bool = True):
     from log_rotation import rotate_run_log
     log_file_path.parent.mkdir(parents=True, exist_ok=True)
-    rotate_run_log(log_file_path)
+    if rotate:
+        rotate_run_log(log_file_path)
     return log_file_path.open("a", encoding="utf-8", buffering=1)
 
 
@@ -5170,7 +5171,9 @@ async def _run_overlay_sync_task(
 
     log_file_handle = None
     try:
-        log_file_handle = _open_overlay_sync_log(log_file_path)
+        # Never rotate away the active log file while another sync (main or fast-lane) holds it open
+        should_rotate_log = (not _fast_lane)
+        log_file_handle = _open_overlay_sync_log(log_file_path, rotate=should_rotate_log)
     except OSError as error:
         logger.error("[OverlaySync] Could not open active sync log (%s)", type(error).__name__)
 
