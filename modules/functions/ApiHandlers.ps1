@@ -2789,9 +2789,10 @@ function GetPlexArtwork {
 
     # Match the HTTP default used by Invoke-WebRequest for a bare Plex host and port.
     # Never rewrite absolute URLs or artwork supplied by other media servers.
+    $requestUrl = $ArtUrl
     if ($PlexUrl -match '^[a-z0-9._-]+:[0-9]+/?$' -and
-        $ArtUrl.StartsWith("$($PlexUrl.TrimEnd('/'))/library/", [StringComparison]::OrdinalIgnoreCase)) {
-        $ArtUrl = "http://$ArtUrl"
+        $ArtUrl -match "^$([regex]::Escape($PlexUrl.TrimEnd('/')))/+(library/.*)$") {
+        $requestUrl = "http://$($PlexUrl.TrimEnd('/'))/$($Matches[1])"
     }
 
     $ExifFound = $false
@@ -2813,7 +2814,7 @@ function GetPlexArtwork {
             $client.DefaultRequestHeaders.TryAddWithoutValidation($key, $requestHeaders[$key])
         }
 
-        $task = $client.GetByteArrayAsync($ArtUrl)
+        $task = $client.GetByteArrayAsync($requestUrl)
         $buffer = $task.GetAwaiter().GetResult()
 
         # Check for markers
@@ -2825,7 +2826,7 @@ function GetPlexArtwork {
     catch {
         Write-Entry -Subtext "Fast-Scan failed for $Type. Error: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
         try {
-            Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $requestHeaders
+            Invoke-WebRequest -Uri $requestUrl -OutFile $TempImage -Headers $requestHeaders
             $magickcommand = "& `"$magick`" identify -verbose `"$TempImage`""
             if (Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
                 $ExifFound = $true
@@ -2855,7 +2856,7 @@ function GetPlexArtwork {
         # Only download the FULL image if needed
         Write-Entry -Subtext "No EXIF found or validation disabled, downloading full $Type..." -Path $global:configLogging -Color Green -log Info
         try {
-            Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $requestHeaders
+            Invoke-WebRequest -Uri $requestUrl -OutFile $TempImage -Headers $requestHeaders
             $global:PlexartworkDownloaded = $true
             $global:posterurl = $ArtUrl
         }
