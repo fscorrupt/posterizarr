@@ -109,6 +109,7 @@ function GetPlexArtworkUrl {
 
     $global:posterurl = $null
     $ExifFound = $false
+    $client = $null
 
     try {
         # Perform a partial download (64KB) to check for EXIF markers in memory
@@ -122,7 +123,6 @@ function GetPlexArtworkUrl {
 
         $task = $client.GetByteArrayAsync($ArtUrl)
         $buffer = $task.GetAwaiter().GetResult()
-        $client.Dispose()
 
         $content = [System.Text.Encoding]::UTF8.GetString($buffer)
 
@@ -134,7 +134,7 @@ function GetPlexArtworkUrl {
         Write-Entry -Subtext "Fast-scan failed, falling back to full download. Error: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
 
         try {
-            Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $requestHeaders
+            Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $extraPlexHeaders
             $magickcommand = "& `"$magick`" identify -verbose `"$TempImage`""
             if (Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
                 $ExifFound = $true
@@ -144,6 +144,10 @@ function GetPlexArtworkUrl {
             Write-Entry -Subtext "Could not download Artwork from plex: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
             return
         }
+    }
+
+    finally {
+        if ($null -ne $client) { $client.Dispose() }
     }
 
     if ($ExifFound) {
