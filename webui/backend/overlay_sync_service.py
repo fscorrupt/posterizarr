@@ -3557,26 +3557,43 @@ def build_edge_band_layers_for_item(
         return []
 
     layers: List[Dict[str, Any]] = []
-    for edge_name, keys_field, default_align in (
-        ("top", "top_items", "left"),
-        ("bottom", "bottom_items", "center"),
+    top_align = str(eb.get("top_align") or "left").strip().lower()
+    if top_align not in ("left", "center", "right"):
+        top_align = "left"
+    bottom_align = str(eb.get("bottom_align") or "center").strip().lower()
+    if bottom_align not in ("left", "center", "right"):
+        bottom_align = "center"
+    bottom_rows = 2 if str(eb.get("bottom_rows") or 1) == "2" else 1
+    try:
+        top_scale = max(50, min(int(round(float(eb.get("top_scale") or 100))), 180))
+    except (TypeError, ValueError):
+        top_scale = 100
+    try:
+        bottom_scale = max(50, min(int(round(float(eb.get("bottom_scale") or 100))), 180))
+    except (TypeError, ValueError):
+        bottom_scale = 100
+    for edge_name, keys_field, default_align, max_rows, scale_pct in (
+        ("top", "top_items", top_align, 1, top_scale),
+        ("bottom", "bottom_items", bottom_align, bottom_rows, bottom_scale),
     ):
         resolved_items: List[Dict[str, Any]] = []
         for key in eb.get(keys_field) or []:
             resolved_items.extend(_resolve_key(key))
         if resolved_items:
+            sf = scale_pct / 100.0
             layers.append({
                 "type": "edge_band",
                 "name": f"edge_band_{edge_name}",
                 "edge": edge_name,
                 "align": default_align,
-                "band_height": 135,
+                "max_rows": max_rows,
+                "band_height": max(60, int(round(135 * sf))),
                 "gradient_opacity": 215,
                 "padding_x": 36,
-                "padding_y": 26,
-                "gap": 20,
-                "item_height": 42,
-                "font_size": 36,
+                "padding_y": max(12, int(round(26 * sf))),
+                "gap": max(8, int(round(20 * sf))),
+                "item_height": max(20, int(round(42 * sf))),
+                "font_size": max(18, int(round(36 * sf))),
                 "separator": separator,
                 "separator_color": "#FFFFFF70",
                 "shadow": True,

@@ -4638,6 +4638,16 @@
       "network": "Sender (Serien)",
       "streaming": "Streaming-Dienst",
       "ratings": "Bewertungen"
-    }
+    },
+    "bottomRows": "Zeilen untere Leiste",
+    "oneRow": "1 Zeile",
+    "twoRows": "2 Zeilen",
+    "topAlign": "Ausrichtung oben",
+    "bottomAlign": "Ausrichtung unten",
+    "alignLeft": "Links",
+    "alignCenter": "Mitte",
+    "alignRight": "Rechts",
+    "topSize": "Größe oben",
+    "bottomSize": "Größe unten"
   }
 }

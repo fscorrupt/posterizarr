@@ -910,6 +910,21 @@ def generate_silo_edge_band_visual_config(
     except (TypeError, ValueError):
         flag_overlap = 0.0
     use_kometa_icons = bool(opts.get("use_kometa_icons", True))
+    bottom_rows = 2 if str(opts.get("bottom_rows") or 1) == "2" else 1
+    top_align = str(opts.get("top_align") or "left").strip().lower()
+    if top_align not in ("left", "center", "right"):
+        top_align = "left"
+    bottom_align = str(opts.get("bottom_align") or "center").strip().lower()
+    if bottom_align not in ("left", "center", "right"):
+        bottom_align = "center"
+    try:
+        top_scale = max(50, min(int(round(float(opts.get("top_scale") or 100))), 180))
+    except (TypeError, ValueError):
+        top_scale = 100
+    try:
+        bottom_scale = max(50, min(int(round(float(opts.get("bottom_scale") or 100))), 180))
+    except (TypeError, ValueError):
+        bottom_scale = 100
     raw_icon_map = opts.get("icon_map")
     icon_map: Dict[str, str] = {}
     if isinstance(raw_icon_map, dict):
@@ -975,6 +990,11 @@ def generate_silo_edge_band_visual_config(
                 "flag_overlap": flag_overlap,
                 "use_kometa_icons": use_kometa_icons,
                 "icon_map": icon_map,
+                "bottom_rows": bottom_rows,
+                "top_align": top_align,
+                "bottom_align": bottom_align,
+                "top_scale": top_scale,
+                "bottom_scale": bottom_scale,
             },
             "badges": {
                 "resolution": {

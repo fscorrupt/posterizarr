@@ -3680,6 +3680,9 @@ async def get_overlay_files():
 async def preview_overlay_file(filename: str):
     """Serve overlay file for preview"""
     try:
+        if "/" in filename or "\\" in filename:
+            raise HTTPException(status_code=400, detail="Invalid filename")
+
         # Sanitize filename
         safe_filename = "".join(
             c for c in filename if c.isalnum() or c in "._- "
@@ -3689,16 +3692,18 @@ async def preview_overlay_file(filename: str):
         if not safe_filename:
             raise HTTPException(status_code=400, detail="Invalid filename")
 
-        file_path = OVERLAYFILES_DIR / safe_filename
-
-        if not _is_within_root(file_path.resolve(), OVERLAYFILES_DIR.resolve()):
+        base_dir = OVERLAYFILES_DIR.resolve()
+        file_path = (base_dir / safe_filename).resolve(strict=False)
+        try:
+            file_path.relative_to(base_dir)
+        except ValueError:
             raise HTTPException(status_code=403, detail="Access denied")
 
         allowed_extensions = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
         if file_path.suffix.lower() not in allowed_extensions:
             raise HTTPException(status_code=400, detail="Not a valid image file")
 
-        if not file_path.exists():
+        if not file_path.exists() or not file_path.is_file():
             raise HTTPException(status_code=404, detail="File not found")
 
         # Serve file with NO CACHE headers so overwrites show immediately
@@ -3866,6 +3871,9 @@ async def upload_overlay_file(file: UploadFile = File(...)):
 async def delete_overlay_file(filename: str):
     """Delete an overlay file from Overlayfiles directory"""
     try:
+        if "/" in filename or "\\" in filename:
+            raise HTTPException(status_code=400, detail="Invalid filename")
+
         # Sanitize filename
         safe_filename = "".join(
             c for c in filename if c.isalnum() or c in "._- "
@@ -3875,9 +3883,11 @@ async def delete_overlay_file(filename: str):
         if not safe_filename:
             raise HTTPException(status_code=400, detail="Invalid filename")
 
-        file_path = OVERLAYFILES_DIR / safe_filename
-
-        if not _is_within_root(file_path.resolve(), OVERLAYFILES_DIR.resolve()):
+        overlay_root = OVERLAYFILES_DIR.resolve()
+        file_path = (overlay_root / safe_filename).resolve(strict=False)
+        try:
+            file_path.relative_to(overlay_root)
+        except ValueError:
             raise HTTPException(status_code=403, detail="Access denied")
 
         if not file_path.exists():
@@ -23388,10 +23398,13 @@ def get_dynamic_overlays_sample_image(
 
     custom_previews_dir = BASE_DIR / "Overlayfiles" / "dynamic_overlays" / "cache" / "custom_previews"
     if custom_image_id:
-        safe_id = re.sub(r'[^a-zA-Z0-9_\-]', '', str(custom_image_id).strip())
+        custom_id = str(custom_image_id).strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", custom_id):
+            raise HTTPException(status_code=400, detail="Invalid custom_image_id")
+        previews_root = custom_previews_dir.resolve()
         for ext in (".png", ".jpg", ".jpeg", ".webp"):
-            cand = custom_previews_dir / f"{safe_id}{ext}"
-            if _is_within_root(cand.resolve(), custom_previews_dir.resolve()) and cand.exists():
+            cand = (previews_root / f"{custom_id}{ext}").resolve(strict=False)
+            if cand.is_file() and cand.is_relative_to(previews_root):
                 return _respond(cand)
 
     try:
@@ -24727,9 +24740,9 @@ async def get_language_upgrades_status():
         events = await asyncio.to_thread(store.get_recent_events, 50)
         labels = await asyncio.to_thread(store.get_active_labels, 100)
         return {"success": True, "events": events, "active_labels": labels}
-    except Exception as exc:
-        logger.error("Error fetching language upgrade status: %s", exc)
-        return {"success": False, "error": str(exc), "events": [], "active_labels": []}
+    except Exception:
+        logger.exception("Error fetching language upgrade status")
+        return {"success": False, "error": "An internal error has occurred.", "events": [], "active_labels": []}
 
 
 @app.post("/api/dynamic-overlays/language-upgrades/cleanup")
@@ -24815,13 +24828,13 @@ async def get_silo_live_overlays():
             "custom_overlays": parsed["custom_overlays"],
             "collisions": collisions,
         }
-    except Exception as exc:
-        logger.debug("Could not fetch live Silo overlay config: %s", exc)
+    except Exception:
+        logger.exception("Could not fetch live Silo overlay config")
         return {
             "success": False,
             "active": False,
             "enabled": False,
-            "error": str(exc),
+            "error": "Unable to fetch live Silo overlay configuration.",
             "active_badges": [],
             "images": [],
             "custom_overlays": [],
@@ -25940,7 +25953,13 @@ async def preview_silo_edge_band_endpoint(request: Request):
         allowed_sources = {"imdb", "tmdb", "tomatoes", "tomatoesaudience", "metacritic", "trakt", "letterboxd", "mdblist"}
         rating_sources = [str(s).strip().lower() for s in (opts.get("rating_sources") or ["imdb", "tmdb"]) if str(s).strip().lower() in allowed_sources] or ["imdb", "tmdb"]
 
+        allowed_template_types = {
+            "movie_poster", "show_poster", "season_poster", "titlecard",
+            "backdrop", "background", "episode_card",
+        }
         template_type = str(opts.get("template_type") or "movie_poster").strip().lower()
+        if template_type not in allowed_template_types:
+            template_type = "movie_poster"
         is_show = template_type in ("show_poster", "season_poster", "titlecard")
         is_landscape = template_type in ("titlecard", "backdrop", "background", "episode_card")
         canvas_w, canvas_h = (1920, 1080) if is_landscape else (1000, 1500)
@@ -25981,6 +26000,11 @@ async def preview_silo_edge_band_endpoint(request: Request):
             "flag_overlap": flag_overlap,
             "use_kometa_icons": bool(opts.get("use_kometa_icons", True)),
             "icon_map": opts.get("icon_map") if isinstance(opts.get("icon_map"), dict) else {},
+            "bottom_rows": 2 if str(opts.get("bottom_rows") or 1) == "2" else 1,
+            "top_align": str(opts.get("top_align") or "left").strip().lower(),
+            "bottom_align": str(opts.get("bottom_align") or "center").strip().lower(),
+            "top_scale": opts.get("top_scale", 100),
+            "bottom_scale": opts.get("bottom_scale", 100),
         }
         sample_item = {
             "media_type": "show" if is_show else "movie",

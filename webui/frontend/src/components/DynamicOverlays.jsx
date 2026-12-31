@@ -1102,6 +1102,11 @@ export default function DynamicOverlays() {
     flag_overlap: 0,
     use_kometa_icons: true,
     icon_map: {},
+    bottom_rows: 1,
+    top_align: "left",
+    bottom_align: "center",
+    top_scale: 100,
+    bottom_scale: 100,
   });
   const [previewTimestamp, setPreviewTimestamp] = useState(Date.now());
   const [sampleImageRevision, setSampleImageRevision] = useState(0);
@@ -15511,6 +15516,81 @@ export default function DynamicOverlays() {
                 </div>
               </div>
             )}
+
+            <div className="space-y-2 border-t border-theme pt-3">
+              <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-theme-muted font-semibold">{t("siloEdgeBand.bottomRows", "Bottom band rows")}:</span>
+                  <div className="inline-flex rounded-lg border border-theme overflow-hidden">
+                    {[
+                      { val: 1, label: t("siloEdgeBand.oneRow", "1 row") },
+                      { val: 2, label: t("siloEdgeBand.twoRows", "2 rows") },
+                    ].map((opt) => (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => setSiloPresetOptions((prev) => ({ ...prev, bottom_rows: opt.val }))}
+                        className={`px-2 py-1 font-semibold transition-colors ${
+                          Number(siloPresetOptions.bottom_rows || 1) === opt.val
+                            ? "bg-sky-500/20 text-sky-300"
+                            : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {[
+                  { field: "top_align", label: t("siloEdgeBand.topAlign", "Top align"), fallback: "left" },
+                  { field: "bottom_align", label: t("siloEdgeBand.bottomAlign", "Bottom align"), fallback: "center" },
+                ].map((grp) => (
+                  <div key={grp.field} className="flex items-center gap-1.5">
+                    <span className="text-theme-muted font-semibold">{grp.label}:</span>
+                    <div className="inline-flex rounded-lg border border-theme overflow-hidden">
+                      {[
+                        { id: "left", label: t("siloEdgeBand.alignLeft", "Left") },
+                        { id: "center", label: t("siloEdgeBand.alignCenter", "Center") },
+                        { id: "right", label: t("siloEdgeBand.alignRight", "Right") },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSiloPresetOptions((prev) => ({ ...prev, [grp.field]: opt.id }))}
+                          className={`px-2 py-1 font-semibold transition-colors ${
+                            (siloPresetOptions[grp.field] || grp.fallback) === opt.id
+                              ? "bg-sky-500/20 text-sky-300"
+                              : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-[11px]">
+                {[
+                  { field: "top_scale", label: t("siloEdgeBand.topSize", "Top size") },
+                  { field: "bottom_scale", label: t("siloEdgeBand.bottomSize", "Bottom size") },
+                ].map((s) => (
+                  <label key={s.field} className="flex items-center gap-2">
+                    <span className="text-theme-muted font-semibold shrink-0 w-24">{s.label}</span>
+                    <input
+                      type="range"
+                      min={50}
+                      max={180}
+                      step={5}
+                      value={Number(siloPresetOptions[s.field] ?? 100)}
+                      onChange={(e) => setSiloPresetOptions((prev) => ({ ...prev, [s.field]: Number(e.target.value) }))}
+                      className="flex-1 accent-sky-500"
+                    />
+                    <span className="font-mono text-theme-text w-10 text-right">{Number(siloPresetOptions[s.field] ?? 100)}%</span>
+                  </label>
+                ))}
+              </div>
+            </div>
 
             <div className="space-y-1.5 border-t border-theme pt-3">
               <label className="flex items-center gap-2 text-xs font-semibold text-theme-text cursor-pointer">

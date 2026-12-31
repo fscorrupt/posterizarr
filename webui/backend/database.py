@@ -10,8 +10,17 @@ import csv
 import re
 import threading
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
+
+
+def _is_themoviedb_url(value: str) -> bool:
+    candidate = (value or "").strip().lower()
+    if "://" not in candidate:
+        return False
+    host = urlparse(candidate).hostname or ""
+    return host == "themoviedb.org" or host.endswith(".themoviedb.org")
 
 _SEASON_SPECIALS_RE = re.compile(
     r"\b(?:specials?|sonderfolgen|sp[eé]ciaux|especiales)\b",
@@ -810,7 +819,7 @@ class ImageChoicesDB:
                                 or "://" in row_type
                                 or "://" in row_lib
                                 or "/" in row_type
-                                or "themoviedb.org" in row_title.lower()
+                                or _is_themoviedb_url(row_title)
                                 or row_title.lower().startswith(("org/", "emoviedb.org/", "ages/"))
                             ):
                                 logger.debug(f"Skipping malformed CSV row {i+1} (Title={row_title!r}, Type={row_type!r}, LibraryName={row_lib!r})")

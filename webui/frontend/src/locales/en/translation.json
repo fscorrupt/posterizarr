@@ -4592,6 +4592,16 @@
       "network": "Network (Shows)",
       "streaming": "Streaming Service",
       "ratings": "Ratings"
-    }
+    },
+    "bottomRows": "Bottom band rows",
+    "oneRow": "1 row",
+    "twoRows": "2 rows",
+    "topAlign": "Top align",
+    "bottomAlign": "Bottom align",
+    "alignLeft": "Left",
+    "alignCenter": "Center",
+    "alignRight": "Right",
+    "topSize": "Top size",
+    "bottomSize": "Bottom size"
   }
 }

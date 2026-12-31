@@ -1007,46 +1007,87 @@ class DynamicOverlayCompositor:
                         if alpha > 0:
                             draw.line([(0, y), (cw, y)], fill=(0, 0, 0, alpha))
 
-            # Build the single dynamic row strip (with pipe separators)
+            # Build dynamic row strip(s) (with pipe separators and optional 2-row wrap)
+            max_rows = max(1, min(int(layer.get("max_rows") or 1), 2))
+            row_gap = max(6, int(layer.get("row_gap") or 14))
             sep_img = _render_text_chip(separator, sep_color) if separator else None
             sep_w = sep_img.width if sep_img else 0
-            row_w = sum(im.width for im in sub_imgs)
-            if len(sub_imgs) > 1:
-                row_w += (len(sub_imgs) - 1) * (gap * 2 + sep_w)
-            row_h = max(im.height for im in sub_imgs)
-            if sep_img:
-                row_h = max(row_h, sep_img.height)
-
-            row_img = Image.new("RGBA", (max(1, row_w), max(1, row_h)), (0, 0, 0, 0))
-            rx = 0
-            for idx, im in enumerate(sub_imgs):
-                if idx > 0:
-                    rx += gap
-                    if sep_img:
-                        row_img.alpha_composite(sep_img, (rx, (row_h - sep_img.height) // 2))
-                        rx += sep_img.width
-                    rx += gap
-                row_img.alpha_composite(im, (rx, (row_h - im.height) // 2))
-                rx += im.width
-
-            # Auto-fit row if it exceeds available width
             avail_w = max(1, cw - pad_x * 2)
-            if row_img.width > avail_w:
-                fit_scale = avail_w / row_img.width
-                row_img = row_img.resize(
-                    (max(1, int(round(row_img.width * fit_scale))), max(1, int(round(row_img.height * fit_scale)))),
-                    Image.Resampling.LANCZOS,
-                )
 
-            if align == "center":
-                dest_x = (cw - row_img.width) // 2
-            elif align == "right":
-                dest_x = max(0, cw - pad_x - row_img.width)
+            def _row_width(chunk: List[Image.Image]) -> int:
+                w = sum(im.width for im in chunk)
+                if len(chunk) > 1:
+                    w += (len(chunk) - 1) * (gap * 2 + sep_w)
+                return w
+
+            def _render_row_chunk(chunk: List[Image.Image]) -> Image.Image:
+                rw = max(1, _row_width(chunk))
+                rh = max(im.height for im in chunk)
+                if sep_img:
+                    rh = max(rh, sep_img.height)
+                r_im = Image.new("RGBA", (rw, max(1, rh)), (0, 0, 0, 0))
+                rx = 0
+                for idx, im in enumerate(chunk):
+                    if idx > 0:
+                        rx += gap
+                        if sep_img:
+                            r_im.alpha_composite(sep_img, (rx, (rh - sep_img.height) // 2))
+                            rx += sep_img.width
+                        rx += gap
+                    r_im.alpha_composite(im, (rx, (rh - im.height) // 2))
+                    rx += im.width
+                if r_im.width > avail_w:
+                    fit_scale = avail_w / r_im.width
+                    r_im = r_im.resize(
+                        (max(1, int(round(r_im.width * fit_scale))), max(1, int(round(r_im.height * fit_scale)))),
+                        Image.Resampling.LANCZOS,
+                    )
+                return r_im
+
+            if max_rows == 2 and len(sub_imgs) >= 2:
+                # Split into 2 balanced rows (or natural wrap point)
+                best_split = max(1, len(sub_imgs) // 2)
+                best_max_w = max(_row_width(sub_imgs[:best_split]), _row_width(sub_imgs[best_split:]))
+                for sp in range(1, len(sub_imgs)):
+                    cand_w = max(_row_width(sub_imgs[:sp]), _row_width(sub_imgs[sp:]))
+                    if cand_w < best_max_w:
+                        best_max_w = cand_w
+                        best_split = sp
+                row_chunks = [sub_imgs[:best_split], sub_imgs[best_split:]]
             else:
-                dest_x = pad_x
+                row_chunks = [sub_imgs]
 
-            dest_y = pad_y if edge == "top" else max(0, ch - pad_y - row_img.height)
-            canvas.alpha_composite(row_img, (dest_x, dest_y))
+            rendered_rows = [_render_row_chunk(ch_items) for ch_items in row_chunks if ch_items]
+            total_block_h = sum(r.height for r in rendered_rows) + row_gap * (len(rendered_rows) - 1)
+            eff_band_h = max(band_h, total_block_h + pad_y + 40)
+            eff_band_h = min(eff_band_h, ch // 2)
+
+            # Re-draw gradient only if 2 rows need a taller band
+            if eff_band_h > band_h and grad_alpha > 0:
+                canvas = Image.new("RGBA", canvas_box, (0, 0, 0, 0))
+                draw = ImageDraw.Draw(canvas)
+                if edge == "top":
+                    for y in range(eff_band_h):
+                        alpha = int(round(grad_alpha * ((1.0 - (y / eff_band_h)) ** 1.4)))
+                        if alpha > 0:
+                            draw.line([(0, y), (cw, y)], fill=(0, 0, 0, alpha))
+                else:
+                    for i in range(eff_band_h):
+                        y = ch - 1 - i
+                        alpha = int(round(grad_alpha * ((1.0 - (i / eff_band_h)) ** 1.4)))
+                        if alpha > 0:
+                            draw.line([(0, y), (cw, y)], fill=(0, 0, 0, alpha))
+
+            cur_y = pad_y if edge == "top" else max(0, ch - pad_y - total_block_h)
+            for r_im in rendered_rows:
+                if align == "center":
+                    dest_x = (cw - r_im.width) // 2
+                elif align == "right":
+                    dest_x = max(0, cw - pad_x - r_im.width)
+                else:
+                    dest_x = pad_x
+                canvas.alpha_composite(r_im, (dest_x, cur_y))
+                cur_y += r_im.height + row_gap
             return canvas
 
         if layer_type == "genre_rating":
