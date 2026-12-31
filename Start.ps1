@@ -166,14 +166,31 @@ function ScriptSchedule {
                             Start-Sleep -Seconds $waitTime
                         }
                     }
+                    $AllowedArrArgs = @(
+                        "arr_platform", "event",
+                        "arr_movie_title", "arr_movie_tmdb", "arr_movie_imdb", "arr_movie_tvdb",
+                        "arr_movie_year", "arr_movie_path", "arr_moviefile_path", "arr_moviefile_id",
+                        "arr_series_title", "arr_series_tvdb", "arr_series_imdb", "arr_series_tmdb",
+                        "arr_sonarr_series_year", "arr_series_path",
+                        "arr_episode_season", "arr_episode_numbers", "arr_episode_titles", "arr_episode_path",
+                        "tracearr_server_type", "tracearr_library"
+                    )
                     foreach ($line in $triggerargs) {
-                        if ($line -match '^\[(.+)\]: (.+)$') {
+                        if ($line -match '^\[([A-Za-z0-9_]+)\]: (.+)$') {
                             $arg_name = $matches[1]
-                            $arg_value = $matches[2]
+                            $arg_value = $matches[2].Trim()
 
-                            # Add key/value to args
-                            $ScriptArgs += "-$arg_name"
-                            $ScriptArgs += $arg_value
+                            if ($AllowedArrArgs -icontains $arg_name) {
+                                if ($arg_value -like '-*') {
+                                    Write-Warning "Ignoring Arr trigger argument '$arg_name' with value starting with '-'"
+                                    continue
+                                }
+                                # Add key/value to args
+                                $ScriptArgs += "-$arg_name"
+                                $ScriptArgs += $arg_value
+                            } else {
+                                Write-Warning "Ignoring disallowed Arr trigger argument: $arg_name"
+                            }
                         }
                     }
                 } Else {

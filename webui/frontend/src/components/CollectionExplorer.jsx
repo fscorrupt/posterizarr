@@ -230,19 +230,19 @@ const CollectionExplorer = () => {
       setActiveLibrary(null);
       setItems([]);
 
-      let exclusions = [];
+      let exclusions = null;
       if (appConfig) {
-        if (server.id === "plex") exclusions = appConfig.using_flat_structure ? (appConfig.PlexLibstoExclude || []) : (appConfig.PlexPart?.LibstoExclude || []);
-        if (server.id === "jellyfin") exclusions = appConfig.using_flat_structure ? (appConfig.JellyfinLibstoExclude || []) : (appConfig.JellyfinPart?.LibstoExclude || []);
-        if (server.id === "emby") exclusions = appConfig.using_flat_structure ? (appConfig.EmbyLibstoExclude || []) : (appConfig.EmbyPart?.LibstoExclude || []);
-        if (server.id === "silo") exclusions = appConfig.SiloLibstoExclude || appConfig.SiloPart?.LibstoExclude || [];
+        if (server.id === "plex") exclusions = appConfig.using_flat_structure ? appConfig.PlexLibstoExclude : appConfig.PlexPart?.LibstoExclude;
+        if (server.id === "jellyfin") exclusions = appConfig.using_flat_structure ? appConfig.JellyfinLibstoExclude : appConfig.JellyfinPart?.LibstoExclude;
+        if (server.id === "emby") exclusions = appConfig.using_flat_structure ? appConfig.EmbyLibstoExclude : appConfig.EmbyPart?.LibstoExclude;
+        if (server.id === "silo") exclusions = appConfig.SiloLibstoExclude ?? appConfig.SiloPart?.LibstoExclude;
       }
 
       const res = await fetch(`${API_URL}/libraries/${server.id}/cached`);
       const data = await res.json();
       if (data.success && data.libraries) {
-        // Prefer config exclusions if available, otherwise fallback to database
-        const finalExclusions = exclusions.length > 0 ? exclusions : (data.excluded || []);
+        // Prefer config exclusions whenever defined (even when empty []), otherwise fallback to database
+        const finalExclusions = Array.isArray(exclusions) ? exclusions : (data.excluded || []);
         const filteredLibs = data.libraries.filter(lib => !finalExclusions.includes(lib.name));
 
         if (filteredLibs.length > 0) {

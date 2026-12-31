@@ -153,6 +153,13 @@ class SiloClient:
                 continue
             break
         if not response.is_success:
+            body_preview = ""
+            try:
+                body_preview = (response.text or "")[:300].replace("\r", " ").replace("\n", " ").strip()
+            except Exception:
+                body_preview = ""
+            if body_preview:
+                logger.warning("Silo API %s %s returned HTTP %s: %s", method, path, response.status_code, body_preview)
             raise SiloError(f"Silo API returned HTTP {response.status_code}", status=response.status_code)
         try:
             return response.json()
@@ -541,7 +548,19 @@ class SiloClient:
         return items
 
     async def collections(self, library_id=None):
-        rows = await self.collection("/admin/collections", {"limit": 200})
+        rows = None
+        last_error = None
+        for params in ({"limit": 200}, {"limit": 100}, {}):
+            try:
+                rows = await self.collection("/admin/collections", params)
+                break
+            except SiloError as exc:
+                if exc.status in (400, 422):
+                    last_error = exc
+                    continue
+                raise
+        if rows is None:
+            raise last_error or SiloError("Silo collections request failed")
         return [row for row in rows if library_id in (None, "all") or str(library_id) in
                 {str(identifier) for identifier in [row.get("library_id"), *(row.get("library_ids") or [])]}]
 

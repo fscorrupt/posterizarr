@@ -20513,11 +20513,29 @@ async def tracearr_webhook(request: Request):
         filename = f"tracearr_trigger_{timestamp}_{rand_str}.posterizarr"
         file_path = watcher_dir / filename
 
+        sanitized_lines = []
+        for key, value in data_map.items():
+            if value is None:
+                continue
+            safe_key = re.sub(r"[^A-Za-z0-9_]", "", str(key))
+            if not safe_key:
+                continue
+            raw_val = str(value)
+            if any(ch in raw_val for ch in ("\r", "\n", "\x00")):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid characters in Tracearr parameter '{safe_key}'",
+                )
+            safe_value = re.sub(r"[\x00-\x1f\x7f]+", " ", raw_val).strip()
+            if safe_value:
+                sanitized_lines.append(f"[{safe_key}]: {safe_value}\n")
+
+        if not sanitized_lines:
+            raise HTTPException(status_code=400, detail="No valid Tracearr parameters provided")
+
         logger.info(f"Creating Tracearr trigger file: {file_path}")
         with open(file_path, "w", encoding="utf-8") as f:
-            for key, value in data_map.items():
-                if value is not None and str(value).strip() != "":
-                    f.write(f"[{key}]: {value}\n")
+            f.writelines(sanitized_lines)
 
         return {
             "success": True,
@@ -20525,6 +20543,8 @@ async def tracearr_webhook(request: Request):
             "file": str(file_path),
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error processing Tracearr webhook: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
