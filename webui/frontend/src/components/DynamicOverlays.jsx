@@ -15228,8 +15228,8 @@ export default function DynamicOverlays() {
       {/* MODAL: SILO EDGE BAND PRESET (Design concept inspired by Silo media server) */}
       {isSiloPresetModalOpen && (
         <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="app-dialog-panel bg-theme-card border border-theme rounded-xl w-full max-w-lg shadow-xl overflow-hidden space-y-4 p-5 sm:p-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-theme pb-3">
+          <div className="app-dialog-panel bg-theme-card border border-theme rounded-xl w-full max-w-6xl shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="flex items-center justify-between border-b border-theme px-5 py-3.5 sm:px-6 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20">
                   <Layers className="w-5 h-5" />
@@ -15249,7 +15249,8 @@ export default function DynamicOverlays() {
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 p-5 sm:p-6 overflow-y-auto flex-1 min-h-0">
+            <div className="lg:col-span-7 space-y-3 min-w-0">
               {/* Format selector for live preview */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
@@ -15391,8 +15392,10 @@ export default function DynamicOverlays() {
                       {renderPreviewRow(bottomItems, "justify-center")}
                     </div>
 
-                    {renderBandList("top_items", t("siloEdgeBand.topBand", "Top Band (left-aligned)"), topItems)}
-                    {renderBandList("bottom_items", t("siloEdgeBand.bottomBand", "Bottom Band (centered)"), bottomItems)}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {renderBandList("top_items", t("siloEdgeBand.topBand", "Top Band (left-aligned)"), topItems)}
+                      {renderBandList("bottom_items", t("siloEdgeBand.bottomBand", "Bottom Band (centered)"), bottomItems)}
+                    </div>
 
                     {unusedKeys.length > 0 && (
                       <div className="space-y-1.5 pt-1">
@@ -15421,7 +15424,6 @@ export default function DynamicOverlays() {
                   </>
                 );
               })()}
-            </div>
 
             {["audio_languages", "subtitle_languages"].some((k) => (siloPresetOptions.top_items || []).includes(k) || (siloPresetOptions.bottom_items || []).includes(k)) && (
               <div className="space-y-2 border-t border-theme pt-3">
@@ -15510,7 +15512,7 @@ export default function DynamicOverlays() {
               </div>
             )}
 
-            <div className="space-y-2 border-t border-theme pt-3">
+            <div className="space-y-1.5 border-t border-theme pt-3">
               <label className="flex items-center gap-2 text-xs font-semibold text-theme-text cursor-pointer">
                 <input
                   type="checkbox"
@@ -15524,8 +15526,40 @@ export default function DynamicOverlays() {
                 {t("siloEdgeBand.useKometaIconsDesc", "Reuses already downloaded PNG/WebP icons (resolution, audio codec, studio, network, ratings) and falls back to crisp text when no icon exists.")}
               </p>
             </div>
+            </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-theme pt-3">
+            {/* RIGHT COLUMN: Live Preview */}
+            <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-xl border border-theme bg-black/35 p-4 min-h-[300px] lg:sticky lg:top-0 self-start w-full">
+              {siloPreviewUrl ? (
+                <div className="flex flex-col items-center gap-2 w-full">
+                  <span className="text-[11px] text-theme-muted">{t("siloEdgeBand.previewNote", "Live preview (nothing saved yet)")}</span>
+                  <img
+                    src={siloPreviewUrl}
+                    alt={t("siloEdgeBand.previewAlt", "Silo Edge Band preview")}
+                    className="max-h-[560px] w-full object-contain rounded-lg border border-theme shadow-2xl"
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-3 text-center py-10 px-4">
+                  <Eye className="w-8 h-8 text-theme-muted/60" />
+                  <p className="text-xs text-theme-muted max-w-[240px]">
+                    {t("siloEdgeBand.previewNote", "Live preview (nothing saved yet)")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handlePreviewSiloPreset}
+                    disabled={siloPreviewLoading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 text-xs font-semibold hover:bg-sky-500/20 transition-colors disabled:opacity-50"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>{siloPreviewLoading ? t("siloEdgeBand.rendering", "Rendering...") : t("siloEdgeBand.renderPreview", "Render Preview")}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-theme px-5 py-3 sm:px-6 shrink-0 bg-theme-card">
               <button
                 type="button"
                 onClick={handlePreviewSiloPreset}
@@ -15552,16 +15586,6 @@ export default function DynamicOverlays() {
                 <span>{isApplyingSiloPreset ? t("siloEdgeBand.applying", "Applying...") : t("siloEdgeBand.apply", "Apply Layout")}</span>
               </button>
             </div>
-            {siloPreviewUrl && (
-              <div className="border-t border-theme pt-3 flex flex-col items-center gap-1.5">
-                <span className="text-[11px] text-theme-muted">{t("siloEdgeBand.previewNote", "Live preview (nothing saved yet)")}</span>
-                <img
-                  src={siloPreviewUrl}
-                  alt={t("siloEdgeBand.previewAlt", "Silo Edge Band preview")}
-                  className="max-h-80 w-auto rounded-lg border border-theme shadow-lg"
-                />
-              </div>
-            )}
           </div>
         </div>
       )}
