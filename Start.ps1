@@ -122,7 +122,7 @@ function ScriptSchedule {
                     Write-Warning "There is currently running another Process of Posterizarr, skipping this run."
                 }
                 Else {
-                    pwsh -Command "$env:APP_ROOT/Posterizarr.ps1 $ScriptArgs"
+                    pwsh -File "$env:APP_ROOT/Posterizarr.ps1" $ScriptArgs
                 }
             }
         }

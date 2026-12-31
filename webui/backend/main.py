@@ -3691,6 +3691,13 @@ async def preview_overlay_file(filename: str):
 
         file_path = OVERLAYFILES_DIR / safe_filename
 
+        if not _is_within_root(file_path.resolve(), OVERLAYFILES_DIR.resolve()):
+            raise HTTPException(status_code=403, detail="Access denied")
+
+        allowed_extensions = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+        if file_path.suffix.lower() not in allowed_extensions:
+            raise HTTPException(status_code=400, detail="Not a valid image file")
+
         if not file_path.exists():
             raise HTTPException(status_code=404, detail="File not found")
 
@@ -3869,6 +3876,9 @@ async def delete_overlay_file(filename: str):
             raise HTTPException(status_code=400, detail="Invalid filename")
 
         file_path = OVERLAYFILES_DIR / safe_filename
+
+        if not _is_within_root(file_path.resolve(), OVERLAYFILES_DIR.resolve()):
+            raise HTTPException(status_code=403, detail="Access denied")
 
         if not file_path.exists():
             raise HTTPException(status_code=404, detail="File not found")
@@ -4089,10 +4099,16 @@ async def download_font_file(filename: str):
         if not font_path:
             raise HTTPException(status_code=404, detail="Font file not found")
 
+        allowed_extensions = {".ttf", ".otf", ".woff", ".woff2"}
+        if font_path.suffix.lower() not in allowed_extensions:
+            raise HTTPException(status_code=400, detail="Not a valid font file")
+
         return FileResponse(font_path)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error downloading font: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 @app.get("/api/fonts/preview/{filename}")
 async def preview_font_file(filename: str, text: str = "Aa"):
@@ -11796,6 +11812,12 @@ async def get_thumbnail(path: str = Query(..., description="Path to the image"),
 
     if not real_path.is_file():
         raise HTTPException(status_code=404, detail="Image not found")
+
+    allowed_image_extensions = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif"}
+    if real_path.suffix.lower() not in allowed_image_extensions:
+        raise HTTPException(status_code=400, detail="Not a valid image file")
+
+    width = max(16, min(width, 2048))
 
     try:
         # Create thumbnails directory if it doesn't exist (using Cache instead of temp so they survive runs)
@@ -23334,7 +23356,7 @@ def get_dynamic_overlays_sample_image(
         safe_id = re.sub(r'[^a-zA-Z0-9_\-]', '', str(custom_image_id).strip())
         for ext in (".png", ".jpg", ".jpeg", ".webp"):
             cand = custom_previews_dir / f"{safe_id}{ext}"
-            if cand.exists():
+            if _is_within_root(cand.resolve(), custom_previews_dir.resolve()) and cand.exists():
                 return _respond(cand)
 
     try:
