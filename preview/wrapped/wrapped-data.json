@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T11:35:39.127609+00:00",
+  "generatedAt": "2026-12-31T11:44:43.967644+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1017,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3995549,
+    "totalPulls": 3995565,
     "totalPullsFormatted": "4M",
-    "last30dPulls": 1143788,
+    "last30dPulls": 1143804,
     "last30dDays": 30,
-    "avgDailyPulls": 38126,
+    "avgDailyPulls": 38127,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-31",
-        "pulls": 6318
+        "pulls": 6334
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2656,
-        "humanCommits": 1254,
+        "totalCommits": 2658,
+        "humanCommits": 1255,
         "mergeCommits": 231,
-        "botCommits": 1171,
-        "linesAdded": 310002,
-        "linesDeleted": 151569,
-        "netLines": 158433,
+        "botCommits": 1172,
+        "linesAdded": 310044,
+        "linesDeleted": 151587,
+        "netLines": 158457,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          151
+          152
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          55206
+          55248
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,7 +1052,7 @@
           232,
           220,
           247,
-          243,
+          244,
           178,
           77,
           57
@@ -1071,7 +1071,7 @@
           154,
           131,
           79,
-          91,
+          92,
           70,
           91,
           90,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-31",
-          "hash": "2d5a3e26",
-          "subject": "Expand Silo Edge Band overlays"
+          "hash": "120641a5",
+          "subject": "Improve Silo preset modal layout"
         },
         "contributors": {
           "total": 17,
@@ -1114,14 +1114,14 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1186,
+              "commits": 1187,
               "sharePct": 94.6,
               "isNew": false
             },
             {
               "name": "nichtlegacy",
               "commits": 32,
-              "sharePct": 2.6,
+              "sharePct": 2.5,
               "isNew": true
             },
             {
@@ -1178,8 +1178,8 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1525,
-            "linesAdded": 179916,
+            "touches": 1526,
+            "linesAdded": 179958,
             "sharePct": 32.5
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 785
+            "commits": 786
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 249
+            "commits": 250
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 11.9,
-        "commitsDelta": 133,
+        "commitsDeltaPct": 12.0,
+        "commitsDelta": 134,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 12,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1254,
-      "totalCommits": 2656,
-      "linesAdded": 310002,
+      "humanCommits": 1255,
+      "totalCommits": 2658,
+      "linesAdded": 310044,
       "releases": 71,
       "contributors": 17,
       "activeDays": 233,
