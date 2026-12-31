@@ -202,6 +202,10 @@ function ScriptSchedule {
                             $arg_name = $matches[1]
                             $arg_value = $matches[2].Trim()
                             if ($AllowedTautulliArgs -icontains $arg_name) {
+                                if ($arg_value -like '-*') {
+                                    Write-Warning "Ignoring Tautulli trigger argument '$arg_name' with value starting with '-'"
+                                    continue
+                                }
                                 $ScriptArgs += "-$arg_name"
                                 $ScriptArgs += $arg_value
                             } else {
