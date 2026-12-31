@@ -161,6 +161,54 @@ Dynamic Overlays is enabled, recreated artwork is automatically passed through
 targeted overlay sync before upload. Read the full **[Asset Title Review
 guide](asset_title_review.md)**.
 
+### Target Language Upgrade Actions (Optional, Per Library)
+
+Under **Change Detection**, I added optional **Target Language Upgrade Actions**
+(disabled by default). For each library you enable, configure one or more
+target ISO audio language codes (for example `de` — aliases such as `ger`,
+`deu`, `de-DE`, and `German` are normalized automatically) and independently
+enable any combination of:
+
+- **Notification:** Sends a single grouped Discord or Apprise notification per
+  sync run when a previously scanned item gains a target audio language.
+- **Label / Tag:** Applies a customizable label/tag (default `Updated-{LANG}`)
+  on Plex, Jellyfin, and Emby so you can build Smart Collections for recently
+  upgraded titles. An optional expiry (days, `0` = never) removes the label
+  automatically during later syncs or via **Clean Up Expired Labels**.
+- **Bump DateCreated (Jellyfin / Emby only):** Opt-in REST API update that sets
+  `DateCreated` to the current UTC timestamp so upgraded items reappear under
+  *Recently Added*. (Skipped on Plex because the Plex HTTP API does not expose
+  write access to `addedAt`.)
+
+Upgrades are tracked in `database/overlay_cache.db` (deduplicated per server,
+item, and target language), and the card includes a collapsible activity drawer
+showing recent upgrades and active expiring labels.
+
+### Silo Live Badge Integration (Collision Detection, Preview & Bundles)
+
+When Silo is configured as the primary server (`UseSilo`) or enabled as an
+additional Dynamic Overlays target (`additional_servers`), Posterizarr queries
+`GET /api/v2/settings/overlay-config` to inspect Silo's globally enabled live
+badges (`top-left`, `bottom-left`, `bottom-right`, `left-edge`, `right-edge`):
+
+- **Collision Detection:** Highlights duplicate badge types (such as
+  `resolution`, `hdr`, `rating_imdb`, `rating_rt_audience`, or `show_status`)
+  and zone overlaps right above the Dynamic Overlays preview stage.
+- **Preview Reference Toggle:** Use the **Silo live badges** checkbox next to
+  **Asset boundaries** to show/hide Silo's live badges as a dashed reference
+  layer inside the preview canvas (icons are served via the validated
+  same-origin proxy `/api/dynamic-overlays/silo-overlay-image/{ref}`).
+- **Custom Badge Importer (`/dynamic-overlays?tab=importer`):** When Silo is
+  active, you can preview and download Silo's custom badge icons directly into
+  `Overlayfiles/dynamic_overlays/images/silo/` via
+  `POST /api/dynamic-overlays/silo-overlays/import-badges`.
+- **Blueprint / Bundle Export & Import:** Exporting an overlay bundle while
+  Silo is active automatically embeds `silo_overlays` and its referenced badge
+  images. During import, an explicit opt-in checkbox warns that applying the
+  included Silo settings overwrites the destination server's global Silo
+  overlay configuration via `PUT /api/v2/admin/settings/{key}` and
+  `POST /api/v2/admin/overlay-images`.
+
 ### Overlay Cache & Ratings Cache
 
 ![Separate Overlay Cache view with cache statistics and recently updated artwork](images/46-overlay-cache.png)

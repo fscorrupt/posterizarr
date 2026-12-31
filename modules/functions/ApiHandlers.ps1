@@ -168,6 +168,7 @@ function GetTMDBMoviePoster {
     Write-Entry -Subtext "Searching on TMDB for a movie poster - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if ($global:PosterPreferTextless -eq $true) {
         try {
@@ -375,6 +376,7 @@ function GetTMDBMovieBackground {
     Write-Entry -Subtext "Searching on TMDB for a movie background - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if ($global:BackgroundPreferTextless -eq $true) {
         try {
@@ -1055,11 +1057,14 @@ function GetTMDBSeasonPoster {
     }
 }
 function GetTMDBShowBackground {
+    param ([ref]$LookupCompleted)
     Write-Entry -Subtext "Searching on TMDB for a show background - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if ($global:BackgroundPreferTextless -eq $true) {
+        $response = $null
         try {
             $response = (Invoke-WebRequest -Uri "https://api.themoviedb.org/3/tv/$($global:tmdbid)?append_to_response=images&language=xx&include_image_language=$($global:PreferredBackgroundLanguageOrderTMDB -join ',')" -Method GET -Headers $global:headers -ErrorAction SilentlyContinue -WarningAction SilentlyContinue).content | ConvertFrom-Json -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         }
@@ -1068,11 +1073,12 @@ function GetTMDBShowBackground {
             $global:TMDBAssetChangeUrl = "https://www.themoviedb.org/tv/$($global:tmdbid)/images/backdrops"
 
         }
+        if ($LookupCompleted -and $response.images.backdrops -is [array]) { $LookupCompleted.Value = $true }
         if ($response) {
             if ($response.images.backdrops) {
                 if ($global:WidthHeightFilter -eq 'true') {
-                    $NoLangPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight })
-                    $NoLangPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight })
+                    $NoLangPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight })
+                    $NoLangPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight })
                 }
                 Else {
                     $NoLangPoster = ($response.images.backdrops | Where-Object { $_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null })
@@ -1083,7 +1089,7 @@ function GetTMDBShowBackground {
                     if ($global:BackgroundOnlyTextless -eq $false) {
                         if ($global:WidthHeightFilter -eq 'true') {
                             if ($global:TMDBVoteSorting -eq 'primary') {
-                                $filteredPosters = $response.images.backdrops | Where-Object { $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight }
+                                $filteredPosters = $response.images.backdrops | Where-Object { $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight }
 
                                 if ($filteredPosters) {
                                     $posterpath = $filteredPosters[0].file_path
@@ -1095,7 +1101,7 @@ function GetTMDBShowBackground {
                                 }
                             }
                             Else {
-                                $filteredPosters = $response.images.backdrops | Where-Object { $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight }
+                                $filteredPosters = $response.images.backdrops | Where-Object { $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight }
 
                                 if ($filteredPosters) {
                                     $posterpath = (($filteredPosters | Sort-Object $global:TMDBVoteSorting -Descending)[0]).file_path
@@ -1137,7 +1143,7 @@ function GetTMDBShowBackground {
                 Else {
                     if ($global:WidthHeightFilter -eq 'true') {
                         if ($global:TMDBVoteSorting -eq 'primary') {
-                            $filteredPosters = $response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight }
+                            $filteredPosters = $response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight }
 
                             if ($filteredPosters) {
                                 $posterpath = $filteredPosters[0].file_path
@@ -1148,7 +1154,7 @@ function GetTMDBShowBackground {
                             }
                         }
                         Else {
-                            $filteredPosters = $response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight }
+                            $filteredPosters = $response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight }
 
                             if ($filteredPosters) {
                                 $posterpath = (($filteredPosters | Sort-Object $global:TMDBVoteSorting -Descending)[0]).file_path
@@ -1210,11 +1216,11 @@ function GetTMDBShowBackground {
                 foreach ($lang in $global:PreferredBackgroundLanguageOrderTMDB) {
                     if ($global:WidthHeightFilter -eq 'true') {
                         if ($lang -eq 'null' -or $lang -eq 'xx') {
-                            $FavPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight })
-                            $FavPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight })
+                            $FavPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight })
+                            $FavPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq 'xx' -or $_.iso_3166_1 -eq 'XX' -or $_.iso_3166_1 -eq $null -or $_.iso_639_1 -eq $null) -and $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight })
                         }
                         Else {
-                            $FavPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq $lang -or "$($_.iso_639_1)-$($_.iso_3166_1)" -eq $lang -or ($_.iso_639_1 -eq ($lang -split '-')[0] -and -not $_.iso_3166_1)) -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight })
+                            $FavPoster = ($response.images.backdrops | Where-Object { ($_.iso_639_1 -eq $lang -or "$($_.iso_639_1)-$($_.iso_3166_1)" -eq $lang -or ($_.iso_639_1 -eq ($lang -split '-')[0] -and -not $_.iso_3166_1)) -and $_.width -ge $global:BgTcMinWidth -and $_.height -ge $global:BgTcMinHeight })
                         }
                     }
                     Else {
@@ -1304,6 +1310,7 @@ function GetTMDBTitleCard {
     Write-Entry -Subtext "Searching on TMDB for: $global:show_name 'Season $global:season_number - Episode $global:episodenumber' Title Card - TMDBID: $global:tmdbid" -Path $global:configLogging -Color Cyan -log Info
     if (!$global:tmdbid) {
         Write-Entry -Subtext "Cannot search on TMDB, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if ($global:TCPreferTextless -eq $true) {
         try {
@@ -1496,11 +1503,24 @@ function GetTMDBTitleCard {
         }
     }
 }
+function Get-FanartTextPoster {
+    param ($Posters, $LanguageOrder = $global:PreferredLanguageOrderFanart)
+
+    $available = $Posters | Where-Object { -not [string]::IsNullOrWhiteSpace($_.url) }
+    foreach ($lang in $LanguageOrder) {
+        $match = $available | Where-Object lang -eq $lang | Select-Object -First 1
+        if ($match) { return $match }
+    }
+    # Keep the provider's first usable image when none of the preferred languages match.
+    return $available | Select-Object -First 1
+}
+
 function GetFanartMoviePoster {
     if (-not $global:FanartTvAPIKey) { return }
     $global:Fallback = $null
     Write-Entry -Subtext "Searching on Fanart.tv for a movie poster" -Path $global:configLogging -Color Cyan -log Info
     if ($global:PosterPreferTextless -eq $true) {
+        $emptyPoster = $false
         $ids = @($global:tmdbid, $global:imdbid)
         $entrytemp = $null
 
@@ -1511,19 +1531,25 @@ function GetFanartMoviePoster {
                     $entrytemp = $null
                 }
                 if ($entrytemp -and $entrytemp.movieposter) {
-                    if (!($entrytemp.movieposter | Where-Object lang -eq '00')) {
+                    $plain = $entrytemp.movieposter | Where-Object { $_.lang -eq '00' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                    if (!$plain) {
                         Write-Entry -Subtext "PreferTextless Value: $global:PosterPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                         Write-Entry -Subtext "OnlyTextless Value: $global:PosterOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                         if ($global:PosterOnlyTextless -eq $false) {
-                            $global:posterurl = ($entrytemp.movieposter)[0].url
+                            $poster = Get-FanartTextPoster -Posters $entrytemp.movieposter
+                            if (!$poster) {
+                                $emptyPoster = $true
+                                continue
+                            }
+                            $global:posterurl = $poster.url
                             Write-Entry -Subtext "Found Poster with text on Fanart.tv"  -Path $global:configLogging -Color Blue -log Info
                             $global:PosterWithText = $true
-                            $global:FANARTAssetTextLang = ($entrytemp.movieposter)[0].lang
+                            $global:FANARTAssetTextLang = $poster.lang
                             $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
 
                             if ($global:EffectivePrimaryProvider -eq 'FANART') {
                                 $global:Fallback = "TMDB"
-                                $global:fanartfallbackposterurl = ($entrytemp.movieposter)[0].url
+                                $global:fanartfallbackposterurl = $poster.url
                             }
                         }
                         Else {
@@ -1534,7 +1560,7 @@ function GetFanartMoviePoster {
                         continue
                     }
                     Else {
-                        $global:posterurl = ($entrytemp.movieposter | Where-Object lang -eq '00')[0].url
+                        $global:posterurl = $plain.url
                         Write-Entry -Subtext "Found Textless Poster on Fanart.tv" -Path $global:configLogging -Color Green -log Info
                         $global:TextlessPoster = $true
                         $global:PosterWithText = $null
@@ -1545,10 +1571,12 @@ function GetFanartMoviePoster {
                 }
             }
         }
-        if ($null -eq $ids[0] -and $null -eq $ids[1]) {
+        if (!$ids[0] -and !$ids[1]) {
             Write-Entry -Subtext "Cannot search on FANART, missing IDs..." -Path $global:configLogging -Color Yellow -log Warning
+            return
         }
         if (!$global:posterurl) {
+            if ($emptyPoster -and $global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = "TMDB" }
             Write-Entry -Subtext "No movie match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
         }
         Else {
@@ -1567,8 +1595,9 @@ function GetFanartMoviePoster {
                 }
                 if ($entrytemp -and $entrytemp.movieposter) {
                     foreach ($lang in $global:PreferredLanguageOrderFanart) {
-                        if (($entrytemp.movieposter | Where-Object lang -eq "$lang")) {
-                            $global:posterurl = ($entrytemp.movieposter)[0].url
+                        $match = $entrytemp.movieposter | Where-Object { $_.lang -eq $lang -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                        if ($match) {
+                            $global:posterurl = $match.url
                             if ($lang -eq '00') {
                                 Write-Entry -Subtext "Found Poster without Language on FANART" -Path $global:configLogging -Color Blue -log Info
                                 $global:TextlessPoster = $true
@@ -1588,8 +1617,9 @@ function GetFanartMoviePoster {
                 }
             }
         }
-        if ($null -eq $ids[0] -and $null -eq $ids[1]) {
+        if (!$ids[0] -and !$ids[1]) {
             Write-Entry -Subtext "Cannot search on FANART, missing IDs..." -Path $global:configLogging -Color Yellow -log Warning
+            return
         }
         if (!$global:posterurl) {
             Write-Entry -Subtext "No movie match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1605,6 +1635,7 @@ function GetFanartMovieBackground {
     Write-Entry -Subtext "Searching on Fanart.tv for a Background poster" -Path $global:configLogging -Color Cyan -log Info
     $ids = @($global:tmdbid, $global:imdbid)
     $entrytemp = $null
+    $emptyBackground = $false
 
     foreach ($id in $ids) {
         if ($id) {
@@ -1613,19 +1644,25 @@ function GetFanartMovieBackground {
                 $entrytemp = $null
             }
             if ($entrytemp -and $entrytemp.moviebackground) {
-                if (!($entrytemp.moviebackground | Where-Object lang -eq '')) {
+                $plain = $entrytemp.moviebackground | Where-Object { $_.lang -eq '' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                if (!$plain) {
                     Write-Entry -Subtext "PreferTextless Value: $global:BackgroundPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                     Write-Entry -Subtext "OnlyTextless Value: $global:BackgroundOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                     if ($global:BackgroundOnlyTextless -eq $false) {
-                        $global:posterurl = ($entrytemp.moviebackground)[0].url
+                        $background = Get-FanartTextPoster -Posters $entrytemp.moviebackground -LanguageOrder $global:PreferredBackgroundLanguageOrderFanart
+                        if (!$background) {
+                            $emptyBackground = $true
+                            continue
+                        }
+                        $global:posterurl = $background.url
                         Write-Entry -Subtext "Found Background with text on Fanart.tv"  -Path $global:configLogging -Color Blue -log Info
                         $global:PosterWithText = $true
-                        $global:FANARTAssetTextLang = ($entrytemp.moviebackground)[0].lang
+                        $global:FANARTAssetTextLang = $background.lang
                         $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
 
                         if ($global:EffectivePrimaryProvider -eq 'FANART') {
                             $global:Fallback = "TMDB"
-                            $global:fanartfallbackposterurl = ($entrytemp.moviebackground)[0].url
+                            $global:fanartfallbackposterurl = $background.url
                         }
                     }
                     Else {
@@ -1636,7 +1673,7 @@ function GetFanartMovieBackground {
                     continue
                 }
                 Else {
-                    $global:posterurl = ($entrytemp.moviebackground | Where-Object lang -eq '')[0].url
+                    $global:posterurl = $plain.url
                     Write-Entry -Subtext "Found Textless background on Fanart.tv" -Path $global:configLogging -Color Green -log Info
                     $global:TextlessPoster = $true
                     $global:PosterWithText = $null
@@ -1647,10 +1684,12 @@ function GetFanartMovieBackground {
             }
         }
     }
-    if ($null -eq $ids[0] -and $null -eq $ids[1]) {
+    if (!$ids[0] -and !$ids[1]) {
         Write-Entry -Subtext "Cannot search on FANART, missing IDs..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if (!$global:posterurl) {
+        if ($emptyBackground -and $global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = "TMDB" }
         Write-Entry -Subtext "No movie match or background found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
     }
     Else {
@@ -1659,10 +1698,11 @@ function GetFanartMovieBackground {
 
 }
 function GetFanartShowPoster {
+    param ([switch]$SeasonFallback)
     if (-not $global:FanartTvAPIKey) { return }
     $global:Fallback = $null
     Write-Entry -Subtext "Searching on Fanart.tv for a show poster" -Path $global:configLogging -Color Cyan -log Info
-    if ($global:PosterPreferTextless -eq $true) {
+    if (!$SeasonFallback -and $global:PosterPreferTextless -eq $true) {
         $id = $global:tvdbid
         $entrytemp = $null
         if ($id) {
@@ -1671,20 +1711,26 @@ function GetFanartShowPoster {
                 $entrytemp = $null
             }
             if ($entrytemp -and $entrytemp.tvposter) {
-                if (!($entrytemp.tvposter | Where-Object lang -eq '00')) {
+                $plain = $entrytemp.tvposter | Where-Object { $_.lang -eq '00' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                if (!$plain) {
                     Write-Entry -Subtext "PreferTextless Value: $global:PosterPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                     Write-Entry -Subtext "OnlyTextless Value: $global:PosterOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                     if ($global:PosterOnlyTextless -eq $false) {
-                        $global:posterurl = ($entrytemp.tvposter)[0].url
+                        $poster = Get-FanartTextPoster -Posters $entrytemp.tvposter
+                        if (!$poster) {
+                            if ($global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = "TMDB" }
+                            return
+                        }
+                        $global:posterurl = $poster.url
 
                         Write-Entry -Subtext "Found Poster with text on Fanart.tv" -Path $global:configLogging -Color Blue -log Info
                         $global:PosterWithText = $true
-                        $global:FANARTAssetTextLang = ($entrytemp.tvposter)[0].lang
+                        $global:FANARTAssetTextLang = $poster.lang
                         $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
 
                         if ($global:EffectivePrimaryProvider -eq 'FANART') {
                             $global:Fallback = "TMDB"
-                            $global:fanartfallbackposterurl = ($entrytemp.tvposter)[0].url
+                            $global:fanartfallbackposterurl = $poster.url
                         }
                     }
                     Else {
@@ -1698,7 +1744,7 @@ function GetFanartShowPoster {
                     continue
                 }
                 Else {
-                    $global:posterurl = ($entrytemp.tvposter | Where-Object lang -eq '00')[0].url
+                    $global:posterurl = $plain.url
                     Write-Entry -Subtext "Found Textless Poster on Fanart.tv" -Path $global:configLogging -Color Green -log Info
                     $global:TextlessPoster = $true
                     $global:PosterWithText = $null
@@ -1713,6 +1759,7 @@ function GetFanartShowPoster {
             if ($global:EffectivePrimaryProvider -eq 'FANART') {
                 $global:Fallback = "TMDB"
             }
+            return
         }
         if (!$global:posterurl) {
             Write-Entry -Subtext "No show match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1734,9 +1781,12 @@ function GetFanartShowPoster {
                 $entrytemp = $null
             }
             if ($entrytemp -and $entrytemp.tvposter) {
-                foreach ($lang in $global:PreferredSeasonLanguageOrderFanart) {
-                    if (($entrytemp.tvposter | Where-Object lang -eq "$lang")) {
-                        $global:posterurl = ($entrytemp.tvposter)[0].url
+                # The season order includes '00' when textless artwork is preferred or required.
+                $LanguageOrder = if ($SeasonFallback) { $global:PreferredSeasonLanguageOrderFanart } else { $global:PreferredLanguageOrderFanart }
+                foreach ($lang in $LanguageOrder) {
+                    $match = $entrytemp.tvposter | Where-Object { $_.lang -eq $lang -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+                    if ($match) {
+                        $global:posterurl = $match.url
                         if ($lang -eq '00') {
                             Write-Entry -Subtext "Found Poster without Language on FANART" -Path $global:configLogging -Color Blue -log Info
                             $global:TextlessPoster = $true
@@ -1757,6 +1807,8 @@ function GetFanartShowPoster {
         }
         Else {
             Write-Entry -Subtext "Cannot search on FANART, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+            if ($global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = 'TMDB' }
+            return
         }
         if (!$global:posterurl) {
             Write-Entry -Subtext "No show match or poster found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1770,6 +1822,7 @@ function GetFanartShowPoster {
     }
 }
 function GetFanartShowBackground {
+    param ([ref]$LookupCompleted)
     if (-not $global:FanartTvAPIKey) { return }
     $global:Fallback = $null
     Write-Entry -Subtext "Searching on Fanart.tv for a Background poster" -Path $global:configLogging -Color Cyan -log Info
@@ -1781,31 +1834,38 @@ function GetFanartShowBackground {
             Write-AssetProviderRequestFailure -Provider 'Fanart.tv' -ErrorRecord $_ -WarningOnly -SuppressNotFoundWarning
             $entrytemp = $null
         }
+        if ($LookupCompleted -and $null -ne $entrytemp) { $LookupCompleted.Value = $true }
         if ($entrytemp -and $entrytemp.showbackground) {
-            if (!($entrytemp.showbackground | Where-Object lang -eq '')) {
+            $plain = $entrytemp.showbackground | Where-Object { $_.lang -eq '' -and -not [string]::IsNullOrWhiteSpace($_.url) } | Select-Object -First 1
+            if (!$plain) {
                 Write-Entry -Subtext "PreferTextless Value: $global:BackgroundPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                 Write-Entry -Subtext "OnlyTextless Value: $global:BackgroundOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
                 if ($global:BackgroundOnlyTextless -eq $false) {
-                    $global:posterurl = ($entrytemp.showbackground)[0].url
+                    $background = Get-FanartTextPoster -Posters $entrytemp.showbackground -LanguageOrder $global:PreferredBackgroundLanguageOrderFanart
+                    if (!$background) {
+                        if ($global:EffectivePrimaryProvider -eq 'FANART') { $global:Fallback = "TMDB" }
+                        return
+                    }
+                    $global:posterurl = $background.url
                     Write-Entry -Subtext "Found Background with text on Fanart.tv"  -Path $global:configLogging -Color Blue -log Info
                     $global:PosterWithText = $true
-                    $global:FANARTAssetTextLang = ($entrytemp.showbackground)[0].lang
+                    $global:FANARTAssetTextLang = $background.lang
                     $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
 
                     if ($global:EffectivePrimaryProvider -eq 'FANART') {
                         $global:Fallback = "TMDB"
-                        $global:fanartfallbackposterurl = ($entrytemp.showbackground)[0].url
+                        $global:fanartfallbackposterurl = $background.url
                     }
                 }
                 Else {
                     Write-Entry -Subtext "Found Background with text on FANART, skipping because you only want textless..." -Path $global:configLogging -Color Yellow -log Info
-                    $global:FANARTAssetChangeUrl = "https://fanart.tv/movie/$id"
+                    $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
                 }
                 return $global:posterurl
                 continue
             }
             Else {
-                $global:posterurl = ($entrytemp.showbackground | Where-Object lang -eq '')[0].url
+                $global:posterurl = $plain.url
                 Write-Entry -Subtext "Found Textless background on Fanart.tv" -Path $global:configLogging -Color Green -log Info
                 $global:TextlessPoster = $true
                 $global:PosterWithText = $null
@@ -1817,6 +1877,7 @@ function GetFanartShowBackground {
     }
     Else {
         Write-Entry -Subtext "Cannot search on FANART, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+        return
     }
     if (!$global:posterurl) {
         Write-Entry -Subtext "No show match or background found on Fanart.tv" -Path $global:configLogging -Color Yellow -log Warning
@@ -1838,8 +1899,8 @@ function GetFanartSeasonPoster {
                 $entrytemp = $null
             }
             if ($entrytemp.seasonposter) {
-                if ($global:SeasonNumber -match '\b\d{1,2}\b') {
-                    $NoLangPoster = ($entrytemp.seasonposter | Where-Object { $_.lang -eq '00' -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
+                if ($global:SeasonNumber -match '^\d{1,4}$') {
+                    $NoLangPoster = ($entrytemp.seasonposter | Where-Object { -not [string]::IsNullOrWhiteSpace($_.url) -and $_.lang -eq '00' -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
                     if ($NoLangPoster) {
                         $global:posterurl = ($NoLangPoster | Sort-Object likes)[0].url
                         Write-Entry -Subtext "Found Season Poster without Language on FANART" -Path $global:configLogging -Color Blue -log Info
@@ -1855,7 +1916,7 @@ function GetFanartSeasonPoster {
                         if (!$global:SeasonOnlyTextless) {
                             Write-Entry -Subtext "No Textless Season Poster on FANART" -Path $global:configLogging -Color Blue -log Info
                             foreach ($lang in $global:PreferredSeasonLanguageOrderFanart) {
-                                $FoundPoster = ($entrytemp.seasonposter | Where-Object { $_.lang -eq "$lang" -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
+                                $FoundPoster = ($entrytemp.seasonposter | Where-Object { -not [string]::IsNullOrWhiteSpace($_.url) -and $_.lang -eq "$lang" -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
                                 if ($FoundPoster) {
                                     $global:posterurl = $FoundPoster[0].url
                                     Write-Entry -Subtext "Found season Poster with Language '$lang' on FANART" -Path $global:configLogging -Color Blue -log Info
@@ -1920,6 +1981,7 @@ function GetFanartSeasonPoster {
         }
         Else {
             Write-Entry -Subtext "Cannot search on FANART, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+            return
         }
         if ($global:posterurl) {
             Write-Entry -Subtext "Found season poster on Fanart" -Path $global:configLogging -Color Cyan -log Info
@@ -1942,7 +2004,7 @@ function GetFanartSeasonPoster {
             }
             if ($entrytemp.seasonposter) {
                 foreach ($lang in $global:PreferredSeasonLanguageOrderFanart) {
-                    $FoundPoster = ($entrytemp.seasonposter | Where-Object { $_.lang -eq "$lang" -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
+                    $FoundPoster = ($entrytemp.seasonposter | Where-Object { -not [string]::IsNullOrWhiteSpace($_.url) -and $_.lang -eq "$lang" -and $_.Season -eq $global:SeasonNumber } | Sort-Object likes)
                     if ($FoundPoster) {
                         $global:posterurl = $FoundPoster[0].url
                     }
@@ -1952,6 +2014,7 @@ function GetFanartSeasonPoster {
                             $global:TextlessPoster = $true
                             $global:PosterWithText = $null
                             $global:FANARTAssetChangeUrl = "https://fanart.tv/series/$id"
+                            return $global:posterurl
                         }
                         Else {
                             Write-Entry -Subtext "Found season Poster with Language '$lang' on FANART" -Path $global:configLogging -Color Blue -log Info
@@ -1970,6 +2033,7 @@ function GetFanartSeasonPoster {
         }
         Else {
             Write-Entry -Subtext "Cannot search on FANART, missing ID..." -Path $global:configLogging -Color Yellow -log Warning
+            return
         }
         if ($global:posterurl) {
             return $global:posterurl
@@ -2323,6 +2387,7 @@ function GetTVDBMovieBackground {
 function GetTVDBShowPoster {
     if ($global:tvdbid) {
         Write-Entry -Subtext "Searching on TVDB for a poster - TVDBID: $global:tvdbid" -Path $global:configLogging -Color Cyan -log Info
+        $response = $null
         if ($global:PosterPreferTextless -eq $true) {
             try {
                 $response = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/series/$($global:tvdbid)/artworks" -Method GET -Headers $global:tvdbheader).content | ConvertFrom-Json
@@ -2333,12 +2398,16 @@ function GetTVDBShowPoster {
             }
             if ($response) {
                 if ($response.data) {
+                    if ($response.data.slug) {
+                        $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
+                    }
+                    $posterArtwork = $response.data.artworks | Where-Object { $_.type -eq '2' -and -not [string]::IsNullOrWhiteSpace($_.image) }
                     $defaultImageurl = $response.data.image
                     if ($global:WidthHeightFilter -eq 'true') {
-                        $NoLangImageUrl = $response.data.artworks | Where-Object { $null -eq $_.language -and $_.type -eq '2' -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight }
+                        $NoLangImageUrl = $posterArtwork | Where-Object { $null -eq $_.language -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight }
                     }
                     Else {
-                        $NoLangImageUrl = $response.data.artworks | Where-Object { $null -eq $_.language -and $_.type -eq '2' }
+                        $NoLangImageUrl = $posterArtwork | Where-Object { $null -eq $_.language }
                     }
                     if ($NoLangImageUrl) {
                         $global:posterurl = $NoLangImageUrl[0].image
@@ -2348,15 +2417,13 @@ function GetTVDBShowPoster {
                         Write-Entry -Subtext "Found Textless Poster on TVDB" -Path $global:configLogging -Color Blue -log Info
                         $global:TextlessPoster = $true
                         $global:PosterWithText = $null
-                        $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
                     }
                     Else {
                         Write-Entry -Subtext "PreferTextless Value: $global:PosterPreferTextless" -Path $global:configLogging -Color Cyan -log Debug
                         Write-Entry -Subtext "OnlyTextless Value: $global:PosterOnlyTextless" -Path $global:configLogging -Color Cyan -log Debug
-                        if ($global:PosterOnlyTextless -eq $false) {
+                        if ($global:PosterOnlyTextless -eq $false -and -not [string]::IsNullOrWhiteSpace($defaultImageurl)) {
                             $global:posterurl = $defaultImageurl
                             Write-Entry -Subtext "Found Poster with text on TVDB" -Path $global:configLogging -Color Blue -log Info
-                            $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
                             if ($global:EffectivePrimaryProvider -ne 'TVDB') {
                                 if (!$global:tmdbsearched) {
                                     $global:Fallback = "TMDB"
@@ -2364,10 +2431,12 @@ function GetTVDBShowPoster {
                                 $global:TVDBfallbackposterurl = $global:posterurl
                             }
                         }
-                        Else {
+                        Elseif ($global:PosterOnlyTextless) {
                             Write-Entry -Subtext "Found Poster with text on TVDB, skipping because you only want textless..." -Path $global:configLogging -Color Yellow -log Info
-                            $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($response.data.slug)#artwork"
                         }
+                    }
+                    if (!$global:posterurl -and $global:EffectivePrimaryProvider -eq 'TVDB' -and $response.data.artworks -is [array]) {
+                        $global:tvdbalreadysearched = $true
                     }
                     return $global:posterurl
                 }
@@ -2396,21 +2465,22 @@ function GetTVDBShowPoster {
                     $global:TVDBAssetChangeUrl = "https://thetvdb.com/dereferrer/series/$global:tvdbid"
                 }
                 if ($response.data) {
+                    $posterArtwork = $response.data.artworks | Where-Object { $_.type -eq '2' -and -not [string]::IsNullOrWhiteSpace($_.image) }
                     foreach ($lang in $global:PreferredLanguageOrderTVDB) {
                         if ($global:WidthHeightFilter -eq 'true') {
                             if ($lang -eq 'null') {
-                                $LangArtwork = ($response.data.artworks | Where-Object { $_.language -like "" -and $_.type -eq '2' -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight } | Sort-Object Score -Descending)
+                                $LangArtwork = ($posterArtwork | Where-Object { $_.language -like "" -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight } | Sort-Object Score -Descending)
                             }
                             Else {
-                                $LangArtwork = ($response.data.artworks | Where-Object { $_.language -like "$lang*" -and $_.type -eq '2' -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight } | Sort-Object Score -Descending)
+                                $LangArtwork = ($posterArtwork | Where-Object { $_.language -like "$lang*" -and $_.width -ge $global:PosterMinWidth -and $_.height -ge $global:PosterMinHeight } | Sort-Object Score -Descending)
                             }
                         }
                         Else {
                             if ($lang -eq 'null') {
-                                $LangArtwork = ($response.data.artworks | Where-Object { $_.language -like "" -and $_.type -eq '2' } | Sort-Object Score -Descending)
+                                $LangArtwork = ($posterArtwork | Where-Object { $_.language -like "" } | Sort-Object Score -Descending)
                             }
                             Else {
-                                $LangArtwork = ($response.data.artworks | Where-Object { $_.language -like "$lang*" -and $_.type -eq '2' } | Sort-Object Score -Descending)
+                                $LangArtwork = ($posterArtwork | Where-Object { $_.language -like "$lang*" } | Sort-Object Score -Descending)
                             }
                         }
                         if ($LangArtwork) {
@@ -2434,6 +2504,9 @@ function GetTVDBShowPoster {
                             return $global:posterurl
                             continue
                         }
+                    }
+                    if ($global:EffectivePrimaryProvider -eq 'TVDB' -and $response.data.artworks -is [array]) {
+                        $global:tvdbalreadysearched = $true
                     }
                 }
                 Else {
@@ -2468,13 +2541,17 @@ function GetTVDBSeasonPoster {
                 $global:TVDBAssetChangeUrl = "https://thetvdb.com/dereferrer/series/$global:tvdbid"
             }
             if ($response.data.seasons) {
-                # Select season id from current Season number
-                $SeasonID = $response.data.seasons | Where-Object { $_.number -eq $global:SeasonNumber -and $_.type.type -eq 'official' }
-                if (!$SeasonID) {
-                    $SeasonID = $response.data.seasons | Where-Object { $_.number -eq $global:SeasonNumber -and $_.type.type -eq 'alternate' }
+                $matchingSeasons = $response.data.seasons | Where-Object { $_.number -eq $global:SeasonNumber -and $_.id -match '^[1-9][0-9]*$' }
+                $seasonId = $matchingSeasons | Where-Object { $_.type.type -eq 'official' } | Select-Object -ExpandProperty id -Unique
+                if (!$seasonId) {
+                    $seasonId = $matchingSeasons | Where-Object { $_.type.type -eq 'alternate' } | Select-Object -ExpandProperty id -Unique
+                }
+                if ($seasonId.Count -ne 1) {
+                    Write-Entry -Subtext "No unique TVDB ID found for season $global:SeasonNumber, skipping season lookup." -Path $global:configLogging -Color Yellow -log Warning
+                    return $global:posterurl
                 }
                 try {
-                    $Seasonresponse = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/seasons/$($SeasonID.id)/extended" -Method GET -Headers $global:tvdbheader).content | ConvertFrom-Json
+                    $Seasonresponse = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/seasons/$seasonId/extended" -Method GET -Headers $global:tvdbheader).content | ConvertFrom-Json
                 }
                 catch {
                     Write-AssetProviderRequestFailure -Provider 'TVDB' -ErrorRecord $_
@@ -2698,52 +2775,41 @@ function GetTVDBTitleCard {
     if ($global:tvdbid) {
         $global:TVDBAssetChangeUrl = "https://thetvdb.com/dereferrer/series/$global:tvdbid"
         Write-Entry -Subtext "Searching on TVDB for: $global:show_name 'Season $global:season_number - Episode $global:episodenumber' Title Card - TVDBID: $global:tvdbid" -Path $global:configLogging -Color Cyan -log Info
-        $allEpisodes = [System.Collections.Generic.List[object]]::new()
+        $slug = $null
+        $response = $null
         $page = 0
 
         do {
             try {
                 $response = (Invoke-WebRequest -Uri "https://api4.thetvdb.com/v4/series/$($global:tvdbid)/episodes/default?page=$page" -Method GET -Headers $global:tvdbheader).content | ConvertFrom-Json
                 $episodes = $response.data.episodes
-                $seriesData = $response.data
-
-                if ($episodes) {
-                    $allEpisodes.Add($seriesData)
-                    $page++
-                }
-            }
-            catch {
-                Write-AssetProviderRequestFailure -Provider 'TVDB' -ErrorRecord $_
-
-                break
-            }
-        } while ($episodes -and $episodes.Count -gt 0)
-
-        # Now $allEpisodes contains all the episodes retrieved from the API
-
-        if ($response) {
-            if ($allEpisodes.episodes) {
-                $global:NoLangImageUrl = $allEpisodes.episodes | Where-Object { $_.seasonNumber -eq $global:season_number -and $_.number -eq $global:episodenumber }
-                if ($global:NoLangImageUrl.image) {
+                if ($response.data.series.slug) { $slug = $response.data.series.slug }
+                $global:NoLangImageUrl = $episodes | Where-Object {
+                    $_.seasonNumber -eq $global:season_number -and $_.number -eq $global:episodenumber -and
+                    -not [string]::IsNullOrWhiteSpace($_.image)
+                } | Select-Object -First 1
+                if ($global:NoLangImageUrl) {
                     $global:posterurl = $global:NoLangImageUrl.image
                     Write-Entry -Subtext "Found Title Card on TVDB" -Path $global:configLogging -Color Blue -log Info
                     $global:TextlessPoster = $true
                     $global:PosterWithText = $null
-                    $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($allEpisodes[0].series.slug)/episodes/$($global:NoLangImageUrl.id)"
+                    $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$slug/episodes/$($global:NoLangImageUrl.id)"
 
                     return $global:NoLangImageUrl.image
                 }
-                Else {
-                    Write-Entry -Subtext "No Title Card found on TVDB" -Path $global:configLogging -Color Yellow -log Warning
-                    $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($allEpisodes[0].series.slug)/#artwork"
-
-                }
+                $page++
             }
-            Else {
-                Write-Entry -Subtext "No Title Card found on TVDB" -Path $global:configLogging -Color Yellow -log Warning
-                $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$($allEpisodes[0].series.slug)/#artwork"
+            catch {
+                Write-AssetProviderRequestFailure -Provider 'TVDB' -ErrorRecord $_
 
+                if ($page -eq 0) { return }
+                break
             }
+        } while ($episodes -and $episodes.Count -gt 0)
+
+        if ($response) {
+            Write-Entry -Subtext "No Title Card found on TVDB" -Path $global:configLogging -Color Yellow -log Warning
+            if ($slug) { $global:TVDBAssetChangeUrl = "https://thetvdb.com/series/$slug/#artwork" }
         }
         Else {
             Write-Entry -Subtext "TVDB API response is null" -Path $global:configLogging -Color Yellow -log Warning
@@ -2787,7 +2853,17 @@ function GetPlexArtwork {
 
     Write-Entry -Subtext "Checking Plex metadata for $Type..." -Path $global:configLogging -Color Cyan -log Info
 
+    # Match the HTTP default used by Invoke-WebRequest for a bare Plex host and port.
+    # Never rewrite absolute URLs or artwork supplied by other media servers.
+    $requestUrl = $ArtUrl
+    if ($PlexUrl -match '^[a-z0-9._-]+:[0-9]+/?$' -and
+        $ArtUrl -match "^$([regex]::Escape($PlexUrl.TrimEnd('/')))/+(library/.*)$") {
+        $requestUrl = "http://$($PlexUrl.TrimEnd('/'))/$($Matches[1])"
+    }
+
+    $fullImageDownloaded = $false
     $ExifFound = $false
+    $client = $null
 
     try {
         $client = New-Object System.Net.Http.HttpClient
@@ -2805,9 +2881,8 @@ function GetPlexArtwork {
             $client.DefaultRequestHeaders.TryAddWithoutValidation($key, $requestHeaders[$key])
         }
 
-        $task = $client.GetByteArrayAsync($ArtUrl)
+        $task = $client.GetByteArrayAsync($requestUrl)
         $buffer = $task.GetAwaiter().GetResult()
-        $client.Dispose()
 
         # Check for markers
         $content = [System.Text.Encoding]::UTF8.GetString($buffer)
@@ -2818,9 +2893,9 @@ function GetPlexArtwork {
     catch {
         Write-Entry -Subtext "Fast-Scan failed for $Type. Error: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
         try {
-            Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $requestHeaders
-            $magickcommand = "& `"$magick`" identify -verbose `"$TempImage`""
-            if (Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
+            Invoke-WebRequest -Uri $requestUrl -OutFile $TempImage -Headers $requestHeaders
+            $fullImageDownloaded = $true
+            if (& $magick identify -verbose $TempImage | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
                 $ExifFound = $true
             }
         }
@@ -2828,6 +2903,9 @@ function GetPlexArtwork {
             Write-Entry -Subtext "Could not download Artwork from plex: $($_.Exception.Message)" -Path $global:configLogging -Color Red -log Error
             $global:errorCount = Increment-GlobalStat 'errorCount'; return
         }
+    }
+    finally {
+        if ($null -ne $client) { $client.Dispose() }
     }
 
     if ($ExifFound -and $DisableHashValidation -eq 'false') {
@@ -2841,11 +2919,15 @@ function GetPlexArtwork {
             Remove-Item -LiteralPath $TempImage -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Out-Null
         }
     }
+    elseif ($fullImageDownloaded) {
+        $global:PlexartworkDownloaded = $true
+        $global:posterurl = $ArtUrl
+    }
     else {
         # Only download the FULL image if needed
         Write-Entry -Subtext "No EXIF found or validation disabled, downloading full $Type..." -Path $global:configLogging -Color Green -log Info
         try {
-            Invoke-WebRequest -Uri $ArtUrl -OutFile $TempImage -Headers $requestHeaders
+            Invoke-WebRequest -Uri $requestUrl -OutFile $TempImage -Headers $requestHeaders
             $global:PlexartworkDownloaded = $true
             $global:posterurl = $ArtUrl
         }

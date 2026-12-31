@@ -15,6 +15,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox'], function (load
             var chkUpdateTitlecard = view.querySelector('#chkUpdateTitlecard');
             var chkUpdateBackdrop = view.querySelector('#chkUpdateBackdrop');
             var chkUpdateThumbnail = view.querySelector('#chkUpdateThumbnail');
+            var chkUpdateLogo = view.querySelector('#chkUpdateLogo');
             var chkUpdateCollection = view.querySelector('#chkUpdateCollection');
 
             if (chkUpdatePoster) chkUpdatePoster.checked = config.UpdatePoster !== false;
@@ -22,6 +23,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox'], function (load
             if (chkUpdateTitlecard) chkUpdateTitlecard.checked = config.UpdateTitlecard !== false;
             if (chkUpdateBackdrop) chkUpdateBackdrop.checked = config.UpdateBackdrop !== false;
             if (chkUpdateThumbnail) chkUpdateThumbnail.checked = config.UpdateThumbnail || false;
+            if (chkUpdateLogo) chkUpdateLogo.checked = config.UpdateLogo || false;
             if (chkUpdateCollection) chkUpdateCollection.checked = config.UpdateCollection || false;
 
             var chkRealtime = view.querySelector('#chkEnableRealtimeSync');
@@ -41,7 +43,8 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox'], function (load
                 view.querySelector('#chkUpdateSeason'),
                 view.querySelector('#chkUpdateTitlecard'),
                 view.querySelector('#chkUpdateBackdrop'),
-                view.querySelector('#chkUpdateThumbnail')
+                view.querySelector('#chkUpdateThumbnail'),
+                view.querySelector('#chkUpdateLogo')
             ];
 
             function updateSyncExclusivity(isPlexActive) {
@@ -123,6 +126,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox'], function (load
             var chkUpdateTitlecard = view.querySelector('#chkUpdateTitlecard');
             var chkUpdateBackdrop = view.querySelector('#chkUpdateBackdrop');
             var chkUpdateThumbnail = view.querySelector('#chkUpdateThumbnail');
+            var chkUpdateLogo = view.querySelector('#chkUpdateLogo');
             var chkUpdateCollection = view.querySelector('#chkUpdateCollection');
 
             var chkEnablePlex = view.querySelector('#chkEnablePlexSync');
@@ -134,6 +138,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox'], function (load
                 config.UpdateTitlecard = false;
                 config.UpdateBackdrop = false;
                 config.UpdateThumbnail = false;
+                config.UpdateLogo = false;
                 config.UpdateCollection = chkUpdateCollection ? chkUpdateCollection.checked : false;
             } else {
                 if (chkUpdatePoster) config.UpdatePoster = chkUpdatePoster.checked;
@@ -141,6 +146,7 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox'], function (load
                 if (chkUpdateTitlecard) config.UpdateTitlecard = chkUpdateTitlecard.checked;
                 if (chkUpdateBackdrop) config.UpdateBackdrop = chkUpdateBackdrop.checked;
                 if (chkUpdateThumbnail) config.UpdateThumbnail = chkUpdateThumbnail.checked;
+                if (chkUpdateLogo) config.UpdateLogo = chkUpdateLogo.checked;
                 if (chkUpdateCollection) config.UpdateCollection = chkUpdateCollection.checked;
             }
 

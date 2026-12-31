@@ -1240,6 +1240,14 @@ class LogsWatcher:
                 asset_type = "background"
                 base_name = "background"
 
+            elif type_lower.endswith(" logo"):
+                asset_type = "logo"
+                base_name = "logo"
+
+            elif type_lower.endswith(" thumb"):
+                asset_type = "thumb"
+                base_name = "thumb"
+
             else:
                 # Movie, Show, Poster
                 asset_type = "poster"

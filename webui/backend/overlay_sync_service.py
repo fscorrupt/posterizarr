@@ -53,6 +53,7 @@ from overlay_engine import (
 )
 from overlay_resolver import (
     matches_artwork_type,
+    matches_added_at,
     matches_episode_air_date,
     normalize_language_tag,
     language_base_code,
@@ -67,6 +68,12 @@ from dynamic_overlays_service import get_dynamic_overlays_settings, season_ratin
 from plex_push_service import get_asset_path_from_config
 from plex_guid_utils import extract_plex_guids
 from silo_client import SiloClient, get_silo_credentials
+from maintainerr_client import (
+    fetch_maintainerr_overlay_index,
+    format_maintainerr_badge_text,
+    get_maintainerr_credentials,
+    lookup_maintainerr_entries,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -1280,6 +1287,7 @@ def build_attr_snapshot(item: Dict[str, Any]) -> str:
         "season_resolutions": item.get("season_resolutions"),
         "leaf_count": item.get("leaf_count"),
         "last_episode_air_date": item.get("last_episode_air_date") or None,
+        "added_at": item.get("added_at") or None,
     }, sort_keys=True)
 
 
@@ -1906,6 +1914,10 @@ async def resolve_streaming_providers(tmdb_id, media_type, tmdb_token, http_clie
             f"https://api.themoviedb.org/3/{endpoint_type}/{tmdb_id}/watch/providers",
             headers=headers, params=params, timeout=10.0
         )
+        if response.status_code == 404:
+            logger.info("[OverlaySync] TMDb watch/providers returned 404 for %s %s; treating as no streaming providers", endpoint_type, tmdb_id)
+            ratings_cache.save_watch_providers(endpoint_type, str(tmdb_id), {})
+            return {}
         response.raise_for_status()
         results = response.json().get("results")
         if not isinstance(results, dict):
@@ -2148,6 +2160,34 @@ class DirectoryIndex:
                     self.by_stripped_noyear[(s_noyear, y_val)] = d
 
 
+_ASSET_PROVIDER_ID_RE = re.compile(r'[\[\{](imdb|tmdb|tvdb)-([a-z0-9]+)[\]\}]', re.IGNORECASE)
+
+
+def _cached_asset_matches_item(
+    cached_path: Path,
+    root_folder: str = "",
+    imdb_id: Optional[str] = None,
+    tmdb_id: Optional[str] = None,
+    tvdb_id: Optional[str] = None,
+) -> bool:
+    """Return False if a cached asset folder embeds a provider ID that contradicts the item."""
+    folder_name = cached_path.parent.name
+    if root_folder and folder_name.lower() == str(root_folder).strip().lower():
+        return True
+    item_ids = {
+        "imdb": str(imdb_id).lower().strip() if imdb_id else "",
+        "tmdb": str(tmdb_id).lower().strip() if tmdb_id else "",
+        "tvdb": str(tvdb_id).lower().strip() if tvdb_id else "",
+    }
+    for match in _ASSET_PROVIDER_ID_RE.finditer(folder_name):
+        provider = match.group(1).lower()
+        folder_val = match.group(2).lower()
+        expected = item_ids.get(provider)
+        if expected and folder_val != expected:
+            return False
+    return True
+
+
 def find_clean_asset(
     assets_dir: Path,
     library_name: str,
@@ -2236,15 +2276,18 @@ def find_clean_asset(
                 if (c_noyear, y_str) in idx.by_stripped_noyear:
                     return [idx.by_stripped_noyear[(c_noyear, y_str)]]
 
-        # Fallback linear scan if index had an unforeseen edge case
+        # Fallback linear scan if index had an unforeseen edge case (exact ID boundaries)
         subdirs = idx.subdirs
+        imdb_norm = str(imdb_id).lower().strip() if imdb_id else ""
+        tmdb_norm = str(tmdb_id).lower().strip() if tmdb_id else ""
+        tvdb_norm = str(tvdb_id).lower().strip() if tvdb_id else ""
         for d in subdirs:
             dl = d.name.lower()
-            if imdb_id and f"imdb-{str(imdb_id).lower()}" in dl:
+            if imdb_norm and re.search(rf"imdb-{re.escape(imdb_norm)}(?![a-z0-9])", dl):
                 return [d]
-            if tmdb_id and f"tmdb-{str(tmdb_id).lower()}" in dl:
+            if tmdb_norm and re.search(rf"tmdb-{re.escape(tmdb_norm)}(?![0-9])", dl):
                 return [d]
-            if tvdb_id and f"tvdb-{str(tvdb_id).lower()}" in dl:
+            if tvdb_norm and re.search(rf"tvdb-{re.escape(tvdb_norm)}(?![0-9])", dl):
                 return [d]
 
         for cand in folder_candidates:
@@ -2400,7 +2443,7 @@ def find_titlecard(
 
     if tc_map is None:
         tc_map = {}
-        tag_re = re.compile(r'(?i)\bs?(\d{1,3})[ex](\d{1,3})\b')
+        tag_re = re.compile(r'(?i)\bs?(\d{1,4})[ex](\d{1,4})\b')
         img_exts = {".jpg", ".jpeg", ".png", ".webp"}
 
         try:
@@ -2976,6 +3019,587 @@ def _get_overlay_config_engine(overlays_dir):
         _CACHED_CONFIG_ENGINE = OverlayConfigEngine(project_root)
         _CACHED_CONFIG_ENGINE_ROOT = project_root
     return _CACHED_CONFIG_ENGINE
+
+
+def select_item_genres(
+    genres: Any,
+    mode: str = "primary",
+    priority: Any = None,
+    max_genres: int = 1,
+    fallback_to_primary: bool = True,
+) -> List[str]:
+    """Select genres to display on an overlay badge.
+
+    - ``mode="primary"`` (default): returns the first ``max_genres`` unique genres in server order.
+    - ``mode="priority"``: picks matching genres in ``priority`` order first, optionally filling
+      remaining slots from the primary order when ``fallback_to_primary`` is True.
+    """
+    if isinstance(genres, str):
+        raw_list = [g.strip() for g in genres.split(",")]
+    elif isinstance(genres, (list, tuple)):
+        raw_list = [str(g).strip() for g in genres if g is not None]
+    else:
+        raw_list = []
+
+    unique_genres: List[str] = []
+    seen = set()
+    for g in raw_list:
+        if not g:
+            continue
+        low = g.lower()
+        if low not in seen:
+            seen.add(low)
+            unique_genres.append(g)
+
+    if not unique_genres:
+        return []
+
+    try:
+        limit = max(1, min(5, int(max_genres)))
+    except (TypeError, ValueError):
+        limit = 1
+
+    eff_mode = str(mode or "primary").strip().lower()
+    if eff_mode == "priority":
+        if isinstance(priority, str):
+            prio_list = [p.strip() for p in priority.split(",") if p.strip()]
+        elif isinstance(priority, (list, tuple)):
+            prio_list = [str(p).strip() for p in priority if p is not None and str(p).strip()]
+        else:
+            prio_list = []
+
+        by_lower = {g.lower(): g for g in unique_genres}
+        selected: List[str] = []
+        selected_lower = set()
+        for p in prio_list:
+            low = p.lower()
+            if low in by_lower and low not in selected_lower:
+                selected.append(by_lower[low])
+                selected_lower.add(low)
+                if len(selected) >= limit:
+                    return selected
+        if fallback_to_primary:
+            for g in unique_genres:
+                if g.lower() not in selected_lower:
+                    selected.append(g)
+                    selected_lower.add(g.lower())
+                    if len(selected) >= limit:
+                        break
+        return selected
+
+    return unique_genres[:limit]
+
+
+_EDGE_BAND_CFG_CACHE: Dict[str, Any] = {"mtime": None, "libs": {}}
+
+
+def _get_edge_band_config_for_library(lib_name: str) -> Optional[Dict[str, Any]]:
+    """Return the library's edge_band config from visual_config.json (cached by mtime)."""
+    try:
+        from dynamic_overlays_service import get_visual_config_path
+        cfg_path = get_visual_config_path()
+        if not cfg_path or not cfg_path.is_file():
+            return None
+        mtime = cfg_path.stat().st_mtime
+        if _EDGE_BAND_CFG_CACHE["mtime"] != mtime:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            libs = data.get("libraries") if isinstance(data, dict) and isinstance(data.get("libraries"), dict) else {}
+            _EDGE_BAND_CFG_CACHE["mtime"] = mtime
+            _EDGE_BAND_CFG_CACHE["libs"] = {str(k).strip().lower(): v for k, v in libs.items() if isinstance(v, dict)}
+        lib_cfg = _EDGE_BAND_CFG_CACHE["libs"].get(str(lib_name or "").strip().lower())
+        if isinstance(lib_cfg, dict):
+            eb = lib_cfg.get("edge_band")
+            if isinstance(eb, dict) and eb.get("enabled"):
+                return eb
+    except Exception as eb_err:
+        logger.debug(f"[EdgeBand] Could not load edge_band config for '{lib_name}': {eb_err}")
+    return None
+
+
+_EDGE_BAND_FLAG_ALIASES: Dict[str, Tuple[str, ...]] = {
+    "en": ("en", "us", "gb", "uk", "en-us", "en-gb"),
+    "de": ("de", "at", "ch"),
+    "ja": ("ja", "jp"),
+    "zh": ("zh", "cn", "tw"),
+    "ko": ("ko", "kr"),
+    "sv": ("sv", "se"),
+    "da": ("da", "dk"),
+    "cs": ("cs", "cz"),
+    "el": ("el", "gr"),
+    "uk": ("uk", "ua"),
+    "he": ("he", "il"),
+    "hi": ("hi", "in"),
+}
+
+
+def _resolve_edge_band_flag_paths(overlays_dir: Optional[Path], lang_codes: List[str]) -> List[str]:
+    if not overlays_dir or not lang_codes:
+        return []
+    exts = (".png", ".webp", ".jpg", ".jpeg")
+    search_roots = [
+        overlays_dir / "assets" / "flag" / "custom" / "square",
+        overlays_dir / "assets" / "flag" / "custom" / "round",
+        overlays_dir / "assets" / "flag" / "square",
+        overlays_dir / "assets" / "flag" / "round",
+        overlays_dir / "assets" / "flags" / "square",
+        overlays_dir / "assets" / "flags" / "round",
+        overlays_dir / "flag" / "square",
+        overlays_dir / "flag" / "round",
+        overlays_dir / "flags" / "square",
+        overlays_dir / "flags" / "round",
+    ]
+    resolved: List[str] = []
+    for lc in lang_codes:
+        norm = str(lc or "").strip().lower().replace("_", "-")
+        aliases = _EDGE_BAND_FLAG_ALIASES.get(norm[:2], (norm[:2],))
+        found = None
+        for root in search_roots:
+            if not root.is_dir():
+                continue
+            for code in aliases:
+                for ext in exts:
+                    cand = root / f"{code}{ext}"
+                    if cand.is_file():
+                        found = str(cand)
+                        break
+                if found:
+                    break
+            if found:
+                break
+        if found:
+            resolved.append(found)
+    return resolved
+
+
+def _resolve_edge_band_rating_icon(overlays_dir: Optional[Path], src: str, score_num: Optional[float] = None) -> Optional[str]:
+    if not overlays_dir:
+        return None
+    if src == "tomatoes":
+        names = ("RT-Crit-Fresh.png", "RT-Crit.png", "Critic.png") if (score_num is None or score_num >= 60) else ("RT-Crit-Rotten.png", "RT-Crit.png", "Critic.png")
+    elif src == "tomatoesaudience":
+        names = ("RT-Aud-Fresh.png", "RT-Aud.png", "Audience.png") if (score_num is None or score_num >= 60) else ("RT-Aud-Rotten.png", "RT-Aud.png", "Audience.png")
+    else:
+        name_map = {
+            "imdb": ("IMDb.png", "imdb.png", "IMDb.webp"),
+            "tmdb": ("TMDb.png", "tmdb.png", "TMDb.webp"),
+            "trakt": ("Trakt.png", "trakt.png"),
+            "letterboxd": ("Letterboxd.png", "letterboxd.png"),
+            "metacritic": ("Metacritic.png", "metacritic.png"),
+            "mdblist": ("MDBList.png", "mdblist.png"),
+        }
+        names = name_map.get(src, ())
+    if not names:
+        return None
+    search_dirs = [
+        overlays_dir / "assets",
+        overlays_dir / "assets" / "rating",
+        overlays_dir / "assets" / "ratings",
+        overlays_dir / "defaults" / "overlays" / "images" / "rating",
+        overlays_dir,
+        Path(__file__).resolve().parent / "assets",
+    ]
+    for d in search_dirs:
+        if not d.is_dir():
+            continue
+        for name in names:
+            cand = d / name
+            if cand.is_file():
+                return str(cand)
+    return None
+
+
+def _resolve_edge_band_value_icon(
+    overlays_dir: Optional[Path],
+    category: str,
+    value: str,
+    icon_map: Optional[Dict[str, str]] = None,
+) -> Optional[str]:
+    """Resolve an icon for an Edge Band item: custom value->icon map first, then existing Kometa assets."""
+    if not overlays_dir:
+        return None
+    val_raw = str(value or "").strip()
+    if not val_raw:
+        return None
+    val_l = val_raw.lower()
+    cat_l = str(category or "").strip().lower()
+    safe_root = overlays_dir.resolve()
+
+    # 1. User-defined Silo-style value -> icon mapping (strictly contained in overlays_dir)
+    if isinstance(icon_map, dict) and icon_map:
+        for lookup_key in (f"{cat_l}:{val_raw}", f"{cat_l}:{val_l}", val_raw, val_l):
+            mapped = icon_map.get(lookup_key)
+            if mapped and isinstance(mapped, str):
+                mapped_clean = mapped.strip().lstrip("/\\")
+                if not mapped_clean or ".." in mapped_clean:
+                    continue
+                for base in (overlays_dir / "assets", overlays_dir / "silo_overlay_images", overlays_dir):
+                    cand = (base / mapped_clean).resolve()
+                    try:
+                        if cand.is_relative_to(safe_root) and cand.is_file():
+                            return str(cand)
+                    except ValueError:
+                        continue
+
+    # 2. Automatic reuse of existing Kometa downloaded icons
+    exts = (".png", ".webp")
+    slug = re.sub(r"[^a-z0-9]+", "_", val_l).strip("_")
+    slug_dash = re.sub(r"[^a-z0-9]+", "-", val_l).strip("-")
+    candidates: List[Path] = []
+    roots = (
+        overlays_dir / "assets",
+        overlays_dir / "defaults" / "overlays" / "images",
+        overlays_dir,
+    )
+    if cat_l == "resolution":
+        tier = "4k" if ("2160" in val_l or "4k" in val_l or "uhd" in val_l) else ("1080p" if "1080" in val_l else ("720p" if "720" in val_l else ("480p" if ("480" in val_l or "576" in val_l or "sd" in val_l) else slug)))
+        for r in roots:
+            for ext in exts:
+                candidates.append(r / "resolution" / f"{tier}{ext}")
+                candidates.append(r / f"{tier}{ext}")
+    elif cat_l == "audio_codec":
+        codec_names = [slug]
+        if "atmos" in val_l:
+            codec_names = ["truehd_atmos", "dolby_atmos", "atmos", slug]
+        elif "dtsx" in val_l or "dts:x" in val_l:
+            codec_names = ["dtsx", slug]
+        elif "truehd" in val_l:
+            codec_names = ["truehd", slug]
+        elif "dts-hd" in val_l or "ma" == val_l:
+            codec_names = ["ma", "dts_hd_ma", slug]
+        elif "eac3" in val_l or "dd+" in val_l or "plus" in val_l:
+            codec_names = ["plus", "eac3", slug]
+        elif "ac3" in val_l or "dd" in val_l or "digital" in val_l:
+            codec_names = ["digital", "ac3", slug]
+        for r in roots:
+            for style in ("compact", "standard"):
+                for cn in codec_names:
+                    for ext in exts:
+                        candidates.append(r / "audio_codec" / style / f"{cn}{ext}")
+    elif cat_l in ("studio", "network", "streaming", "video_format"):
+        folder = "video_format" if cat_l == "video_format" else cat_l
+        for r in roots:
+            for nm in (val_raw, val_l, slug, slug_dash):
+                if not nm:
+                    continue
+                for ext in exts:
+                    candidates.append(r / folder / f"{nm}{ext}")
+    elif cat_l == "hdr":
+        hdr_names = [val_raw, val_l, slug]
+        if "dv" in val_l and "hdr" in val_l:
+            hdr_names = ["DV_HDR10+", "DV_HDR10", "dv_hdr", "dvhdr", "hdr"]
+        elif "dv" in val_l:
+            hdr_names = ["DV", "dv", "dolby_vision"]
+        elif "hdr10+" in val_l:
+            hdr_names = ["HDR10+", "hdr10plus", "hdr"]
+        elif "hdr" in val_l:
+            hdr_names = ["HDR", "hdr", "hdr10"]
+        for r in roots:
+            for nm in hdr_names:
+                for ext in exts:
+                    candidates.append(r / "resolution" / f"{nm}{ext}")
+                    candidates.append(r / f"{nm}{ext}")
+
+    for cand in candidates:
+        try:
+            if cand.is_file() and cand.resolve().is_relative_to(safe_root):
+                return str(cand)
+        except ValueError:
+            continue
+    return None
+
+
+def build_edge_band_layers_for_item(
+    item: Dict[str, Any],
+    lib_name: str,
+    multi_ratings: Optional[Dict[str, Any]] = None,
+    overlays_dir: Optional[Path] = None,
+    edge_band_override: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    """Build dynamic top/bottom edge_band compositor layers for a library with edge_band enabled.
+
+    Design credit: Edge Band badge layout concept inspired by Silo.
+    """
+    eb = edge_band_override if isinstance(edge_band_override, dict) else _get_edge_band_config_for_library(lib_name)
+    if not eb:
+        return []
+
+    separator = str(eb.get("separator") or "|")
+    flag_direction = str(eb.get("flag_direction") or "horizontal").strip().lower()
+    if flag_direction not in ("horizontal", "vertical"):
+        flag_direction = "horizontal"
+    try:
+        flag_overlap = max(0.0, min(float(eb.get("flag_overlap") or 0.0), 0.75))
+    except (TypeError, ValueError):
+        flag_overlap = 0.0
+    use_kometa_icons = bool(eb.get("use_kometa_icons", True))
+    icon_map = eb.get("icon_map") if isinstance(eb.get("icon_map"), dict) else {}
+
+    def _maybe_icon(cat: str, val: str, fallback_text: str, color: str = "#FFFFFF") -> List[Dict[str, Any]]:
+        if use_kometa_icons or icon_map:
+            ic_path = _resolve_edge_band_value_icon(
+                overlays_dir,
+                cat,
+                val,
+                icon_map=icon_map,
+            ) if use_kometa_icons else _resolve_edge_band_value_icon(
+                overlays_dir,
+                cat,
+                val,
+                icon_map=icon_map,
+            )
+            if ic_path and (use_kometa_icons or any(k in icon_map for k in (f"{cat}:{val}", f"{cat}:{val.lower()}", val, val.lower()))):
+                return [{"kind": "image", "path": ic_path}]
+        return [{"kind": "text", "text": fallback_text, "color": color}]
+    rating_sources = [str(s).strip().lower() for s in (eb.get("rating_sources") or ["imdb", "tmdb"])]
+    is_movie = str(item.get("media_type") or "movie").lower() == "movie"
+
+    def _fmt_runtime(mins_val: Any) -> str:
+        try:
+            m = int(round(float(mins_val)))
+        except (TypeError, ValueError):
+            return ""
+        if m <= 0:
+            return ""
+        h, rem = divmod(m, 60)
+        if h > 0 and rem > 0:
+            return f"{h}h {rem}m"
+        if h > 0:
+            return f"{h}h"
+        return f"{rem}m"
+
+    def _fmt_audio(codec_val: Any) -> str:
+        raw = str(codec_val or "").strip().lower()
+        if not raw:
+            return ""
+        mapping = [
+            ("truehd_atmos", "ATMOS"),
+            ("dolby_atmos", "ATMOS"),
+            ("plus_atmos", "ATMOS"),
+            ("atmos", "ATMOS"),
+            ("dtsx", "DTS:X"),
+            ("dts:x", "DTS:X"),
+            ("truehd", "TRUEHD"),
+            ("dts-hd", "DTS-HD"),
+            ("ma", "DTS-HD"),
+            ("eac3", "DD+"),
+            ("plus", "DD+"),
+            ("ac3", "DD 5.1"),
+            ("digital", "DD"),
+            ("flac", "FLAC"),
+            ("pcm", "PCM"),
+            ("opus", "OPUS"),
+            ("aac", "AAC"),
+            ("dts", "DTS"),
+        ]
+        for token, label in mapping:
+            if token in raw:
+                return label
+        return raw.upper()[:10]
+
+    def _resolve_key(key: str) -> List[Dict[str, Any]]:
+        k = str(key).strip().lower()
+        if k == "resolution":
+            res = str(item.get("resolution") or "").strip().upper()
+            if not res:
+                return []
+            if "2160" in res or "4K" in res or "UHD" in res:
+                return _maybe_icon("resolution", "4K", "4K", "#FFFFFF")
+            if "1080" in res:
+                return _maybe_icon("resolution", "1080p", "1080P", "#FFFFFF")
+            if "720" in res:
+                return _maybe_icon("resolution", "720p", "720P", "#FFFFFF")
+            if "480" in res or "576" in res or "SD" in res:
+                return _maybe_icon("resolution", "480p", "SD", "#FFFFFF")
+            return _maybe_icon("resolution", res, res, "#FFFFFF")
+        if k == "hdr":
+            if item.get("has_dolby_vision") and item.get("has_hdr"):
+                return _maybe_icon("hdr", "DV HDR", "DV HDR", "#93C5FD")
+            if item.get("has_dolby_vision"):
+                return _maybe_icon("hdr", "DV", "DV", "#93C5FD")
+            if item.get("has_hdr"):
+                return _maybe_icon("hdr", "HDR", "HDR", "#FCD34D")
+            return []
+        if k == "audio_codec":
+            txt = _fmt_audio(item.get("audio_codec"))
+            return _maybe_icon("audio_codec", str(item.get("audio_codec") or txt), txt, "#E2E8F0") if txt else []
+        if k == "video_format":
+            vf = str(item.get("video_source") or item.get("video_format") or "").strip().upper()
+            if not vf or vf == "UNKNOWN":
+                return []
+            return _maybe_icon("video_format", vf, vf, "#CBD5E1")
+        if k == "edition":
+            ed = str(item.get("edition") or "").strip().upper()
+            return [{"kind": "text", "text": ed, "color": "#FDE68A"}] if ed else []
+        if k == "aspect_ratio":
+            ar = str(item.get("aspect_ratio") or "").strip()
+            if not ar:
+                return []
+            try:
+                num = float(ar)
+                ar_txt = f"{num:.2f}:1"
+            except (TypeError, ValueError):
+                ar_txt = ar
+            return [{"kind": "text", "text": ar_txt, "color": "#CBD5E1"}]
+        if k == "year":
+            yr = str(item.get("year") or "").strip()
+            return [{"kind": "text", "text": yr, "color": "#E2E8F0"}] if yr else []
+        if k == "language_count":
+            langs = item.get("audio_languages") or []
+            if isinstance(langs, str):
+                langs = [x.strip() for x in langs.split(",") if x.strip()]
+            cnt = len([l for l in langs if str(l).strip()])
+            return [{"kind": "text", "text": f"{cnt} AUDIO", "color": "#BAE6FD"}] if cnt >= 2 else []
+        if k == "subtitle_languages":
+            subs = item.get("subtitle_languages") or []
+            if isinstance(subs, str):
+                subs = [x.strip() for x in subs.split(",") if x.strip()]
+            sub_codes = [str(l).strip().lower()[:2] for l in subs if str(l).strip()][:4]
+            if not sub_codes:
+                return []
+            sub_flag_paths = _resolve_edge_band_flag_paths(overlays_dir, sub_codes)
+            if sub_flag_paths:
+                return [{"kind": "flags", "paths": sub_flag_paths, "gap": 8, "direction": flag_direction, "overlap": flag_overlap}]
+            return [{"kind": "text", "text": "SUB " + " ".join(c.upper() for c in sub_codes), "color": "#CBD5E1"}]
+        if k == "studio":
+            st_val = str(item.get("studio") or "").strip()
+            return _maybe_icon("studio", st_val, st_val.upper()[:18], "#E2E8F0") if st_val else []
+        if k == "network":
+            net_val = item.get("network")
+            if not net_val and isinstance(item.get("networks"), list) and item["networks"]:
+                net_val = item["networks"][0]
+            net_txt = str(net_val or "").strip()
+            return _maybe_icon("network", net_txt, net_txt.upper()[:18], "#E2E8F0") if net_txt else []
+        if k == "streaming":
+            sp = item.get("streaming_providers") or []
+            if isinstance(sp, list) and sp:
+                first = sp[0]
+                sp_name = first.get("name") or first.get("provider_name") if isinstance(first, dict) else first
+                sp_txt = str(sp_name or "").strip()
+                return _maybe_icon("streaming", sp_txt, sp_txt.upper()[:18], "#93C5FD") if sp_txt else []
+            return []
+        if k == "audio_languages":
+            langs = item.get("audio_languages") or []
+            if isinstance(langs, str):
+                langs = [x.strip() for x in langs.split(",") if x.strip()]
+            norm_codes = [str(l).strip().lower()[:2] for l in langs if str(l).strip()][:4]
+            if not norm_codes:
+                return []
+            flag_paths = _resolve_edge_band_flag_paths(overlays_dir, norm_codes)
+            if flag_paths:
+                return [{
+                    "kind": "flags",
+                    "paths": flag_paths,
+                    "gap": 8,
+                    "direction": flag_direction,
+                    "overlap": flag_overlap,
+                }]
+            return [{"kind": "text", "text": " ".join(c.upper() for c in norm_codes), "color": "#E2E8F0"}]
+        if k == "age_rating":
+            cr = str(item.get("content_rating") or "").strip().upper()
+            return [{"kind": "text", "text": cr, "color": "#E2E8F0"}] if cr else []
+        if k == "runtime":
+            rt = _fmt_runtime(item.get("runtime_mins"))
+            return [{"kind": "text", "text": rt, "color": "#FFFFFF"}] if rt else []
+        if k == "status":
+            if is_movie:
+                return []
+            st = str(item.get("status") or "").strip().upper()
+            if not st:
+                return []
+            st_color = "#4ADE80" if "RETURN" in st or "AIR" in st or "CONTINU" in st else ("#F87171" if "CANCEL" in st else "#FBBF24")
+            return [{"kind": "text", "text": st, "color": st_color}]
+        if k == "ratings":
+            ratings_map = multi_ratings if isinstance(multi_ratings, dict) else (item.get("ratings") if isinstance(item.get("ratings"), dict) else {})
+            out: List[Dict[str, Any]] = []
+            meta = {
+                "imdb": ("IMDb", "#F5C518", ("imdb_rating", "imdb")),
+                "tmdb": ("TMDb", "#38BDF8", ("tmdb_rating", "tmdb")),
+                "tomatoes": ("RT", "#EF4444", ("rt_critic_rating", "tomatoes", "rt")),
+                "tomatoesaudience": ("RT%", "#FB923C", ("rt_audience_rating", "tomatoesaudience", "rt_audience")),
+                "metacritic": ("MC", "#FACC15", ("metacritic_rating", "metacritic")),
+                "trakt": ("Trakt", "#EC4899", ("trakt_rating", "trakt")),
+                "letterboxd": ("LB", "#22C55E", ("letterboxd_rating", "letterboxd")),
+                "mdblist": ("MDB", "#A78BFA", ("mdblist_rating", "mdblist")),
+            }
+            for src in rating_sources:
+                info = meta.get(src)
+                if not info:
+                    continue
+                lbl, lbl_col, keys = info
+                val = None
+                for rk in keys:
+                    if ratings_map.get(rk) not in (None, "", 0, "0"):
+                        val = ratings_map.get(rk)
+                        break
+                    if item.get(rk) not in (None, "", 0, "0"):
+                        val = item.get(rk)
+                        break
+                if val is None:
+                    continue
+                score_num = None
+                try:
+                    num = float(val)
+                    score_num = num * 100.0 if (src in ("tomatoes", "tomatoesaudience") and num <= 1.0) else num
+                    score_txt = f"{int(round(score_num))}%" if src in ("tomatoes", "tomatoesaudience", "metacritic") and score_num > 10 else f"{num:.1f}"
+                except (TypeError, ValueError):
+                    score_txt = str(val).strip()
+                if score_txt:
+                    icon_path = _resolve_edge_band_rating_icon(overlays_dir, src, score_num)
+                    out.append({
+                        "kind": "rating",
+                        "label": lbl,
+                        "label_color": lbl_col,
+                        "score": score_txt,
+                        "score_color": "#FFFFFF",
+                        **({"icon_path": icon_path} if icon_path else {}),
+                    })
+            return out
+        return []
+
+    layers: List[Dict[str, Any]] = []
+    top_align = str(eb.get("top_align") or "left").strip().lower()
+    if top_align not in ("left", "center", "right"):
+        top_align = "left"
+    bottom_align = str(eb.get("bottom_align") or "center").strip().lower()
+    if bottom_align not in ("left", "center", "right"):
+        bottom_align = "center"
+    bottom_rows = 2 if str(eb.get("bottom_rows") or 1) == "2" else 1
+    try:
+        top_scale = max(50, min(int(round(float(eb.get("top_scale") or 100))), 180))
+    except (TypeError, ValueError):
+        top_scale = 100
+    try:
+        bottom_scale = max(50, min(int(round(float(eb.get("bottom_scale") or 100))), 180))
+    except (TypeError, ValueError):
+        bottom_scale = 100
+    for edge_name, keys_field, default_align, max_rows, scale_pct in (
+        ("top", "top_items", top_align, 1, top_scale),
+        ("bottom", "bottom_items", bottom_align, bottom_rows, bottom_scale),
+    ):
+        resolved_items: List[Dict[str, Any]] = []
+        for key in eb.get(keys_field) or []:
+            resolved_items.extend(_resolve_key(key))
+        if resolved_items:
+            sf = scale_pct / 100.0
+            layers.append({
+                "type": "edge_band",
+                "name": f"edge_band_{edge_name}",
+                "edge": edge_name,
+                "align": default_align,
+                "max_rows": max_rows,
+                "band_height": max(60, int(round(135 * sf))),
+                "gradient_opacity": 215,
+                "padding_x": 36,
+                "padding_y": max(12, int(round(26 * sf))),
+                "gap": max(8, int(round(20 * sf))),
+                "item_height": max(20, int(round(42 * sf))),
+                "font_size": max(18, int(round(36 * sf))),
+                "separator": separator,
+                "separator_color": "#FFFFFF70",
+                "shadow": True,
+                "items": resolved_items,
+            })
+    return layers
 
 
 def build_overlay_layers_for_item(
@@ -3670,6 +4294,92 @@ def build_overlay_layers_for_item(
                 "back_align": str(rt_vars.get("back_align", "center")).lower()
             })
 
+    # 4b. Genre Badge (primary genre by default, or optional priority list + max_genres)
+    genre_rule_key = "genres" if "genres" in rule_names else ("genre" if "genre" in rule_names else None)
+    raw_genres = item_metadata.get("genres")
+    if genre_rule_key and raw_genres:
+        g_vars = rule_names[genre_rule_key]
+        g_builder_level = str(g_vars.get("builder_level", "")).lower()
+        g_level_match = True
+        if g_builder_level == "episode" and media_type in ["show", "season", "movie"]:
+            g_level_match = False
+        elif g_builder_level == "movie" and media_type in ["show", "season", "episode"]:
+            g_level_match = False
+        elif g_builder_level in ["show", "season"] and media_type in ["episode", "movie"]:
+            g_level_match = False
+        if g_level_match:
+            g_mode = str(g_vars.get("genre_mode") or g_vars.get("mode") or "primary").strip().lower()
+            g_priority = g_vars.get("genre_priority") or g_vars.get("priority")
+            g_max = g_vars.get("max_genres", 1)
+            g_fallback = _parse_overlay_bool(g_vars.get("fallback_to_primary"))
+            if g_fallback is None:
+                g_fallback = True
+            chosen_genres = select_item_genres(
+                raw_genres,
+                mode=g_mode,
+                priority=g_priority,
+                max_genres=g_max,
+                fallback_to_primary=g_fallback,
+            )
+            if chosen_genres:
+                g_sep = str(g_vars.get("genre_separator", " · "))
+                g_text = g_sep.join(chosen_genres)
+                include_rating = _parse_overlay_bool(g_vars.get("include_rating")) is True
+                if include_rating:
+                    r_src = str(g_vars.get("rating_source") or "imdb").strip().lower()
+                    multi_ratings = item_metadata.get("multi_ratings") or {}
+                    rating_val = multi_ratings.get(r_src) if isinstance(multi_ratings, dict) else None
+                    if rating_val is None:
+                        rating_val = item_metadata.get("rating") or item_metadata.get("audience_rating")
+                    r_str = ""
+                    if rating_val is not None:
+                        try:
+                            rv = float(rating_val)
+                            r_str = f"{rv:.1f}" if rv <= 10.0 else f"{rv:.0f}%"
+                        except (TypeError, ValueError):
+                            r_str = str(rating_val).strip()
+                    layers.append({
+                        "name": "genres",
+                        "type": "genre_rating",
+                        "genre_text": g_text,
+                        "rating_text": r_str,
+                        "bullet_separator": str(g_vars.get("bullet_separator", " • ")),
+                        "font_path": font_to_use,
+                        "font_size": int(g_vars.get("font_size") or (42 if not is_landscape else 30)),
+                        "font_color": str(g_vars.get("font_color") or "#E5E5E5"),
+                        "star_color": str(g_vars.get("star_color") or g_vars.get("font_color") or "#E5E5E5"),
+                        "stroke_width": int(g_vars.get("stroke_width", 2)),
+                        "stroke_color": str(g_vars.get("stroke_color") or "#000000B0"),
+                        "horizontal_align": str(g_vars.get("horizontal_align", "center")).lower(),
+                        "horizontal_offset": int(g_vars.get("horizontal_offset", 0)),
+                        "vertical_align": str(g_vars.get("vertical_align", "bottom")).lower(),
+                        "vertical_offset": int(g_vars.get("vertical_offset", 40)),
+                        "back_color": g_vars.get("back_color", "#00000000"),
+                    })
+                else:
+                    g_back_col = g_vars.get("back_color", "#000000B3")
+                    is_g_trans = (g_back_col in ("#00000000", "transparent", None)) or (
+                        isinstance(g_back_col, str) and g_back_col.endswith("00") and len(g_back_col) == 9
+                    )
+                    layers.append({
+                        "name": "genres",
+                        "type": "text",
+                        "text": g_text,
+                        "font_path": font_to_use,
+                        "font_size": int(g_vars.get("font_size") or (40 if not is_landscape else 30)),
+                        "font_color": str(g_vars.get("font_color") or "#FFFFFF"),
+                        "stroke_width": 2,
+                        "stroke_color": "#000000D0",
+                        "horizontal_align": str(g_vars.get("horizontal_align", "left")).lower(),
+                        "horizontal_offset": int(g_vars.get("horizontal_offset", 40)),
+                        "vertical_align": str(g_vars.get("vertical_align", "top")).lower(),
+                        "vertical_offset": int(g_vars.get("vertical_offset", 40)),
+                        "back_color": g_back_col,
+                        "back_width": None if is_g_trans else (int(g_vars["back_width"]) if g_vars.get("back_width") else None),
+                        "back_height": None if is_g_trans else (int(g_vars["back_height"]) if g_vars.get("back_height") else (54 if is_landscape else 68)),
+                        "back_align": str(g_vars.get("back_align", "center")).lower(),
+                    })
+
     # 5. Series Status Banner (TV Shows)
     series_status = str(item_metadata.get("status") or "").strip()
     if (series_status or item_metadata.get("last_episode_air_date")) and "status" in rule_names and media_type == "show" and not is_season:
@@ -3711,6 +4421,112 @@ def build_overlay_layers_for_item(
                     "vertical_align": status_vars.get("vertical_align") or status_vars.get("vertical_position") or "bottom",
                     "vertical_offset": int(status_vars.get("vertical_offset", 23))
                 })
+
+    # 5b. Recently Added Pill Badge (Movies & TV Shows)
+    if "recently_added" in rule_names and not is_season:
+        ra_vars = rule_names["recently_added"]
+        if isinstance(ra_vars, dict):
+            ra_days = ra_vars.get("days", 14)
+            if matches_added_at(ra_days, item_metadata):
+                ra_text = str(ra_vars.get("text") or ra_vars.get("label") or "Recently Added")
+                ra_font_size = int(ra_vars.get("font_size", 46 if not is_landscape else 34))
+                ra_back_height = int(ra_vars["back_height"]) if ra_vars.get("back_height") else (76 if not is_landscape else 56)
+                ra_back_width = int(ra_vars["back_width"]) if ra_vars.get("back_width") else None
+                layers.append({
+                    "name": "recently_added",
+                    "type": "text",
+                    "text": ra_text,
+                    "font_path": str(colus_font) if colus_font.exists() else font_to_use,
+                    "font_size": ra_font_size,
+                    "font_color": str(ra_vars.get("font_color") or "#FFFFFF"),
+                    "back_color": str(ra_vars.get("back_color") or "#E50914"),
+                    "back_radius": int(ra_vars.get("back_radius", 16)),
+                    "back_width": ra_back_width,
+                    "back_height": ra_back_height,
+                    "back_padding": int(ra_vars.get("back_padding", 28)),
+                    "back_align": str(ra_vars.get("back_align") or "center"),
+                    "horizontal_align": str(ra_vars.get("horizontal_align") or "right"),
+                    "horizontal_offset": int(ra_vars.get("horizontal_offset", 24)),
+                    "vertical_align": str(ra_vars.get("vertical_align") or ra_vars.get("vertical_position") or "top"),
+                    "vertical_offset": int(ra_vars.get("vertical_offset", 24)),
+                })
+
+    # 5c. Maintainerr / Leaving Soon Pill Badge (Movies & TV Shows)
+    if ("maintainerr" in rule_names or "leaving_soon" in rule_names) and not is_season:
+        m_vars = rule_names.get("maintainerr") if isinstance(rule_names.get("maintainerr"), dict) else (
+            rule_names.get("leaving_soon") if isinstance(rule_names.get("leaving_soon"), dict) else {}
+        )
+        m_info = item_metadata.get("maintainerr") or {}
+        m_cols = m_info.get("collections") or []
+        col_filter = m_vars.get("collection") or m_vars.get("collections")
+        if col_filter:
+            wanted = {col_filter.strip().casefold()} if isinstance(col_filter, str) else {str(x).strip().casefold() for x in col_filter if str(x).strip()}
+            m_cols = [
+                c for c in m_cols
+                if str(c.get("collection_title") or "").casefold() in wanted
+                or str(c.get("collection_id") or "").casefold() in wanted
+            ]
+        if m_cols:
+            primary_m = m_cols[0]
+            max_days = m_vars.get("max_days") or m_vars.get("days")
+            days_ok = True
+            if max_days is not None and primary_m.get("days_left") is not None:
+                try:
+                    days_ok = int(primary_m["days_left"]) <= int(str(max_days).strip().rstrip("d"))
+                except (ValueError, TypeError):
+                    days_ok = True
+            if days_ok:
+                m_text = format_maintainerr_badge_text(
+                    primary_m,
+                    template=m_vars.get("text") or m_vars.get("label") or m_vars.get("template"),
+                    today_text=m_vars.get("today_text"),
+                )
+                layers.append({
+                    "name": "maintainerr",
+                    "type": "text",
+                    "text": m_text,
+                    "font_path": str(colus_font) if colus_font.exists() else font_to_use,
+                    "font_size": int(m_vars.get("font_size", 46 if not is_landscape else 34)),
+                    "font_color": str(m_vars.get("font_color") or "#FFFFFF"),
+                    "back_color": str(m_vars.get("back_color") or "#E50914"),
+                    "back_radius": int(m_vars.get("back_radius", 16)),
+                    "back_width": int(m_vars["back_width"]) if m_vars.get("back_width") else None,
+                    "back_height": int(m_vars["back_height"]) if m_vars.get("back_height") else (76 if not is_landscape else 56),
+                    "back_padding": int(m_vars.get("back_padding", 28)),
+                    "back_align": str(m_vars.get("back_align") or "center"),
+                    "horizontal_align": str(m_vars.get("horizontal_align") or "right"),
+                    "horizontal_offset": int(m_vars.get("horizontal_offset", 24)),
+                    "vertical_align": str(m_vars.get("vertical_align") or m_vars.get("vertical_position") or "top"),
+                    "vertical_offset": int(m_vars.get("vertical_offset", 24)),
+                })
+
+    # 5d. Release Year Pill Badge (Movies & TV Shows)
+    if ("release_year" in rule_names or "year" in rule_names) and not is_season:
+        y_vars = rule_names.get("release_year") if isinstance(rule_names.get("release_year"), dict) else (
+            rule_names.get("year") if isinstance(rule_names.get("year"), dict) else {}
+        )
+        raw_year = item_metadata.get("year")
+        year_str = str(raw_year).strip() if raw_year not in (None, "", 0, "0") else ""
+        if year_str:
+            y_text = str(y_vars.get("text") or year_str).replace("<<year>>", year_str).replace("{year}", year_str)
+            layers.append({
+                "name": "release_year",
+                "type": "text",
+                "text": y_text,
+                "font_path": str(colus_font) if colus_font.exists() else font_to_use,
+                "font_size": int(y_vars.get("font_size", 46 if not is_landscape else 34)),
+                "font_color": str(y_vars.get("font_color") or "#FFFFFF"),
+                "back_color": str(y_vars.get("back_color") or "#000000AA"),
+                "back_radius": int(y_vars.get("back_radius", 12)),
+                "back_width": int(y_vars["back_width"]) if y_vars.get("back_width") else None,
+                "back_height": int(y_vars["back_height"]) if y_vars.get("back_height") else (76 if not is_landscape else 56),
+                "back_padding": int(y_vars.get("back_padding", 24)),
+                "back_align": str(y_vars.get("back_align") or "center"),
+                "horizontal_align": str(y_vars.get("horizontal_align") or "right"),
+                "horizontal_offset": int(y_vars.get("horizontal_offset", 24)),
+                "vertical_align": str(y_vars.get("vertical_align") or y_vars.get("vertical_position") or "bottom"),
+                "vertical_offset": int(y_vars.get("vertical_offset", 24)),
+            })
 
     # 6. Ratings Badge (Audience/Critic Score - ONLY if explicitly configured in rules!)
     if "ratings" in rule_names or "rating" in rule_names:
@@ -3863,11 +4679,15 @@ def build_overlay_layers_for_item(
 # MAIN SYNC WORKER
 # ==============================================================================# Global execution state
 _is_sync_running = False
+_active_sync_server: Optional[str] = None
 _cancel_requested = False
 _last_sync_result = None
 _sync_condition = threading.Condition()
 _pending_sync_requests = []
 _sync_queue_worker_active = False
+_fast_lane_condition = threading.Condition()
+_fast_lane_requests: List[Dict[str, Any]] = []
+_fast_lane_worker_active = False
 
 
 def is_overlay_sync_running() -> bool:
@@ -3881,6 +4701,8 @@ def stop_overlay_sync() -> bool:
     with _sync_condition:
         _cancel_requested = True
         _pending_sync_requests.clear()
+    with _fast_lane_condition:
+        _fast_lane_requests.clear()
         _sync_condition.notify_all()
     return True
 
@@ -3898,6 +4720,69 @@ def get_last_sync_result() -> Optional[Dict[str, Any]]:
     return _last_sync_result
 
 
+def _enqueue_fast_lane(request: Dict[str, Any]) -> bool:
+    """Queue a targeted instant sync for a server that is NOT currently busy in the main worker."""
+    global _fast_lane_worker_active
+    fast_req = dict(request)
+    if fast_req.get("target_items"):
+        fast_req["target_items"] = [dict(t) for t in fast_req["target_items"]]
+    execution_keys = ("target_server", "scope", "library", "base_dir", "assets_dir", "config_path", "log_file_path", "asset_type", "force_reapply")
+    req_key = tuple(str(fast_req.get(k) or "") for k in execution_keys)
+    with _fast_lane_condition:
+        pending = next(
+            (
+                item for item in _fast_lane_requests
+                if item.get("target_items")
+                and tuple(str(item.get(k) or "") for k in execution_keys) == req_key
+            ),
+            None,
+        )
+        if pending is not None:
+            seen = {json.dumps(t, sort_keys=True, default=str) for t in pending["target_items"]}
+            for target in fast_req["target_items"]:
+                identity = json.dumps(target, sort_keys=True, default=str)
+                if identity not in seen:
+                    pending["target_items"].append(target)
+                    seen.add(identity)
+        else:
+            _fast_lane_requests.append(fast_req)
+        if not _fast_lane_worker_active:
+            _fast_lane_worker_active = True
+            try:
+                threading.Thread(target=_run_fast_lane_queue, daemon=True).start()
+            except Exception:
+                _fast_lane_worker_active = False
+                if fast_req in _fast_lane_requests:
+                    _fast_lane_requests.remove(fast_req)
+                raise
+        _fast_lane_condition.notify_all()
+    return True
+
+
+def _run_fast_lane_queue():
+    global _fast_lane_worker_active
+    while True:
+        with _fast_lane_condition:
+            if not _fast_lane_requests:
+                _fast_lane_worker_active = False
+                _fast_lane_condition.notify_all()
+                return
+            request = _fast_lane_requests.pop(0)
+        try:
+            # Skip only if the main sync is actively working on this exact same server
+            req_srv = str(request.get("target_server") or "").strip().lower()
+            with _sync_condition:
+                from plex_image_cleanup import is_cleanup_running
+                same_server_busy = (_is_sync_running and (_active_sync_server is None or _active_sync_server == req_srv)) or is_cleanup_running()
+            if same_server_busy:
+                with _sync_condition:
+                    _pending_sync_requests.append(request)
+                continue
+            asyncio.run(_run_overlay_sync_task(**request, _fast_lane=True))
+        except Exception:
+            logger.exception("[OverlaySync] Fast-lane targeted overlay sync failed.")
+
+
 def submit_overlay_sync_task(**options):
     global _sync_queue_worker_active
     targets = options.get("target_items")
@@ -3908,11 +4793,33 @@ def submit_overlay_sync_task(**options):
         request["target_items"] = [dict(target) for target in targets]
     execution_keys = ("target_server", "scope", "library", "base_dir", "assets_dir", "config_path", "log_file_path", "asset_type", "force_reapply")
     request_key = tuple(str(request.get(key) or "") for key in execution_keys)
+    dispatched_fast_lane_server: Optional[str] = None
     with _sync_condition:
         from plex_image_cleanup import is_cleanup_running
         busy = _is_sync_running or _sync_queue_worker_active or is_cleanup_running()
         if busy and not targets:
             return {"success": False, "is_running": True, "error": "A dynamic overlay sync task is already running."}
+        # If the main worker is busy on a DIFFERENT server (e.g. a long SILO full scan),
+        # dispatch targeted instant syncs for the idle server immediately via the fast-lane
+        # so new Plex/primary titlecards and posters are never blocked for hours.
+        if busy and targets and _is_sync_running and not is_cleanup_running() and _active_sync_server:
+            req_srv = str(request.get("target_server") or "all").strip().lower()
+            target_srvs = {
+                str(t.get("server_type") or "").strip().lower()
+                for t in targets
+                if str(t.get("server_type") or "").strip()
+            }
+            candidate_srv = None
+            if req_srv not in ("", "all") and req_srv != _active_sync_server:
+                candidate_srv = req_srv
+            elif req_srv in ("", "all") and len(target_srvs) == 1:
+                only_srv = next(iter(target_srvs))
+                if only_srv != _active_sync_server:
+                    candidate_srv = only_srv
+            elif req_srv in ("", "all") and not target_srvs and _active_sync_server != "plex":
+                candidate_srv = "plex"
+            if candidate_srv:
+                dispatched_fast_lane_server = candidate_srv
         pending = next((item for item in _pending_sync_requests
                         if item.get("target_items") and
                         tuple(str(item.get(key) or "") for key in execution_keys) == request_key), None)
@@ -3934,6 +4841,17 @@ def submit_overlay_sync_task(**options):
                 _pending_sync_requests.remove(request)
                 raise
         _sync_condition.notify_all()
+    if dispatched_fast_lane_server:
+        try:
+            fast_opts = dict(request)
+            fast_opts["target_server"] = dispatched_fast_lane_server
+            _enqueue_fast_lane(fast_opts)
+            logger.info(
+                "[OverlaySync] Fast-lane dispatched %d target item(s) directly to %s while %s sync is running.",
+                len(targets), dispatched_fast_lane_server.upper(), _active_sync_server.upper() if _active_sync_server else "OTHER",
+            )
+        except Exception as fl_err:
+            logger.warning("[OverlaySync] Could not dispatch fast-lane sync for %s: %s", dispatched_fast_lane_server, fl_err)
     logger.info("[OverlaySync] %s sync request for %s target item(s).", "Queued" if busy else "Accepted", len(targets) if targets else "all")
     return {"success": True, "queued": busy, "message": "Dynamic overlay sync queued." if busy else "Dynamic overlay sync started."}
 
@@ -3966,6 +4884,40 @@ def _resolution_rank(res: Optional[str]) -> int:
     digits = re.sub(r"\D", "", str(res))
     # Non-numeric Plex values like "sd" ("sdp") still beat "no resolution found"
     return int(digits) if digits else 1
+
+
+def _silo_item_quality_rank(item: Dict[str, Any]) -> tuple:
+    """Rank duplicate Silo library entries sharing one content_id so 4K/DV/HDR always wins."""
+    res_rank = _resolution_rank(item.get("resolution"))
+    lib_name = str(item.get("library_name") or "").lower()
+    is_4k_lib = 1 if any(k in lib_name for k in ("4k", "uhd", "2160")) else 0
+    has_dv = 1 if item.get("has_dolby_vision") else 0
+    has_hdr = 1 if item.get("has_hdr") else 0
+    return (res_rank, is_4k_lib, has_dv, has_hdr)
+
+
+def _dedupe_silo_items_prefer_best(items: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
+    """
+    Deduplicate Silo items that share the same content_id across libraries
+    (e.g. '4K Movies' and 'Movies'). Keeps the highest-quality version so
+    dynamic_overlay_cache and Silo's single artwork slot never ping-pong
+    between 4K and 1080p on every sync run.
+    """
+    best_by_id: Dict[str, Dict[str, Any]] = {}
+    order: List[str] = []
+    dropped = 0
+    for item in items:
+        cid = str(item.get("id") or "").strip()
+        if not cid:
+            continue
+        if cid not in best_by_id:
+            best_by_id[cid] = item
+            order.append(cid)
+        else:
+            dropped += 1
+            if _silo_item_quality_rank(item) > _silo_item_quality_rank(best_by_id[cid]):
+                best_by_id[cid] = item
+    return [best_by_id[cid] for cid in order], dropped
 
 
 def _plex_media_resolution(media) -> Optional[str]:
@@ -4118,6 +5070,7 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
 
     ed_val = it.get("editionTitle") or it.get("edition") or extract_edition(part_file, rf, t)
     s_up_at = it.get("updatedAt") or it.get("addedAt")
+    added_at_raw = it.get("addedAt")
 
     guids = extract_plex_guids(it, recursive=True, fallback_paths=[rf, part_file])
     p_imdb = guids.get("imdb")
@@ -4142,6 +5095,7 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
         "video_source": detect_video_source(part_file),
         "edition": ed_val,
         "server_updated_at": s_up_at,
+        "added_at": added_at_raw,
         "server_thumb": it.get("thumb"),
         "leaf_count": it.get("leafCount"),
         "resolution": res_val,
@@ -4157,13 +5111,18 @@ def _parse_plex_item(it, sec_title: str, sec_type: str) -> Optional[Dict[str, An
         "tmdb_id": p_tmdb,
         "tvdb_id": p_tvdb,
         "labels": labels,
+        "genres": [
+            str(g.get("tag")).strip()
+            for g in (it.get("Genre") or [])
+            if isinstance(g, dict) and g.get("tag") and str(g.get("tag")).strip()
+        ],
     }
 
 
 _JELLYFIN_OVERLAY_ITEM_FIELDS = (
     "MediaStreams,MediaSources,Width,Height,OfficialRating,CustomRating,"
     "RunTimeTicks,Status,ProviderIds,ProductionYear,Studios,CommunityRating,"
-    "CriticRating,DateModified,DateCreated,Path,Tags"
+    "CriticRating,DateModified,DateCreated,Path,Tags,Genres"
 )
 
 
@@ -4373,6 +5332,7 @@ def _parse_jellyfin_item(item_obj: dict, lib_name: str) -> Optional[Dict[str, An
     primary_network = studios_list[0] if studios_list else None
     ed_val = item_obj.get("Edition") or item_obj.get("Version") or extract_edition(it_path, it_name)
     s_up_at = item_obj.get("DateModified") or item_obj.get("DateCreated")
+    added_at_raw = item_obj.get("DateCreated")
 
     return {
         "id": it_id,
@@ -4389,6 +5349,7 @@ def _parse_jellyfin_item(item_obj: dict, lib_name: str) -> Optional[Dict[str, An
         "video_source": detect_video_source(it_path) if it_type == "movie" else None,
         "edition": ed_val,
         "server_updated_at": s_up_at,
+        "added_at": added_at_raw,
         "resolution": res_val,
         "rating": item_obj.get("CommunityRating"),
         "critic_rating": item_obj.get("CriticRating"),
@@ -4406,6 +5367,7 @@ def _parse_jellyfin_item(item_obj: dict, lib_name: str) -> Optional[Dict[str, An
         "networks": studios_list,
         "studio": primary_network,
         "labels": [str(t).strip() for t in (item_obj.get("Tags") or []) if t is not None and str(t).strip()],
+        "genres": [str(g).strip() for g in (item_obj.get("Genres") or []) if g is not None and str(g).strip()],
     }
 
 
@@ -4509,7 +5471,7 @@ def _overlay_target_provider_ids(item):
         if normalized not in ("", "false", "none", "null", "0"):
             identifiers[provider] = normalized.removeprefix(f"{provider}://")
     root = str(item.get("Rootfolder") or item.get("root_folder") or "")
-    for provider, value in re.findall(r"\[(tmdb|tvdb|imdb)[-=:]([^\]]+)\]", root, re.IGNORECASE):
+    for provider, value in re.findall(r"[\[{](tmdb|tvdb|imdb)[-=:]([^\]}]+)[\]}]", root, re.IGNORECASE):
         identifiers.setdefault(provider.lower(), value.strip().lower())
     return identifiers
 
@@ -4660,10 +5622,11 @@ async def _fetch_overlay_target_items(
     return items
 
 
-def _open_overlay_sync_log(log_file_path: Path):
+def _open_overlay_sync_log(log_file_path: Path, *, rotate: bool = True):
     from log_rotation import rotate_run_log
     log_file_path.parent.mkdir(parents=True, exist_ok=True)
-    rotate_run_log(log_file_path)
+    if rotate:
+        rotate_run_log(log_file_path)
     return log_file_path.open("a", encoding="utf-8", buffering=1)
 
 
@@ -4679,7 +5642,7 @@ async def run_overlay_sync_task(
     asset_type: Optional[str] = None,
     force_reapply: bool = False
 ) -> Dict[str, Any]:
-    global _is_sync_running
+    global _is_sync_running, _active_sync_server
     try:
         from dynamic_overlays_service import get_dynamic_overlays_settings
         if not get_dynamic_overlays_settings().get("enabled", False):
@@ -4701,6 +5664,7 @@ async def run_overlay_sync_task(
     finally:
         with _sync_condition:
             _is_sync_running = False
+            _active_sync_server = None
             _sync_condition.notify_all()
 
 
@@ -4714,7 +5678,8 @@ async def _run_overlay_sync_task(
     log_file_path: Optional[Path] = None,
     target_items: Optional[List[Dict[str, Any]]] = None,
     asset_type: Optional[str] = None,
-    force_reapply: bool = False
+    force_reapply: bool = False,
+    _fast_lane: bool = False,
 ) -> Dict[str, Any]:
     """
     Main execution worker for Dynamic Overlay Sync.
@@ -4746,7 +5711,9 @@ async def _run_overlay_sync_task(
 
     log_file_handle = None
     try:
-        log_file_handle = _open_overlay_sync_log(log_file_path)
+        # Never rotate away the active log file while another sync (main or fast-lane) holds it open
+        should_rotate_log = (not _fast_lane)
+        log_file_handle = _open_overlay_sync_log(log_file_path, rotate=should_rotate_log)
     except OSError as error:
         logger.error("[OverlaySync] Could not open active sync log (%s)", type(error).__name__)
 
@@ -4860,7 +5827,7 @@ async def _run_overlay_sync_task(
                 write_log(f"Warning loading config.yml: {ye}")
 
         if library_rules_map:
-            native_only_defaults = {"resolution", "ratings", "rating", "single_rating", "streaming"}
+            native_only_defaults = {"resolution", "ratings", "rating", "single_rating", "streaming", "genre", "genres"}
             referenced_non_native = sorted({
                 f"{str(rule['default']).strip()}.yml"
                 for lib_rules in library_rules_map.values()
@@ -4917,16 +5884,25 @@ async def _run_overlay_sync_task(
                 _last_sync_result = res
                 return res
 
-        # 3. Determine active servers
+        # 3. Determine active servers (primary enabled server + optional additional_servers for multi-server overlay sync)
+        additional_servers = {
+            str(s).strip().lower()
+            for s in (sync_settings.get("additional_servers") or [])
+            if str(s).strip().lower() in ("plex", "jellyfin", "emby", "silo")
+        }
         servers_to_run = []
-        if target_server in ["all", "plex"] and server_creds["plex"]["enabled"] and server_creds["plex"]["url"]:
-            servers_to_run.append("plex")
-        if target_server in ["all", "jellyfin"] and server_creds["jellyfin"]["enabled"] and server_creds["jellyfin"]["url"]:
-            servers_to_run.append("jellyfin")
-        if target_server in ["all", "emby"] and server_creds["emby"]["enabled"] and server_creds["emby"]["url"]:
-            servers_to_run.append("emby")
-        if target_server in ["all", "silo"] and server_creds.get("silo", {}).get("enabled") and server_creds["silo"]["url"]:
-            servers_to_run.append("silo")
+        extra_active = []
+        for s_name in ("plex", "jellyfin", "emby", "silo"):
+            s_cfg = server_creds.get(s_name) or {}
+            has_auth = bool(s_cfg.get("token") if s_name == "plex" else s_cfg.get("api_key"))
+            is_enabled = bool(s_cfg.get("enabled"))
+            is_extra = s_name in additional_servers and not is_enabled
+            if target_server in ["all", s_name] and s_cfg.get("url") and has_auth and (is_enabled or is_extra):
+                servers_to_run.append(s_name)
+                if is_extra:
+                    extra_active.append(s_name)
+        if extra_active:
+            write_log(f"Additional overlay target(s) enabled: {', '.join(s.upper() for s in extra_active)}")
 
         if not servers_to_run:
             msg = f"No media servers are enabled or configured matching target '{target_server}'."
@@ -4941,11 +5917,43 @@ async def _run_overlay_sync_task(
         total_failed = 0
 
         provider_run_state = RatingsProviderRunState()
+        from language_upgrade_service import LanguageUpgradeCollector
+        language_upgrade_collector = LanguageUpgradeCollector(
+            base_dir=base_dir,
+            config_path=config_path,
+            settings=sync_settings,
+            write_log=write_log,
+        )
         async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=15.0)) as http_client:
+            maintainerr_index = None
+            raw_cfg = {}
+            if config_path and config_path.exists():
+                try:
+                    with open(config_path, "r", encoding="utf-8") as cfg_f:
+                        parsed_cfg = json.load(cfg_f)
+                    if isinstance(parsed_cfg, dict):
+                        raw_cfg = parsed_cfg
+                except Exception as cfg_err:
+                    logger.debug(f"[Maintainerr] Could not read config.json: {cfg_err}")
+            maintainerr_creds = get_maintainerr_credentials(raw_cfg)
+            if maintainerr_creds["enabled"]:
+                write_log(f"[Maintainerr] Fetching collection overlay data from {maintainerr_creds['url']}...")
+                maintainerr_index = await fetch_maintainerr_overlay_index(
+                    http_client,
+                    maintainerr_creds["url"],
+                    maintainerr_creds["api_key"],
+                )
+                total_m = len((maintainerr_index or {}).get("by_server_id") or {})
+                write_log(f"[Maintainerr] Loaded {total_m} indexed item(s) from active collections.")
             for s_type in servers_to_run:
+                global _active_sync_server
+                if not _fast_lane:
+                    with _sync_condition:
+                        _active_sync_server = s_type
                 write_log(f"\n>>> Processing Server: {s_type.upper()} <<<")
                 creds = server_creds[s_type]
                 s_url = creds["url"]
+                language_upgrade_collector.register_server_creds(s_type, s_url, creds)
                 excluded = creds.get("excluded_libs", [])
 
                 # Discover items
@@ -4958,15 +5966,59 @@ async def _run_overlay_sync_task(
                     write_log(f"Instant Target Mode: Fetched {len(media_items)} item(s) directly by ID on {s_type.upper()}.")
                 elif s_type == "silo":
                     silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
+                    write_log("  [*] SILO: Querying libraries...")
                     for folder in await silo.libraries():
+                        if _cancel_requested:
+                            write_log("  [!] SILO: Scan cancelled by user.")
+                            break
                         name = folder["name"]
                         if name.casefold() in {str(entry).casefold() for entry in excluded}:
                             continue
                         if library != "all" and library.casefold() != name.casefold():
                             continue
+                        if is_target_mode and target_libs and name.lower() not in target_libs and not any(tl in name.lower() for tl in target_libs):
+                            continue
                         if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
                             continue
-                        media_items.extend(await silo.library_items(folder))
+                        if is_target_mode:
+                            write_log(f"  [*] SILO: Targeted lookup in library '{name}' ({folder['type']})...")
+                            bulk_rows = await silo.catalog(
+                                library_id=folder["id"],
+                                media_type=folder["type"],
+                                include_file_paths=True,
+                            )
+                            matched_cids = []
+                            seen_cids = set()
+                            for row in bulk_rows:
+                                candidate = silo._normalized_item_from_catalog_row(row, name, folder["id"])
+                                if any(_matches_overlay_target(candidate, target) for target in target_items):
+                                    cid = str(candidate["id"])
+                                    if cid not in seen_cids:
+                                        seen_cids.add(cid)
+                                        matched_cids.append(cid)
+                            if not matched_cids:
+                                write_log(f"  [>] SILO: Target not present in '{name}' yet — skipping without waiting.")
+                                continue
+                            for cid in matched_cids:
+                                if _cancel_requested:
+                                    break
+                                media_items.extend(await silo.library_items(
+                                    folder,
+                                    item_id=cid,
+                                    require_stream_details=(folder["type"] == "movie"),
+                                    progress_callback=write_log,
+                                ))
+                        else:
+                            write_log(f"  [*] SILO: Scanning library '{name}' ({folder['type']})...")
+                            media_items.extend(await silo.library_items(
+                                folder,
+                                require_stream_details=(folder["type"] == "movie"),
+                                progress_callback=write_log,
+                            ))
+                    if len(media_items) > 1:
+                        media_items, deduped_count = _dedupe_silo_items_prefer_best(media_items)
+                        if deduped_count > 0:
+                            write_log(f"  [i] SILO: Deduplicated {deduped_count} multi-library item(s) sharing the same content_id (keeping highest quality).")
                     write_log(f"  [+] SILO: Discovered {len(media_items)} movie/show items.")
                 elif s_type == "plex":
                     token = creds.get("token")
@@ -5159,7 +6211,10 @@ async def _run_overlay_sync_task(
                         target_server=s_type,
                         library=library,
                         base_dir=base_dir,
-                        config_path=config_path
+                        config_path=config_path,
+                        progress_callback=write_log,
+                        preloaded_items={s_type: media_items} if s_type == "silo" else None,
+                        should_cancel=lambda: _cancel_requested,
                     )
                     changed_ids = {str(c["id"]) for c in change_report.get("changes", [])}
                     media_items = [it for it in media_items if str(it["id"]) in changed_ids]
@@ -5228,12 +6283,25 @@ async def _run_overlay_sync_task(
                         "Content-Type": "image/jpeg",
                     } if s_type in ["jellyfin", "emby"] else None
 
-                    # 1. Resolve library rules immediately. If not configured, skip right away
+                    # 1. Resolve library rules immediately. If neither YAML rules nor edge_band are configured, skip right away
                     matched_rule_key, lib_rules = resolve_library_rules(lib_name, m_type, library_rules_map)
-                    if matched_rule_key == "none" or not lib_rules:
+                    has_edge_band = _get_edge_band_config_for_library(lib_name) is not None
+                    if (matched_rule_key == "none" or not lib_rules) and not has_edge_band:
                         await _inc_stats(skipped=1)
                         write_log(f"  [-] {w_tag}Skipped: '{title}' ({lib_name}) -> No library overlay rules configured")
                         return
+                    if not lib_rules:
+                        lib_rules = []
+
+                    if maintainerr_index:
+                        m_entries = lookup_maintainerr_entries(maintainerr_index, item)
+                        if m_entries:
+                            item["maintainerr"] = {
+                                "collections": m_entries,
+                                "collection_title": m_entries[0].get("collection_title"),
+                                "days_left": m_entries[0].get("days_left"),
+                                "delete_date": m_entries[0].get("delete_date"),
+                            }
 
                     item_targets = [
                         target for target in target_items
@@ -5294,7 +6362,13 @@ async def _run_overlay_sync_task(
                     if _asset_type_includes(asset_type_filter, "poster"):
                         if cached_entry and cached_entry.get("clean_asset_path"):
                             c_p = Path(cached_entry["clean_asset_path"])
-                            if c_p.is_file():
+                            if c_p.is_file() and _cached_asset_matches_item(
+                                c_p,
+                                root_folder=root_f,
+                                imdb_id=item.get("imdb_id"),
+                                tmdb_id=item.get("tmdb_id"),
+                                tvdb_id=item.get("tvdb_id"),
+                            ):
                                 clean_asset = c_p
 
                         if not clean_asset:
@@ -5328,7 +6402,13 @@ async def _run_overlay_sync_task(
                     if backdrop_enabled and _asset_type_includes(asset_type_filter, "background"):
                         if cached_backdrop_entry and cached_backdrop_entry.get("clean_asset_path"):
                             cb_p = Path(cached_backdrop_entry["clean_asset_path"])
-                            if cb_p.is_file():
+                            if cb_p.is_file() and _cached_asset_matches_item(
+                                cb_p,
+                                root_folder=root_f,
+                                imdb_id=item.get("imdb_id"),
+                                tmdb_id=item.get("tmdb_id"),
+                                tvdb_id=item.get("tvdb_id"),
+                            ):
                                 clean_backdrop = cb_p
                         if not clean_backdrop:
                             clean_backdrop = find_clean_asset(
@@ -5787,6 +6867,26 @@ async def _run_overlay_sync_task(
                         except Exception as stream_error:
                             write_log(f"  [!] {w_tag}Could not aggregate episode audio metadata for '{title}': {format_sync_error(stream_error, phase='aggregating episode streams')}")
 
+                    # Check per-library target language upgrades (works for movies & shows across all scopes)
+                    if language_upgrade_collector.enabled:
+                        _lu_cached = cached_entry or (cache_map.get((s_type.lower(), str(item_id), "poster")) if cache_map is not None else None)
+                        if _lu_cached is not None:
+                            _cached_lang_str = _lu_cached.get("detected_languages") or ""
+                            _old_langs = [l.strip() for l in _cached_lang_str.split(",") if l.strip()]
+                            _new_langs = item.get("audio_languages") or []
+                            if _old_langs and _new_langs:
+                                language_upgrade_collector.check_item(
+                                    server_type=s_type,
+                                    server_url=s_url,
+                                    creds=creds,
+                                    item_id=str(item_id),
+                                    title=title,
+                                    library_name=lib_name,
+                                    media_type=m_type,
+                                    old_langs=_old_langs,
+                                    new_langs=_new_langs,
+                                )
+
                     # -------------------------------------------------------------
                     # 2A. PROCESS POSTER OVERLAYS
                     # -------------------------------------------------------------
@@ -5795,6 +6895,9 @@ async def _run_overlay_sync_task(
                     if clean_asset and process_poster:
                         mtime, size, clean_asset_hash = compute_file_fingerprint(clean_asset)
                         overlay_layers = build_overlay_layers_for_item(item, lib_rules, overlays_dir, is_landscape=False)
+                        eb_layers = build_edge_band_layers_for_item(item, lib_name, multi_ratings=multi_ratings, overlays_dir=overlays_dir)
+                        if eb_layers:
+                            overlay_layers.extend(eb_layers)
                         recipe_hash = compute_layers_recipe_hash(overlay_layers)
                         meta_hash = compute_metadata_hash(
                             languages=item.get("audio_languages"),
@@ -7271,6 +8374,18 @@ async def _run_overlay_sync_task(
                     write_log("Dynamic overlay sync was stopped by user. Halting.")
                     break
 
+            if not _cancel_requested and language_upgrade_collector.enabled:
+                try:
+                    lu_stats = await language_upgrade_collector.finalize(http_client)
+                    if any(lu_stats.values()):
+                        write_log(
+                            f"[LangUpgrade] Summary: {lu_stats['detected']} upgraded | "
+                            f"{lu_stats['notified']} notified | {lu_stats['labeled']} labeled | "
+                            f"{lu_stats['date_bumped']} date-bumped | {lu_stats['expired_removed']} expired label(s) removed"
+                        )
+                except Exception as lu_err:
+                    logger.warning("[OverlaySync] Language upgrade actions failed: %s", lu_err)
+
         try:
             cache.prune_recipe_snapshots()
         except Exception as cleanup_error:
@@ -7349,7 +8464,10 @@ async def detect_media_changes(
     target_server: str = "all",
     library: str = "all",
     base_dir: Optional[Path] = None,
-    config_path: Optional[Path] = None
+    config_path: Optional[Path] = None,
+    progress_callback: Optional[Callable[[str], None]] = None,
+    preloaded_items: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    should_cancel: Optional[Callable[[], bool]] = None,
 ) -> Dict[str, Any]:
     """
     High-speed bulk change autodetection for media items across Plex, Jellyfin, and Emby.
@@ -7394,10 +8512,22 @@ async def detect_media_changes(
     except Exception:
         pass
 
+    additional_servers = set()
+    try:
+        from dynamic_overlays_service import get_dynamic_overlays_settings
+        additional_servers = {
+            str(s).strip().lower()
+            for s in (get_dynamic_overlays_settings().get("additional_servers") or [])
+            if str(s).strip().lower() in ("plex", "jellyfin", "emby", "silo")
+        }
+    except Exception:
+        pass
+
     creds_map = {}
     for s_name in ["plex", "jellyfin", "emby", "silo"]:
         s_data = server_info.get(s_name)
-        if s_data and s_data.get("url") and s_data.get("enabled"):
+        has_auth = bool(s_data and (s_data.get("token") if s_name == "plex" else s_data.get("api_key")))
+        if s_data and s_data.get("url") and has_auth and (s_data.get("enabled") or s_name in additional_servers):
             creds_map[s_name] = {
                 "url": s_data.get("url"),
                 "token": s_data.get("token"),
@@ -7459,57 +8589,76 @@ async def detect_media_changes(
             cache_map = cache.load_cache_map(s_type)
 
             if s_type == "silo":
-                silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
-                silo_episode_cache: Dict[str, List[Dict[str, Any]]] = {}
-                for folder in await silo.libraries():
-                    name = folder["name"]
-                    if name.lower() in excluded or (library != "all" and name.casefold() != library.casefold()):
-                        continue
-                    if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
-                        continue
-                    for item in await silo.library_items(folder):
-                        clean_asset = find_clean_asset(real_asset_path, name, item["root_folder"], item["title"], "poster", year=item.get("year"), dir_cache=dir_cache)
-                        if not clean_asset:
+                excluded_cf = {str(x).casefold() for x in excluded}
+                if preloaded_items is not None and "silo" in preloaded_items:
+                    silo_items = list(preloaded_items["silo"])
+                    if progress_callback:
+                        progress_callback(f"  [*] SILO: Reusing {len(silo_items)} already-loaded item(s) for change detection.")
+                else:
+                    silo = SiloClient(http_client, s_url, creds["api_key"], creds.get("profile_id"))
+                    silo_items = []
+                    for folder in await silo.libraries():
+                        if should_cancel and should_cancel():
+                            if progress_callback:
+                                progress_callback("  [!] SILO: Change detection cancelled by user.")
+                            break
+                        name = folder["name"]
+                        if name.casefold() in excluded_cf or (library != "all" and name.casefold() != library.casefold()):
                             continue
-                        total_scanned += 1
-                        cached = cache_map.get(("silo", item["id"], "poster"))
-                        differences = []
-                        if not cached or cached.get("status") not in ("synced", "skipped"):
-                            differences.append("new")
-                        else:
-                            if abs(clean_asset.stat().st_mtime - float(cached.get("clean_asset_mtime") or 0)) > 1:
-                                differences.append("asset_modified")
-                            silo_rules = resolve_library_rules(name, "show", library_rules_map)[1]
-                            silo_needs_streams = _rules_need_parent_stream_aggregation(overlays_dir, silo_rules)
-                            if item["media_type"] == "show" and silo_needs_streams:
-                                stream_data = await fetch_show_episode_stream_data(
-                                    http_client,
-                                    "silo",
-                                    s_url,
-                                    item["id"],
-                                    creds,
-                                    cache_map,
-                                    library_id=item.get("library_id") or folder["id"],
-                                    silo_episode_cache=silo_episode_cache,
-                                )
-                                if stream_data:
-                                    item.update({k: v for k, v in stream_data["aggregate"].items() if k != "filepath" or v})
+                        if not resolve_library_rules(name, folder["type"], library_rules_map)[1]:
+                            continue
+                        if progress_callback:
+                            progress_callback(f"  [*] SILO: Checking library '{name}' ({folder['type']}) for changes...")
+                        silo_items.extend(await silo.library_items(
+                            folder,
+                            require_stream_details=(folder["type"] == "movie"),
+                            progress_callback=progress_callback,
+                        ))
+
+                silo_total = len(silo_items)
+                for idx, item in enumerate(silo_items, 1):
+                    if should_cancel and should_cancel():
+                        if progress_callback:
+                            progress_callback("  [!] SILO: Change detection cancelled by user.")
+                        break
+                    if progress_callback and (idx == 1 or idx % 250 == 0 or idx == silo_total):
+                        progress_callback(f"  [*] SILO: Evaluated {idx}/{silo_total} item(s) against cache...")
+                    name = item.get("library_name") or ""
+                    if name.casefold() in excluded_cf or (library != "all" and name.casefold() != library.casefold()):
+                        continue
+                    if not resolve_library_rules(name, item.get("media_type") or "", library_rules_map)[1]:
+                        continue
+                    clean_asset = find_clean_asset(real_asset_path, name, item["root_folder"], item["title"], "poster", year=item.get("year"), dir_cache=dir_cache)
+                    if not clean_asset:
+                        continue
+                    total_scanned += 1
+                    cached = cache_map.get(("silo", item["id"], "poster"))
+                    differences = []
+                    if not cached or cached.get("status") not in ("synced", "skipped"):
+                        differences.append("new")
+                    else:
+                        if abs(clean_asset.stat().st_mtime - float(cached.get("clean_asset_mtime") or 0)) > 1:
+                            differences.append("asset_modified")
+                        # Movies already carry per-version stream metadata from require_stream_details=True.
+                        # Shows are NOT expanded per-episode during bulk change detection to avoid
+                        # thousands of sequential /versions requests under SILO rate-limit pacing.
+                        if item.get("media_type") == "movie":
                             if sorted(item.get("audio_languages") or []) != sorted(filter(None, (cached.get("detected_languages") or "").split(","))):
                                 differences.append("languages")
-                            for category, current_key, cached_key in (("editions", "edition", "edition"), ("runtimes", "runtime_mins", "runtime_mins"), ("status", "status", "show_status")):
-                                if item.get(current_key) != cached.get(cached_key):
-                                    differences.append(category)
                             if item.get("resolution") != cached.get("detected_resolution") or item.get("audio_codec") != cached.get("detected_audio_codec"):
                                 differences.append("metadata")
                             snapshot = json.loads(cached.get("attr_snapshot") or "{}")
                             if any(bool(item.get(key)) != bool(snapshot.get(key)) for key in ("has_hdr", "has_dolby_vision")) and "metadata" not in differences:
                                 differences.append("metadata")
-                        if differences:
-                            for category in differences:
-                                summary[category] = summary.get(category, 0) + 1
-                            changed_items.append({"id": item["id"], "title": item["title"], "library": name, "server_type": "silo",
-                                "media_type": item["media_type"], "change_types": differences, "details": ", ".join(differences),
-                                "cached": None, "current": {"edition": item.get("edition"), "runtime_mins": item.get("runtime_mins"), "status": item.get("status")}})
+                        for category, current_key, cached_key in (("editions", "edition", "edition"), ("runtimes", "runtime_mins", "runtime_mins"), ("status", "status", "show_status")):
+                            if item.get(current_key) != cached.get(cached_key):
+                                differences.append(category)
+                    if differences:
+                        for category in differences:
+                            summary[category] = summary.get(category, 0) + 1
+                        changed_items.append({"id": item["id"], "title": item["title"], "library": name, "server_type": "silo",
+                            "media_type": item["media_type"], "change_types": differences, "details": ", ".join(differences),
+                            "cached": None, "current": {"edition": item.get("edition"), "runtime_mins": item.get("runtime_mins"), "status": item.get("status")}})
             elif s_type == "plex":
                 token = creds.get("token")
                 try:
@@ -7552,6 +8701,7 @@ async def detect_media_changes(
                                     rt_mins = dur // 60000 if dur > 0 else None
                                     ed_val = it.get("editionTitle") or it.get("edition") or extract_edition(part_file, rf, t)
                                     s_up_at = it.get("updatedAt") or it.get("addedAt")
+                                    added_at_raw = it.get("addedAt")
                                     status_val = it.get("status")
 
                                     clean_asset = find_clean_asset(
@@ -7621,6 +8771,8 @@ async def detect_media_changes(
                                                             nl = LANGUAGE_MAP.get(lc.lower(), lc.lower())
                                                             if nl not in cur_langs:
                                                                 cur_langs.append(nl)
+                                                cur_res = None
+                                                cur_audio_codec = None
                                                 for v_node in m_root.findall(".//Video"):
                                                     if v_node.get("editionTitle"):
                                                         ed_val = v_node.get("editionTitle")
@@ -7629,6 +8781,12 @@ async def detect_media_changes(
                                                         rt_mins = dur_node // 60000
                                                     if not status_val and v_node.get("status"):
                                                         status_val = v_node.get("status")
+                                                    for med_node in v_node.findall("Media"):
+                                                        cand_res = _plex_media_resolution(med_node)
+                                                        if cand_res and _resolution_rank(cand_res) > _resolution_rank(cur_res):
+                                                            cur_res = cand_res
+                                                        if not cur_audio_codec and med_node.get("audioCodec"):
+                                                            cur_audio_codec = str(med_node.get("audioCodec")).strip().lower()
 
                                                 if sec_type == "movie":
                                                     cached_langs = sorted([l.strip().lower() for l in (cached.get("detected_languages") or "").split(",") if l.strip()])
@@ -7650,6 +8808,53 @@ async def detect_media_changes(
                                                         detail_notes.append(f"Edition: '{cached_ed or 'Standard'}' -> '{ed_val}'")
                                                         summary["editions"] += 1
 
+                                                    cached_res = str(cached.get("detected_resolution") or "").strip()
+                                                    if cur_res and cached_res and cur_res.lower() != cached_res.lower():
+                                                        if "metadata" not in item_changes:
+                                                            item_changes.append("metadata")
+                                                        detail_notes.append(f"Resolution: '{cached_res}' -> '{cur_res}'")
+
+                                                    cached_ac = str(cached.get("detected_audio_codec") or "").strip().lower()
+                                                    if cur_audio_codec and cached_ac and cur_audio_codec != cached_ac:
+                                                        if "metadata" not in item_changes:
+                                                            item_changes.append("metadata")
+                                                        detail_notes.append(f"Audio codec: '{cached_ac}' -> '{cur_audio_codec}'")
+
+                                                elif sec_type == "show":
+                                                    # Show-level Plex XML omits episode streams; aggregate episodes when updatedAt changed
+                                                    has_cached_streams = bool(
+                                                        cached.get("detected_languages")
+                                                        or cached.get("detected_resolution")
+                                                        or cached.get("detected_audio_codec")
+                                                    )
+                                                    if has_cached_streams:
+                                                        show_streams = await fetch_show_episode_stream_data(
+                                                            http_client, s_type, s_url, str(rk), creds, cache_map,
+                                                            language_order=_configured_language_order(library_rules_map.get(str(sec_title or "").lower()) or [])
+                                                        )
+                                                        if show_streams:
+                                                            agg = show_streams.get("aggregate") or {}
+                                                            agg_langs = sorted([str(l).strip().lower() for l in (agg.get("audio_languages") or []) if str(l).strip()])
+                                                            cached_langs = sorted([l.strip().lower() for l in (cached.get("detected_languages") or "").split(",") if l.strip()])
+                                                            if agg_langs and cached_langs and agg_langs != cached_langs:
+                                                                item_changes.append("languages")
+                                                                detail_notes.append(f"Audio languages: {cached_langs} -> {agg_langs}")
+                                                                summary["languages"] += 1
+
+                                                            agg_res = str(agg.get("resolution") or "").strip()
+                                                            cached_res = str(cached.get("detected_resolution") or "").strip()
+                                                            if agg_res and cached_res and agg_res.lower() != cached_res.lower():
+                                                                if "metadata" not in item_changes:
+                                                                    item_changes.append("metadata")
+                                                                detail_notes.append(f"Resolution: '{cached_res}' -> '{agg_res}'")
+
+                                                            agg_ac = str(agg.get("audio_codec") or "").strip().lower()
+                                                            cached_ac = str(cached.get("detected_audio_codec") or "").strip().lower()
+                                                            if agg_ac and cached_ac and agg_ac != cached_ac:
+                                                                if "metadata" not in item_changes:
+                                                                    item_changes.append("metadata")
+                                                                detail_notes.append(f"Audio codec: '{cached_ac}' -> '{agg_ac}'")
+
                                                 cached_st = cached.get("show_status")
                                                 if status_val and cached_st and status_val.strip().lower() != cached_st.strip().lower():
                                                     item_changes.append("status")
@@ -7662,13 +8867,17 @@ async def detect_media_changes(
                                     if sec_type == "show" and "status" not in item_changes:
                                         try:
                                             st_cached = ratings_cache.get_show_status(s_type, str(rk))
+                                            cached_st = str(cached.get("show_status") or "").strip().lower()
                                             if st_cached and st_cached.get("status"):
                                                 cur_status = st_cached["status"].strip().lower()
-                                                cached_st = str(cached.get("show_status") or "").strip().lower()
                                                 if cached_st and cur_status and cur_status != cached_st:
                                                     item_changes.append("status")
                                                     detail_notes.append(f"Show status changed: '{cached_st}' -> '{cur_status}'")
                                                     summary["status"] += 1
+                                            elif st_cached is None and cached_st and cached_st not in ("ended", "canceled", "cancelled", "concluded", "finished"):
+                                                item_changes.append("status")
+                                                detail_notes.append(f"Show status cache expired ('{cached_st}'); refreshing from TMDB")
+                                                summary["status"] += 1
                                         except Exception:
                                             pass
 
@@ -7789,6 +8998,7 @@ async def detect_media_changes(
 
                                     ed_val = item_obj.get("Edition") or item_obj.get("Version") or extract_edition(it_path, it_name)
                                     s_up_at = item_obj.get("DateModified") or item_obj.get("DateCreated")
+                                    added_at_raw = item_obj.get("DateCreated")
                                     rt_mins = (item_obj.get("RunTimeTicks", 0) // 600000000) or None
                                     status_val = item_obj.get("Status")
 
@@ -7867,6 +9077,44 @@ async def detect_media_changes(
                                             detail_notes.append(f"Edition: '{cached_ed or 'Standard'}' -> '{ed_val}'")
                                             summary["editions"] += 1
 
+                                    elif str(it_type or "").lower() == "show":
+                                        cached_up = cached.get("server_updated_at")
+                                        has_cached_streams = bool(
+                                            cached.get("detected_languages")
+                                            or cached.get("detected_resolution")
+                                            or cached.get("detected_audio_codec")
+                                        )
+                                        if has_cached_streams and s_up_at and cached_up and str(s_up_at) != str(cached_up):
+                                            try:
+                                                show_streams = await fetch_show_episode_stream_data(
+                                                    http_client, s_type, s_url, str(it_id), creds, cache_map,
+                                                    language_order=_configured_language_order(library_rules_map.get(str(lib_name or "").lower()) or [])
+                                                )
+                                                if show_streams:
+                                                    agg = show_streams.get("aggregate") or {}
+                                                    agg_langs = sorted([str(l).strip().lower() for l in (agg.get("audio_languages") or []) if str(l).strip()])
+                                                    cached_langs = sorted([l.strip().lower() for l in (cached.get("detected_languages") or "").split(",") if l.strip()])
+                                                    if agg_langs and cached_langs and agg_langs != cached_langs:
+                                                        item_changes.append("languages")
+                                                        detail_notes.append(f"Audio languages: {cached_langs} -> {agg_langs}")
+                                                        summary["languages"] += 1
+
+                                                    agg_res = str(agg.get("resolution") or "").strip()
+                                                    cached_res = str(cached.get("detected_resolution") or "").strip()
+                                                    if agg_res and cached_res and agg_res.lower() != cached_res.lower():
+                                                        if "metadata" not in item_changes:
+                                                            item_changes.append("metadata")
+                                                        detail_notes.append(f"Resolution: '{cached_res}' -> '{agg_res}'")
+
+                                                    agg_ac = str(agg.get("audio_codec") or "").strip().lower()
+                                                    cached_ac = str(cached.get("detected_audio_codec") or "").strip().lower()
+                                                    if agg_ac and cached_ac and agg_ac != cached_ac:
+                                                        if "metadata" not in item_changes:
+                                                            item_changes.append("metadata")
+                                                        detail_notes.append(f"Audio codec: '{cached_ac}' -> '{agg_ac}'")
+                                            except Exception as show_stream_err:
+                                                logger.debug(f"[DetectChanges] {s_type} show {it_id} episode stream check error: {show_stream_err}")
+
                                     cached_st = cached.get("show_status")
                                     if status_val and cached_st and str(status_val).strip().lower() != str(cached_st).strip().lower():
                                         item_changes.append("status")
@@ -7876,13 +9124,17 @@ async def detect_media_changes(
                                     if str(it_type or "").lower() == "show" and "status" not in item_changes:
                                         try:
                                             st_cached = ratings_cache.get_show_status(s_type, str(it_id))
+                                            cached_st_val = str(cached.get("show_status") or "").strip().lower()
                                             if st_cached and st_cached.get("status"):
                                                 cur_status = st_cached["status"].strip().lower()
-                                                cached_st_val = str(cached.get("show_status") or "").strip().lower()
                                                 if cached_st_val and cur_status and cur_status != cached_st_val:
                                                     item_changes.append("status")
                                                     detail_notes.append(f"Show status changed: '{cached_st_val}' -> '{cur_status}'")
                                                     summary["status"] += 1
+                                            elif st_cached is None and cached_st_val and cached_st_val not in ("ended", "canceled", "cancelled", "concluded", "finished"):
+                                                item_changes.append("status")
+                                                detail_notes.append(f"Show status cache expired ('{cached_st_val}'); refreshing from TMDB")
+                                                summary["status"] += 1
                                         except Exception:
                                             pass
 
@@ -8282,5 +9534,3 @@ def stop_overlay_change_detector_background(wait=False, timeout=30):
 # ==============================================================================
 run_kometa_overlay_sync_task = run_overlay_sync_task
 is_kometa_sync_running = is_overlay_sync_running
-
-

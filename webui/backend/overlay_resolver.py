@@ -18,7 +18,7 @@ import asyncio
 import socket
 import ipaddress
 import urllib.parse
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Optional, Dict, Any, List, Set, Union, Tuple, Iterable
 import httpx
@@ -80,6 +80,77 @@ def _parse_iso_date(value: Any) -> Optional[date]:
         return date.fromisoformat(s[:10])
     except ValueError:
         return None
+
+
+def _parse_timestamp_date(value: Any) -> Optional[date]:
+    """Parse an ISO date/datetime or Unix epoch timestamp (seconds/ms) into a date object."""
+    iso = _parse_iso_date(value)
+    if iso is not None:
+        return iso
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        num = float(str(value).strip())
+    except (ValueError, TypeError):
+        return None
+    if num <= 0:
+        return None
+    # Treat millisecond epochs (> ~year 2286 in seconds) as milliseconds
+    if num > 1e11:
+        num /= 1000.0
+    try:
+        return datetime.fromtimestamp(num, tz=timezone.utc).date()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def matches_added_at(
+    window_value: Any,
+    meta: Dict[str, Any],
+    today: Optional[date] = None,
+) -> bool:
+    """
+    Evaluate Kometa's `added` / `recently_added` filter against item `added_at` metadata.
+    Supports integer day counts (e.g. `14`, `"14"`, `"14d"`), `"today"`, or an explicit
+    `YYYY-MM-DD` start date, matching items added up through `today`.
+    """
+    if window_value is None or isinstance(window_value, bool):
+        return False
+
+    added_date: Optional[date] = None
+    for key in ("added_at", "addedAt", "date_created", "DateCreated"):
+        parsed = _parse_timestamp_date(meta.get(key))
+        if parsed is not None:
+            added_date = parsed
+            break
+    if added_date is None:
+        return False
+
+    ref_today = today or date.today()
+    if isinstance(window_value, int):
+        days = window_value
+    elif isinstance(window_value, float):
+        days = int(window_value)
+    else:
+        raw = str(window_value).strip().lower()
+        if not raw or "<<" in raw or ">>" in raw:
+            return False
+        if raw == "today":
+            days = 0
+        else:
+            target_date = _parse_iso_date(raw)
+            if target_date is not None:
+                return target_date <= added_date <= ref_today
+            if raw.endswith("d"):
+                raw = raw[:-1].strip()
+            try:
+                days = int(raw)
+            except (ValueError, TypeError):
+                return False
+
+    if days < 0:
+        return False
+    return (ref_today - timedelta(days=days)) <= added_date <= ref_today
 
 
 def matches_episode_air_date(
@@ -4156,6 +4227,21 @@ class OverlayConfigEngine:
                     for managed in ("overlays_movies.yml", "overlays_tv.yml")
                 )
 
+                raw_suppress = ov_data.get("suppress")
+                if raw_suppress is None:
+                    raw_suppress = []
+                suppress_list = [raw_suppress] if isinstance(raw_suppress, str) else list(raw_suppress) if isinstance(raw_suppress, list) else []
+                for extra_supp in (expanded_ov.get("suppress_overlays"), ov_def.get("suppress_overlays")):
+                    cleaned_supp = _clean_val(extra_supp)
+                    if isinstance(cleaned_supp, str):
+                        if cleaned_supp not in suppress_list:
+                            suppress_list.append(cleaned_supp)
+                    elif isinstance(cleaned_supp, list):
+                        for item_supp in cleaned_supp:
+                            item_clean = _clean_val(item_supp)
+                            if item_clean and item_clean not in suppress_list:
+                                suppress_list.append(item_clean)
+
                 mapping_name = f"{ov_key}"
                 resolved_ov = {
                     "mapping_name": mapping_name,
@@ -4167,7 +4253,7 @@ class OverlayConfigEngine:
                     "group": _clean_val(ov_data.get("group")) or ("commonsense" if is_commonsense_rule else None),
                     "queue": _clean_val(ov_data.get("queue") or file_vars.get("queue")),
                     "weight": _clean_int(ov_data.get("weight")),
-                    "suppress": ov_data.get("suppress", []),
+                    "suppress": suppress_list,
                     "horizontal_align": _clean_val(ov_data.get("horizontal_align") or ov_data.get("horizontal_position") or file_vars.get("horizontal_align") or file_vars.get("horizontal_position"), "left"),
                     "horizontal_offset": _clean_int(ov_data.get("horizontal_offset") if ov_data.get("horizontal_offset") is not None else (file_vars.get("horizontal_offset") if file_vars.get("horizontal_offset") is not None else 0), 0),
                     "vertical_align": _clean_val(ov_data.get("vertical_align") or ov_data.get("vertical_position") or file_vars.get("vertical_align") or file_vars.get("vertical_position"), "top"),
@@ -4836,20 +4922,87 @@ class OverlayConfigEngine:
             return norm_st in norm_targets or raw_st in targets or norm_st in targets
         if k == "episode_air_date":
             return matches_episode_air_date(v, meta)
+        if k in ("leaving_soon", "maintainerr"):
+            m_info = meta.get("maintainerr") or {}
+            cols = m_info.get("collections") or []
+            if isinstance(v, bool):
+                return bool(cols) == v
+            if isinstance(v, (int, float)) or (isinstance(v, str) and v.strip().rstrip("d").isdigit()):
+                days_left = m_info.get("days_left")
+                if days_left is None:
+                    return False
+                return int(days_left) <= int(str(v).strip().rstrip("d"))
+            return bool(cols)
+        if k in ("maintainerr_collection", "maintainerr.collection"):
+            m_info = meta.get("maintainerr") or {}
+            cols = m_info.get("collections") or []
+            targets = {str(x).strip().casefold() for x in (v if isinstance(v, list) else [v]) if str(x).strip()}
+            return any(
+                str(c.get("collection_title") or "").casefold() in targets
+                or str(c.get("collection_id") or "").casefold() in targets
+                for c in cols
+            )
+        if k.startswith("maintainerr_days_left"):
+            m_info = meta.get("maintainerr") or {}
+            days_left = m_info.get("days_left")
+            if days_left is None:
+                return False
+            try:
+                target_days = int(str(v).strip().rstrip("d"))
+            except (ValueError, TypeError):
+                return False
+            if k.endswith(".gte"):
+                return int(days_left) >= target_days
+            if k.endswith(".lte"):
+                return int(days_left) <= target_days
+            if k.endswith(".gt"):
+                return int(days_left) > target_days
+            if k.endswith(".lt"):
+                return int(days_left) < target_days
+            return int(days_left) == target_days
+        if k in ("added", "added_at", "recently_added"):
+            return matches_added_at(v, meta)
+        if k in ("added.not", "added_at.not", "recently_added.not"):
+            return not matches_added_at(v, meta)
+        if k in ("added.gt", "added.gte", "added.lt", "added.lte", "added_at.gt", "added_at.gte", "added_at.lt", "added_at.lte"):
+            added_dt = None
+            for key in ("added_at", "addedAt", "date_created", "DateCreated"):
+                parsed = _parse_timestamp_date(meta.get(key))
+                if parsed is not None:
+                    added_dt = parsed
+                    break
+            if added_dt is None:
+                return False
+            days_ago = (date.today() - added_dt).days
+            try:
+                raw_v = str(v).strip().lower()
+                if raw_v.endswith("d"):
+                    raw_v = raw_v[:-1].strip()
+                target_days = int(raw_v)
+            except (ValueError, TypeError):
+                return False
+            if k.endswith(".gte"):
+                return days_ago >= target_days
+            if k.endswith(".lte"):
+                return days_ago <= target_days
+            if k.endswith(".gt"):
+                return days_ago > target_days
+            if k.endswith(".lt"):
+                return days_ago < target_days
         if k == "has_dolby_vision":
             has_dv = meta.get("has_dolby_vision") or ("dolby vision" in str(meta.get("video_format", "")).lower()) or ("dv" in str(meta.get("video_format", "")).lower())
             return bool(v) == bool(has_dv)
         if k == "has_hdr":
             has_hdr = meta.get("has_hdr") or ("hdr" in str(meta.get("video_format", "")).lower())
             return bool(v) == bool(has_hdr)
-        if k in ("studio.is", "network.is"):
+        if k in ("studio.is", "network.is", "network"):
             raw_values = meta.get("studio") if k == "studio.is" else (meta.get("networks") or meta.get("network"))
             values = raw_values if isinstance(raw_values, list) else [raw_values]
             candidates = {str(value).strip().casefold() for value in values if value}
             targets = {str(value).strip().casefold() for value in (v if isinstance(v, list) else [v]) if value}
             return bool(candidates.intersection(targets))
-        if k in ("studio", "network"):
-            raw_values = meta.get("studio") if k == "studio" else (meta.get("networks") or meta.get("network"))
+        if k == "studio":
+            raw_values = meta.get("studio")
             raw_vals = raw_values if isinstance(raw_values, list) else [raw_values]
             val_strs = [r.strip().lower() for r in raw_vals if r]
             targets = [str(x).strip().lower() for x in (v if isinstance(v, list) else [v])]
@@ -5051,6 +5204,12 @@ class OverlayConfigEngine:
         res = res.replace("<<edition>>", ed)
         res = res.replace("<<cut>>", ed)
         res = res.replace("<<version>>", ed)
+
+        year_val = meta.get("year")
+        year_str = str(year_val).strip() if year_val not in (None, "", 0, "0") else ""
+        if not year_str and "<<year>>" in res:
+            return ""
+        res = res.replace("<<year>>", year_str)
         return res
 
 

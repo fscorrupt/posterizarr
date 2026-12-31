@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import AutoTriggers from "./AutoTriggers";
 import {
   Image,
   Sparkles,
@@ -32,6 +34,11 @@ import {
 
 function HowItWorks() {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSection = searchParams.get("tab") === "auto-triggers" ? "auto-triggers" : "overview";
+  const setActiveSection = (tab) => {
+    setSearchParams(tab === "overview" ? {} : { tab });
+  };
   const [expandedStep, setExpandedStep] = useState(null);
   const [integrationMethod, setIntegrationMethod] = useState("webhook"); // 'webhook' or 'script'
 
@@ -151,11 +158,38 @@ function HowItWorks() {
         icon={Zap}
         title={t("howItWorks.header.title")}
         meta={
-          <span className="text-[11px] font-mono text-theme-muted px-2 py-0.5 rounded bg-theme-bg border border-theme">
-            {workflowSteps.length} steps · {supportedTypes.length} asset types
-          </span>
+          <div className="inline-flex items-center rounded-md border border-theme bg-theme-bg p-0.5 gap-0.5">
+            <button
+              type="button"
+              onClick={() => setActiveSection("overview")}
+              className={`px-2.5 py-1 rounded text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                activeSection === "overview"
+                  ? "bg-theme-primary text-white shadow-sm"
+                  : "text-theme-muted hover:text-theme-text"
+              }`}
+            >
+              <span>{t("howItWorks.tabs.overview", "Overview")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection("auto-triggers")}
+              className={`px-2.5 py-1 rounded text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                activeSection === "auto-triggers"
+                  ? "bg-theme-primary text-white shadow-sm"
+                  : "text-theme-muted hover:text-theme-text"
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>{t("nav.autoTriggers")}</span>
+            </button>
+          </div>
         }
       />
+
+      {activeSection === "auto-triggers" ? (
+        <AutoTriggers embedded />
+      ) : (
+      <>
 
       {/* Workflow Steps */}
       <WorkspaceCard padding="sm" className="space-y-3">
@@ -643,6 +677,8 @@ function HowItWorks() {
           </div>
         </div>
       </WorkspaceCard>
+      </>
+      )}
     </WorkspaceShell>
   );
 }

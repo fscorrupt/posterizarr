@@ -536,7 +536,7 @@ function Output-ConfigJson {
         # For any string longer than 1 char, show the first char and then redact.
         return $value.Substring(0, 1) + '****'
     }
-    $redactKeys = @("tvdbapi", "tmdbtoken", "fanarttvapikey", "plextoken", "jellyfinapikey", "embyapikey", "siloapikey", "mediuxapikey", "agregarrapikey", "silourl", "embyurl", "jellyfinurl", "discord", "plexurl", "UptimeKumaUrl", "AppriseUrl", "basicAuthPassword", "basicAuthUsername")
+    $redactKeys = @("tvdbapi", "tmdbtoken", "fanarttvapikey", "plextoken", "jellyfinapikey", "embyapikey", "siloapikey", "mediuxapikey", "agregarrapikey", "maintainerrapikey", "maintainerrurl", "silourl", "embyurl", "jellyfinurl", "discord", "plexurl", "UptimeKumaUrl", "AppriseUrl", "basicAuthPassword", "basicAuthUsername")
     $indent = '  ' * $indentLevel
 
     if ($indentLevel -eq 0) {
@@ -626,7 +626,7 @@ function Initialize-LanguageSettings {
         Write-Entry -Message "$Label search Order contains invalid language code '$inv' (must be exactly 2 chars), removing it." -Path "$global:configLogging" -Color Red -log Error
     }
 
-    $validLangs = $valueToValidate | Where-Object { $_ -eq 'xx' -or ($_ -match '^[a-z]{2}$') }
+    $validLangs = @($valueToValidate | Where-Object { $_ -eq 'xx' -or ($_ -match '^[a-z]{2}$') })
 
     # Fallback to default if empty after filtering
     if (-not $validLangs -or $validLangs.Count -eq 0) {
@@ -712,6 +712,7 @@ function Set-LibraryLanguageOverride {
         Set-Variable -Name "PreferredTCLanguageOrder" -Scope Global -Value $global:DefaultPreferredTCLanguageOrder
         Set-Variable -Name "PreferredBackgroundLanguageOrder" -Scope Global -Value $global:DefaultPreferredBackgroundLanguageOrder
         Set-Variable -Name "PreferredSquareArtLanguageOrder" -Scope Global -Value $global:DefaultPreferredSquareArtLanguageOrder
+        Set-Variable -Name "PreferredThumbLanguageOrder" -Scope Global -Value $global:DefaultPreferredThumbLanguageOrder
         Set-Variable -Name "LogoLanguageOrder" -Scope Global -Value $global:DefaultLogoLanguageOrder
 
         # Reset provider order to MediaType specific or Global
@@ -768,6 +769,9 @@ function Set-LibraryLanguageOverride {
             $global:DefaultPreferredSquareArtLanguageOrder
         }
         Set-Variable -Name "PreferredSquareArtLanguageOrder" -Scope Global -Value $squareArtOrder
+        # Thumbs carry the title, so they follow the library language like posters
+        $thumbOrder = if ($applyToPoster) { $order } else { $global:DefaultPreferredThumbLanguageOrder }
+        Set-Variable -Name "PreferredThumbLanguageOrder" -Scope Global -Value $thumbOrder
         Set-Variable -Name "LogoLanguageOrder" -Scope Global -Value $logoOrder
 
         # Provider overrides
@@ -807,6 +811,9 @@ function Set-LibraryLanguageOverride {
     Initialize-LanguageSettings -SettingName "PreferredTCLanguageOrder"         -Label "TC"
     Initialize-LanguageSettings -SettingName "PreferredBackgroundLanguageOrder" -Label "Background"
     Initialize-LanguageSettings -SettingName "PreferredSquareArtLanguageOrder"  -Label "SquareArt"
+    if ($null -ne $global:PreferredThumbLanguageOrder) {
+        Initialize-LanguageSettings -SettingName "PreferredThumbLanguageOrder"  -Label "Thumb"
+    }
     Initialize-LanguageSettings -SettingName "LogoLanguageOrder"                -Label "Logo"
 }
 function Test-PathPermissions {

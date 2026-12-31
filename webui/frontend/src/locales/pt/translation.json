@@ -76,7 +76,8 @@
       "simklRequired": "O AniMetaFill necessita de um ID de cliente SIMKL configurado nesta instalação.",
       "imdbDownload": "Descarregue o conjunto de dados IMDb local separadamente; o índice não está incluído.",
       "noLibraries": "Não existem bibliotecas de destino disponíveis. Atualize primeiro as bibliotecas do servidor multimédia configurado.",
-      "unknown": "Algumas funcionalidades importadas podem necessitar de credenciais locais ou dados adicionais. Verifique as definições de destino."
+      "unknown": "Algumas funcionalidades importadas podem necessitar de credenciais locais ou dados adicionais. Verifique as definições de destino.",
+      "siloOverlaysIncluded": "Este bundle inclui definições globais de badges/overlays Silo. Ativar a opção de importação substituirá a sua configuração Silo."
     },
     "fetchDependencies": "Descarregar automaticamente dependências oficiais do Kometa em falta (modelos, imagens e tipos de letra)",
     "fetchDependenciesMissing": "{{missing}} de {{total}} ficheiros oficiais do Kometa em falta localmente ({{defaults}} modelos, {{images}} imagens, {{fonts}} tipos de letra).",
@@ -88,7 +89,14 @@
     "partialDepsTitle": "Pacote importado com dependências em falta",
     "partialDepsSummary": "O pacote de sobreposições foi importado em simulação ({{downloaded}} descarregadas, {{failed}} falhadas). Pode tentar novamente mais tarde na configuração de Dynamic Overlays.",
     "failedDependencies": "Transferências de dependências falhadas",
-    "doneReload": "Concluir e recarregar"
+    "doneReload": "Concluir e recarregar",
+    "applySiloOverlays": "Aplicar definições de badges ao vivo Silo incluídas ({{count}} badges ativos) — substitui a configuração global de overlays Silo.",
+    "siloAdminRequiredHint": "Requer uma chave API do Silo com permissões de administrador para enviar ícones personalizados e atualizar as definições globais.",
+    "siloImportFailedTitle": "As definições de overlay do Silo não foram aplicadas",
+    "siloImportAdminRequired": "A sua chave API do Silo não tem permissões de administrador. Configure uma chave API de administrador nas definições do Silo para enviar badges e ícones.",
+    "siloImportInactive": "O Silo não está ativo nesta instalação, por isso as definições de overlay do Silo foram ignoradas.",
+    "siloImportFailed": "Não foi possível enviar as definições de overlay para o Silo: {{error}}",
+    "siloImportPartialImages": "Definições de overlay do Silo aplicadas, mas {{failed}} imagem(ns) de badge falharam no envio ({{uploaded}} enviadas)."
   },
   "imdbDataset": {
     "help": {
@@ -439,7 +447,9 @@
       "autoResyncEnabled": "Ressincronização automática ativa",
       "manualSyncOnly": "Somente sincronização manual",
       "regenerateTitles": "Recriar imagens quando os títulos mudarem",
-      "regenerateTitlesDescription": "As verificações automáticas seguem o intervalo configurado. Os itens existentes do ImageChoices para revisão não são recriados automaticamente."
+      "regenerateTitlesDescription": "As verificações automáticas seguem o intervalo configurado. Os itens existentes do ImageChoices para revisão não são recriados automaticamente.",
+      "additionalTargetsTitle": "Destinos adicionais para overlays",
+      "additionalTargetsDescription": "Envia artes com overlays para outros servidores de mídia configurados (URL e chave de API das configurações)."
     },
     "episodeTitles": {
       "title": "Revisão dos títulos dos assets",
@@ -577,6 +587,71 @@
         "fast_run_failed": "A execução normal não pôde iniciar ou concluir. Os originais locais foram restaurados.",
         "not_completed": "Recriação ou envio não concluído"
       }
+    },
+    "sync": {
+      "additionalTargetsHint": "Para enviar overlays também para outros servidores de mídia, configure-os em",
+      "manageAdditionalTargets": "Destinos adicionais para overlays"
+    },
+    "genres": {
+      "presetLabel": "Gênero",
+      "presetDesc": "Selo de gênero principal ou prioritário, com nota inline opcional (ex. Adventure • ★ 8.3)",
+      "cardTitle": "Selo de gênero",
+      "cardSubtitle": "Exibe o gênero principal ou uma lista prioritária, opcionalmente combinado com nota em estrela.",
+      "modeLabel": "Modo de seleção",
+      "modePrimary": "Gênero principal (padrão)",
+      "modePriority": "Lista de prioridade",
+      "priorityLabel": "Ordem de prioridade (separada por vírgulas)",
+      "priorityPlaceholder": "Horror, Sci-Fi, Comedy",
+      "fallbackLabel": "Preencher espaços restantes com gêneros principais",
+      "maxGenresLabel": "Máximo de gêneros",
+      "separatorLabel": "Separador de gêneros",
+      "includeRatingLabel": "Incluir nota com estrela (ex. Adventure • ★ 8.3)",
+      "ratingSourceLabel": "Fonte da nota",
+      "bulletLabel": "Separador ponto",
+      "positionLabel": "Posição",
+      "offsetXLabel": "Deslocamento X",
+      "offsetYLabel": "Deslocamento Y",
+      "fontSizeLabel": "Tamanho da fonte",
+      "fontColorLabel": "Cor do texto",
+      "starColorLabel": "Cor da estrela",
+      "backColorLabel": "Cor de fundo",
+      "levelLabel": "Nível do builder"
+    },
+    "languageUpgrades": {
+      "title": "Ações de atualização de idioma alvo",
+      "description": "Acione opcionalmente notificações, etiquetas/tags no servidor ou atualização de DateCreated (Jellyfin/Emby) por biblioteca quando um novo idioma de áudio alvo for adicionado.",
+      "noLibraries": "Nenhuma biblioteca detetada ainda. Configure as bibliotecas no Visual Studio ou execute uma análise primeiro.",
+      "targetLanguagesLabel": "Idiomas alvo (códigos ISO, ex. pt, en, de)",
+      "notifyTitle": "Notificação",
+      "notifyDesc": "Alerta Discord / Apprise agrupado.",
+      "labelTitle": "Etiqueta / Tag",
+      "labelDesc": "Plex, Jellyfin & Emby. Suporta {LANG}.",
+      "expiryTitle": "Expiração em dias (0 = nunca)",
+      "daysShort": "d",
+      "dateBumpTitle": "Atualizar DateCreated",
+      "dateBumpDesc": "Apenas Jellyfin / Emby. Move o item para Adicionados recentemente.",
+      "viewActivity": "Ver atualizações recentes e etiquetas ativas",
+      "cleanupButton": "Limpar etiquetas expiradas",
+      "cleanupDone": "{{count}} etiqueta(s) expirada(s) removida(s).",
+      "noActivity": "Nenhuma atualização de idioma alvo ou etiqueta ativa registada.",
+      "activeLabelsHeading": "Etiquetas ativas",
+      "recentEventsHeading": "Atualizações recentes"
+    },
+    "siloLiveBadges": {
+      "toggle": "Badges ao vivo Silo",
+      "collisionTitle": "Sobreposição detetada com badges Silo",
+      "duplicateLabel": "Badges duplicados:",
+      "positionLabel": "Conflitos de zona:"
+    },
+    "siloBadgeImporter": {
+      "title": "Importar badges personalizados do Silo",
+      "description": "Transfere os ícones de badges Silo selecionados para Overlayfiles/dynamic_overlays/images/silo/ para uso no Visual Studio.",
+      "selectAll": "Selecionar tudo",
+      "deselectAll": "Desselecionar tudo",
+      "importButton": "Importar ({{count}})",
+      "overwrite": "Substituir ficheiros existentes com o mesmo nome",
+      "done": "{{imported}} badge(s) importado(s) ({{skipped}} ignorado(s)).",
+      "failed": "Falha na importação."
     }
   },
   "runModes": {
@@ -1472,7 +1547,10 @@
     },
     "openOverview": "Visão geral",
     "openHistory": "Histórico",
-    "openPlanner": "Planejador"
+    "openPlanner": "Planejador",
+    "dynamicOverlaysDryRunTitle": "O Dynamic Overlays está em modo Dry Run",
+    "dynamicOverlaysDryRunDesc": "Os envios diretos para o servidor de mídia ficam suprimidos enquanto o Dynamic Overlays está ativo, e o modo Dry Run impede qualquer envio para Plex, Emby, Jellyfin ou Silo.",
+    "openDynamicOverlays": "Abrir Dynamic Overlays"
   },
   "config": {
     "title": "Configuração",
@@ -1818,6 +1896,9 @@
       "backupMode": "<strong>Modo de backup:</strong> baixe e faça backup de toda a arte Plex existente",
       "automatedCleanup": "<strong>Limpeza automatizada:</strong> remove ativos quando a mídia é excluída",
       "multipleTriggers": "<strong>Múltiplos gatilhos:</strong> integração com Tautulli, Sonarr, Radarr"
+    },
+    "tabs": {
+      "overview": "Visão Geral"
     }
   },
   "gallery": {
@@ -3304,6 +3385,9 @@
       },
       "radarr": {
         "description": "Gatilho em importações de filmes"
+      },
+      "tracearr": {
+        "description": "Acionar via webhooks JSON Tracearr (Plex, Jellyfin, Emby & Silo)"
       }
     },
     "setupSteps": "Passos de configuração",
@@ -3622,6 +3706,19 @@
           ]
         }
       ]
+    },
+    "tracearr": {
+      "noteTitle": "Funciona com Plex, Jellyfin, Emby & Silo",
+      "noteDesc": "O Tracearr envia um webhook JSON universal quando mídia nova é adicionada ou atualizada. O Posterizarr envia direto para a fila Arr — sem mapeamento de volumes nem script extra.",
+      "steps": {
+        "open": "Abrir Tracearr",
+        "openDesc": "Configure um destino de webhook JSON na sua instância do Tracearr.",
+        "nav": "Vá em Settings -> Notifications -> Destinations",
+        "type": "Adicione um destino e selecione Webhook (JSON)",
+        "config": "Configuração",
+        "configDesc": "Cole a URL do webhook do Posterizarr e vincule a uma automação:",
+        "auth": "Autenticação obrigatória"
+      }
     }
   },
   "plexExport": {
@@ -4437,5 +4534,80 @@
       "open": "Abrir",
       "close": "Fechar"
     }
+  },
+  "siloEdgeBand": {
+    "button": "Silo Edge Band",
+    "buttonTitle": "Aplicar layout Silo Edge Band (inspirado no Silo — funciona no Plex, Jellyfin, Emby & Silo)",
+    "title": "Layout Silo Edge Band",
+    "subtitle": "Design inspirado no Silo. Funciona no Plex, Jellyfin, Emby & Silo.",
+    "close": "Fechar",
+    "empty": "Vazio",
+    "noItems": "Nenhum item nesta barra",
+    "topBand": "Barra superior (esquerda)",
+    "bottomBand": "Barra inferior (centralizada)",
+    "availableItems": "Itens disponíveis (clique para adicionar)",
+    "moveEarlier": "Mover antes",
+    "moveLater": "Mover depois",
+    "moveToBottom": "Mover para barra inferior",
+    "moveToTop": "Mover para barra superior",
+    "remove": "Remover da barra",
+    "addToTop": "Adicionar à barra superior",
+    "addToBottom": "Adicionar à barra inferior",
+    "toBot": "→ Baixo",
+    "toTop": "→ Cima",
+    "addTop": "+Cima",
+    "addBot": "+Baixo",
+    "flagsLayout": "Layout das bandeiras de idioma",
+    "horizontal": "Horizontal",
+    "vertical": "Vertical",
+    "noOverlap": "Sem sobreposição",
+    "overlap35": "Sobrep. 35%",
+    "overlap50": "Sobrep. 50%",
+    "ratingSources": "Fontes de avaliação",
+    "useKometaIcons": "Usar automaticamente ícones Kometa / overlay existentes",
+    "useKometaIconsDesc": "Reutiliza ícones PNG/WebP já baixados (resolução, codec de áudio, estúdio, rede, avaliações) com texto como alternativa.",
+    "renderPreview": "Gerar prévia",
+    "rendering": "Renderizando...",
+    "cancel": "Cancelar",
+    "apply": "Aplicar layout",
+    "applying": "Aplicando...",
+    "previewNote": "Prévia ao vivo (nada salvo ainda)",
+    "previewAlt": "Prévia Silo Edge Band",
+    "formats": {
+      "movie_poster": "Pôster de filme",
+      "show_poster": "Pôster de série",
+      "season_poster": "Temporada",
+      "titlecard": "Titlecard",
+      "backdrop": "Plano de fundo"
+    },
+    "items": {
+      "resolution": "Resolução",
+      "hdr": "HDR / DV",
+      "audio_codec": "Codec de áudio",
+      "video_format": "Fonte / Versão",
+      "edition": "Edição",
+      "aspect_ratio": "Proporção",
+      "audio_languages": "Idiomas de áudio (Bandeiras)",
+      "subtitle_languages": "Legendas",
+      "language_count": "Quantidade de áudios",
+      "age_rating": "Classificação etária",
+      "year": "Ano de lançamento",
+      "runtime": "Duração",
+      "status": "Status da série",
+      "studio": "Estúdio (Filmes)",
+      "network": "Emissora (Séries)",
+      "streaming": "Serviço de streaming",
+      "ratings": "Avaliações"
+    },
+    "bottomRows": "Linhas da barra inferior",
+    "oneRow": "1 linha",
+    "twoRows": "2 linhas",
+    "topAlign": "Alinhamento superior",
+    "bottomAlign": "Alinhamento inferior",
+    "alignLeft": "Esquerda",
+    "alignCenter": "Centro",
+    "alignRight": "Direita",
+    "topSize": "Tamanho superior",
+    "bottomSize": "Tamanho inferior"
   }
 }

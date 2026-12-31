@@ -10,8 +10,17 @@ import csv
 import re
 import threading
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
+
+
+def _is_themoviedb_url(value: str) -> bool:
+    candidate = (value or "").strip().lower()
+    if "://" not in candidate:
+        return False
+    host = urlparse(candidate).hostname or ""
+    return host == "themoviedb.org" or host.endswith(".themoviedb.org")
 
 _SEASON_SPECIALS_RE = re.compile(
     r"\b(?:specials?|sonderfolgen|sp[eé]ciaux|especiales)\b",
@@ -769,27 +778,58 @@ class ImageChoicesDB:
                 error_details = []
 
                 with open(csv_path, "r", encoding="utf-8-sig", errors="ignore") as f:
-                    reader = csv.DictReader(f, delimiter=";")
+                    raw_reader = csv.reader(f, delimiter=";")
+                    header = next(raw_reader, None)
+                    if not header:
+                        return {"added": 0, "updated": 0, "skipped": 0, "errors": 0, "error_details": []}
+                    clean_header = [str(h).strip('"').strip() for h in header]
+                    expected_min_cols = 4
+                    # Track minimum index required for core columns when present in header
+                    core_indices = [
+                        idx for idx, name in enumerate(clean_header)
+                        if name in ("Title", "Type", "Rootfolder", "LibraryName")
+                    ]
+                    if core_indices:
+                        expected_min_cols = max(core_indices) + 1
 
-                    for i, row in enumerate(reader):
+                    for i, raw_values in enumerate(raw_reader):
                         try:
-                            # Clean up quotes from values and ignore None keys from trailing semicolons
+                            if not raw_values or all(not str(v).strip('"').strip() for v in raw_values):
+                                continue
+                            # Skip incomplete/mid-write CSV lines missing required core columns
+                            if len(raw_values) < expected_min_cols:
+                                logger.debug(f"Skipping incomplete CSV row {i+1} ({len(raw_values)}/{expected_min_cols} columns)")
+                                continue
+
                             clean_row = {
-                                str(k).strip('"').strip(): (
-                                    v.strip('"').strip() if isinstance(v, str) else ""
-                                )
-                                for k, v in row.items()
-                                if k is not None
+                                clean_header[idx]: str(raw_values[idx]).strip('"').strip()
+                                for idx in range(min(len(clean_header), len(raw_values)))
+                                if clean_header[idx]
                             }
 
-                            if not clean_row.get("Title") and not clean_row.get("Rootfolder"):
+                            row_title = clean_row.get("Title", "")
+                            row_type = clean_row.get("Type", "")
+                            row_root = clean_row.get("Rootfolder", "")
+                            row_lib = clean_row.get("LibraryName", "")
+                            if not row_title and not row_root:
+                                continue
+                            if (
+                                not row_type
+                                or not row_lib
+                                or "://" in row_type
+                                or "://" in row_lib
+                                or "/" in row_type
+                                or _is_themoviedb_url(row_title)
+                                or row_title.lower().startswith(("org/", "emoviedb.org/", "ages/"))
+                            ):
+                                logger.debug(f"Skipping malformed CSV row {i+1} (Title={row_title!r}, Type={row_type!r}, LibraryName={row_lib!r})")
                                 continue
 
                             records_to_upsert.append((
-                                clean_row.get("Title", ""),
-                                clean_row.get("Type", ""),
-                                clean_row.get("Rootfolder", ""),
-                                clean_row.get("LibraryName", ""),
+                                row_title,
+                                row_type,
+                                row_root,
+                                row_lib,
                                 clean_row.get("Language", ""),
                                 clean_row.get("Fallback", ""),
                                 clean_row.get("TextTruncated", ""),

@@ -254,9 +254,10 @@ class PlexPushCache:
                 conn = self._get_connection()
                 with conn:
                     cursor = conn.cursor()
+                    # A title shares one rating_key between its poster and background
                     cursor.execute(
-                        "SELECT id FROM plex_push_cache WHERE rating_key = ? OR LOWER(asset_path) = ?",
-                        (str(rating_key), norm_path.lower())
+                        "SELECT id FROM plex_push_cache WHERE (rating_key = ? AND asset_type = ?) OR LOWER(asset_path) = ?",
+                        (str(rating_key), asset_type, norm_path.lower())
                     )
                     existing = cursor.fetchone()
                     if existing:

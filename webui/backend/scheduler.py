@@ -72,9 +72,6 @@ class PosterizarrScheduler:
         initial_timezone = self._get_timezone()
         logger.debug(f"Timezone determined: {initial_timezone}")
 
-        # Initialize scheduler with timezone support
-        jobstores = {"default": MemoryJobStore()}
-        executors = {"default": AsyncIOExecutor()}
         self.job_defaults = {
             "coalesce": True,
             "max_instances": 1,
@@ -83,15 +80,19 @@ class PosterizarrScheduler:
 
         logger.debug(f"Job defaults: {self.job_defaults}")
 
-        self.scheduler = AsyncIOScheduler(
-            jobstores=jobstores,
-            executors=executors,
-            job_defaults=self.job_defaults,
-            timezone=initial_timezone,  # Use detected timezone
-        )
+        self.scheduler = self._create_scheduler()
 
         logger.info(f"Scheduler initialized with timezone: {initial_timezone}")
         logger.info("=" * 60)
+
+    def _create_scheduler(self) -> AsyncIOScheduler:
+        """Create a stopped scheduler with timezone support"""
+        return AsyncIOScheduler(
+            jobstores={"default": MemoryJobStore()},
+            executors={"default": AsyncIOExecutor()},
+            job_defaults=self.job_defaults,
+            timezone=self._get_timezone(),
+        )
 
     def set_runtime_db(self, runtime_db):
         """Attach runtime database instance for duration tracking."""
@@ -211,10 +212,9 @@ class PosterizarrScheduler:
             config.update(updates)
             self.save_config(config)
 
-            if "timezone" in updates and self.scheduler:
-                self.scheduler.configure(timezone=updates["timezone"], job_defaults=self.job_defaults)
-                if config.get("schedules"):
-                    self.update_next_run_from_schedules()
+            # start() applies the new timezone, a running scheduler can't be reconfigured
+            if "timezone" in updates and config.get("schedules"):
+                self.update_next_run_from_schedules()
 
             return config
 
@@ -674,6 +674,8 @@ class PosterizarrScheduler:
                 config = self.load_config()
                 config["next_run"] = None
                 self.save_config(config)
+                # The old scheduler only stops on the next event loop pass, so start() needs a new one
+                self.scheduler = self._create_scheduler()
 
     def restart(self):
         """Restart the scheduler (Thread-safe)"""

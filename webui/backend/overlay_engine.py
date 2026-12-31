@@ -814,6 +814,415 @@ class DynamicOverlayCompositor:
             preview.paste(layer["image_element"], (int(h_offset), int(v_offset)))
             return preview
 
+        # Edge Band layout design inspired by Silo media server.
+        if layer_type == "edge_band":
+            items = layer.get("items") or []
+            if not isinstance(items, list) or not items:
+                return None
+
+            def _eb_rgba(val: Optional[Any], fallback=(255, 255, 255, 255)):
+                if isinstance(val, (list, tuple)) and len(val) in (3, 4):
+                    return (int(val[0]), int(val[1]), int(val[2]), int(val[3]) if len(val) == 4 else 255)
+                if not val or str(val).lower() == "transparent":
+                    return (0, 0, 0, 0)
+                s = str(val).strip().lstrip("#")
+                try:
+                    if len(s) == 6:
+                        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), 255)
+                    if len(s) == 8:
+                        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), int(s[6:8], 16))
+                    if len(s) == 3:
+                        return (int(s[0] * 2, 16), int(s[1] * 2, 16), int(s[2] * 2, 16), 255)
+                except ValueError:
+                    pass
+                return fallback
+
+            cw, ch = canvas_box
+            edge = str(layer.get("edge") or "bottom").strip().lower()
+            align = str(layer.get("align") or ("left" if edge == "top" else "center")).strip().lower()
+            band_h = max(20, min(int(layer.get("band_height") or 125), ch // 2))
+            grad_alpha = max(0, min(int(layer.get("gradient_opacity") if layer.get("gradient_opacity") is not None else 210), 255))
+            pad_x = max(0, int(layer.get("padding_x") if layer.get("padding_x") is not None else 32))
+            pad_y = max(0, int(layer.get("padding_y") if layer.get("padding_y") is not None else 24))
+            gap = max(0, int(layer.get("gap") if layer.get("gap") is not None else 18))
+            item_h = max(14, int(layer.get("item_height") or 40))
+            font_size = max(12, int(layer.get("font_size") or 34))
+            separator = str(layer.get("separator") if layer.get("separator") is not None else "|")
+            sep_color = _eb_rgba(layer.get("separator_color"), (255, 255, 255, 110))
+            use_shadow = bool(layer.get("shadow", True))
+
+            candidate_font_dirs = get_candidate_font_dirs()
+            font_path = layer.get("font_path")
+            font = None
+            if font_path:
+                try:
+                    font = load_overlay_font(font_path, font_size, candidate_font_dirs)
+                except Exception:
+                    font = None
+            if not font:
+                for fallback_name in ["Inter-ExtraBold.ttf", "Inter-Bold.ttf", "Roboto-Bold.ttf", "Arial.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]:
+                    for fd in candidate_font_dirs:
+                        try:
+                            font = ImageFont.truetype(str(fd / fallback_name), size=font_size)
+                            break
+                        except (OSError, ValueError):
+                            continue
+                    if font:
+                        break
+            if not font:
+                try:
+                    font = ImageFont.load_default(size=font_size)
+                except TypeError:
+                    font = ImageFont.load_default()
+
+            def _measure_text(txt: str, fnt) -> Tuple[int, int, int, int]:
+                tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+                bbox = tmp.textbbox((0, 0), txt, font=fnt)
+                return bbox[0], bbox[1], bbox[2] - bbox[0], bbox[3] - bbox[1]
+
+            def _render_text_chip(txt: str, color: Tuple[int, int, int, int]) -> Optional[Image.Image]:
+                if not txt:
+                    return None
+                bx, by, tw, th = _measure_text(txt, font)
+                pad = 4 if use_shadow else 1
+                img = Image.new("RGBA", (max(1, tw + pad * 2), max(1, th + pad * 2)), (0, 0, 0, 0))
+                d = ImageDraw.Draw(img)
+                if use_shadow:
+                    d.text((pad - bx + 2, pad - by + 2), txt, font=font, fill=(0, 0, 0, 210))
+                d.text((pad - bx, pad - by), txt, font=font, fill=color)
+                return img
+
+            sub_imgs: List[Image.Image] = []
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                kind = str(item.get("kind") or "text").strip().lower()
+                rendered_item: Optional[Image.Image] = None
+
+                if kind == "text":
+                    txt = str(item.get("text") or "").strip()
+                    if txt:
+                        rendered_item = _render_text_chip(txt, _eb_rgba(item.get("color"), (255, 255, 255, 255)))
+                elif kind == "rating":
+                    icon_path = item.get("icon_path")
+                    lbl = str(item.get("label") or "").strip()
+                    score = str(item.get("score") or "").strip()
+                    lbl_img: Optional[Image.Image] = None
+                    if icon_path and os.path.isfile(str(icon_path)):
+                        try:
+                            with Image.open(str(icon_path)) as src:
+                                ic = src.convert("RGBA")
+                                if ic.height > 0:
+                                    ih = max(16, int(round(item_h * 0.92)))
+                                    lbl_img = ic.resize((max(1, int(round(ic.width * (ih / ic.height)))), ih), Image.Resampling.LANCZOS)
+                        except Exception:
+                            lbl_img = None
+                    if lbl_img is None and lbl:
+                        lbl_img = _render_text_chip(lbl, _eb_rgba(item.get("label_color"), (245, 197, 24, 255)))
+                    sc_img = _render_text_chip(score, _eb_rgba(item.get("score_color"), (255, 255, 255, 255))) if score else None
+                    parts = [p for p in (lbl_img, sc_img) if p is not None]
+                    if parts:
+                        inner_gap = 8
+                        total_w = sum(p.width for p in parts) + inner_gap * (len(parts) - 1)
+                        max_h = max(p.height for p in parts)
+                        rendered_item = Image.new("RGBA", (total_w, max_h), (0, 0, 0, 0))
+                        cx = 0
+                        for p in parts:
+                            rendered_item.alpha_composite(p, (cx, (max_h - p.height) // 2))
+                            cx += p.width + inner_gap
+                elif kind == "image":
+                    img_path = item.get("path")
+                    if img_path and os.path.isfile(str(img_path)):
+                        try:
+                            with Image.open(str(img_path)) as src:
+                                im = src.convert("RGBA")
+                                if im.height > 0:
+                                    scale = item_h / im.height
+                                    im = im.resize((max(1, int(round(im.width * scale))), item_h), Image.Resampling.LANCZOS)
+                                rendered_item = im
+                        except Exception:
+                            rendered_item = None
+                elif kind == "flags":
+                    flag_paths = item.get("paths") or []
+                    flag_gap = max(0, int(item.get("gap") if item.get("gap") is not None else 8))
+                    flag_dir = str(item.get("direction") or "horizontal").strip().lower()
+                    try:
+                        flag_overlap = max(0.0, min(float(item.get("overlap") or 0.0), 0.75))
+                    except (TypeError, ValueError):
+                        flag_overlap = 0.0
+                    loaded_flags: List[Image.Image] = []
+                    for fp in flag_paths:
+                        if fp and os.path.isfile(str(fp)):
+                            try:
+                                with Image.open(str(fp)) as src:
+                                    im = src.convert("RGBA")
+                                    if im.height > 0:
+                                        fh = max(12, int(round(item_h * (0.62 if flag_dir == "vertical" and len(flag_paths) > 1 else 0.78))))
+                                        im = im.resize((max(1, int(round(im.width * (fh / im.height)))), fh), Image.Resampling.LANCZOS)
+                                    loaded_flags.append(im)
+                            except Exception:
+                                continue
+                    if loaded_flags:
+                        if flag_dir == "vertical":
+                            step_fn = lambda f: (max(4, int(round(f.height * (1.0 - flag_overlap)))) if flag_overlap > 0 else f.height + flag_gap)
+                            total_h = sum(step_fn(f) for f in loaded_flags[:-1]) + loaded_flags[-1].height
+                            max_w = max(f.width for f in loaded_flags)
+                            rendered_item = Image.new("RGBA", (max_w, max(1, total_h)), (0, 0, 0, 0))
+                            fy = 0
+                            for idx, f in enumerate(loaded_flags):
+                                rendered_item.alpha_composite(f, ((max_w - f.width) // 2, fy))
+                                if idx < len(loaded_flags) - 1:
+                                    fy += step_fn(f)
+                        else:
+                            step_fn = lambda f: (max(4, int(round(f.width * (1.0 - flag_overlap)))) if flag_overlap > 0 else f.width + flag_gap)
+                            total_w = sum(step_fn(f) for f in loaded_flags[:-1]) + loaded_flags[-1].width
+                            max_h = max(f.height for f in loaded_flags)
+                            rendered_item = Image.new("RGBA", (max(1, total_w), max_h), (0, 0, 0, 0))
+                            fx = 0
+                            for idx, f in enumerate(loaded_flags):
+                                rendered_item.alpha_composite(f, (fx, (max_h - f.height) // 2))
+                                if idx < len(loaded_flags) - 1:
+                                    fx += step_fn(f)
+
+                if rendered_item is not None:
+                    sub_imgs.append(rendered_item)
+
+            if not sub_imgs:
+                return None
+
+            canvas = Image.new("RGBA", canvas_box, (0, 0, 0, 0))
+            draw = ImageDraw.Draw(canvas)
+
+            # Smooth vertical dark edge gradient
+            if grad_alpha > 0:
+                if edge == "top":
+                    for y in range(band_h):
+                        alpha = int(round(grad_alpha * ((1.0 - (y / band_h)) ** 1.4)))
+                        if alpha > 0:
+                            draw.line([(0, y), (cw, y)], fill=(0, 0, 0, alpha))
+                else:
+                    for i in range(band_h):
+                        y = ch - 1 - i
+                        alpha = int(round(grad_alpha * ((1.0 - (i / band_h)) ** 1.4)))
+                        if alpha > 0:
+                            draw.line([(0, y), (cw, y)], fill=(0, 0, 0, alpha))
+
+            # Build dynamic row strip(s) (with pipe separators and optional 2-row wrap)
+            max_rows = max(1, min(int(layer.get("max_rows") or 1), 2))
+            row_gap = max(6, int(layer.get("row_gap") or 14))
+            sep_img = _render_text_chip(separator, sep_color) if separator else None
+            sep_w = sep_img.width if sep_img else 0
+            avail_w = max(1, cw - pad_x * 2)
+
+            def _row_width(chunk: List[Image.Image]) -> int:
+                w = sum(im.width for im in chunk)
+                if len(chunk) > 1:
+                    w += (len(chunk) - 1) * (gap * 2 + sep_w)
+                return w
+
+            def _render_row_chunk(chunk: List[Image.Image]) -> Image.Image:
+                rw = max(1, _row_width(chunk))
+                rh = max(im.height for im in chunk)
+                if sep_img:
+                    rh = max(rh, sep_img.height)
+                r_im = Image.new("RGBA", (rw, max(1, rh)), (0, 0, 0, 0))
+                rx = 0
+                for idx, im in enumerate(chunk):
+                    if idx > 0:
+                        rx += gap
+                        if sep_img:
+                            r_im.alpha_composite(sep_img, (rx, (rh - sep_img.height) // 2))
+                            rx += sep_img.width
+                        rx += gap
+                    r_im.alpha_composite(im, (rx, (rh - im.height) // 2))
+                    rx += im.width
+                if r_im.width > avail_w:
+                    fit_scale = avail_w / r_im.width
+                    r_im = r_im.resize(
+                        (max(1, int(round(r_im.width * fit_scale))), max(1, int(round(r_im.height * fit_scale)))),
+                        Image.Resampling.LANCZOS,
+                    )
+                return r_im
+
+            if max_rows == 2 and len(sub_imgs) >= 2:
+                # Split into 2 balanced rows (or natural wrap point)
+                best_split = max(1, len(sub_imgs) // 2)
+                best_max_w = max(_row_width(sub_imgs[:best_split]), _row_width(sub_imgs[best_split:]))
+                for sp in range(1, len(sub_imgs)):
+                    cand_w = max(_row_width(sub_imgs[:sp]), _row_width(sub_imgs[sp:]))
+                    if cand_w < best_max_w:
+                        best_max_w = cand_w
+                        best_split = sp
+                row_chunks = [sub_imgs[:best_split], sub_imgs[best_split:]]
+            else:
+                row_chunks = [sub_imgs]
+
+            rendered_rows = [_render_row_chunk(ch_items) for ch_items in row_chunks if ch_items]
+            total_block_h = sum(r.height for r in rendered_rows) + row_gap * (len(rendered_rows) - 1)
+            eff_band_h = max(band_h, total_block_h + pad_y + 40)
+            eff_band_h = min(eff_band_h, ch // 2)
+
+            # Re-draw gradient only if 2 rows need a taller band
+            if eff_band_h > band_h and grad_alpha > 0:
+                canvas = Image.new("RGBA", canvas_box, (0, 0, 0, 0))
+                draw = ImageDraw.Draw(canvas)
+                if edge == "top":
+                    for y in range(eff_band_h):
+                        alpha = int(round(grad_alpha * ((1.0 - (y / eff_band_h)) ** 1.4)))
+                        if alpha > 0:
+                            draw.line([(0, y), (cw, y)], fill=(0, 0, 0, alpha))
+                else:
+                    for i in range(eff_band_h):
+                        y = ch - 1 - i
+                        alpha = int(round(grad_alpha * ((1.0 - (i / eff_band_h)) ** 1.4)))
+                        if alpha > 0:
+                            draw.line([(0, y), (cw, y)], fill=(0, 0, 0, alpha))
+
+            cur_y = pad_y if edge == "top" else max(0, ch - pad_y - total_block_h)
+            for r_im in rendered_rows:
+                if align == "center":
+                    dest_x = (cw - r_im.width) // 2
+                elif align == "right":
+                    dest_x = max(0, cw - pad_x - r_im.width)
+                else:
+                    dest_x = pad_x
+                canvas.alpha_composite(r_im, (dest_x, cur_y))
+                cur_y += r_im.height + row_gap
+            return canvas
+
+        if layer_type == "genre_rating":
+            import math
+            genre_text = str(layer.get("genre_text") or "").strip()
+            rating_text = str(layer.get("rating_text") or "").strip()
+            if not genre_text and not rating_text:
+                return None
+
+            def _rgba(val: Optional[str], fallback=(255, 255, 255, 255)):
+                if not val or str(val).lower() == "transparent":
+                    return (0, 0, 0, 0)
+                s = str(val).strip().lstrip("#")
+                try:
+                    if len(s) == 6:
+                        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), 255)
+                    if len(s) == 8:
+                        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), int(s[6:8], 16))
+                    if len(s) == 3:
+                        return (int(s[0] * 2, 16), int(s[1] * 2, 16), int(s[2] * 2, 16), 255)
+                except ValueError:
+                    pass
+                return fallback
+
+            font_size = max(10, int(layer.get("font_size") or 40))
+            font_path = layer.get("font_path")
+            font = None
+            candidate_font_dirs = get_candidate_font_dirs()
+            if font_path:
+                try:
+                    font = load_overlay_font(font_path, font_size, candidate_font_dirs)
+                except Exception:
+                    font = None
+            if not font:
+                for fallback_name in ["Inter-Bold.ttf", "Inter-Medium.ttf", "Roboto-Bold.ttf", "Arial.ttf", "DejaVuSans.ttf"]:
+                    for fd in candidate_font_dirs:
+                        try:
+                            font = ImageFont.truetype(str(fd / fallback_name), size=font_size)
+                            break
+                        except (OSError, ValueError):
+                            continue
+                    if font:
+                        break
+            if not font:
+                try:
+                    font = ImageFont.load_default(size=font_size)
+                except TypeError:
+                    font = ImageFont.load_default()
+
+            font_color = _rgba(layer.get("font_color") or "#FFFFFF")
+            star_color = _rgba(layer.get("star_color") or layer.get("font_color") or "#FFFFFF")
+            stroke_width = int(layer.get("stroke_width", 2))
+            stroke_color = _rgba(layer.get("stroke_color") or "#000000D0", (0, 0, 0, 208))
+            bullet = str(layer.get("bullet_separator", " • "))
+
+            measure_img = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+            mdraw = ImageDraw.Draw(measure_img)
+
+            def _text_size(txt: str):
+                if not txt:
+                    return 0, 0
+                bb = mdraw.textbbox((0, 0), txt, font=font, stroke_width=stroke_width)
+                return bb[2] - bb[0], bb[3] - bb[1]
+
+            g_w, g_h = _text_size(genre_text)
+            b_w, b_h = _text_size(bullet) if (genre_text and rating_text) else (0, 0)
+            star_size = int(round(font_size * 0.78)) if rating_text else 0
+            star_gap = int(round(font_size * 0.22)) if rating_text else 0
+            r_w, r_h = _text_size(rating_text) if rating_text else (0, 0)
+
+            content_w = g_w + b_w + star_size + star_gap + r_w
+            content_h = max(g_h, b_h, star_size, r_h, font_size)
+
+            pad_x = 8
+            pad_y = 6
+            badge_w = max(1, content_w + pad_x * 2)
+            badge_h = max(1, content_h + pad_y * 2)
+
+            badge = Image.new("RGBA", (badge_w, badge_h), (0, 0, 0, 0))
+            bdraw = ImageDraw.Draw(badge)
+
+            cy = badge_h / 2.0
+            cursor_x = float(pad_x)
+            if genre_text:
+                bdraw.text(
+                    (cursor_x, cy), genre_text, font=font, fill=font_color,
+                    anchor="lm", stroke_width=stroke_width, stroke_fill=stroke_color,
+                )
+                cursor_x += g_w
+            if genre_text and rating_text:
+                bdraw.text(
+                    (cursor_x, cy), bullet, font=font, fill=font_color,
+                    anchor="lm", stroke_width=stroke_width, stroke_fill=stroke_color,
+                )
+                cursor_x += b_w
+            if rating_text and star_size > 0:
+                ss = 2
+                sw = star_size * ss
+                star_canvas = Image.new("RGBA", (sw, sw), (0, 0, 0, 0))
+                sdraw = ImageDraw.Draw(star_canvas)
+                cx_s = cy_s = sw / 2.0
+                outer_r = sw * 0.48
+                inner_r = outer_r * 0.42
+                pts = [
+                    (
+                        cx_s + (outer_r if i % 2 == 0 else inner_r) * math.cos(math.radians(-90 + i * 36)),
+                        cy_s + (outer_r if i % 2 == 0 else inner_r) * math.sin(math.radians(-90 + i * 36)),
+                    )
+                    for i in range(10)
+                ]
+                sdraw.polygon(pts, fill=star_color)
+                star_img = star_canvas.resize((star_size, star_size), Image.LANCZOS)
+                badge.alpha_composite(star_img, (int(round(cursor_x)), int(round(cy - star_size / 2.0))))
+                cursor_x += star_size + star_gap
+            if rating_text:
+                bdraw.text(
+                    (cursor_x, cy), rating_text, font=font, fill=font_color,
+                    anchor="lm", stroke_width=stroke_width, stroke_fill=stroke_color,
+                )
+
+            return draw_backdrop_and_text(
+                canvas_box=canvas_box,
+                image_element=badge,
+                horizontal_align=h_align,
+                horizontal_offset=h_offset,
+                vertical_align=v_align,
+                vertical_offset=v_offset,
+                back_color=layer.get("back_color", "#00000000"),
+                back_radius=int(layer.get("back_radius", 8)),
+                back_padding=int(layer.get("back_padding", 8)),
+                back_align=layer.get("back_align") or "center",
+                layer_name=layer.get("name"),
+                debug_callback=debug_callback,
+            )
+
         def _resolve_or_download_image(target_img_path: Optional[Union[str, Path]]) -> Optional[str]:
             if not target_img_path:
                 return None

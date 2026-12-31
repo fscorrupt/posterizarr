@@ -73,7 +73,12 @@ function UploadOtherMediaServerArtwork {
     )
 
     if ($global:DynamicOverlaysEnabled -eq $true -or $DynamicOverlaysEnabled -eq $true) {
-        Write-Entry -Subtext "Dynamic Overlays enabled: Suppressing direct Jellyfin/Emby upload for item $itemId ($imageType). Finalized overlaid artwork will be pushed by overlay service." -Path $global:configLogging -Color DarkMagenta -log Info
+        if ($global:DynamicOverlaysDryRun -eq $true) {
+            Write-Entry -Subtext "Dynamic Overlays enabled in DRY RUN mode: Suppressing direct Jellyfin/Emby/Silo upload for item $itemId ($imageType). Overlay service will NOT push until Dry Run is disabled." -Path $global:configLogging -Color Yellow -log Warning
+        }
+        else {
+            Write-Entry -Subtext "Dynamic Overlays enabled: Suppressing direct Jellyfin/Emby/Silo upload for item $itemId ($imageType). Finalized overlaid artwork will be pushed by overlay service." -Path $global:configLogging -Color DarkMagenta -log Info
+        }
         return
     }
 
@@ -124,7 +129,7 @@ function UploadOtherMediaServerArtwork {
 
                 $magickcommand = "& `"$magick`" identify -verbose `"$tempFile`""
                 $magickcommand | Write-MagickLog
-                $value = Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr'
+                $value = & $magick identify -verbose $tempFile | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr'
 
                 Remove-Item $tempFile -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | out-null
             }
@@ -162,6 +167,7 @@ function UploadOtherMediaServerArtwork {
             ".jpg" { $contentType = "image/jpeg" }
             ".jpeg" { $contentType = "image/jpeg" }
             ".png" { $contentType = "image/png" }
+            ".webp" { $contentType = "image/webp" }
             ".gif" { $contentType = "image/gif" }
             ".bmp" { $contentType = "image/bmp" }
             ".tiff" { $contentType = "image/tiff" }
@@ -176,7 +182,7 @@ function UploadOtherMediaServerArtwork {
         $apiUrl = "$OtherMediaServerUrl/items/$itemId/images/$imageType/"
 
         if ($imageType -eq "Backdrop") {
-            $isExclusive = ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ReplaceThumbwithBackdropExclusively -eq 'true')
+            $isExclusive = ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ReplaceThumbwithBackdropExclusively -eq 'true' -and $global:ThumbAssets -ne 'true')
 
             if (-not $isExclusive) {
                 $deletedBackdrops = Clear-OtherMediaServerBackdrops -ItemId $itemId -ExistingImageInfo $Imageinfo
@@ -185,7 +191,7 @@ function UploadOtherMediaServerArtwork {
                 }
             }
 
-            if ($global:ReplaceThumbwithBackdrop -eq 'true') {
+            if ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ThumbAssets -ne 'true') {
                 # Make the API request to upload the Thumb image
                 $thumbapiUrl = "$OtherMediaServerUrl/items/$itemId/images/Thumb/"
                 try {

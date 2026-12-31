@@ -39,6 +39,7 @@ export default function OverlayBundleTransfer({
   const [includeSettings, setIncludeSettings] = useState(true);
   const [replaceFiles, setReplaceFiles] = useState(false);
   const [fetchDependencies, setFetchDependencies] = useState(true);
+  const [applySiloOverlays, setApplySiloOverlays] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [communitySource, setCommunitySource] = useState(null);
@@ -54,6 +55,7 @@ export default function OverlayBundleTransfer({
     setIncludeSettings(true);
     setReplaceFiles(false);
     setFetchDependencies(true);
+    setApplySiloOverlays(false);
     setImportResult(null);
     setPreview({ ...data, warning_codes: data.warning_codes || (data.warnings?.length ? ["unknown"] : []) });
   }, []);
@@ -217,6 +219,7 @@ export default function OverlayBundleTransfer({
               import_settings: includeSettings,
               replace_files: replaceFiles,
               fetch_dependencies: fetchDependencies,
+              apply_silo_overlays: applySiloOverlays,
             }),
           }),
           t
@@ -230,10 +233,16 @@ export default function OverlayBundleTransfer({
         form.append("import_settings", String(includeSettings));
         form.append("replace_files", String(replaceFiles));
         form.append("fetch_dependencies", String(fetchDependencies));
+        form.append("apply_silo_overlays", String(applySiloOverlays));
         data = await responseData(await fetch(`${API}/import`, { method: "POST", body: form }), t);
       }
       const deps = data?.dependencies;
-      if (deps?.failed_count > 0) {
+      const siloRes = data?.silo_overlays;
+      const hasSiloIssue = applySiloOverlays && siloRes && (
+        (siloRes.applied === false && (siloRes.error || siloRes.error_code || siloRes.skipped_reason === "silo_inactive")) ||
+        (siloRes.applied === true && (siloRes.failed_images || 0) > 0)
+      );
+      if (deps?.failed_count > 0 || hasSiloIssue) {
         setImportResult(data);
         return;
       }
@@ -332,18 +341,52 @@ export default function OverlayBundleTransfer({
         {importResult ? (
           <>
             <div className="min-h-0 space-y-4 overflow-y-auto p-4">
-              <div className="flex gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
-                <div className="space-y-1">
-                  <p className="font-semibold text-theme-text">{t("overlayBundle.partialDepsTitle")}</p>
-                  <p className="text-theme-muted">
-                    {t("overlayBundle.partialDepsSummary", {
-                      downloaded: importResult.dependencies?.downloaded_count || 0,
-                      failed: importResult.dependencies?.failed_count || 0,
-                    })}
-                  </p>
+              {importResult.dependencies?.failed_count > 0 && (
+                <div className="flex gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+                  <div className="space-y-1">
+                    <p className="font-semibold text-theme-text">{t("overlayBundle.partialDepsTitle")}</p>
+                    <p className="text-theme-muted">
+                      {t("overlayBundle.partialDepsSummary", {
+                        downloaded: importResult.dependencies?.downloaded_count || 0,
+                        failed: importResult.dependencies?.failed_count || 0,
+                      })}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
+              {importResult.silo_overlays && importResult.silo_overlays.applied === false && (importResult.silo_overlays.error || importResult.silo_overlays.error_code || importResult.silo_overlays.skipped_reason === "silo_inactive") && (
+                <div className="flex gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+                  <div className="space-y-1">
+                    <p className="font-semibold text-theme-text">{t("overlayBundle.siloImportFailedTitle", "Silo overlay settings were not applied")}</p>
+                    <p className="text-theme-muted">
+                      {importResult.silo_overlays.error_code === "admin_required"
+                        ? t("overlayBundle.siloImportAdminRequired", "Your Silo API key does not have admin permissions. Configure an admin API key in Silo settings to push live badge settings and icons.")
+                        : importResult.silo_overlays.skipped_reason === "silo_inactive"
+                          ? t("overlayBundle.siloImportInactive", "Silo is not active on this installation, so the Silo overlay settings were skipped.")
+                          : t("overlayBundle.siloImportFailed", {
+                              error: importResult.silo_overlays.error || "Unknown error",
+                              defaultValue: "Could not push overlay settings to Silo: {{error}}",
+                            })}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {importResult.silo_overlays?.applied === true && (importResult.silo_overlays.failed_images || 0) > 0 && (
+                <div className="flex gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+                  <div className="space-y-1">
+                    <p className="font-semibold text-theme-text">
+                      {t("overlayBundle.siloImportPartialImages", {
+                        uploaded: importResult.silo_overlays.uploaded_images || 0,
+                        failed: importResult.silo_overlays.failed_images || 0,
+                        defaultValue: "Silo overlay settings applied, but {{failed}} badge image(s) failed to upload ({{uploaded}} uploaded).",
+                      })}
+                    </p>
+                  </div>
+                </div>
+              )}
               {Array.isArray(importResult.dependencies?.failed) && importResult.dependencies.failed.length > 0 && (
                 <details open className="text-xs text-theme-muted">
                   <summary className="cursor-pointer font-medium text-theme-text">{t("overlayBundle.failedDependencies")}</summary>
@@ -419,6 +462,28 @@ export default function OverlayBundleTransfer({
                 <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={replaceFiles} onChange={(event) => setReplaceFiles(event.target.checked)} disabled={Boolean(busy)} />{t("overlayBundle.replaceFiles", { count: preview.conflicts.length })}</label>
                 <details className="text-xs text-theme-muted"><summary className="cursor-pointer">{t("overlayBundle.conflicts")}</summary><ul className="mt-2 space-y-1">{preview.conflicts.map((path) => <li key={path} className="break-all font-mono">{path}</li>)}</ul></details>
               </div>}
+              {preview.silo_overlays?.included && (
+                <div className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 space-y-1.5">
+                  <label className="flex items-start gap-2 text-xs font-medium text-theme-text">
+                    <input
+                      type="checkbox"
+                      checked={applySiloOverlays}
+                      onChange={(event) => setApplySiloOverlays(event.target.checked)}
+                      disabled={Boolean(busy)}
+                      className="mt-0.5 accent-sky-500"
+                    />
+                    <span>
+                      {t("overlayBundle.applySiloOverlays", {
+                        count: preview.silo_overlays.active_badge_count || 0,
+                        defaultValue: `Apply included Silo live badge settings (${preview.silo_overlays.active_badge_count || 0} active badges) — overwrites global Silo overlay configuration.`,
+                      })}
+                    </span>
+                  </label>
+                  <p className="pl-6 text-[11px] text-theme-muted">
+                    {t("overlayBundle.siloAdminRequiredHint", "Requires a Silo API key with admin permissions to upload custom badge icons and update global overlay settings.")}
+                  </p>
+                </div>
+              )}
             </div>
             <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-theme p-4">
               <button type="button" className={buttonClass} disabled={Boolean(busy)} onClick={closePreview}>{t("overlayBundle.cancel")}</button>

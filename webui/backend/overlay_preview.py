@@ -324,12 +324,14 @@ def build_preview_layers(options, placements, library_rules, overlays_dir, build
         providers = [{"provider_id": min(identifiers)} for key, _, identifiers in STREAMING_PROVIDER_BADGES if key in requested]
         region = str((options.get("streaming_options") or {}).get("region") or "US").upper()
         metadata["streaming_providers"] = {region: {availability: providers for availability in ("flatrate", "free", "ads", "rent", "buy")}}
+    metadata.setdefault("genres", ["Adventure", "Sci-Fi", "Action"])
     if season:
         metadata["season_number"] = 1
     if episode:
         metadata.update({"season_number": 1, "episode_number": 1})
     defaults = {
         "rating": "single_rating" if options.get("rating_mode") == "single" else "ratings", "status": "status", "runtime": "runtimes",
+        "genres": "genres",
         "resolution": "resolution", "languages": "languages", "network": "network",
         "age_rating": options.get("age_rating_source") or "commonsense",
         "audio_codec": "audio_codec", "video_format": "video_format", "anime": "anime",

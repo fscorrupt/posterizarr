@@ -60,3 +60,66 @@ function CheckEmbyAccess {
         }
     }
 }
+function Find-OtherMediaServerItemsByProviderIds {
+    <#
+        Looks up Jellyfin/Emby items by the provider IDs an Arr trigger sends (TMDb/IMDb/TVDB)
+        instead of by title. A title search misses items whose server-side name differs from
+        the Arr title (e.g. a library with a non-English metadata language, where Jellyfin shows
+        "Il buono, il brutto, il cattivo" and Radarr sends "The Good, the Bad and the Ugly"),
+        and items whose year differs between Arr and the media server.
+        Returns the matching items with the requested fields, or an empty array.
+    #>
+    param (
+        [Parameter(Mandatory)][ValidateSet('Movie', 'Series')][string]$ItemType,
+        [Parameter(Mandatory)][hashtable]$ProviderIds,
+        [string]$Fields = "ProviderIds,Path"
+    )
+
+    $wantedIds = @{}
+    foreach ($provider in $ProviderIds.Keys) {
+        $value = ([string]$ProviderIds[$provider]).Trim()
+        if (-not [string]::IsNullOrWhiteSpace($value) -and $value -ne '0') {
+            $wantedIds[$provider] = $value
+        }
+    }
+    if ($wantedIds.Count -eq 0) {
+        return @()
+    }
+
+    $serverUrl = $OtherMediaServerUrl.TrimEnd('/')
+    try {
+        $allItems = Invoke-RestMethod -Uri "$serverUrl/Items?IncludeItemTypes=$ItemType&Recursive=true&Fields=ProviderIds&EnableImages=false&EnableUserData=false&CollapseBoxSetItems=false" -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
+    }
+    catch {
+        Write-Entry -Subtext "Could not query $ItemType items by provider ID: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
+        return @()
+    }
+
+    $matchedIds = [System.Collections.Generic.List[string]]::new()
+    foreach ($item in $allItems.Items) {
+        if (-not $item.ProviderIds) { continue }
+        foreach ($provider in $wantedIds.Keys) {
+            # Provider keys differ in case between servers/plugins (Tmdb, IMDB, ...)
+            $serverValue = $item.ProviderIds.PSObject.Properties | Where-Object { $_.Name -ieq $provider } | Select-Object -First 1 -ExpandProperty Value
+            if ($serverValue -and ([string]$serverValue).Trim() -ieq $wantedIds[$provider]) {
+                if (-not $matchedIds.Contains($item.Id)) { $matchedIds.Add($item.Id) }
+                break
+            }
+        }
+    }
+    if ($matchedIds.Count -eq 0) {
+        return @()
+    }
+
+    try {
+        $fullItems = Invoke-RestMethod -Uri "$serverUrl/Items?Ids=$($matchedIds -join ',')&Fields=$Fields&CollapseBoxSetItems=false" -Headers $global:OtherMediaServerHeaders -ErrorAction Stop
+        if (-not $fullItems.Items) {
+            return @()
+        }
+        return @($fullItems.Items | Where-Object { $null -ne $_ })
+    }
+    catch {
+        Write-Entry -Subtext "Could not load $ItemType items matched by provider ID: $($_.Exception.Message)" -Path $global:configLogging -Color Yellow -log Warning
+        return @()
+    }
+}

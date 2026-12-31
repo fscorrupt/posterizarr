@@ -27,6 +27,7 @@
             const chkUpdateTitlecard = page.querySelector('#chkUpdateTitlecard');
             const chkUpdateBackdrop = page.querySelector('#chkUpdateBackdrop');
             const chkUpdateThumbnail = page.querySelector('#chkUpdateThumbnail');
+            const chkUpdateLogo = page.querySelector('#chkUpdateLogo');
             const chkUpdateCollection = page.querySelector('#chkUpdateCollection');
 
             if (chkUpdatePoster) chkUpdatePoster.checked = config.UpdatePoster !== false;
@@ -34,6 +35,7 @@
             if (chkUpdateTitlecard) chkUpdateTitlecard.checked = config.UpdateTitlecard !== false;
             if (chkUpdateBackdrop) chkUpdateBackdrop.checked = config.UpdateBackdrop !== false;
             if (chkUpdateThumbnail) chkUpdateThumbnail.checked = config.UpdateThumbnail || false;
+            if (chkUpdateLogo) chkUpdateLogo.checked = config.UpdateLogo || false;
             if (chkUpdateCollection) chkUpdateCollection.checked = config.UpdateCollection || false;
 
             const chkRealtime = page.querySelector('#chkEnableRealtimeSync');
@@ -161,6 +163,7 @@
                     const chkUpdateTitlecard = view.querySelector('#chkUpdateTitlecard');
                     const chkUpdateBackdrop = view.querySelector('#chkUpdateBackdrop');
                     const chkUpdateThumbnail = view.querySelector('#chkUpdateThumbnail');
+                    const chkUpdateLogo = view.querySelector('#chkUpdateLogo');
                     const chkUpdateCollection = view.querySelector('#chkUpdateCollection');
 
                     const chkEnablePlex = view.querySelector('#chkEnablePlexSync');
@@ -172,6 +175,7 @@
                         config.UpdateTitlecard = false;
                         config.UpdateBackdrop = false;
                         config.UpdateThumbnail = false;
+                        config.UpdateLogo = false;
                         config.UpdateCollection = chkUpdateCollection ? chkUpdateCollection.checked : false;
                     } else {
                         if (chkUpdatePoster) config.UpdatePoster = chkUpdatePoster.checked;
@@ -179,6 +183,7 @@
                         if (chkUpdateTitlecard) config.UpdateTitlecard = chkUpdateTitlecard.checked;
                         if (chkUpdateBackdrop) config.UpdateBackdrop = chkUpdateBackdrop.checked;
                         if (chkUpdateThumbnail) config.UpdateThumbnail = chkUpdateThumbnail.checked;
+                        if (chkUpdateLogo) config.UpdateLogo = chkUpdateLogo.checked;
                         if (chkUpdateCollection) config.UpdateCollection = chkUpdateCollection.checked;
                     }
 

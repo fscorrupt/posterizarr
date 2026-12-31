@@ -75,6 +75,15 @@ PowerShell output keep their existing English format.
     when blank. Account/profile restrictions still apply.
 - `SiloPart.LibstoExclude`: Library names excluded from generation and overlay sync.
 
+### Maintainerr (Optional Leaving Soon Overlays)
+
+- `MaintainerrPart.UseMaintainerr`: `"true"` to enable querying Maintainerr's
+    `GET /api/collections/overlay-data` endpoint during Dynamic Overlays sync.
+- `MaintainerrPart.MaintainerrUrl`: Base URL of your Maintainerr instance
+    (for example `http://maintainerr:6246`).
+- `ApiPart.MaintainerrAPIKey`: Optional API key sent in the `X-Api-Key` header
+    if your Maintainerr endpoint sits behind authentication.
+
 Normal generation uses existing provider and naming settings. The existing global
 `PrerequisitePart.PlexUpload` setting also controls direct Silo uploads despite its
 historical name. When Dynamic Overlays is enabled, generation keeps clean assets
@@ -106,9 +115,12 @@ Additional native Silo workflows are available in PowerShell and the UI:
     Silo. They do not delete uploaded images or recover an unknown previous selection.
     If no provider candidate exists, the current image is retained.
 - **Sync Silo** in Run Modes, or `Posterizarr.ps1 -SyncSilo`, mirrors Plex artwork to
-    matched Silo movies/shows/seasons/episodes. Configure Plex URL/token while leaving
-    Silo as the enabled primary server. Matches require a unique external ID; identical
-    bytes are skipped. This can replace existing Silo artwork and is also schedulable.
+    matched Silo movies/shows/seasons/episodes. Works the same way as Sync Jelly/Emby:
+    keep Plex as the primary server (`UsePlex: true`) and configure `SiloUrl` and
+    `SiloAPIKey` (plus optional `SiloProfileId` and `SiloPart.LibstoExclude`). Running
+    with `UseSilo: true` and Plex URL/token configured also remains supported. Matches
+    require a unique external ID; identical bytes are skipped. This can replace existing
+    Silo artwork and is also schedulable.
 
 Episode ratings refresh and episode IMDb mapping remain excluded, while episode
 titlecards can be uploaded as native Silo episode stills. Native episode metadata
@@ -196,6 +208,7 @@ may require adapter updates.
     - `PreferredTCLanguageOrder`: Specify language preferences for TCs. Default is `PleaseFillMe` ( It will take your poster lang order / `xx` is Textless). Example configurations can be found in the config file. 2-digit language codes can be found here: [ISO 3166-1 Lang Codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
         - If you set it to `xx` you tell the script it should only search for textless, posters with text will be skipped.
     - `PreferredSquareArtLanguageOrder`: Specify language preferences for Square Art. Default is `PleaseFillMe` (inherits `PreferredLanguageOrder`; `xx` is Textless). Example configurations can be found in the config file. 2-digit language codes can be found here: [ISO 3166-1 Lang Codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
+    - `PreferredThumbLanguageOrder`: Specify language preferences for Thumbs (16:9 landscape artwork with the title, used when `ThumbAssets` is `true`). Default is `PleaseFillMe` (inherits `PreferredLanguageOrder`; `xx` is Textless).
     - `LogoLanguageOrder`: Specify language preferences for Logos. Default is `en,de`. Example configurations can be found in the config file. 2-digit language codes can be found here: [ISO 3166-1 Lang Codes](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
     - `LibraryLanguageOverrides`: Override the language order and provider order on a per-library basis, for libraries where the server-wide settings don't fit (e.g. a single French or German library on an otherwise English server). Keyed by exact media server library name; each entry sets one `PreferredLanguageOrder` that can be applied to that library's posters, season posters and backgrounds using the `ApplyTo` flags. You can also define an optional separate `PreferredBackgroundLanguageOrder` (e.g. textless `xx` first) by enabling `EnableBackgroundLanguageOrderOverride`. Title cards keep their own textless-first (`xx`) lead automatically unless the override itself already starts with `xx`. You can also configure a specific `ProviderOrder` for the library by setting `EnableProviderOrderOverride` to `true`. Libraries not listed here are unaffected and keep using the server-wide or media-type settings.
         ```json
@@ -227,7 +240,7 @@ may require adapter updates.
     #### PlexPart
 
     - `LibstoExclude`: Libraries, by name, to exclude from processing.
-    - `PlexUrl`: Plex server URL (i.e. "http://192.168.1.1:32400" or "http://myplexserver.com:32400").
+    - `PlexUrl`: Plex server URL (i.e. "http://192.168.1.1:32400" or "http://myplexserver.com:32400"). For artwork scans, a bare `host:port` defaults to HTTP. Specify `https://` explicitly for secure connections.
     - `UsePlex`: If set to `true`, you tell the script to use a Plex Server (Default value is: `true`)
     - `UploadExistingAssets`: If set to `true`, the script will check local assets and upload them to Plex, but only if Plex does not already have EXIF data from Posterizarr, Kometa, or TCM for the artwork being uploaded.
 
@@ -282,7 +295,7 @@ may require adapter updates.
     - `SkipLocalSquareArtTextAdd`: If set to `true`, Posterizarr will skip adding text to local/manual Square Art assets. (Default value is: `false`)
     - `SkipAddTextAndOverlay`: If set to `true`, Posterizarr will skip adding text/overlay to the poster if it is flagged as a `Poster with text` by the provider.
     - `SkipAddTextAndBorder`: If set to `true`, Posterizarr will skip adding text/border to the poster if it is flagged as a `Poster with text` by the provider.
-    - `FollowSymlink`: If set to `true`, Posterizarr will follow symbolic links in the specified directories during hashtable creation, allowing it to process files and folders pointed to by the symlinks. This is useful if your assets are organized with symlinks instead of duplicating files.
+    - `FollowSymlink`: If set to `true`, Posterizarr will follow symbolic links in the specified directories during hashtable creation, allowing it to process files and folders pointed to by the symlinks. This is useful if your assets are organized with symlinks instead of duplicating files. With `FollowSymlink=false` and `AssetCleanup=false`, the index also recognizes direct directory aliases for images already found in the target directory during the regular scan. This does not recursively scan links or prevent writes through links to unindexed locations.
     - `PlexUpload`: If set to `true`, Posterizarr will directly upload the artwork to Plex during scheduled and normal batch runs (handy if you do not use Kometa).
         - **Important for Kometa & Trigger Users:** When set to `false`, regular and scheduled runs will only generate assets in `/assets` without uploading them to Plex, allowing Kometa to apply overlays and upload the final artwork. However, **real-time trigger runs (Tautulli Mode and *Arr Webhooks) always enforce immediate direct upload to Plex** (`Upload2Plex = true`) so newly added items are styled instantly in your media server upon arrival. If you want zero direct uploads from Posterizarr so only Kometa touches Plex, use scheduled Posterizarr batch runs instead of real-time triggers.
     - `ForceRunningDeletion`: If set to `true`, Posterizarr will automatically delete the Running File.
@@ -346,6 +359,8 @@ may require adapter updates.
     - `NewLineWords`: A mapping of specific words to their desired replacement format. Each entry consists of a "Key": "Value" pair (e.g., "FEUERZANGENBOWLE": "FEUERZANGEN-\nBOWLE"). This is used to manually force newlines or hyphens into long words for better visual layout.
     - `SeasonPosters`: Set to `true` to also create season posters.
     - `BackgroundPosters`: Set to `true` to also create background posters.
+    - `LogoAssets`: Set to `true` to keep each movie/show clearlogo as `logo.<ext>` in its asset folder (flat mode: `<folder>_logo.<ext>`), in the source format (PNG, WebP, or JPG; TMDB SVG logos use TMDB's PNG rendition, since Jellyfin renders SVGs at their intrinsic viewBox size), and upload it to Plex (`clearLogos`), Jellyfin, Emby, or Silo as the `Logo` image. The logo is searched once (TMDB/Fanart/TVDB, `LogoLanguageOrder`) and then reused; a `logo.*` in the manual asset folder always wins. With `UploadExistingAssets` the stored logo is re-uploaded, e.g. after Radarr/Sonarr deleted the artwork Jellyfin saved in the media folder. Default is `false`.
+    - `ThumbAssets`: Set to `true` to keep each movie/show thumb (16:9 artwork with the title) as `thumb.<ext>` in its asset folder (flat mode: `<folder>_thumb.<ext>`, source format) and upload it to Jellyfin, Emby, or Silo as the `Thumb` image (on Plex, the file is stored locally for tools like Kometa since Plex has no separate thumb slot). Sources: Fanart.tv `moviethumb`/`tvthumb`, then a background in `PreferredThumbLanguageOrder`. A `thumb.*` in the manual asset folder always wins; when enabled, `ReplaceThumbwithBackdrop` will not overwrite the `Thumb` image. Same reuse/re-upload behaviour as `LogoAssets`. Default is `false`.
     - `TitleCards` : Set to `true` to also create title cards.
     - `SquareArt`: Set to `true` to generate 1:1 Square Art (`2000x2000`) for movies and shows, compatible with Plex 1.43+ (`squareArts`) and Kometa asset directories. (Default value is: `false`)
     - `SquareArtFileName`: Output file name for Square Art in each asset folder (`squareArt.jpg`, `square.jpg`, `backgroundSquare.jpg`, or `all` to write all 3 variants). Default is `squareArt.jpg`.

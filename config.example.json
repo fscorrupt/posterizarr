@@ -15,6 +15,7 @@
     "JellyfinAPIKey": "JELLYFINAPIKEY",
     "EmbyAPIKey": "EMBYAPIKEY",
     "SiloAPIKey": "",
+    "MaintainerrAPIKey": "",
     "FavProvider": "tmdb",
     "ProviderPriorityMode": "Simple",
     "ProviderOrder": [
@@ -58,6 +59,9 @@
       "PleaseFillMe"
     ],
     "PreferredSquareArtLanguageOrder": [
+      "PleaseFillMe"
+    ],
+    "PreferredThumbLanguageOrder": [
       "PleaseFillMe"
     ],
     "LogoLanguageOrder": [
@@ -132,6 +136,10 @@
     "SiloUrl": "",
     "SiloProfileId": "",
     "LibstoExclude": []
+  },
+  "MaintainerrPart": {
+    "UseMaintainerr": "false",
+    "MaintainerrUrl": ""
   },
   "Notification": {
     "SendNotification": "false",
@@ -219,6 +227,8 @@
     "SquareArt": "false",
     "SquareArtFileName": "squareArt.jpg",
     "SquareArtSourceMode": "NativeFirst",
+    "LogoAssets": "false",
+    "ThumbAssets": "false",
     "NewLineOnSpecificSymbols": "false",
     "NewLineSymbols": [
       " - "

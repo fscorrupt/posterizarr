@@ -30,7 +30,7 @@ ASSET_OVERRIDE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 VISUAL_MANAGED_OVERLAY_DEFAULTS = {
     "aspect", "audio_codec", "audiocodec", "commonsense", "content_rating", "content_rating_au",
     "content_rating_de", "content_rating_nz", "content_rating_uk", "content_rating_us_movie",
-    "content_rating_us_show", "languages", "mediastinger", "network", "ratings", "rating",
+    "content_rating_us_show", "genre", "genres", "languages", "mediastinger", "network", "ratings", "rating",
     "resolution", "ribbon", "runtimes", "runtime", "single_rating", "status", "streaming",
     "studio", "video_format", "videoformat", "format"
 }
@@ -366,6 +366,7 @@ def get_dynamic_overlays_settings() -> Dict[str, Any]:
         "ratings_auto_refresh_interval_hours": 1,
         "debug_logging": False,          # Switchable debug pixel log for overlay positioning
         "concurrency": 4,                # Number of parallel items processed concurrently
+        "additional_servers": [],        # Extra media servers to push overlays to (reuses config.json credentials)
         "change_detection_enabled": True,# Fast bulk change detection for languages, cuts, runtime, status
         "change_detection_interval_minutes": 60, # Periodic auto-check interval
         "auto_resync_on_change": True,   # Automatically re-composite and sync when media changes detected
@@ -375,6 +376,8 @@ def get_dynamic_overlays_settings() -> Dict[str, Any]:
         "title_change_upload_to_server": True,
         "title_change_notify": False,
         "change_detection_dry_run": True,  # Detect changes without automatically applying overlays
+        "language_upgrade_enabled": False, # Master opt-in toggle for target language upgrade actions
+        "language_upgrade_libraries": {},  # Per-library target languages + optional actions
         "fast_bulk_query_enabled": True, # Bulk section-level query optimization
         "wizard_dismissed": False,       # Onboarding wizard dismissed state
         "last_change_detection_at": None,
@@ -425,6 +428,21 @@ def save_dynamic_overlays_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     """Save master settings to writable storage (/config in Docker) and sync with SQLite DB."""
     cur = get_dynamic_overlays_settings()
     cur.update(settings)
+    if "additional_servers" in settings:
+        allowed_servers = ("plex", "jellyfin", "emby", "silo")
+        raw_extra = settings.get("additional_servers") or []
+        cur["additional_servers"] = list(dict.fromkeys(
+            str(s).strip().lower()
+            for s in raw_extra
+            if str(s).strip().lower() in allowed_servers
+        ))
+    if "language_upgrade_libraries" in settings:
+        from language_upgrade_service import sanitize_language_upgrade_libraries
+        cur["language_upgrade_libraries"] = sanitize_language_upgrade_libraries(
+            settings.get("language_upgrade_libraries")
+        )
+    if "language_upgrade_enabled" in settings:
+        cur["language_upgrade_enabled"] = bool(settings.get("language_upgrade_enabled", False))
     cur["updated_at"] = os.environ.get("CURRENT_TIME", "")
 
     if "wizard_dismissed" in settings:
@@ -814,6 +832,286 @@ def generate_starter_visual_config(detected_libraries: Optional[List[Dict[str, s
     return {"libraries": visual_libs}
 
 
+def generate_silo_edge_band_visual_config(
+    options: Optional[Dict[str, Any]] = None,
+    detected_libraries: Optional[List[Dict[str, str]]] = None,
+) -> Dict[str, Any]:
+    """
+    Create or update a visual overlay config styled after Silo's clean Edge Band layout
+    for all media servers (Plex, Jellyfin, Emby, Silo).
+
+    Design credit: The Edge Band badge layout concept is inspired by Silo.
+    Every badge stays a standard Posterizarr badge so users can individually toggle,
+    customize, or reposition any badge afterward in the normal Visual Editor.
+    """
+    opts = options if isinstance(options, dict) else {}
+    allowed_band_items = {
+        "resolution",
+        "hdr",
+        "audio_codec",
+        "video_format",
+        "edition",
+        "aspect_ratio",
+        "audio_languages",
+        "subtitle_languages",
+        "language_count",
+        "age_rating",
+        "year",
+        "runtime",
+        "status",
+        "studio",
+        "network",
+        "streaming",
+        "ratings",
+    }
+
+    def _clean_item_list(raw_list: Any, fallback: List[str]) -> List[str]:
+        if not isinstance(raw_list, list):
+            return list(fallback)
+        out: List[str] = []
+        for entry in raw_list:
+            key = str(entry).strip().lower()
+            if key in allowed_band_items and key not in out:
+                out.append(key)
+        return out
+
+    # Support either explicit ordered top_items/bottom_items OR simple boolean flags
+    if "top_items" in opts or "bottom_items" in opts:
+        top_items = _clean_item_list(opts.get("top_items"), ["resolution", "hdr", "audio_codec"])
+        bottom_items = _clean_item_list(opts.get("bottom_items"), ["status", "ratings"])
+    else:
+        top_items = []
+        if bool(opts.get("resolution", True)):
+            top_items.append("resolution")
+        if bool(opts.get("hdr", True)):
+            top_items.append("hdr")
+        if bool(opts.get("audio_codec", True)):
+            top_items.append("audio_codec")
+        bottom_items = []
+        if bool(opts.get("audio_languages", False)):
+            bottom_items.append("audio_languages")
+        if bool(opts.get("age_rating", False)):
+            bottom_items.append("age_rating")
+        if bool(opts.get("video_format", True)):
+            bottom_items.append("video_format")
+        if bool(opts.get("runtime", False)):
+            bottom_items.append("runtime")
+        if bool(opts.get("status", True)):
+            bottom_items.append("status")
+        if bool(opts.get("critic_rating", True)):
+            bottom_items.append("ratings")
+
+    separator = str(opts.get("separator") if opts.get("separator") is not None else "|").strip()[:3] or "|"
+    flag_direction = str(opts.get("flag_direction") or "horizontal").strip().lower()
+    if flag_direction not in ("horizontal", "vertical"):
+        flag_direction = "horizontal"
+    try:
+        flag_overlap = max(0.0, min(float(opts.get("flag_overlap") or 0.0), 0.75))
+    except (TypeError, ValueError):
+        flag_overlap = 0.0
+    use_kometa_icons = bool(opts.get("use_kometa_icons", True))
+    bottom_rows = 2 if str(opts.get("bottom_rows") or 1) == "2" else 1
+    top_align = str(opts.get("top_align") or "left").strip().lower()
+    if top_align not in ("left", "center", "right"):
+        top_align = "left"
+    bottom_align = str(opts.get("bottom_align") or "center").strip().lower()
+    if bottom_align not in ("left", "center", "right"):
+        bottom_align = "center"
+    try:
+        top_scale = max(50, min(int(round(float(opts.get("top_scale") or 100))), 180))
+    except (TypeError, ValueError):
+        top_scale = 100
+    try:
+        bottom_scale = max(50, min(int(round(float(opts.get("bottom_scale") or 100))), 180))
+    except (TypeError, ValueError):
+        bottom_scale = 100
+    raw_icon_map = opts.get("icon_map")
+    icon_map: Dict[str, str] = {}
+    if isinstance(raw_icon_map, dict):
+        for mk, mv in raw_icon_map.items():
+            k_str = str(mk or "").strip()
+            v_str = str(mv or "").strip()
+            if k_str and v_str and ".." not in v_str:
+                icon_map[k_str] = v_str
+    used_items = set(top_items) | set(bottom_items)
+
+    allowed_rating_sources = {"imdb", "tmdb", "tomatoes", "tomatoesaudience", "metacritic", "trakt", "letterboxd", "mdblist"}
+    raw_sources = opts.get("rating_sources")
+    if isinstance(raw_sources, list):
+        rating_sources = [str(s).strip().lower() for s in raw_sources if str(s).strip().lower() in allowed_rating_sources]
+    else:
+        rating_sources = ["imdb", "tmdb"]
+    if not rating_sources:
+        rating_sources = ["imdb", "tmdb"]
+
+    target_libs_filter = None
+    if isinstance(opts.get("libraries"), list) and opts.get("libraries"):
+        target_libs_filter = {str(x).strip().lower() for x in opts["libraries"] if str(x).strip()}
+
+    base = generate_starter_visual_config(detected_libraries=detected_libraries)
+    existing = {}
+    try:
+        loaded = load_visual_config()
+        if isinstance(loaded, dict) and isinstance(loaded.get("libraries"), dict):
+            existing = loaded["libraries"]
+    except Exception:
+        existing = {}
+
+    # Prefer existing library list when present so user libraries are preserved
+    source_libs = dict(existing) if existing else dict(base.get("libraries", {}))
+    if not source_libs:
+        source_libs = dict(base.get("libraries", {}))
+
+    updated_libs: Dict[str, Any] = {}
+    for lib_name, lib_cfg in source_libs.items():
+        if target_libs_filter is not None and lib_name.strip().lower() not in target_libs_filter:
+            updated_libs[lib_name] = lib_cfg
+            continue
+
+        media_type = (
+            (lib_cfg.get("media_type") if isinstance(lib_cfg, dict) else None)
+            or get_media_server_library_type(lib_name)
+            or ("show" if any(w in lib_name.lower() for w in ["tv", "show", "series", "serie", "season", "episode"]) else "movie")
+        )
+        is_movie = (media_type == "movie")
+
+        # Disable standalone duplicate slots when rendered dynamically inside the Edge Band
+        updated_libs[lib_name] = {
+            "name": lib_name,
+            "media_type": media_type,
+            "enabled": True,
+            "edge_band": {
+                "enabled": bool(top_items or bottom_items),
+                "top_items": list(top_items),
+                "bottom_items": list(bottom_items),
+                "rating_sources": list(rating_sources),
+                "separator": separator,
+                "flag_direction": flag_direction,
+                "flag_overlap": flag_overlap,
+                "use_kometa_icons": use_kometa_icons,
+                "icon_map": icon_map,
+                "bottom_rows": bottom_rows,
+                "top_align": top_align,
+                "bottom_align": bottom_align,
+                "top_scale": top_scale,
+                "bottom_scale": bottom_scale,
+            },
+            "badges": {
+                "resolution": {
+                    "enabled": False,
+                    "mode": "corner_badge",
+                    "banner_4k": False,
+                    "banner_1080p": False,
+                    "banner_720p": False,
+                    "tiers": ["4k", "1080p", "720p", "576p", "480p"],
+                    "position": "top-left",
+                    "offset_x": 28,
+                    "offset_y": 24,
+                    "back_color": "#00000000",
+                },
+                "audio_codec": {
+                    "enabled": False,
+                    "style": "compact",
+                    "position": "top-left",
+                    "offset_x": 195,
+                    "offset_y": 24,
+                    "back_color": "#00000000",
+                    "codecs": ["truehd_atmos", "dtsx", "plus_atmos", "dolby_atmos", "truehd", "ma", "flac", "pcm", "hra", "plus", "dtses", "dts", "digital", "aac", "mp3", "opus"],
+                },
+                "video_format": {
+                    "enabled": False,
+                    "position": "bottom-left",
+                    "offset_x": 28,
+                    "offset_y": 28,
+                    "back_color": "#00000000",
+                    "formats": ["remux", "bluray", "web", "hdtv", "dvd", "telesync", "cam"],
+                },
+                "audio_languages": {
+                    "enabled": False,
+                    "languages": ["de", "en"],
+                    "level": "movie" if is_movie else "episode",
+                    "position": "center-left",
+                    "style": "square",
+                    "offset_x": 28,
+                    "offset_y": 0,
+                    "limit": 4,
+                },
+                "runtime": {
+                    "enabled": False,
+                    "level": "movie" if is_movie else "episode",
+                    "position": "bottom-left",
+                    "offset_x": 28,
+                    "offset_y": 28,
+                    "back_color": "#00000000",
+                    "back_width": 190,
+                    "back_height": 64,
+                },
+                "status": {
+                    "enabled": False,
+                    "position": "bottom-center",
+                    "offset_x": 0,
+                    "offset_y": 26,
+                    "font_size": 52,
+                    "colors": dict(STATUS_DEFAULT_COLORS),
+                    "states": {st: True for st in STATUS_STATE_KEYS},
+                    "texts": {st: "" for st in STATUS_STATE_KEYS},
+                },
+                "network": {
+                    "enabled": False,
+                    "level": "season",
+                    "position": "bottom-center",
+                    "offset_x": 30,
+                    "offset_y": 50,
+                    "back_color": "#00000000",
+                },
+                "rating": {
+                    "enabled": False,
+                    "source": "audience_rating",
+                    "position": "bottom-right",
+                    "offset_x": 30,
+                    "offset_y": 25,
+                    "back_color": "#00000000",
+                    "back_width": 130,
+                    "back_height": 65,
+                },
+                "critic_rating": {
+                    "enabled": False,
+                    "source": "ratings",
+                    "level": "all",
+                    "position": "bottom-center",
+                    "offset_x": 0,
+                    "offset_y": 26,
+                    "back_color": "#00000000",
+                    "back_width": 150,
+                    "sources": rating_sources,
+                    "orientation": "horizontal",
+                    "spacing": 24,
+                    "contrast_box": True,
+                    "back_radius": 8,
+                    "back_padding": 8,
+                    "font_size": 42,
+                },
+                "age_rating": {
+                    "enabled": False,
+                    "source": "commonsense",
+                    "level": "movie" if is_movie else "show",
+                    "position": "top-right",
+                    "offset_x": 28,
+                    "offset_y": 24,
+                    "back_color": "#00000000",
+                    "back_width": 140,
+                },
+                "anime": {
+                    "enabled": False,
+                    "level": "episode",
+                },
+            },
+        }
+        _ = used_items
+
+    return {"libraries": updated_libs}
+
+
 def _safe_int_or_none(value: Any) -> Optional[int]:
     if value is None or value == "" or isinstance(value, bool):
         return None
@@ -831,6 +1129,8 @@ def _resolve_visual_badge_slot(default_name: str, file_name: str, vars_dict: Dic
         return "rating"
     if default_name in ("runtimes", "runtime"):
         return "runtime"
+    if default_name in ("genres", "genre"):
+        return "genres"
     if default_name == "status":
         return "status"
     if default_name == "network":
@@ -1199,6 +1499,38 @@ def parse_config_yml_to_visual(config_path: Optional[Path] = None, auto_seed: bo
                     "back_height": int(vars_dict.get("back_height", 80)),
                     "text": vars_dict.get("text", ""),
                     "format": vars_dict.get("format", "<<runtimeH>>h <<runtimeM>>m"),
+                    "template_variables": dict(vars_dict)
+                }
+
+            # 2b. Genres (primary or priority + optional inline rating "Adventure • ★ 8.3")
+            elif default_name in ("genres", "genre"):
+                h_pos = vars_dict.get("horizontal_align") or vars_dict.get("horizontal_position", "center" if vars_dict.get("include_rating") else "left")
+                v_pos = vars_dict.get("vertical_align") or vars_dict.get("vertical_position", "bottom" if vars_dict.get("include_rating") else "top")
+                raw_prio = vars_dict.get("genre_priority") or vars_dict.get("priority") or []
+                if isinstance(raw_prio, str):
+                    prio_list = [p.strip() for p in raw_prio.split(",") if p.strip()]
+                elif isinstance(raw_prio, list):
+                    prio_list = [str(p).strip() for p in raw_prio if p is not None and str(p).strip()]
+                else:
+                    prio_list = []
+                badges["genres"] = {
+                    "enabled": True,
+                    "level": vars_dict.get("builder_level", "movie" if media_type == "movie" else "show"),
+                    "position": _to_unified_position(h_pos, v_pos),
+                    "offset_x": int(vars_dict.get("horizontal_offset", 0 if vars_dict.get("include_rating") else 40)),
+                    "offset_y": int(vars_dict.get("vertical_offset", 40)),
+                    "genre_mode": str(vars_dict.get("genre_mode") or vars_dict.get("mode") or "primary").lower(),
+                    "genre_priority": prio_list,
+                    "max_genres": max(1, min(5, int(vars_dict.get("max_genres", 1)))),
+                    "fallback_to_primary": str(vars_dict.get("fallback_to_primary", True)).lower() not in ("false", "0", "no"),
+                    "include_rating": str(vars_dict.get("include_rating", False)).lower() in ("true", "1", "yes"),
+                    "rating_source": str(vars_dict.get("rating_source") or "imdb").lower(),
+                    "bullet_separator": str(vars_dict.get("bullet_separator", " • ")),
+                    "genre_separator": str(vars_dict.get("genre_separator", " · ")),
+                    "font_size": int(vars_dict.get("font_size") or (42 if vars_dict.get("include_rating") else 40)),
+                    "font_color": str(vars_dict.get("font_color") or ("#E5E5E5" if vars_dict.get("include_rating") else "#FFFFFF")),
+                    "star_color": str(vars_dict.get("star_color") or vars_dict.get("font_color") or "#E5E5E5"),
+                    "back_color": str(vars_dict.get("back_color", "#00000000" if vars_dict.get("include_rating") else "#000000B3")),
                     "template_variables": dict(vars_dict)
                 }
 
@@ -1820,6 +2152,51 @@ def compile_visual_to_config_yml(visual_data: Dict[str, Any], output_path: Optio
             overlay_files.append({
                 "default": "runtimes",
                 "template_variables": rt_vars
+            })
+
+        # 5b. Genre Badge (primary or priority + optional inline rating "Adventure • ★ 8.3")
+        b_gen = badges.get("genres", {})
+        if b_gen.get("enabled"):
+            g_tpl = dict(b_gen.get("template_variables", {}))
+            g_inc_rating = bool(b_gen.get("include_rating", False))
+            g_def_pos = "bottom-center" if g_inc_rating else "top-left"
+            gh, gv = _split_unified_position(b_gen.get("position", g_def_pos))
+            raw_prio = b_gen.get("genre_priority", g_tpl.get("genre_priority", []))
+            if isinstance(raw_prio, str):
+                g_prio_list = [p.strip() for p in raw_prio.split(",") if p.strip()]
+            elif isinstance(raw_prio, list):
+                g_prio_list = [str(p).strip() for p in raw_prio if p is not None and str(p).strip()]
+            else:
+                g_prio_list = []
+            try:
+                g_max = max(1, min(5, int(b_gen.get("max_genres", 1))))
+            except (TypeError, ValueError):
+                g_max = 1
+            g_vars = {
+                **g_tpl,
+                "builder_level": b_gen.get("level", "movie" if media_type == "movie" else "show"),
+                "horizontal_align": gh,
+                "vertical_align": gv,
+                "horizontal_offset": int(b_gen.get("offset_x", 0 if g_inc_rating else 40)),
+                "vertical_offset": int(b_gen.get("offset_y", 40)),
+                "genre_mode": str(b_gen.get("genre_mode") or "primary").lower(),
+                "genre_priority": g_prio_list,
+                "max_genres": g_max,
+                "fallback_to_primary": bool(b_gen.get("fallback_to_primary", True)),
+                "include_rating": g_inc_rating,
+                "rating_source": str(b_gen.get("rating_source") or "imdb").lower(),
+                "bullet_separator": str(b_gen.get("bullet_separator", " • ")),
+                "genre_separator": str(b_gen.get("genre_separator", " · ")),
+                "font_size": int(b_gen.get("font_size") or (42 if g_inc_rating else 40)),
+                "font_color": str(b_gen.get("font_color") or ("#E5E5E5" if g_inc_rating else "#FFFFFF")),
+                "star_color": str(b_gen.get("star_color") or b_gen.get("font_color") or "#E5E5E5"),
+                "back_color": str(b_gen.get("back_color", "#00000000" if g_inc_rating else "#000000B3")),
+            }
+            g_vars.pop("horizontal_position", None)
+            g_vars.pop("vertical_position", None)
+            overlay_files.append({
+                "default": "genres",
+                "template_variables": g_vars
             })
 
         # 6. Resolution Overlays (Corner Badges or Top Ribbon Banner)

@@ -2523,17 +2523,155 @@ app = FastAPI(title="Posterizarr Web UI", lifespan=lifespan)
 # Add exception handler for validation errors
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+import secrets
+
+_SENSITIVE_QUERY_KEYS = frozenset({
+    "api_key",
+    "apikey",
+    "secret",
+    "token",
+    "access_token",
+    "auth",
+    "password",
+    "pass",
+    "key",
+})
+
+_WS_LOG_TOKENS: Dict[str, float] = {}
+_WS_LOG_TOKEN_TTL_SECONDS = 60.0
+_WS_LOG_TOKEN_MAX = 256
+
+
+def _redact_url_for_log(raw_url: str) -> str:
+    """Redact sensitive query parameter values before writing URLs to logs."""
+    try:
+        parts = urlsplit(str(raw_url))
+        if not parts.query:
+            return str(raw_url)
+        pairs = parse_qsl(parts.query, keep_blank_values=True)
+        redacted = [
+            (k, "***REDACTED***" if k.lower() in _SENSITIVE_QUERY_KEYS else v)
+            for k, v in pairs
+        ]
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(redacted), parts.fragment))
+    except Exception:
+        return str(raw_url).split("?", 1)[0]
+
+
+def _prune_ws_log_tokens(now: Optional[float] = None) -> None:
+    current = time.monotonic() if now is None else now
+    expired = [tok for tok, exp in _WS_LOG_TOKENS.items() if exp <= current]
+    for tok in expired:
+        _WS_LOG_TOKENS.pop(tok, None)
+    if len(_WS_LOG_TOKENS) > _WS_LOG_TOKEN_MAX:
+        overflow = sorted(_WS_LOG_TOKENS.items(), key=lambda kv: kv[1])[: len(_WS_LOG_TOKENS) - _WS_LOG_TOKEN_MAX]
+        for tok, _ in overflow:
+            _WS_LOG_TOKENS.pop(tok, None)
+
+
+def _issue_ws_log_token() -> str:
+    now = time.monotonic()
+    _prune_ws_log_tokens(now)
+    token = secrets.token_urlsafe(32)
+    _WS_LOG_TOKENS[token] = now + _WS_LOG_TOKEN_TTL_SECONDS
+    return token
+
+
+def _consume_ws_log_token(token: Optional[str]) -> bool:
+    if not token:
+        return False
+    now = time.monotonic()
+    _prune_ws_log_tokens(now)
+    for existing in list(_WS_LOG_TOKENS.keys()):
+        if secrets.compare_digest(existing, token):
+            exp = _WS_LOG_TOKENS.pop(existing, 0.0)
+            return exp > now
+    return False
+
+
+def _is_ws_logs_authorized(websocket: WebSocket, token: Optional[str]) -> bool:
+    """Enforce Basic Auth, API Key, or one-time WS ticket on /ws/logs when Basic Auth is enabled."""
+    if not AUTH_MIDDLEWARE_AVAILABLE:
+        return True
+    try:
+        from auth_middleware import load_auth_config, verify_basic_auth_header
+        auth_cfg = load_auth_config(CONFIG_PATH)
+        if not auth_cfg.get("enabled"):
+            return True
+    except Exception:
+        # Fail closed if auth status cannot be checked safely while middleware is active
+        return False
+
+    headers = websocket.headers
+    api_key = headers.get("x-api-key") or headers.get("X-API-Key")
+    auth_header = headers.get("authorization") or headers.get("Authorization") or ""
+    if not api_key and auth_header.lower().startswith("bearer "):
+        api_key = auth_header[7:].strip()
+
+    if api_key and config_db:
+        try:
+            if config_db.validate_api_key(api_key):
+                return True
+        except Exception:
+            pass
+
+    if auth_header.lower().startswith("basic "):
+        if verify_basic_auth_header(auth_header, CONFIG_PATH):
+            return True
+
+    if _consume_ws_log_token(token):
+        return True
+
+    return False
+
+
+@app.post("/api/auth/ws-token")
+async def create_ws_log_token():
+    """Issue a short-lived single-use ticket for browser /ws/logs WebSocket upgrades."""
+    auth_enabled = False
+    if AUTH_MIDDLEWARE_AVAILABLE:
+        try:
+            from auth_middleware import load_auth_config
+            auth_enabled = bool(load_auth_config(CONFIG_PATH).get("enabled"))
+        except Exception:
+            auth_enabled = False
+    if not auth_enabled:
+        return {"auth_required": False, "token": None}
+    return {"auth_required": True, "token": _issue_ws_log_token()}
+
+
+def _sanitize_validation_errors(errors: list) -> list:
+    """Redact input values for sensitive fields in Pydantic validation errors."""
+    sanitized = []
+    for err in errors:
+        if not isinstance(err, dict):
+            sanitized.append(err)
+            continue
+        item = dict(err)
+        loc = [str(part).lower() for part in (item.get("loc") or ())]
+        if "input" in item and any(
+            part in _SENSITIVE_QUERY_KEYS
+            or any(s in part for s in ("apikey", "api_key", "token", "secret", "password"))
+            for part in loc
+        ):
+            item["input"] = "***REDACTED***"
+        sanitized.append(item)
+    return sanitized
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Custom handler for validation errors with detailed logging"""
-    logger.error(f"Validation error for {request.method} {request.url}")
-    logger.error(f"Request body: {await request.body()}")
-    logger.error(f"Validation errors: {exc.errors()}")
+    """Custom handler for validation errors with secret-safe logging"""
+    raw_body = await request.body()
+    safe_url = _redact_url_for_log(str(request.url))
+    safe_errors = _sanitize_validation_errors(exc.errors())
+    logger.error(f"Validation error for {request.method} {safe_url}")
+    logger.error(f"Request body length: {len(raw_body)} bytes")
+    logger.error(f"Validation errors: {safe_errors}")
     return JSONResponse(
         status_code=400,
-        content={"detail": exc.errors(), "body": str(exc.body)},
+        content={"detail": safe_errors},
     )
 
 
@@ -3542,6 +3680,9 @@ async def get_overlay_files():
 async def preview_overlay_file(filename: str):
     """Serve overlay file for preview"""
     try:
+        if "/" in filename or "\\" in filename:
+            raise HTTPException(status_code=400, detail="Invalid filename")
+
         # Sanitize filename
         safe_filename = "".join(
             c for c in filename if c.isalnum() or c in "._- "
@@ -3551,10 +3692,25 @@ async def preview_overlay_file(filename: str):
         if not safe_filename:
             raise HTTPException(status_code=400, detail="Invalid filename")
 
-        file_path = OVERLAYFILES_DIR / safe_filename
+        base_dir = OVERLAYFILES_DIR.resolve()
+        file_path = None
+        if base_dir.is_dir():
+            for entry in base_dir.iterdir():
+                if entry.name == safe_filename and entry.is_file():
+                    try:
+                        resolved = entry.resolve()
+                        resolved.relative_to(base_dir)
+                        file_path = resolved
+                    except ValueError:
+                        raise HTTPException(status_code=403, detail="Access denied")
+                    break
 
-        if not file_path.exists():
+        if file_path is None:
             raise HTTPException(status_code=404, detail="File not found")
+
+        allowed_extensions = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+        if file_path.suffix.lower() not in allowed_extensions:
+            raise HTTPException(status_code=400, detail="Not a valid image file")
 
         # Serve file with NO CACHE headers so overwrites show immediately
         return FileResponse(
@@ -3721,6 +3877,9 @@ async def upload_overlay_file(file: UploadFile = File(...)):
 async def delete_overlay_file(filename: str):
     """Delete an overlay file from Overlayfiles directory"""
     try:
+        if "/" in filename or "\\" in filename:
+            raise HTTPException(status_code=400, detail="Invalid filename")
+
         # Sanitize filename
         safe_filename = "".join(
             c for c in filename if c.isalnum() or c in "._- "
@@ -3730,9 +3889,20 @@ async def delete_overlay_file(filename: str):
         if not safe_filename:
             raise HTTPException(status_code=400, detail="Invalid filename")
 
-        file_path = OVERLAYFILES_DIR / safe_filename
+        overlay_root = OVERLAYFILES_DIR.resolve()
+        file_path = None
+        if overlay_root.is_dir():
+            for entry in overlay_root.iterdir():
+                if entry.name == safe_filename and entry.is_file():
+                    try:
+                        resolved = entry.resolve()
+                        resolved.relative_to(overlay_root)
+                        file_path = resolved
+                    except ValueError:
+                        raise HTTPException(status_code=403, detail="Access denied")
+                    break
 
-        if not file_path.exists():
+        if file_path is None:
             raise HTTPException(status_code=404, detail="File not found")
 
         # Check if file is in use in config
@@ -3951,10 +4121,16 @@ async def download_font_file(filename: str):
         if not font_path:
             raise HTTPException(status_code=404, detail="Font file not found")
 
+        allowed_extensions = {".ttf", ".otf", ".woff", ".woff2"}
+        if font_path.suffix.lower() not in allowed_extensions:
+            raise HTTPException(status_code=400, detail="Not a valid font file")
+
         return FileResponse(font_path)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error downloading font: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 @app.get("/api/fonts/preview/{filename}")
 async def preview_font_file(filename: str, text: str = "Aa"):
@@ -5409,9 +5585,18 @@ async def _push_mediux_items_to_media_servers(
                 silo_lib_id: Optional[str] = None
                 silo_episode_map: Dict[tuple, str] = dict(targets.get("other_episode_keys") or {})
                 silo_episodes_fetched = False
+                silo_episode_seasons_fetched: set = set()
                 silo_season_map: Optional[Dict[int, str]] = None
 
                 # Fallback to live Silo API lookup if the item is not yet in media_export.db
+                if not silo_item_id and tmdb_clean:
+                    lookup_type = "series" if is_show else "movie"
+                    looked_up = await silo.lookup_items([{"tmdb_id": tmdb_clean, "type": lookup_type}])
+                    if looked_up:
+                        first_match = looked_up[0]
+                        if first_match.get("content_id") is not None:
+                            silo_item_id = str(first_match["content_id"])
+
                 if not silo_item_id:
                     silo_libs = await silo.libraries()
                     candidate_libs = [lib for lib in silo_libs if lib.get("type") == target_type]
@@ -5486,8 +5671,26 @@ async def _push_mediux_items_to_media_servers(
                                 s_num = int(entry.get("season_number") or 0)
                                 e_num = int(entry.get("episode_number") or 0)
                                 ep_id = silo_episode_map.get((s_num, e_num))
-                                # Fallback to live Silo episode catalog if missing from media_export.db
-                                if not ep_id and not silo_episodes_fetched:
+                                season_eps_supported = True
+                                # Fallback to targeted per-season episode endpoint first (faster on large libraries)
+                                if not ep_id and s_num not in silo_episode_seasons_fetched:
+                                    silo_episode_seasons_fetched.add(s_num)
+                                    season_eps = await silo.season_episodes(silo_item_id, s_num)
+                                    if season_eps is None:
+                                        season_eps_supported = False
+                                    else:
+                                        for ep_obj in season_eps:
+                                            eid = ep_obj.get("content_id")
+                                            es = ep_obj.get("season_number")
+                                            ee = ep_obj.get("episode_number")
+                                            if eid is not None and es is not None and ee is not None:
+                                                try:
+                                                    silo_episode_map[(int(es), int(ee))] = str(eid)
+                                                except (TypeError, ValueError):
+                                                    pass
+                                        ep_id = silo_episode_map.get((s_num, e_num))
+                                # Fallback to full episode catalog only on older Silo servers without season_episodes
+                                if not ep_id and not season_eps_supported and not silo_episodes_fetched:
                                     silo_episodes_fetched = True
                                     ep_rows = await silo.catalog(library_id=silo_lib_id, media_type="episode")
                                     for ep_obj in ep_rows:
@@ -11144,6 +11347,7 @@ async def websocket_logs(
     websocket: WebSocket,
     log_file: Optional[str] = Query("Scriptlog.log"),
     reconnect: Optional[bool] = Query(False),
+    token: Optional[str] = Query(None),
 ):
     """
     WebSocket endpoint for REAL-TIME log streaming
@@ -11153,6 +11357,11 @@ async def websocket_logs(
     - Backend won't override user's manual selection
     - Only auto-switches if user is watching the "active" log for current mode
     """
+    if not _is_ws_logs_authorized(websocket, token):
+        logger.warning(f"[WS-Logs] Rejected unauthenticated connection for log: {log_file}")
+        await websocket.close(code=1008, reason="Unauthorized")
+        return
+
     await websocket.accept()
     logger.info(f"WebSocket connection established for log: {log_file} (reconnect={reconnect})")
 
@@ -11625,6 +11834,12 @@ async def get_thumbnail(path: str = Query(..., description="Path to the image"),
 
     if not real_path.is_file():
         raise HTTPException(status_code=404, detail="Image not found")
+
+    allowed_image_extensions = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tiff", ".tif"}
+    if real_path.suffix.lower() not in allowed_image_extensions:
+        raise HTTPException(status_code=400, detail="Not a valid image file")
+
+    width = max(16, min(width, 2048))
 
     try:
         # Create thumbnails directory if it doesn't exist (using Cache instead of temp so they survive runs)
@@ -12428,6 +12643,46 @@ async def bulk_delete_titlecards(request: BulkDeleteRequest):
 # ============================================================================
 
 
+def _remove_nested_gallery_assets_from_cache(cache_key: str, deleted_paths: List[str]) -> int:
+    """Immediately prune deleted asset paths from a nested gallery cache (manual_gallery / backup_gallery)."""
+    normalized = {
+        str(p or "").replace("\\", "/").strip("/")
+        for p in deleted_paths
+        if str(p or "").strip()
+    }
+    if not normalized:
+        return 0
+    gallery = asset_cache.get(cache_key)
+    if not isinstance(gallery, dict):
+        return 0
+    removed_total = 0
+    new_libraries = []
+    for lib in gallery.get("libraries", []):
+        new_folders = []
+        for folder in lib.get("folders", []):
+            orig_assets = folder.get("assets", [])
+            kept_assets = [
+                a for a in orig_assets
+                if str(a.get("path") or "").replace("\\", "/").strip("/") not in normalized
+            ]
+            removed_here = len(orig_assets) - len(kept_assets)
+            removed_total += removed_here
+            if kept_assets:
+                updated_folder = dict(folder)
+                updated_folder["assets"] = kept_assets
+                updated_folder["asset_count"] = len(kept_assets)
+                new_folders.append(updated_folder)
+        if new_folders:
+            updated_lib = dict(lib)
+            updated_lib["folders"] = new_folders
+            updated_lib["folder_count"] = len(new_folders)
+            new_libraries.append(updated_lib)
+    if removed_total > 0:
+        gallery["libraries"] = new_libraries
+        gallery["total_assets"] = max(0, int(gallery.get("total_assets", 0)) - removed_total)
+    return removed_total
+
+
 @app.get("/api/manual-assets-gallery")
 async def get_manual_assets_gallery():
     """Get all assets from manualassets directory - (uses cache)"""
@@ -12473,6 +12728,10 @@ async def delete_manual_asset(path: str):
         # Delete the file
         file_path.unlink()
         logger.info(f"Deleted manual asset: {file_path}")
+
+        # Immediately prune from cached gallery and mark cache stale
+        _remove_nested_gallery_assets_from_cache("manual_gallery", [path])
+        asset_cache["last_scanned"] = 0
 
         return {
             "success": True,
@@ -12524,6 +12783,10 @@ async def bulk_delete_manual_assets(request: BulkDeleteRequest):
             except Exception as e:
                 failed.append({"path": path, "error": str(e)})
                 logger.error(f"Error deleting manual asset {path}: {e}")
+
+        if deleted:
+            _remove_nested_gallery_assets_from_cache("manual_gallery", deleted)
+            asset_cache["last_scanned"] = 0
 
         return {
             "success": True,
@@ -12591,8 +12854,9 @@ async def delete_backup_asset(path: str):
         file_path.unlink()
         logger.info(f"Deleted backup asset: {file_path}")
 
-        # Trigger background scan to update cache
-        threading.Thread(target=scan_and_cache_assets, daemon=True).start()
+        # Immediately prune from cached gallery and mark cache stale
+        _remove_nested_gallery_assets_from_cache("backup_gallery", [path])
+        asset_cache["last_scanned"] = 0
 
         return {"success": True, "message": f"Backup asset '{path}' deleted successfully"}
     except HTTPException:
@@ -12628,8 +12892,9 @@ async def bulk_delete_backup_assets(request: BulkDeleteRequest):
             except Exception as e:
                 failed.append({"path": path, "error": str(e)})
 
-        # Trigger background scan
-        threading.Thread(target=scan_and_cache_assets, daemon=True).start()
+        if deleted:
+            _remove_nested_gallery_assets_from_cache("backup_gallery", deleted)
+            asset_cache["last_scanned"] = 0
 
         return {
             "success": True,
@@ -16660,7 +16925,6 @@ async def upload_asset_replacement(
                         command.append("-PosterWithText")
 
                     if blueprint_overrides:
-                        import json
                         override_dict = json.loads(blueprint_overrides)
                         temp_override_path = generate_blueprint_override_config(override_dict)
                         command.extend(["-ConfigOverride", temp_override_path])
@@ -20119,11 +20383,33 @@ async def tautulli_webhook(request: Request):
 
         logger.info(f"Creating Tautulli trigger file: {file_path}")
 
+        allowed_tautulli_keys = {
+            "ratingkey": "RatingKey",
+            "parentratingkey": "parentratingkey",
+            "grandparentratingkey": "grandparentratingkey",
+            "mediatype": "mediatype",
+        }
+
+        sanitized_lines = []
+        for key, value in payload.items():
+            if not value:
+                continue
+            canonical_key = allowed_tautulli_keys.get(str(key).strip().lower())
+            if not canonical_key:
+                logger.warning(f"Ignoring disallowed Tautulli webhook key: {key}")
+                continue
+            val_str = str(value).strip()
+            if not val_str:
+                continue
+            if any(ch in val_str for ch in ("\r", "\n", "\x00")):
+                raise HTTPException(status_code=400, detail=f"Invalid characters in Tautulli parameter '{canonical_key}'")
+            sanitized_lines.append(f"[{canonical_key}]: {val_str}\n")
+
+        if not sanitized_lines:
+            raise HTTPException(status_code=400, detail="No valid Tautulli parameters provided")
+
         with open(file_path, "w", encoding="utf-8") as f:
-            for key, value in payload.items():
-                # Only write keys that have values.
-                if value:
-                    f.write(f"[{key}]: {value}\n")
+            f.writelines(sanitized_lines)
 
         return {
             "success": True,
@@ -20131,8 +20417,116 @@ async def tautulli_webhook(request: Request):
             "file": str(file_path)
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error processing Tautulli webhook: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@app.post("/api/webhook/tracearr")
+async def tracearr_webhook(request: Request):
+    """
+    Accepts JSON Webhooks from Tracearr (at /api/webhook/tracearr),
+    maps `data` fields into Posterizarr's Arr trigger format, and drops
+    a .posterizarr trigger file in the watcher folder.
+    Works across Plex, Jellyfin, Emby, and Silo.
+    """
+    try:
+        payload = await request.json()
+        if not isinstance(payload, dict) or not payload:
+            return {"success": False, "message": "Empty payload"}
+
+        event_name = str(payload.get("event") or payload.get("eventType") or "").strip().lower()
+        if event_name == "test":
+            logger.info("Received Test Webhook from Tracearr")
+            return {"success": True, "message": "Test successful"}
+
+        data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+        if not data or all(not str(v).strip() for v in data.values() if not isinstance(v, (dict, list))):
+            logger.info("Received Test/Empty Webhook from Tracearr")
+            return {"success": True, "message": "Test successful"}
+
+        media_type = str(
+            data.get("media_type") or data.get("mediaType") or data.get("type") or ""
+        ).strip().lower()
+        title = str(
+            data.get("title") or data.get("series_title") or data.get("show_title") or data.get("name") or ""
+        ).strip()
+        year = data.get("year") or ""
+        tmdb_id = data.get("tmdb_id") or data.get("tmdbId") or ""
+        tvdb_id = data.get("tvdb_id") or data.get("tvdbId") or ""
+        imdb_id = data.get("imdb_id") or data.get("imdbId") or ""
+        file_info = data.get("file") if isinstance(data.get("file"), dict) else {}
+        media_path = data.get("path") or data.get("file_path") or file_info.get("path") or ""
+
+        if not title and not tmdb_id and not tvdb_id and not imdb_id:
+            return {"success": True, "message": "Ignored Tracearr payload without media title or provider IDs"}
+
+        data_map: Dict[str, Any] = {
+            "arr_platform": "Tracearr",
+            "event": "Download",
+        }
+        server_info = data.get("server") if isinstance(data.get("server"), dict) else {}
+        if server_info.get("type"):
+            data_map["tracearr_server_type"] = str(server_info.get("type")).strip().lower()
+        if data.get("library"):
+            data_map["tracearr_library"] = str(data.get("library")).strip()
+
+        if media_type == "movie":
+            data_map["arr_movie_title"] = title
+            data_map["arr_movie_tmdb"] = tmdb_id
+            data_map["arr_movie_imdb"] = imdb_id
+            data_map["arr_movie_year"] = year
+            if media_path:
+                data_map["arr_moviefile_path"] = media_path
+        elif media_type in ("show", "series", "episode"):
+            series_title = str(data.get("series_title") or data.get("show_title") or title).strip()
+            data_map["arr_series_title"] = series_title
+            data_map["arr_series_tvdb"] = tvdb_id
+            if tmdb_id:
+                data_map["arr_series_tmdb"] = tmdb_id
+            if imdb_id:
+                data_map["arr_series_imdb"] = imdb_id
+            if year:
+                data_map["arr_sonarr_series_year"] = year
+            season_num = data.get("season_number") or data.get("seasonNumber") or data.get("season")
+            ep_num = data.get("episode_number") or data.get("episodeNumber") or data.get("episode")
+            if season_num is not None and str(season_num).strip() != "":
+                data_map["arr_episode_season"] = season_num
+            if ep_num is not None and str(ep_num).strip() != "":
+                data_map["arr_episode_numbers"] = ep_num
+            ep_title = data.get("episode_title") or data.get("episodeTitle")
+            if ep_title:
+                data_map["arr_episode_titles"] = ep_title
+            if media_path:
+                data_map["arr_episode_path"] = media_path
+        else:
+            logger.warning(f"Unsupported Tracearr media_type received: {media_type!r}")
+            return {"success": True, "message": f"Ignored unsupported media_type: {media_type}"}
+
+        watcher_dir = BASE_DIR / "watcher"
+        watcher_dir.mkdir(parents=True, exist_ok=True)
+
+        timestamp = datetime.now().strftime("%Y%m%d%H%M%S%f")[:-3]
+        rand_str = os.urandom(3).hex()
+        filename = f"tracearr_trigger_{timestamp}_{rand_str}.posterizarr"
+        file_path = watcher_dir / filename
+
+        logger.info(f"Creating Tracearr trigger file: {file_path}")
+        with open(file_path, "w", encoding="utf-8") as f:
+            for key, value in data_map.items():
+                if value is not None and str(value).strip() != "":
+                    f.write(f"[{key}]: {value}\n")
+
+        return {
+            "success": True,
+            "message": "Tracearr trigger queued",
+            "file": str(file_path),
+        }
+
+    except Exception as e:
+        logger.error(f"Error processing Tracearr webhook: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
 
 # ============================================================================
@@ -22860,6 +23254,41 @@ def preview_dynamic_overlay(
         }, placements, library_rules, get_overlays_dir(), build_overlay_layers_for_item,
             animetafill_config=get_animetafill_config())
 
+        # Append dynamic Silo Edge Band layers in live preview when configured on this library
+        if not is_landscape and library_name:
+            try:
+                from overlay_sync_service import build_edge_band_layers_for_item
+                sample_res_upper = str(resolution or "").upper()
+                parsed_multi_ratings = {}
+                if multi_ratings:
+                    try:
+                        parsed_multi_ratings = json.loads(multi_ratings) if isinstance(multi_ratings, str) else multi_ratings
+                    except Exception:
+                        parsed_multi_ratings = {}
+                preview_eb_item = {
+                    "media_type": "show" if template_type in ("show_poster", "season_poster") else "movie",
+                    "resolution": resolution or "4K",
+                    "has_dolby_vision": "DV" in sample_res_upper,
+                    "has_hdr": "HDR" in sample_res_upper or "DV" in sample_res_upper,
+                    "audio_codec": audio_codec or "truehd_atmos",
+                    "video_format": video_format or "REMUX",
+                    "audio_languages": [x.strip() for x in str(languages or "de,en").split(",") if x.strip()],
+                    "content_rating": age_rating or "15+",
+                    "runtime_mins": 118,
+                    "status": status_label or "RETURNING",
+                    "ratings": {
+                        "imdb_rating": parsed_multi_ratings.get("imdb") or rating or "8.4",
+                        "tmdb_rating": parsed_multi_ratings.get("tmdb") or "8.1",
+                        "rt_critic_rating": parsed_multi_ratings.get("tomatoes") or parsed_multi_ratings.get("rt") or "92",
+                        "rt_audience_rating": parsed_multi_ratings.get("tomatoesaudience") or parsed_multi_ratings.get("rt_audience") or "88",
+                    },
+                }
+                eb_preview_layers = build_edge_band_layers_for_item(preview_eb_item, library_name, multi_ratings=preview_eb_item["ratings"], overlays_dir=get_overlays_dir())
+                if eb_preview_layers:
+                    layers.extend(eb_preview_layers)
+            except Exception as eb_preview_err:
+                logger.debug(f"[Preview] Could not append edge_band layers: {eb_preview_err}")
+
         if output == "sprites":
             sprites = DynamicOverlayCompositor.render_preview_groups(layers, "landscape" if is_landscape else "portrait")
             for sprite in sprites:
@@ -22981,11 +23410,20 @@ def get_dynamic_overlays_sample_image(
 
     custom_previews_dir = BASE_DIR / "Overlayfiles" / "dynamic_overlays" / "cache" / "custom_previews"
     if custom_image_id:
-        safe_id = re.sub(r'[^a-zA-Z0-9_\-]', '', str(custom_image_id).strip())
-        for ext in (".png", ".jpg", ".jpeg", ".webp"):
-            cand = custom_previews_dir / f"{safe_id}{ext}"
-            if cand.exists():
-                return _respond(cand)
+        custom_id = str(custom_image_id).strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", custom_id):
+            raise HTTPException(status_code=400, detail="Invalid custom_image_id")
+        previews_root = custom_previews_dir.resolve()
+        if previews_root.is_dir():
+            allowed_names = {f"{custom_id}{ext}" for ext in (".png", ".jpg", ".jpeg", ".webp")}
+            for entry in previews_root.iterdir():
+                if entry.name in allowed_names and entry.is_file():
+                    try:
+                        resolved = entry.resolve()
+                        resolved.relative_to(previews_root)
+                        return _respond(resolved)
+                    except ValueError:
+                        continue
 
     try:
         try:
@@ -23616,7 +24054,7 @@ async def remove_dynamic_overlay_library(req: RemoveLibraryRequest):
 @app.get("/api/dynamic-overlays/sync/items")
 async def get_dynamic_overlay_sync_items(
     query: str = Query(..., min_length=2, max_length=150),
-    target_server: str = Query("all", pattern="^(all|plex|jellyfin|emby)$"),
+    target_server: str = Query("all", pattern="^(all|plex|jellyfin|emby|silo)$"),
     library: str = Query("all", max_length=300),
 ):
     if not kometa_resolver:
@@ -23633,7 +24071,7 @@ async def get_dynamic_overlay_sync_items(
 
 
 class DynamicOverlaysSyncRequest(BaseModel):
-    target_server: str = "all"  # "all", "plex", "jellyfin", "emby"
+    target_server: str = "all"  # "all", "plex", "jellyfin", "emby", "silo"
     scope: str = "incremental"   # "incremental" (changes only) or "all" (all assets)
     library: str = "all"        # "all" or specific library name
     target_items: Optional[List[Dict[str, Any]]] = None
@@ -24274,9 +24712,12 @@ class DynamicOverlaysSettingsRequest(BaseModel):
     title_change_upload_to_server: Optional[bool] = None
     title_change_notify: Optional[bool] = None
     change_detection_dry_run: Optional[bool] = None
+    language_upgrade_enabled: Optional[bool] = None
+    language_upgrade_libraries: Optional[Dict[str, Dict[str, Any]]] = None
     fast_bulk_query_enabled: Optional[bool] = None
     debug_logging: Optional[bool] = None
     concurrency: Optional[int] = None
+    additional_servers: Optional[List[str]] = None
     wizard_dismissed: Optional[bool] = None
 
 class DynamicOverlaysVisualConfigRequest(BaseModel):
@@ -24307,16 +24748,199 @@ async def _overlay_bundle_context(resolve_libraries=False):
     }
 
 
+@app.get("/api/dynamic-overlays/language-upgrades/status")
+async def get_language_upgrades_status():
+    """Return recent target-language upgrade events and currently active expiring labels."""
+    from language_upgrade_service import LanguageUpgradeStore
+    try:
+        db_path = Path(BASE_DIR) / "database" / "overlay_cache.db"
+        store = LanguageUpgradeStore(db_path)
+        events = await asyncio.to_thread(store.get_recent_events, 50)
+        labels = await asyncio.to_thread(store.get_active_labels, 100)
+        return {"success": True, "events": events, "active_labels": labels}
+    except Exception:
+        logger.exception("Error fetching language upgrade status")
+        return {"success": False, "error": "An internal error has occurred.", "events": [], "active_labels": []}
+
+
+@app.post("/api/dynamic-overlays/language-upgrades/cleanup")
+async def trigger_language_upgrade_label_cleanup():
+    """Manually trigger cleanup of expired language-upgrade labels/tags across configured servers."""
+    from language_upgrade_service import cleanup_expired_labels
+    from overlay_sync_service import get_server_credentials
+    try:
+        base_dir = Path(BASE_DIR)
+        config_path = Path(CONFIG_PATH)
+        server_info = get_server_credentials(config_path)
+        creds_map = {}
+        for s_name in ("plex", "jellyfin", "emby"):
+            s_data = server_info.get(s_name) or {}
+            has_auth = bool(s_data.get("token") if s_name == "plex" else s_data.get("api_key"))
+            if s_data.get("url") and has_auth:
+                creds_map[s_name] = {
+                    "url": s_data.get("url"),
+                    "token": s_data.get("token"),
+                    "api_key": s_data.get("api_key"),
+                }
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+            removed = await cleanup_expired_labels(
+                base_dir=base_dir,
+                server_creds_map=creds_map,
+                http_client=client,
+            )
+        return {"success": True, "removed": removed}
+    except Exception as exc:
+        logger.error("Error cleaning up expired language upgrade labels: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/dynamic-overlays/silo-overlays")
+async def get_silo_live_overlays():
+    """Return live Silo global badge config and collision analysis against Dynamic Overlays."""
+    from dynamic_overlays_service import get_dynamic_overlays_settings, load_visual_config
+    from overlay_sync_service import get_server_credentials
+    from silo_overlays_service import (
+        detect_silo_overlay_collisions,
+        fetch_silo_overlay_config,
+        is_silo_active_for_overlays,
+        parse_silo_overlay_config,
+    )
+    try:
+        server_creds = get_server_credentials(Path(CONFIG_PATH))
+        feature_settings = get_dynamic_overlays_settings()
+        if not is_silo_active_for_overlays(server_creds, feature_settings):
+            return {
+                "success": True,
+                "active": False,
+                "enabled": False,
+                "preset": "band",
+                "active_badges": [],
+                "custom_overlays": [],
+                "collisions": {"has_collisions": False, "duplicate_badges": [], "position_conflicts": []},
+            }
+        silo_info = server_creds["silo"]
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
+            raw = await fetch_silo_overlay_config(client, silo_info["url"], silo_info["api_key"])
+        parsed = parse_silo_overlay_config(raw)
+        visual_cfg = await asyncio.to_thread(load_visual_config)
+        collisions = detect_silo_overlay_collisions(parsed, visual_cfg, feature_settings)
+        available_images = [
+            {
+                "ref": str(img.get("ref")),
+                "name": str(img.get("name") or img.get("ref")),
+                "width": img.get("width"),
+                "height": img.get("height"),
+                "preview_url": f"/api/dynamic-overlays/silo-overlay-image/{img.get('ref')}",
+            }
+            for img in (parsed.get("images") or [])
+            if isinstance(img, dict) and img.get("ref")
+        ]
+        return {
+            "success": True,
+            "active": True,
+            "enabled": parsed["enabled"],
+            "preset": parsed["preset"],
+            "order": parsed["order"],
+            "active_badges": parsed["active_badges"],
+            "images": available_images,
+            "custom_overlays": parsed["custom_overlays"],
+            "collisions": collisions,
+        }
+    except Exception:
+        logger.exception("Could not fetch live Silo overlay config")
+        return {
+            "success": False,
+            "active": False,
+            "enabled": False,
+            "error": "Unable to fetch live Silo overlay configuration.",
+            "active_badges": [],
+            "images": [],
+            "custom_overlays": [],
+            "collisions": {"has_collisions": False, "duplicate_badges": [], "position_conflicts": []},
+        }
+
+
+class SiloBadgeImportRequest(BaseModel):
+    refs: Optional[List[str]] = None
+    overwrite: bool = False
+
+
+@app.post("/api/dynamic-overlays/silo-overlays/import-badges")
+async def import_silo_custom_badges(body: SiloBadgeImportRequest):
+    """Download selected (or all) Silo overlay badge images into Overlayfiles/dynamic_overlays/images/silo/."""
+    from dynamic_overlays_service import get_overlays_dir
+    from overlay_sync_service import get_server_credentials
+    from silo_overlays_service import import_silo_badge_images
+    server_creds = get_server_credentials(Path(CONFIG_PATH))
+    silo_info = server_creds.get("silo") or {}
+    if not silo_info.get("url") or not silo_info.get("api_key"):
+        raise HTTPException(status_code=400, detail="Silo is not configured.")
+    target_dir = Path(get_overlays_dir()) / "images" / "silo"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+            result = await import_silo_badge_images(
+                client,
+                silo_info["url"],
+                silo_info["api_key"],
+                target_dir,
+                refs=body.refs,
+                overwrite=bool(body.overwrite),
+            )
+        return {"success": True, **result}
+    except Exception as exc:
+        logger.error("Error importing Silo badge images: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/dynamic-overlays/silo-overlay-image/{image_ref}")
+async def proxy_silo_overlay_image(image_ref: str):
+    """Strictly validated same-origin proxy for Silo live overlay badge icons."""
+    from overlay_sync_service import get_server_credentials
+    from silo_overlays_service import fetch_silo_overlay_image, is_valid_silo_image_ref
+    if not is_valid_silo_image_ref(image_ref):
+        raise HTTPException(status_code=400, detail="Invalid image reference.")
+    server_creds = get_server_credentials(Path(CONFIG_PATH))
+    silo_info = server_creds.get("silo") or {}
+    if not silo_info.get("url") or not silo_info.get("api_key"):
+        raise HTTPException(status_code=404, detail="Silo is not configured.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
+            content, content_type = await fetch_silo_overlay_image(
+                client, silo_info["url"], silo_info["api_key"], image_ref
+            )
+        return Response(content=content, media_type=content_type, headers={"Cache-Control": "private, max-age=3600"})
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid image reference.")
+    except Exception:
+        raise HTTPException(status_code=404, detail="Silo overlay image not found.")
+
+
 @app.get("/api/dynamic-overlays/bundle/export")
-async def export_dynamic_overlay_bundle():
+async def export_dynamic_overlay_bundle(include_silo_overlays: bool = True):
     from overlay_bundle import BundleError, export_profile, read_document
+    from overlay_sync_service import get_server_credentials
+    from silo_overlays_service import export_silo_overlays_bundle_section, is_silo_active_for_overlays
     try:
         context = await _overlay_bundle_context()
         from ratings_service import imdb_dataset
         private_config = await asyncio.to_thread(read_document, CONFIG_PATH)
+        silo_section = None
+        silo_files = None
+        if include_silo_overlays:
+            server_creds = get_server_credentials(Path(CONFIG_PATH))
+            if is_silo_active_for_overlays(server_creds, context["settings"]):
+                try:
+                    silo_info = server_creds["silo"]
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+                        silo_section, silo_files = await export_silo_overlays_bundle_section(
+                            client, silo_info["url"], silo_info["api_key"]
+                        )
+                except Exception as silo_err:
+                    logger.warning("Could not include Silo overlay settings in bundle export: %s", silo_err)
         payload = await asyncio.to_thread(
             export_profile, context["root"], context["overlays"], context["settings"], context["visual"],
-            context["anime"], imdb_enabled=imdb_dataset.status().get("enabled", False), private_config=private_config,
+            context["anime"], imdb_enabled=imdb_dataset.status().get("enabled", False),
+            private_config=private_config, silo_overlays=silo_section, silo_overlay_files=silo_files,
         )
         return Response(payload, media_type="application/zip", headers={
             "Content-Disposition": 'attachment; filename="posterizarr-overlays.zip"', "Cache-Control": "no-store",
@@ -24344,6 +24968,9 @@ async def _build_overlay_bundle_preview_response(payload: bytes) -> dict:
     if summary["features"]["imdb_dataset"]:
         warnings.append("The local IMDb dataset must be downloaded separately; its index is not included.")
         warning_codes.append("imdbDownload")
+    if summary.get("silo_overlays", {}).get("included"):
+        warnings.append("This bundle includes global Silo live badge/overlay settings. Enabling the import option will overwrite your Silo overlay configuration.")
+        warning_codes.append("siloOverlaysIncluded")
     if not context["libraries"]:
         warnings.append("No destination libraries are available. Refresh the libraries for your configured media server first.")
         warning_codes.append("noLibraries")
@@ -24358,6 +24985,7 @@ async def _execute_overlay_bundle_import(
     import_settings: bool,
     replace_files: bool,
     fetch_dependencies: bool = True,
+    apply_silo_overlays: bool = False,
 ) -> dict:
     from overlay_bundle import IMPORT_LOCK, commit_import, fetch_official_dependencies, prepare_import
     from overlay_resolver import OverlayResolver, clear_yaml_cache
@@ -24448,6 +25076,45 @@ async def _execute_overlay_bundle_import(
             }
 
         from dynamic_overlays_service import get_dynamic_overlays_settings
+        silo_import_summary = {"applied": False, "skipped_reason": None}
+        if apply_silo_overlays:
+            try:
+                from overlay_bundle import unpack_bundle
+                from overlay_sync_service import get_server_credentials
+                from silo_overlays_service import apply_silo_overlays_bundle_section, is_silo_active_for_overlays
+                manifest_silo, bundle_files = await asyncio.to_thread(unpack_bundle, payload)
+                silo_sec = manifest_silo.get("silo_overlays")
+                if not isinstance(silo_sec, dict):
+                    silo_import_summary = {"applied": False, "skipped_reason": "not_in_bundle"}
+                else:
+                    saved_for_silo = await asyncio.to_thread(get_dynamic_overlays_settings)
+                    creds_for_silo = get_server_credentials(Path(CONFIG_PATH))
+                    if not is_silo_active_for_overlays(creds_for_silo, saved_for_silo):
+                        silo_import_summary = {"applied": False, "skipped_reason": "silo_inactive"}
+                    else:
+                        silo_info = creds_for_silo["silo"]
+                        silo_imgs = {
+                            k[len("files/"):]: v
+                            for k, v in bundle_files.items()
+                            if k.startswith("files/silo_overlay_images/")
+                        }
+                        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+                            silo_import_summary = await apply_silo_overlays_bundle_section(
+                                client, silo_info["url"], silo_info["api_key"], silo_sec, silo_imgs
+                            )
+            except httpx.HTTPStatusError as silo_http_err:
+                status_code = silo_http_err.response.status_code if silo_http_err.response is not None else None
+                logger.warning("Could not apply Silo overlay settings during bundle import (HTTP %s): %s", status_code, silo_http_err)
+                silo_import_summary = {
+                    "applied": False,
+                    "error_code": "admin_required" if status_code in (401, 403) else "http_error",
+                    "status_code": status_code,
+                    "error": str(silo_http_err),
+                }
+            except Exception as silo_imp_err:
+                logger.warning("Could not apply Silo overlay settings during bundle import: %s", silo_imp_err)
+                silo_import_summary = {"applied": False, "error": str(silo_imp_err)}
+
         saved = await asyncio.to_thread(get_dynamic_overlays_settings)
         if (saved.get("enabled", False) and saved.get("change_detection_enabled", True)) or saved.get("regenerate_assets_on_title_change", False):
             start_overlay_change_detector_background(base_dir=BASE_DIR, config_path=CONFIG_PATH, logs_dir=UI_LOGS_DIR)
@@ -24455,6 +25122,7 @@ async def _execute_overlay_bundle_import(
             "success": True,
             **result,
             "dependencies": dependencies_summary,
+            "silo_overlays": silo_import_summary,
             "message": "Overlay bundle imported in Dry Run. No artwork was uploaded.",
         }
     finally:
@@ -24480,6 +25148,7 @@ async def import_dynamic_overlay_bundle(
     anime_libraries: str = Form("[]"), season_libraries: str = Form("[]"),
     import_settings: bool = Form(True), replace_files: bool = Form(False),
     fetch_dependencies: bool = Form(True),
+    apply_silo_overlays: bool = Form(False),
 ):
     from overlay_bundle import BundleError, MAX_BUNDLE_BYTES
     try:
@@ -24498,6 +25167,7 @@ async def import_dynamic_overlay_bundle(
             import_settings,
             replace_files,
             fetch_dependencies,
+            apply_silo_overlays,
         )
     except BundleError as error:
         raise HTTPException(status_code=400, detail={"code": error.code, "message": str(error)})
@@ -25257,6 +25927,184 @@ async def quick_start_dynamic_overlays_endpoint():
     except Exception as e:
         logger.error(f"Error in quick-start dynamic overlays: {e}")
         return {"success": False, "error": str(e)}
+
+
+@app.post("/api/dynamic-overlays/silo-edge-band-preview")
+async def preview_silo_edge_band_endpoint(request: Request):
+    """Render a live preview JPEG of the Silo Edge Band layout without saving any config."""
+    try:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        opts = body if isinstance(body, dict) else {}
+
+        from dynamic_overlays_service import get_overlays_dir
+        from overlay_engine import DynamicOverlayCompositor
+        from overlay_sync_service import build_edge_band_layers_for_item
+
+        allowed_items = {
+            "resolution", "hdr", "audio_codec", "video_format", "edition", "aspect_ratio",
+            "audio_languages", "subtitle_languages", "language_count",
+            "age_rating", "year", "runtime", "status", "studio", "network", "streaming", "ratings",
+        }
+        def _clean_list(raw, fallback):
+            if not isinstance(raw, list):
+                return list(fallback)
+            out = []
+            for entry in raw:
+                k = str(entry).strip().lower()
+                if k in allowed_items and k not in out:
+                    out.append(k)
+            return out
+
+        top_items = _clean_list(opts.get("top_items"), ["resolution", "hdr", "audio_codec"])
+        bottom_items = _clean_list(opts.get("bottom_items"), ["audio_languages", "age_rating", "runtime", "ratings"])
+        separator = str(opts.get("separator") if opts.get("separator") is not None else "|").strip()[:3] or "|"
+        flag_direction = str(opts.get("flag_direction") or "horizontal").strip().lower()
+        if flag_direction not in ("horizontal", "vertical"):
+            flag_direction = "horizontal"
+        try:
+            flag_overlap = max(0.0, min(float(opts.get("flag_overlap") or 0.0), 0.75))
+        except (TypeError, ValueError):
+            flag_overlap = 0.0
+        allowed_sources = {"imdb", "tmdb", "tomatoes", "tomatoesaudience", "metacritic", "trakt", "letterboxd", "mdblist"}
+        rating_sources = [str(s).strip().lower() for s in (opts.get("rating_sources") or ["imdb", "tmdb"]) if str(s).strip().lower() in allowed_sources] or ["imdb", "tmdb"]
+
+        allowed_template_types = {
+            "movie_poster", "show_poster", "season_poster", "titlecard",
+            "backdrop", "background", "episode_card",
+        }
+        template_type = str(opts.get("template_type") or "movie_poster").strip().lower()
+        if template_type not in allowed_template_types:
+            template_type = "movie_poster"
+        is_show = template_type in ("show_poster", "season_poster", "titlecard")
+        is_landscape = template_type in ("titlecard", "backdrop", "background", "episode_card")
+        canvas_w, canvas_h = (1920, 1080) if is_landscape else (1000, 1500)
+
+        # Build sample poster/landscape canvas (reuse user's custom preview image when available)
+        custom_previews_dir = BASE_DIR / "Overlayfiles" / "dynamic_overlays" / "cache" / "custom_previews"
+        base_img = None
+        for cand_name in (f"{template_type}.png", f"{template_type}.jpg", f"{template_type}.jpeg", f"{template_type}.webp", "movie_poster.png", "movie_poster.jpg"):
+            cand = custom_previews_dir / cand_name
+            if _is_within_root(cand.resolve(), custom_previews_dir.resolve()) and cand.is_file():
+                try:
+                    with Image.open(cand) as src:
+                        base_img = src.convert("RGB").resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
+                    break
+                except Exception:
+                    continue
+
+        if base_img is None:
+            from PIL import ImageDraw
+            base_img = Image.new("RGB", (canvas_w, canvas_h), (24, 34, 58))
+            draw = ImageDraw.Draw(base_img)
+            for y in range(canvas_h):
+                t = y / canvas_h
+                draw.line([(0, y), (canvas_w, y)], fill=(int(24*(1-t)+14*t), int(38*(1-t)+18*t), int(64*(1-t)+28*t)))
+
+        buf = BytesIO()
+        base_img.save(buf, format="JPEG", quality=90)
+        base_bytes = buf.getvalue()
+
+        # Construct layers directly using the exact compositor rules (no config mutation!)
+        eb_cfg = {
+            "enabled": True,
+            "top_items": top_items,
+            "bottom_items": bottom_items,
+            "rating_sources": rating_sources,
+            "separator": separator,
+            "flag_direction": flag_direction,
+            "flag_overlap": flag_overlap,
+            "use_kometa_icons": bool(opts.get("use_kometa_icons", True)),
+            "icon_map": opts.get("icon_map") if isinstance(opts.get("icon_map"), dict) else {},
+            "bottom_rows": 2 if str(opts.get("bottom_rows") or 1) == "2" else 1,
+            "top_align": str(opts.get("top_align") or "left").strip().lower(),
+            "bottom_align": str(opts.get("bottom_align") or "center").strip().lower(),
+            "top_scale": opts.get("top_scale", 100),
+            "bottom_scale": opts.get("bottom_scale", 100),
+        }
+        sample_item = {
+            "media_type": "show" if is_show else "movie",
+            "resolution": "4K",
+            "has_dolby_vision": True,
+            "has_hdr": True,
+            "audio_codec": "truehd_atmos",
+            "video_format": "REMUX",
+            "video_source": "REMUX",
+            "edition": "EXTENDED",
+            "aspect_ratio": "2.39",
+            "year": "2026",
+            "audio_languages": ["de", "en"],
+            "subtitle_languages": ["de", "en"],
+            "content_rating": "15+",
+            "runtime_mins": 118,
+            "status": "RETURNING",
+            "studio": "A24",
+            "network": "HBO",
+            "streaming_providers": ["Netflix"],
+            "ratings": {"imdb_rating": "8.4", "tmdb_rating": "8.1", "rt_critic_rating": "92", "rt_audience_rating": "88"},
+        }
+
+        layers = build_edge_band_layers_for_item(
+            sample_item,
+            "__preview__",
+            multi_ratings=sample_item["ratings"],
+            overlays_dir=get_overlays_dir(),
+            edge_band_override=eb_cfg,
+        )
+
+        rendered_bytes = await asyncio.to_thread(
+            DynamicOverlayCompositor.composite_overlays,
+            base_bytes,
+            layers,
+            "landscape" if is_landscape else "portrait",
+            False,
+        )
+        return Response(content=rendered_bytes, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    except Exception as e:
+        logger.error(f"Error rendering Silo Edge Band preview: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to render preview.")
+
+
+@app.post("/api/dynamic-overlays/silo-edge-band-preset")
+async def apply_silo_edge_band_preset_endpoint(request: Request):
+    """
+    Apply the customizable 'Silo Edge Band' badge layout preset to selected or all libraries.
+    Uses standard Posterizarr badges so every item can still be toggled, edited, or moved afterward.
+    """
+    try:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        options = body if isinstance(body, dict) else {}
+
+        from dynamic_overlays_service import (
+            generate_silo_edge_band_visual_config,
+            save_visual_config,
+            compile_visual_to_config_yml,
+        )
+        config = generate_silo_edge_band_visual_config(options=options)
+        save_visual_config(config)
+        compile_visual_to_config_yml(config)
+        if kometa_resolver:
+            try:
+                default_names = _extract_default_names_from_config_yml()
+                if default_names:
+                    await kometa_resolver.ensure_default_templates(default_names)
+            except Exception as ensure_err:
+                logger.warning(f"Failed ensuring default templates during Silo Edge Band preset: {ensure_err}")
+        fresh_scan = kometa_resolver.scan_and_analyze_rules() if kometa_resolver else None
+        return {
+            "success": True,
+            "config": config,
+            **({"scan": fresh_scan} if fresh_scan is not None else {}),
+            "message": f"Applied Silo Edge Band layout to {len(config.get('libraries', {}))} libraries. You can toggle or move any badge anytime.",
+        }
+    except Exception as e:
+        logger.error(f"Error applying Silo Edge Band preset: {e}")
+        return {"success": False, "error": "Failed to apply Silo Edge Band preset."}
 
 
 if FRONTEND_DIR.exists():

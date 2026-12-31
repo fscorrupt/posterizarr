@@ -1,5 +1,5 @@
 function Invoke-SiloApi {
-    param([string]$Path, [hashtable]$Query = @{}, [switch]$Profile)
+    param([string]$Path, [hashtable]$Query = @{}, [switch]$Profile, [string]$Method = 'Get', [string]$Body = '')
     $uri = "$($OtherMediaServerUrl.TrimEnd('/'))/api/v2$Path"
     if ($Query.Count) {
         $pairs = foreach ($key in $Query.Keys) {
@@ -9,18 +9,59 @@ function Invoke-SiloApi {
     }
     $requestHeaders = @{ Authorization = "Bearer $OtherMediaServerApiKey" }
     if ($Profile) { $requestHeaders['X-Profile-Id'] = $global:SiloProfileId }
+    if ($Body) { $requestHeaders['Content-Type'] = 'application/json' }
+    if ($null -eq $global:SiloMinIntervalMs) { $global:SiloMinIntervalMs = 0 }
+    if ($null -eq $global:SiloRateLimitRetries) { $global:SiloRateLimitRetries = 0 }
     $attempt = 0
     while ($true) {
+        if ($attempt -eq 0 -and $global:SiloMinIntervalMs -gt 0 -and $global:SiloNextRequestUtc) {
+            $waitMs = [int][Math]::Ceiling(($global:SiloNextRequestUtc - [DateTime]::UtcNow).TotalMilliseconds)
+            if ($waitMs -gt 0) {
+                Start-Sleep -Milliseconds $waitMs
+            }
+        }
+        if ($global:SiloMinIntervalMs -gt 0) {
+            $global:SiloNextRequestUtc = [DateTime]::UtcNow.AddMilliseconds($global:SiloMinIntervalMs)
+        }
         try {
-            return Invoke-RestMethod -Uri $uri -Headers $requestHeaders -Method Get -MaximumRedirection 0 -TimeoutSec 45 -ErrorAction Stop
+            $irmParams = @{
+                Uri = $uri
+                Headers = $requestHeaders
+                Method = $Method
+                MaximumRedirection = 0
+                TimeoutSec = 45
+                ErrorAction = 'Stop'
+            }
+            if ($Body) { $irmParams['Body'] = $Body }
+            return Invoke-RestMethod @irmParams
         } catch {
-            $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+            $response = $_.Exception.Response
+            $status = if ($response) { [int]$response.StatusCode } else { 0 }
             # Reads are idempotent, so rate-limited requests can be retried safely
             if ($status -eq 429 -and $attempt -lt 5) {
                 $attempt++
-                $retryAfter = $_.Exception.Response.Headers.RetryAfter.Delta.TotalSeconds
-                $delay = if ($retryAfter -gt 0) { [Math]::Min([int][Math]::Ceiling($retryAfter), 60) } else { 2 * $attempt }
-                Write-Entry -Subtext "Silo rate limit hit at $Path. Retrying in ${delay}s... (Attempt $attempt/5)" -Path $global:configLogging -Color Yellow -log Warning
+                $global:SiloRateLimitRetries++
+                $retryAfter = 0
+                if ($response.Headers -and $response.Headers.RetryAfter) {
+                    if ($response.Headers.RetryAfter.Delta) {
+                        $retryAfter = $response.Headers.RetryAfter.Delta.TotalSeconds
+                    } elseif ($response.Headers.RetryAfter.Date) {
+                        $retryAfter = ($response.Headers.RetryAfter.Date.UtcDateTime - [DateTime]::UtcNow).TotalSeconds
+                    }
+                }
+                $delay = if ($retryAfter -gt 0) { [Math]::Min([int][Math]::Ceiling($retryAfter), 60) } else { [Math]::Min(2 * $attempt, 60) }
+                if ($global:SiloMinIntervalMs -le 0) {
+                    $global:SiloMinIntervalMs = 250
+                    Write-Entry -Subtext "Silo rate limit hit; enabling adaptive request pacing (250ms between requests) and retrying automatically." -Path $global:configLogging -Color Cyan -log Info
+                } else {
+                    $global:SiloMinIntervalMs = [Math]::Min($global:SiloMinIntervalMs + 100, 1000)
+                    if ($attempt -ge 2) {
+                        Write-Entry -Subtext "Silo rate limit hit at $Path. Retrying in ${delay}s... (Attempt $attempt/5, pacing: $($global:SiloMinIntervalMs)ms)" -Path $global:configLogging -Color Yellow -log Warning
+                    } else {
+                        Write-Entry -Subtext "Silo rate limit hit at $Path. Retrying in ${delay}s... (Attempt $attempt/5, pacing: $($global:SiloMinIntervalMs)ms)" -Path $global:configLogging -Color White -log Debug
+                    }
+                }
+                $global:SiloNextRequestUtc = [DateTime]::UtcNow.AddSeconds($delay)
                 Start-Sleep -Seconds $delay
                 continue
             }
@@ -57,6 +98,122 @@ function Resolve-SiloArtworkUrl {
     return $resolved.AbsoluteUri
 }
 
+function Get-SiloItemsBatchMap {
+    param([string[]]$ContentIds, [string]$LibraryId = '')
+    $map = @{}
+    if (-not $ContentIds -or $ContentIds.Count -eq 0) { return $map }
+    $chunkSize = 100
+    for ($offset = 0; $offset -lt $ContentIds.Count; $offset += $chunkSize) {
+        $end = [Math]::Min($offset + $chunkSize - 1, $ContentIds.Count - 1)
+        $chunk = @($ContentIds[$offset..$end])
+        $payload = @{ ids = $chunk }
+        if ($LibraryId) { $payload['library_id'] = $LibraryId }
+        $body = $payload | ConvertTo-Json -Compress
+        $resp = Invoke-SiloApi -Path '/catalog/items/batch' -Query @{ image_size = 'original' } -Method 'Post' -Body $body -Profile
+        if ($resp -and $resp.items) {
+            foreach ($entry in $resp.items) {
+                if ($entry.content_id) {
+                    $map[[string]$entry.content_id] = $entry
+                }
+            }
+        }
+    }
+    return $map
+}
+
+function Initialize-SiloSession {
+    $info = Invoke-SiloApi -Path '/system/info'
+    if ($info.api_major -ne 2) { throw 'Silo API v2 is required.' }
+    if (-not $global:SiloProfileId) {
+        $profiles = @(Get-SiloCollection -Path '/profiles')
+        $primary = @($profiles | Where-Object is_primary)
+        if ($primary.Count -eq 1) { $global:SiloProfileId = [string]$primary[0].id }
+        elseif ($profiles.Count -eq 1) { $global:SiloProfileId = [string]$profiles[0].id }
+        else { throw 'Set SiloProfileId to the primary household profile.' }
+    }
+    $global:SiloItems = @{}
+    $global:SiloItemsById = @{}
+    $global:SiloEpisodesBySeriesLib = @{}
+    $global:SiloEpisodeByKey = @{}
+    $global:SiloSeasons = @{}
+    $libraries = [System.Collections.Generic.List[object]]::new()
+    foreach ($library in (Get-SiloCollection -Path '/user/libraries')) {
+        if ($library.type -notin @('movies', 'series') -or $library.name -in $LibstoExclude) { continue }
+        $libraries.Add([pscustomobject]@{
+            Name = $library.name; ItemId = [string]$library.id
+            CollectionType = if ($library.type -eq 'movies') { 'movies' } else { 'tvshows' }
+            Locations = @()
+        })
+    }
+    $global:SiloLibraries = $libraries.ToArray()
+    Write-Entry -Message "Silo $($info.server_version): $($libraries.Count) libraries available (fast session mode)." -Path $global:configLogging -Color Cyan -log Info
+    return $info
+}
+
+function Resolve-SiloArrItemFast {
+    param([hashtable]$Trigger)
+    $isShow = $Trigger['arr_platform'] -eq 'Sonarr'
+    $siloType = if ($isShow) { 'series' } else { 'movie' }
+    $refs = [System.Collections.Generic.List[hashtable]]::new()
+    $tvdb = if ($isShow) { $Trigger['arr_series_tvdb'] } else { $Trigger['arr_movie_tvdb'] }
+    $tmdb = if ($isShow) { $Trigger['arr_series_tmdb'] } else { $Trigger['arr_movie_tmdb'] }
+    $imdb = if ($isShow) { $Trigger['arr_series_imdb'] } else { $Trigger['arr_movie_imdb'] }
+    if ($tvdb) { $refs.Add(@{ tvdb_id = [string]$tvdb }) }
+    if ($imdb) { $refs.Add(@{ imdb_id = [string]$imdb }) }
+    if ($tmdb) { $refs.Add(@{ tmdb_id = [string]$tmdb; type = $siloType }) }
+    if ($refs.Count -eq 0) { return $false }
+
+    $body = @{ items = $refs.ToArray() } | ConvertTo-Json -Depth 4 -Compress
+    $lookup = Invoke-SiloApi -Path '/admin/catalog/items/lookup' -Method 'Post' -Body $body
+    $matchedRows = @($lookup.items | Where-Object { $_.type -eq $siloType })
+    if ($matchedRows.Count -eq 0) { return $false }
+
+    $libById = @{}
+    foreach ($lib in @($global:SiloLibraries)) { $libById[[string]$lib.ItemId] = $lib }
+
+    $loaded = 0
+    foreach ($row in $matchedRows) {
+        $encodedId = [uri]::EscapeDataString([string]$row.content_id)
+        $targetLibIds = @($row.library_ids | Where-Object { $libById.ContainsKey([string]$_) })
+        if ($targetLibIds.Count -eq 0) { continue }
+        $detail = Invoke-SiloApi -Path "/catalog/items/$encodedId" -Query @{ image_size = 'original' } -Profile
+        $allFiles = @(Get-SiloCollection -Path "/admin/items/$encodedId/files" -Query @{ limit = 200 })
+        if ($isShow) {
+            foreach ($season in (Get-SiloCollection -Path "/catalog/series/$encodedId/seasons" -Query @{ image_size = 'original' } -Profile)) {
+                $global:SiloSeasons["$($row.content_id):$($season.season_number)"] = $season
+            }
+        }
+        foreach ($libId in $targetLibIds) {
+            $lib = $libById[[string]$libId]
+            $file = $allFiles | Where-Object { [string]$_.library_id -eq [string]$libId } | Select-Object -Last 1
+            $path = $file.file_path
+            $root = $file.observed_root_path
+            if ($isShow) {
+                $path = @($detail.folder_paths)[0]
+                $root = $path
+            }
+            $libraryRoot = if ($root) { ($root -replace '\\', '/') -replace '/[^/]+/?$', '' } else { '' }
+            $item = [pscustomobject]@{
+                Id = [string]$row.content_id; Name = $row.title; OriginalTitle = $detail.original_title
+                Type = if ($isShow) { 'Series' } else { 'Movie' }; ProductionYear = $row.year; Path = $path; Overview = $detail.overview
+                ProviderIds = @{ Imdb = $row.imdb_id; Tmdb = $row.tmdb_id; Tvdb = $row.tvdb_id }
+                ImageTags = @{ Primary = (Resolve-SiloArtworkUrl $detail.poster_url); Logo = (Resolve-SiloArtworkUrl $detail.logo_url) }
+                BackdropImageTags = @((Resolve-SiloArtworkUrl $detail.backdrop_url))
+                Width = 0; Height = 0; MediaStreams = @()
+                SiloLibraryId = [string]$lib.ItemId; SiloLibraryName = $lib.Name; SiloLibraryRoot = $libraryRoot
+            }
+            $global:SiloItems["$($lib.ItemId):$($row.content_id)"] = $item
+            $global:SiloItemsById[$item.Id] = $item
+            $loaded++
+        }
+    }
+    if ($loaded -gt 0) {
+        Write-Entry -Message "Silo fast lookup resolved $loaded item(s) without scanning full catalog." -Path $global:configLogging -Color Cyan -log Info
+        return $true
+    }
+    return $false
+}
+
 function Initialize-SiloCatalog {
     $info = Invoke-SiloApi -Path '/system/info'
     if ($info.api_major -ne 2) { throw 'Silo API v2 is required.' }
@@ -68,6 +225,9 @@ function Initialize-SiloCatalog {
         else { throw 'Set SiloProfileId to the primary household profile.' }
     }
     $global:SiloItems = @{}
+    $global:SiloItemsById = @{}
+    $global:SiloEpisodesBySeriesLib = @{}
+    $global:SiloEpisodeByKey = @{}
     $global:SiloSeasons = @{}
     $libraries = [System.Collections.Generic.List[object]]::new()
     foreach ($library in (Get-SiloCollection -Path '/user/libraries')) {
@@ -80,9 +240,25 @@ function Initialize-SiloCatalog {
                 $global:SiloSeasons["$($row.content_id):$($season.season_number)"] = $season
             }
         }
+        # Batch-fetch episode artwork/metadata (up to 100 per POST) to avoid thousands of per-episode GET requests
+        $episodeIds = @($rows | Where-Object type -eq 'episode' | ForEach-Object { [string]$_.content_id } | Select-Object -Unique)
+        $episodeBatchMap = @{}
+        if ($episodeIds.Count -gt 0) {
+            try {
+                $episodeBatchMap = Get-SiloItemsBatchMap -ContentIds $episodeIds -LibraryId ([string]$library.id)
+            } catch {
+                Write-Entry -Subtext "Silo batch endpoint unavailable for library '$($library.name)'; falling back to per-episode requests." -Path $global:configLogging -Color Yellow -log Warning
+                $episodeBatchMap = @{}
+            }
+        }
         foreach ($row in $rows) {
             $encodedId = [uri]::EscapeDataString([string]$row.content_id)
-            $detail = Invoke-SiloApi -Path "/catalog/items/$encodedId" -Query @{ image_size = 'original' } -Profile
+            $detail = if ($row.type -eq 'episode' -and $episodeBatchMap.ContainsKey([string]$row.content_id)) {
+                $episodeBatchMap[[string]$row.content_id]
+            } else {
+                Invoke-SiloApi -Path "/catalog/items/$encodedId" -Query @{ image_size = 'original' } -Profile
+            }
+            $episodeStillUrl = if ($detail.still_url) { $detail.still_url } elseif ($detail.poster_is_episode_still -eq $false) { $null } else { $detail.poster_url }
             $files = if ($row.type -eq 'episode') { @() } else {
                 @(Get-SiloCollection -Path "/admin/items/$encodedId/files" -Query @{ limit = 200 } | Where-Object { $_.library_id -eq $library.id })
             }
@@ -110,7 +286,7 @@ function Initialize-SiloCatalog {
                 Id = [string]$row.content_id; Name = $row.title; OriginalTitle = $detail.original_title
                 Type = $type; ProductionYear = $row.year; Path = $path; Overview = $detail.overview
                 ProviderIds = @{ Imdb = $row.imdb_id; Tmdb = $row.tmdb_id; Tvdb = $row.tvdb_id }
-                ImageTags = @{ Primary = (Resolve-SiloArtworkUrl $(if ($detail.still_url) { $detail.still_url } else { $detail.poster_url })); Logo = (Resolve-SiloArtworkUrl $detail.logo_url) }
+                ImageTags = @{ Primary = (Resolve-SiloArtworkUrl $(if ($row.type -eq 'episode') { $episodeStillUrl } elseif ($detail.still_url) { $detail.still_url } else { $detail.poster_url })); Logo = (Resolve-SiloArtworkUrl $detail.logo_url) }
                 BackdropImageTags = @((Resolve-SiloArtworkUrl $detail.backdrop_url))
                 Width = if ($height) { [int]($height * 16 / 9) } else { 0 }; Height = $height
                 MediaStreams = @([pscustomobject]@{ Type = 'Video'; VideoRangeType = $range; Width = 0; Height = $height })
@@ -120,6 +296,19 @@ function Initialize-SiloCatalog {
                 SiloLibraryId = [string]$library.id; SiloLibraryName = $library.name; SiloLibraryRoot = $libraryRoot
             }
             $global:SiloItems["$($library.id):$($row.content_id)"] = $item
+            if (-not $global:SiloItemsById.ContainsKey($item.Id)) {
+                $global:SiloItemsById[$item.Id] = $item
+            }
+            if ($type -eq 'Episode' -and $item.SeriesId) {
+                $seriesLibKey = "$($item.SiloLibraryId):$($item.SeriesId)"
+                if (-not $global:SiloEpisodesBySeriesLib.ContainsKey($seriesLibKey)) {
+                    $global:SiloEpisodesBySeriesLib[$seriesLibKey] = [System.Collections.Generic.List[object]]::new()
+                }
+                $global:SiloEpisodesBySeriesLib[$seriesLibKey].Add($item)
+                if ($null -ne $item.ParentIndexNumber -and $null -ne $item.IndexNumber) {
+                    $global:SiloEpisodeByKey["$seriesLibKey`:$([int]$item.ParentIndexNumber)`:$([int]$item.IndexNumber)"] = $item
+                }
+            }
         }
         $libraries.Add([pscustomobject]@{
             Name = $library.name; ItemId = [string]$library.id
@@ -128,21 +317,38 @@ function Initialize-SiloCatalog {
         })
     }
     $global:SiloLibraries = $libraries.ToArray()
-    Write-Entry -Message "Silo $($info.server_version): $($libraries.Count) libraries available." -Path $global:configLogging -Color Cyan -log Info
+    $pacingSummary = if ($global:SiloRateLimitRetries -gt 0) { " (adaptive pacing: $($global:SiloMinIntervalMs)ms, $($global:SiloRateLimitRetries) rate-limit retries handled)" } else { '' }
+    Write-Entry -Message "Silo $($info.server_version): $($libraries.Count) libraries available.$pacingSummary" -Path $global:configLogging -Color Cyan -log Info
 }
 
 function Get-SiloArrEntries {
     param([hashtable]$Trigger)
+    $fastResolved = $false
+    if ($global:SiloItems.Count -eq 0) {
+        try { $fastResolved = Resolve-SiloArrItemFast -Trigger $Trigger }
+        catch {
+            Write-Entry -Subtext "Silo fast lookup failed ($($_.Exception.Message)); falling back to full catalog scan." -Path $global:configLogging -Color Yellow -log Warning
+            $fastResolved = $false
+        }
+        if (-not $fastResolved) { Initialize-SiloCatalog }
+    }
     $isShow = $Trigger['arr_platform'] -eq 'Sonarr'
     if ($Trigger['arr_platform'] -notin @('Sonarr', 'Radarr')) { throw 'Unsupported Silo Arr platform.' }
     $title = if ($isShow) { $Trigger['arr_series_title'] } else { $Trigger['arr_movie_title'] }
     $year = if ($isShow) { $Trigger['arr_sonarr_series_year'] } else { $Trigger['arr_movie_year'] }
     $arrPath = if ($isShow) { $Trigger['arr_series_path'] } else { $Trigger['arr_movie_path'] }
     $nativeType = if ($isShow) { 'Series' } else { 'Movie' }
-    $items = @($global:SiloItems.Values | Where-Object {
-        $_.Type -eq $nativeType -and $_.Name -eq $title -and $_.SiloLibraryName -notin $LibstoExclude -and
-        ((-not $year) -or $_.ProductionYear -eq $year)
-    })
+    if ($fastResolved) {
+        # Exact match already resolved by external provider IDs; avoid failing on localized title differences
+        $items = @($global:SiloItems.Values | Where-Object {
+            $_.Type -eq $nativeType -and $_.SiloLibraryName -notin $LibstoExclude
+        })
+    } else {
+        $items = @($global:SiloItems.Values | Where-Object {
+            $_.Type -eq $nativeType -and $_.Name -eq $title -and $_.SiloLibraryName -notin $LibstoExclude -and
+            ((-not $year) -or $_.ProductionYear -eq $year)
+        })
+    }
     if ($arrPath) {
         $folder = (($arrPath -replace '\\', '/').TrimEnd('/') -split '/')[-1]
         $pathMatches = @($items | Where-Object {
@@ -205,10 +411,12 @@ function Get-SiloArtworkEntries {
                 [pscustomobject]@{ Id = $season.content_id; MediaType = 'Season'; Type = 'season'; ImageType = 'Primary'
                     Url = (Resolve-SiloArtworkUrl $season.poster_url); Path = (Join-Path $directory $filename) }
             }
-            foreach ($episode in ($global:SiloItems.Values | Where-Object {
-                $_.Type -eq 'Episode' -and $_.SeriesId -eq $item.Id -and $_.SiloLibraryId -eq $item.SiloLibraryId -and
-                $null -ne $_.ParentIndexNumber -and $null -ne $_.IndexNumber
-            })) {
+            $seriesLibKey = "$($item.SiloLibraryId):$($item.Id)"
+            $seriesEpisodes = if ($global:SiloEpisodesBySeriesLib -and $global:SiloEpisodesBySeriesLib.ContainsKey($seriesLibKey)) {
+                $global:SiloEpisodesBySeriesLib[$seriesLibKey]
+            } else { @() }
+            foreach ($episode in $seriesEpisodes) {
+                if ($null -eq $episode.ParentIndexNumber -or $null -eq $episode.IndexNumber) { continue }
                 $snum = '{0:D2}' -f [int]$episode.ParentIndexNumber
                 $epnum = '{0:D2}' -f [int]$episode.IndexNumber
                 $filename = if ($LibraryFolders -eq 'true') { "S${snum}E${epnum}.jpg" } else { "$($folder)_S${snum}E${epnum}.jpg" }
@@ -272,7 +480,11 @@ function Invoke-SiloArtworkRestore {
 
 function Reset-SiloArtwork {
     param([string]$ItemId, [ValidateSet('poster', 'backdrop', 'logo', 'still')][string]$Type = 'poster')
-    $item = $global:SiloItems.Values | Where-Object Id -eq $ItemId | Select-Object -First 1
+    $item = if ($global:SiloItemsById -and $global:SiloItemsById.ContainsKey($ItemId)) {
+        $global:SiloItemsById[$ItemId]
+    } else {
+        $global:SiloItems.Values | Where-Object Id -eq $ItemId | Select-Object -First 1
+    }
     $knownSeason = $global:SiloSeasons.Values | Where-Object { [string]$_.content_id -eq $ItemId } | Select-Object -First 1
     if ($item.Type -notin @('Movie', 'Series', 'Episode') -and -not $knownSeason) { throw 'Silo reset requires a known movie, show, season or episode.' }
     if ($item.Type -eq 'Episode' -and $Type -ne 'still') { throw 'Silo episode reset requires type still.' }
@@ -290,7 +502,22 @@ function Reset-SiloArtwork {
 }
 
 function Invoke-SiloPlexMirror {
-    if ($UseSilo -ne 'true' -or -not $PlexUrl -or -not $PlexToken) { throw 'Plex-to-Silo sync requires Silo enabled and Plex URL/token configured.' }
+    $OtherMediaServerUrl = [string]$config.SiloPart.SiloUrl
+    $OtherMediaServerApiKey = [string]$config.ApiPart.SiloAPIKey
+    $global:SiloProfileId = $config.SiloPart.SiloProfileId
+    $LibstoExclude = $config.SiloPart.LibstoExclude
+    if ($OtherMediaServerApiKey) {
+        $global:OtherMediaServerHeaders = @{ Authorization = "Bearer $OtherMediaServerApiKey" }
+    }
+    if (-not $PlexUrl -or -not $PlexToken) {
+        throw 'Plex-to-Silo sync requires Plex URL and token configured.'
+    }
+    if (-not $OtherMediaServerUrl -or -not $OtherMediaServerApiKey) {
+        throw 'Plex-to-Silo sync requires Silo URL and API key configured.'
+    }
+    if (-not $global:SiloItems -or $global:SiloItems.Count -eq 0) {
+        Initialize-SiloCatalog
+    }
     $global:Mode = 'syncsilo'
     $sourceItems = [System.Collections.Generic.List[object]]::new()
     [xml]$sourceLibraries = CheckPlexAccess -PlexUrl $PlexUrl
@@ -332,10 +559,10 @@ function Invoke-SiloPlexMirror {
                 }
                 [xml]$epChildren = (Invoke-PlexWebRequest -Uri "$PlexUrl/library/metadata/$($season.ratingKey)/children" -Headers @{ 'X-Plex-Token' = $PlexToken }).Content
                 foreach ($ep in $epChildren.MediaContainer.Video) {
-                    $nativeEpisode = $global:SiloItems.Values | Where-Object {
-                        $_.Type -eq 'Episode' -and $_.SeriesId -eq $item.Id -and $_.SiloLibraryId -eq $item.SiloLibraryId -and
-                        [int]$_.ParentIndexNumber -eq [int]$season.index -and [int]$_.IndexNumber -eq [int]$ep.index
-                    } | Select-Object -First 1
+                    $epLookupKey = "$($item.SiloLibraryId):$($item.Id):$([int]$season.index):$([int]$ep.index)"
+                    $nativeEpisode = if ($global:SiloEpisodeByKey -and $global:SiloEpisodeByKey.ContainsKey($epLookupKey)) {
+                        $global:SiloEpisodeByKey[$epLookupKey]
+                    } else { $null }
                     if ($nativeEpisode) {
                         $targets.Add(@{ Id = $nativeEpisode.Id; Source = $ep; Current = @{ Still = $nativeEpisode.ImageTags.Primary } })
                     }
@@ -383,7 +610,11 @@ function Complete-SiloRun {
 
 function Send-SiloArtwork {
     param([string]$ItemId, [string]$ImageType, [string]$ImagePath)
-    $item = $global:SiloItems.Values | Where-Object Id -eq $ItemId | Select-Object -First 1
+    $item = if ($global:SiloItemsById -and $global:SiloItemsById.ContainsKey($ItemId)) {
+        $global:SiloItemsById[$ItemId]
+    } else {
+        $global:SiloItems.Values | Where-Object Id -eq $ItemId | Select-Object -First 1
+    }
     $isEpisode = ($item.Type -eq 'Episode' -or $ItemId -match '^episode[-:]')
     $knownSeason = $global:SiloSeasons.Values | Where-Object { [string]$_.content_id -eq $ItemId } | Select-Object -First 1
     if ($item.Type -notin @('Movie', 'Series', 'Episode') -and -not $knownSeason -and -not $isEpisode) { throw 'Silo artwork target is not a known movie, show, season or episode.' }

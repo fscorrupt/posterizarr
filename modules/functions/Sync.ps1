@@ -180,7 +180,7 @@ function SyncPlexArtwork {
     Write-Entry -Subtext "Uploading new artwork to Jelly/Emby for: $title" -Path $global:configLogging -Color White -log Info
 
     if ($imageType -eq 'Backdrop') {
-        $isExclusive = ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ReplaceThumbwithBackdropExclusively -eq 'true')
+        $isExclusive = ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ReplaceThumbwithBackdropExclusively -eq 'true' -and $global:ThumbAssets -ne 'true')
         
         if (-not $isExclusive -and -not $destinationImageMissing) {
             try {
@@ -204,7 +204,7 @@ function SyncPlexArtwork {
             }
         }
 
-        if ($global:ReplaceThumbwithBackdrop -eq 'true') {
+        if ($global:ReplaceThumbwithBackdrop -eq 'true' -and $global:ThumbAssets -ne 'true') {
             $thumbapiUrl = $DestUrl -replace '/Backdrop/?$', '/Thumb/'
             try {
                 $imageBase64 = [Convert]::ToBase64String($remoteImageBytes)

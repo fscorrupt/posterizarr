@@ -162,6 +162,7 @@ function LogViewer() {
   const reconnectTimeoutRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
   const currentLogFileRef = useRef(null); // Set to null initially
+  const wsConnectSeqRef = useRef(0);
   const isInitialLoad = useRef(true); // Prevent useEffect [selectedLog] from firing on init
   const logBufferRef = useRef([]);
   const parseLogLine = (line) => {
@@ -468,7 +469,7 @@ function LogViewer() {
     setIsReconnecting(false);
   };
 
-  const connectWebSocket = (logFile, isReconnect = false) => {
+  const connectWebSocket = async (logFile, isReconnect = false) => {
     if (!logFile) {
       console.warn("WebSocket connection skipped: no log file selected.");
       return;
@@ -486,10 +487,25 @@ function LogViewer() {
     }
 
     disconnectWebSocket();
+    const connectSeq = ++wsConnectSeqRef.current;
 
     try {
-      const wsURL = getWebSocketURL(logFile, isReconnect);
-      console.log(`Connecting to WebSocket: ${wsURL}`);
+      let wsURL = getWebSocketURL(logFile, isReconnect);
+      try {
+        const tokenRes = await fetch(`${API_URL}/auth/ws-token`, { method: "POST" });
+        if (tokenRes.status === 401) {
+          setConnected(false);
+          return;
+        }
+        if (tokenRes.ok) {
+          const tokenData = await tokenRes.json();
+          if (tokenData.auth_required && tokenData.token) {
+            wsURL += `&token=${encodeURIComponent(tokenData.token)}`;
+          }
+        }
+      } catch (e) {}
+      if (connectSeq !== wsConnectSeqRef.current) return;
+      console.log(`Connecting to WebSocket for log: ${logFile}`);
       const ws = new WebSocket(wsURL);
       currentLogFileRef.current = logFile;
 

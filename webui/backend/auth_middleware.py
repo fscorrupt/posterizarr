@@ -161,6 +161,7 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
             "/api/dynamic-overlays/sample-image",
             "/api/dynamic-overlays/custom-preview-image",
             "/api/dynamic-overlays/dry-run-preview/",
+            "/api/dynamic-overlays/silo-overlay-image/",
             "/poster_assets/",
             "/manual_poster_assets/",
             "/backup_assets/",
@@ -221,10 +222,21 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
             }
         )
 
-# Helper function for main.py (Standalone)
+# Helper functions for main.py (Standalone)
+def _verify_password_value(plain_password: str, hashed_password: str) -> bool:
+    if not hashed_password:
+        return False
+    if secrets.compare_digest(plain_password, hashed_password):
+        return True
+    try:
+        return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))
+    except (ValueError, Exception):
+        return False
+
+
 def load_auth_config(config_path: Path) -> dict:
-    """Helper for main.py to check auth status without instantiating middleware"""
-    default_config = {"enabled": False}
+    """Helper for main.py to check auth status and credentials without instantiating middleware"""
+    default_config = {"enabled": False, "username": "admin", "password_hash": ""}
     try:
         if not config_path.exists():
             return default_config
@@ -232,11 +244,41 @@ def load_auth_config(config_path: Path) -> dict:
         with open(config_path, "r", encoding="utf-8") as f:
             config = json.load(f)
 
-        # Check both locations
-        val_root = config.get("basicAuthEnabled")
-        val_nested = config.get("WebUI", {}).get("basicAuthEnabled")
+        webui = config.get("WebUI", {}) if isinstance(config.get("WebUI"), dict) else {}
+        enabled_nested = webui.get("basicAuthEnabled")
+        user_nested = webui.get("basicAuthUsername")
+        pass_nested = webui.get("basicAuthPassword")
 
-        enabled = val_root if val_root is not None else val_nested
-        return {"enabled": str(enabled).lower() in ["true", "1", "yes"]}
+        enabled_root = config.get("basicAuthEnabled")
+        user_root = config.get("basicAuthUsername")
+        pass_root = config.get("basicAuthPassword")
+
+        enabled_val = enabled_root if enabled_root is not None else enabled_nested
+        user_val = user_root if user_root is not None else (user_nested or "admin")
+        pass_val = pass_root if pass_root is not None else (pass_nested or "posterizarr")
+        return {
+            "enabled": str(enabled_val).lower() in ["true", "1", "yes"],
+            "username": str(user_val).strip(),
+            "password_hash": str(pass_val).strip(),
+        }
     except Exception:
         return default_config
+
+
+def verify_basic_auth_header(auth_header: str, config_path: Path) -> bool:
+    """Verify an Authorization: Basic header against the current config."""
+    if not auth_header or not auth_header.lower().startswith("basic "):
+        return False
+    cfg = load_auth_config(config_path)
+    if not cfg.get("enabled"):
+        return True
+    try:
+        b64_part = auth_header.split(" ", 1)[1].strip()
+        creds = base64.b64decode(b64_part).decode("utf-8")
+        u, p = creds.split(":", 1)
+        return (
+            secrets.compare_digest(u.strip(), cfg["username"])
+            and _verify_password_value(p, cfg["password_hash"])
+        )
+    except Exception:
+        return False

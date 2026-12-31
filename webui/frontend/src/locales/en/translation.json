@@ -76,7 +76,8 @@
       "simklRequired": "AniMetaFill needs a SIMKL Client ID configured on this installation.",
       "imdbDownload": "Download the local IMDb dataset separately; its index is not included.",
       "noLibraries": "No destination libraries are available. Refresh the libraries for your configured media server first.",
-      "unknown": "Some imported features may need local credentials or additional data. Review the destination settings."
+      "unknown": "Some imported features may need local credentials or additional data. Review the destination settings.",
+      "siloOverlaysIncluded": "This bundle includes global Silo live badge/overlay settings. Enabling the import option will overwrite your Silo overlay configuration."
     },
     "fetchDependencies": "Automatically download missing official Kometa dependencies (defaults, images, and fonts)",
     "fetchDependenciesMissing": "{{missing}} of {{total}} official Kometa files missing locally ({{defaults}} defaults, {{images}} images, {{fonts}} fonts).",
@@ -88,7 +89,14 @@
     "partialDepsTitle": "Bundle imported with missing dependencies",
     "partialDepsSummary": "The overlay bundle was imported in Dry Run ({{downloaded}} downloaded, {{failed}} failed). You can retry missing files later in the Dynamic Overlays configuration.",
     "failedDependencies": "Failed dependency downloads",
-    "doneReload": "Done & reload"
+    "doneReload": "Done & reload",
+    "applySiloOverlays": "Apply included Silo live badge settings ({{count}} active badges) — overwrites global Silo overlay configuration.",
+    "siloAdminRequiredHint": "Requires a Silo API key with admin permissions to upload custom badge icons and update global overlay settings.",
+    "siloImportFailedTitle": "Silo overlay settings were not applied",
+    "siloImportAdminRequired": "Your Silo API key does not have admin permissions. Configure an admin API key in Silo settings to push live badge settings and icons.",
+    "siloImportInactive": "Silo is not active on this installation, so the Silo overlay settings were skipped.",
+    "siloImportFailed": "Could not push overlay settings to Silo: {{error}}",
+    "siloImportPartialImages": "Silo overlay settings applied, but {{failed}} badge image(s) failed to upload ({{uploaded}} uploaded)."
   },
   "imdbDataset": {
     "help": {
@@ -439,7 +447,9 @@
       "autoResyncEnabled": "Auto-resync enabled",
       "manualSyncOnly": "Manual sync only",
       "regenerateTitles": "Recreate artwork when titles change",
-      "regenerateTitlesDescription": "Automatic checks run at the configured background interval. Existing ImageChoices review candidates are not recreated automatically."
+      "regenerateTitlesDescription": "Automatic checks run at the configured background interval. Existing ImageChoices review candidates are not recreated automatically.",
+      "additionalTargetsTitle": "Additional Overlay Push Targets",
+      "additionalTargetsDescription": "Push overlaid artwork to extra configured media servers using their URL and API key from Settings."
     },
     "episodeTitles": {
       "title": "Asset Title Review",
@@ -577,6 +587,71 @@
         "fast_run_failed": "Normal Run could not start or complete. Local originals were restored.",
         "not_completed": "Recreation or upload did not complete"
       }
+    },
+    "sync": {
+      "additionalTargetsHint": "To push overlays to extra media servers too, configure them under",
+      "manageAdditionalTargets": "Additional Overlay Push Targets"
+    },
+    "genres": {
+      "presetLabel": "Genre",
+      "presetDesc": "Primary or prioritized genre badge, with optional inline rating (e.g. Adventure • ★ 8.3)",
+      "cardTitle": "Genre Badge",
+      "cardSubtitle": "Display the primary genre or a prioritized genre list, optionally combined with a star rating.",
+      "modeLabel": "Selection Mode",
+      "modePrimary": "Primary genre (default)",
+      "modePriority": "Priority list",
+      "priorityLabel": "Priority Order (comma-separated)",
+      "priorityPlaceholder": "Horror, Sci-Fi, Comedy",
+      "fallbackLabel": "Fill remaining slots with primary genres",
+      "maxGenresLabel": "Max Genres",
+      "separatorLabel": "Genre Separator",
+      "includeRatingLabel": "Include Star Rating (e.g. Adventure • ★ 8.3)",
+      "ratingSourceLabel": "Rating Source",
+      "bulletLabel": "Bullet Separator",
+      "positionLabel": "Position",
+      "offsetXLabel": "Offset X",
+      "offsetYLabel": "Offset Y",
+      "fontSizeLabel": "Font Size",
+      "fontColorLabel": "Text Color",
+      "starColorLabel": "Star Color",
+      "backColorLabel": "Background Color",
+      "levelLabel": "Builder Level"
+    },
+    "languageUpgrades": {
+      "title": "Target Language Upgrade Actions",
+      "description": "Optionally trigger notifications, media server labels/tags, or Jellyfin/Emby DateCreated bumps per library when a target audio language is newly added.",
+      "noLibraries": "No libraries detected yet. Configure libraries in the Visual Studio tab or run a scan first.",
+      "targetLanguagesLabel": "Target languages (ISO codes, e.g. de, en, fr)",
+      "notifyTitle": "Notification",
+      "notifyDesc": "Grouped Discord / Apprise alert.",
+      "labelTitle": "Label / Tag",
+      "labelDesc": "Plex, Jellyfin & Emby. Supports {LANG}.",
+      "expiryTitle": "Expiry in days (0 = never)",
+      "daysShort": "d",
+      "dateBumpTitle": "Bump DateCreated",
+      "dateBumpDesc": "Jellyfin / Emby only. Moves item to Recently Added.",
+      "viewActivity": "View Recent Upgrades & Active Labels",
+      "cleanupButton": "Clean Up Expired Labels",
+      "cleanupDone": "Removed {{count}} expired label(s).",
+      "noActivity": "No target-language upgrades or active labels recorded yet.",
+      "activeLabelsHeading": "Active Labels",
+      "recentEventsHeading": "Recent Upgrades"
+    },
+    "siloLiveBadges": {
+      "toggle": "Silo live badges",
+      "collisionTitle": "Silo Live Badge Overlap Detected",
+      "duplicateLabel": "Duplicate badges:",
+      "positionLabel": "Zone conflicts:"
+    },
+    "siloBadgeImporter": {
+      "title": "Import Custom Badges from Silo",
+      "description": "Downloads selected Silo badge icons into Overlayfiles/dynamic_overlays/images/silo/ for use in Visual Studio.",
+      "selectAll": "Select All",
+      "deselectAll": "Deselect All",
+      "importButton": "Import ({{count}})",
+      "overwrite": "Overwrite existing files with the same name",
+      "done": "Imported {{imported}} badge(s) ({{skipped}} skipped).",
+      "failed": "Import failed."
     }
   },
   "runModes": {
@@ -1472,7 +1547,10 @@
     },
     "openOverview": "Overview",
     "openHistory": "History",
-    "openPlanner": "Planner"
+    "openPlanner": "Planner",
+    "dynamicOverlaysDryRunTitle": "Dynamic Overlays is in Dry Run mode",
+    "dynamicOverlaysDryRunDesc": "Direct media server uploads are suppressed while Dynamic Overlays is enabled, and Dry Run prevents pushing anything to Plex, Emby, Jellyfin, or Silo.",
+    "openDynamicOverlays": "Open Dynamic Overlays"
   },
   "config": {
     "title": "Configuration",
@@ -1818,6 +1896,9 @@
       "backupMode": "<strong>Backup Mode:</strong> Download and backup all existing Plex artwork",
       "automatedCleanup": "<strong>Automated Cleanup:</strong> Removes assets when media is deleted",
       "multipleTriggers": "<strong>Multiple Triggers:</strong> Tautulli, Sonarr, Radarr integration"
+    },
+    "tabs": {
+      "overview": "Overview"
     }
   },
   "gallery": {
@@ -3298,6 +3379,9 @@
       },
       "radarr": {
         "description": "Trigger on movie imports"
+      },
+      "tracearr": {
+        "description": "Trigger via Tracearr JSON webhooks (Plex, Jellyfin, Emby & Silo)"
       }
     },
     "setupSteps": "Setup Steps",
@@ -3616,6 +3700,19 @@
           ]
         }
       ]
+    },
+    "tracearr": {
+      "noteTitle": "Works across Plex, Jellyfin, Emby & Silo",
+      "noteDesc": "Tracearr sends a universal JSON webhook on New media added or Media upgraded. Posterizarr maps the payload into its Arr trigger queue — no volume mapping or extra script required.",
+      "steps": {
+        "open": "Open Tracearr",
+        "openDesc": "Configure a JSON webhook destination in your Tracearr instance.",
+        "nav": "Go to Settings -> Notifications -> Destinations",
+        "type": "Add a new destination and select Webhook (JSON)",
+        "config": "Configuration",
+        "configDesc": "Paste your Posterizarr webhook URL and link it to an automation:",
+        "auth": "Authentication Required"
+      }
     }
   },
   "plexExport": {
@@ -4431,5 +4528,80 @@
       "open": "Open",
       "close": "Close"
     }
+  },
+  "siloEdgeBand": {
+    "button": "Silo Edge Band",
+    "buttonTitle": "Apply the Silo Edge Band badge layout (inspired by Silo — works on Plex, Jellyfin, Emby & Silo)",
+    "title": "Silo Edge Band Layout",
+    "subtitle": "Design inspired by Silo. Works on Plex, Jellyfin, Emby & Silo.",
+    "close": "Close",
+    "empty": "Empty",
+    "noItems": "No items in this band",
+    "topBand": "Top Band (left-aligned)",
+    "bottomBand": "Bottom Band (centered)",
+    "availableItems": "Available items (click to add)",
+    "moveEarlier": "Move earlier",
+    "moveLater": "Move later",
+    "moveToBottom": "Move to Bottom Band",
+    "moveToTop": "Move to Top Band",
+    "remove": "Remove from band",
+    "addToTop": "Add to Top Band",
+    "addToBottom": "Add to Bottom Band",
+    "toBot": "→ Bot",
+    "toTop": "→ Top",
+    "addTop": "+Top",
+    "addBot": "+Bot",
+    "flagsLayout": "Language flags layout",
+    "horizontal": "Horizontal",
+    "vertical": "Vertical",
+    "noOverlap": "No overlap",
+    "overlap35": "Overlap 35%",
+    "overlap50": "Overlap 50%",
+    "ratingSources": "Rating sources",
+    "useKometaIcons": "Use existing Kometa / overlay icons automatically",
+    "useKometaIconsDesc": "Reuses already downloaded PNG/WebP icons (resolution, audio codec, studio, network, ratings) and falls back to crisp text when no icon exists.",
+    "renderPreview": "Render Preview",
+    "rendering": "Rendering...",
+    "cancel": "Cancel",
+    "apply": "Apply Layout",
+    "applying": "Applying...",
+    "previewNote": "Live preview (nothing saved yet)",
+    "previewAlt": "Silo Edge Band preview",
+    "formats": {
+      "movie_poster": "Movie Poster",
+      "show_poster": "Show Poster",
+      "season_poster": "Season",
+      "titlecard": "Titlecard",
+      "backdrop": "Background"
+    },
+    "items": {
+      "resolution": "Resolution",
+      "hdr": "HDR / DV",
+      "audio_codec": "Audio Codec",
+      "video_format": "Source / Version",
+      "edition": "Edition",
+      "aspect_ratio": "Aspect Ratio",
+      "audio_languages": "Audio Languages (Flags)",
+      "subtitle_languages": "Subtitle Languages",
+      "language_count": "Audio Track Count",
+      "age_rating": "Age Rating",
+      "year": "Release Year",
+      "runtime": "Runtime",
+      "status": "Show Status",
+      "studio": "Studio (Movies)",
+      "network": "Network (Shows)",
+      "streaming": "Streaming Service",
+      "ratings": "Ratings"
+    },
+    "bottomRows": "Bottom band rows",
+    "oneRow": "1 row",
+    "twoRows": "2 rows",
+    "topAlign": "Top align",
+    "bottomAlign": "Bottom align",
+    "alignLeft": "Left",
+    "alignCenter": "Center",
+    "alignRight": "Right",
+    "topSize": "Top size",
+    "bottomSize": "Bottom size"
   }
 }

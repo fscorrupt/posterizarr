@@ -21,10 +21,13 @@ import ConfirmDialog from "./ConfirmDialog";
 import ImdbDatasetPanel from "./ImdbDatasetPanel";
 import OverlayBundleTransfer from "./OverlayBundleTransfer";
 import CommunityGallery from "./CommunityGallery";
+import LanguageUpgradeSettingsCard from "./LanguageUpgradeSettingsCard";
+import SiloLiveBadgesOverlay from "./SiloLiveBadgesOverlay";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Layers,
+  Tag,
   Sparkles,
   Heart,
   RefreshCw,
@@ -320,11 +323,15 @@ const AssetPreviewLegend = ({ config, template, showAssetGuides, guideMode, snap
 const DEFAULT_OVERLAY_PRESETS = [
   // User's core favorites
   { id: "runtimes", label: "Media Runtime", desc: "Duration badge (e.g. 124 min) - Recommended for Titlecards / Movies", level: "library_media", category: "Core Overlays" },
+  { id: "genres", label: "Genre", desc: "Primary or prioritized genre badge, with optional inline rating (e.g. Adventure • ★ 8.3)", level: "library", category: "Core Overlays" },
   { id: "languages", label: "Audio Languages", desc: "Flags/badges for available audio tracks (DE, EN, JA, etc.) - Recommended for Titlecards / Movies", level: "library_media", category: "Core Overlays" },
   { id: "aspect", label: "Aspect Ratio", desc: "Video display ratio (1.33, 1.78, 2.35, etc.)", level: "library", category: "Quality & Codecs" },
   { id: "ratings", label: "Audience / Critic Rating", desc: "IMDb / Rotten Tomatoes / TMDB / Metacritic score badges", level: "library", category: "Core Overlays" },
   { id: "network", label: "Network Logo", desc: "TV network logos on season posters (HBO, Netflix, Apple TV+, etc.)", level: "season", category: "Core Overlays" },
   { id: "status", label: "Series Status", desc: "Airing, Returning, Ended, Canceled banner for TV series", level: "show", category: "Core Overlays" },
+  { id: "recently_added", label: "Recently Added", desc: "Pill badge for newly added items (auto-expires after X days, customizable text & colors)", level: "library", category: "Core Overlays" },
+  { id: "maintainerr", label: "Maintainerr / Leaving Soon", desc: "Pill badge for items in Maintainerr collections (customizable text template like 'Leaving in {days}d')", level: "library", category: "Core Overlays" },
+  { id: "release_year", label: "Release Year", desc: "Display the movie or show release year badge (skips items without a year)", level: "library", category: "Core Overlays" },
   { id: "commonsense", label: "Common Sense Media", desc: "Age rating badge (e.g. 10+, 14+, 18+)", level: "library", category: "Core Overlays" },
   { id: "resolution", label: "Quality / Resolution Ribbon", desc: "4K, 1080p, HDR badges (used in overlays_movies.yml / overlays_tv.yml)", level: "library", category: "Quality & Codecs" },
   { id: "ribbon", label: "Award / Chart Ribbon", desc: "Corner ribbons for awards & charts (Oscars, Emmys, Golden Globes, IMDb Top 250, Rotten Tomatoes, Metacritic)", level: "library", category: "Core Overlays" },
@@ -687,6 +694,7 @@ export default function DynamicOverlays() {
     if (badges.resolution?.enabled) count++;
     if (badges.age_rating?.enabled || (badges.rating?.source && badges.rating?.source !== "ratings" && badges.rating?.enabled)) count++;
     if (badges.runtime?.enabled) count++;
+    if (badges.genres?.enabled) count++;
     if (badges.audio_languages?.enabled) count++;
     if (badges.status?.enabled) count++;
     if (badges.network?.enabled) count++;
@@ -708,6 +716,7 @@ export default function DynamicOverlays() {
       if (badges.network?.enabled && (badges.network?.level === "show" || badges.network?.level === "movie")) count++;
     } else {
       if (badges.runtime?.enabled) count++;
+      if (badges.genres?.enabled) count++;
       if (badges.audio_languages?.enabled) count++;
     }
     return count;
@@ -751,7 +760,10 @@ export default function DynamicOverlays() {
     rating_cache_ttl_days: 7,
     ratings_auto_refresh_enabled: true,
     ratings_auto_refresh_interval_hours: 1,
-    change_detection_dry_run: true
+    additional_servers: [],
+    change_detection_dry_run: true,
+    language_upgrade_enabled: false,
+    language_upgrade_libraries: {}
   });
   const isChangeDetectionDryRun = featureSettings?.change_detection_dry_run !== false;
   const [isUpdatingFeatureSettings, setIsUpdatingFeatureSettings] = useState(false);
@@ -1030,6 +1042,8 @@ export default function DynamicOverlays() {
   // Preview controls
   const [previewTemplate, setPreviewTemplate] = useState("movie_poster");
   const [showAssetGuides, setShowAssetGuides] = useState(true);
+  const [showSiloLiveBadges, setShowSiloLiveBadges] = useState(true);
+  const [siloLiveOverlays, setSiloLiveOverlays] = useState(null);
   const [applyAssetOverlay, setApplyAssetOverlay] = useState(true);
   const [previewRating, setPreviewRating] = useState("8.4");
   const [previewRatingMode, setPreviewRatingMode] = useState("providers");
@@ -1074,6 +1088,26 @@ export default function DynamicOverlays() {
   const [previewAudioCodecStyle, setPreviewAudioCodecStyle] = useState("compact");
   const [previewVideoFormat, setPreviewVideoFormat] = useState("REMUX");
   const [isQuickStarting, setIsQuickStarting] = useState(false);
+  const [isSiloPresetModalOpen, setIsSiloPresetModalOpen] = useState(false);
+  const [isApplyingSiloPreset, setIsApplyingSiloPreset] = useState(false);
+  const [siloPreviewUrl, setSiloPreviewUrl] = useState("");
+  const [siloPreviewLoading, setSiloPreviewLoading] = useState(false);
+  const [siloPreviewFormat, setSiloPreviewFormat] = useState("movie_poster");
+  const [siloPresetOptions, setSiloPresetOptions] = useState({
+    top_items: ["resolution", "hdr", "audio_codec"],
+    bottom_items: ["audio_languages", "age_rating", "runtime", "ratings"],
+    rating_sources: ["imdb", "tmdb"],
+    separator: "|",
+    flag_direction: "horizontal",
+    flag_overlap: 0,
+    use_kometa_icons: true,
+    icon_map: {},
+    bottom_rows: 1,
+    top_align: "left",
+    bottom_align: "center",
+    top_scale: 100,
+    bottom_scale: 100,
+  });
   const [previewTimestamp, setPreviewTimestamp] = useState(Date.now());
   const [sampleImageRevision, setSampleImageRevision] = useState(0);
   const [previewRecipeRevision, setPreviewRecipeRevision] = useState(0);
@@ -1184,6 +1218,21 @@ export default function DynamicOverlays() {
   const [isStartingRun, setIsStartingRun] = useState(false);
   const [systemRunStatus, setSystemRunStatus] = useState({ running: false, current_mode: null, pid: null });
   const [serverConfig, setServerConfig] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    const loadSiloOverlays = async () => {
+      try {
+        const res = await fetch("/api/dynamic-overlays/silo-overlays");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setSiloLiveOverlays(data);
+      } catch {
+        // Silo optional / offline
+      }
+    };
+    loadSiloOverlays();
+    return () => { cancelled = true; };
+  }, [featureSettings?.additional_servers, serverConfig?.SiloPart?.UseSilo]);
   const [isUpdatingConfig, setIsUpdatingConfig] = useState(false);
 
   // Dedicated Dynamic Overlay Sync state
@@ -1218,7 +1267,7 @@ export default function DynamicOverlays() {
   const [isClearingDryRunPreviews, setIsClearingDryRunPreviews] = useState(false);
 
   // Dynamically compute enabled media servers from Posterizarr server configuration
-  const enabledServers = useMemo(() => {
+  const primaryServers = useMemo(() => {
     if (!serverConfig) return [];
     const list = [];
 
@@ -1254,6 +1303,29 @@ export default function DynamicOverlays() {
 
     return list;
   }, [serverConfig, t]);
+
+  const enabledServers = useMemo(() => {
+    if (!serverConfig) return [];
+    const list = [...primaryServers];
+    const existingIds = new Set(list.map((s) => s.id));
+    const extras = Array.isArray(featureSettings?.additional_servers)
+      ? featureSettings.additional_servers.map((s) => String(s).trim().toLowerCase())
+      : [];
+
+    const candidates = [
+      { id: "plex", name: "Plex Media Server", url: serverConfig.PlexUrl || serverConfig.PlexPart?.PlexUrl },
+      { id: "jellyfin", name: "Jellyfin", url: serverConfig.JellyfinUrl || serverConfig.JellyfinPart?.JellyfinUrl },
+      { id: "emby", name: "Emby", url: serverConfig.EmbyUrl || serverConfig.EmbyPart?.EmbyUrl },
+      { id: "silo", name: t("silo.name"), url: serverConfig.SiloUrl || serverConfig.SiloPart?.SiloUrl },
+    ];
+    for (const c of candidates) {
+      if (!existingIds.has(c.id) && extras.includes(c.id) && c.url) {
+        list.push({ id: c.id, name: c.name });
+        existingIds.add(c.id);
+      }
+    }
+    return list;
+  }, [serverConfig, primaryServers, featureSettings?.additional_servers, t]);
 
   const getLibraryMediaType = (libName) => {
     const explicit = visualConfig?.libraries?.[libName]?.media_type || scanData?.libraries?.[libName]?.media_type;
@@ -2566,6 +2638,72 @@ export default function DynamicOverlays() {
       showError("Quick Start error: " + (err.message || String(err)));
     } finally {
       setIsQuickStarting(false);
+    }
+  };
+
+  const handlePreviewSiloPreset = async (formatOverride) => {
+    const fmt = typeof formatOverride === "string" ? formatOverride : (siloPreviewFormat || previewTemplate || "movie_poster");
+    try {
+      setSiloPreviewLoading(true);
+      const res = await fetch("/api/dynamic-overlays/silo-edge-band-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...siloPresetOptions, template_type: fmt }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      setSiloPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
+      });
+    } catch (err) {
+      console.error(err);
+      showError("Preview failed: " + (err.message || String(err)));
+    } finally {
+      setSiloPreviewLoading(false);
+    }
+  };
+
+  // Edge Band layout design concept inspired by Silo media server.
+  const handleApplySiloPreset = async () => {
+    try {
+      setIsApplyingSiloPreset(true);
+      const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(siloPresetOptions),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showSuccess(data.message || "Silo Edge Band layout applied!");
+        setIsVisualDirty(false);
+        setIsSiloPresetModalOpen(false);
+        if (data.scan) {
+          setScanData(data.scan);
+        } else {
+          fetchAllData();
+        }
+        if (data.config) {
+          setVisualConfig(data.config);
+          const libKeys = Object.keys(data.config.libraries || {});
+          if (libKeys.length > 0 && !libKeys.includes(selectedVisualLib)) {
+            const firstLib = libKeys[0];
+            setSelectedVisualLib(firstLib);
+            setSelectedSaveLibrary(firstLib);
+            try { localStorage.setItem("posterizarr_selected_visual_lib", firstLib); } catch {}
+            handleSelectPreviewLibrary(firstLib, data.config);
+          }
+        }
+      } else {
+        showError(data.detail || data.error || "Failed to apply Silo Edge Band preset");
+      }
+    } catch (err) {
+      console.error(err);
+      showError("Silo Edge Band error: " + (err.message || String(err)));
+    } finally {
+      setIsApplyingSiloPreset(false);
     }
   };
 
@@ -5923,6 +6061,16 @@ export default function DynamicOverlays() {
                 <Zap className={`w-3.5 h-3.5 text-theme-primary ${isQuickStarting ? "animate-spin" : ""}`} />
                 <span>{isQuickStarting ? "Configuring..." : "Quick Start"}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSiloPresetModalOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all"
+                title={t("siloEdgeBand.buttonTitle", "Apply the Silo Edge Band badge layout (inspired by Silo — works on Plex, Jellyfin, Emby & Silo)")}
+              >
+                <Layers className="w-3.5 h-3.5 text-sky-400" />
+                <span>{t("siloEdgeBand.button", "Silo Edge Band")}</span>
+              </button>
             </div>
 
             {/* ACTION BUTTONS */}
@@ -7754,6 +7902,249 @@ export default function DynamicOverlays() {
               );
             };
 
+            // 5b. Genre Badge Card (primary or priority + optional inline star rating)
+            const renderGenresCard = () => {
+              const g = badges.genres || {};
+              const isGenresEnabled = Boolean(g.enabled);
+              const gMode = String(g.genre_mode || "primary").toLowerCase();
+              const gIncRating = Boolean(g.include_rating);
+              const gPrioText = Array.isArray(g.genre_priority)
+                ? g.genre_priority.join(", ")
+                : String(g.genre_priority || "");
+              return (
+                <div className={`p-3.5 sm:p-4 rounded-xl bg-theme-card border transition-all ${
+                  isGenresEnabled ? "border-theme shadow-sm" : "border-theme/60 opacity-80"
+                }`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="p-1.5 rounded-lg bg-theme-hover text-theme-primary border border-theme shrink-0">
+                        <Tag className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-xs text-theme-text">{t("dynamicOverlays.genres.cardTitle")}</h4>
+                        <p className="text-[10px] text-theme-muted">{t("dynamicOverlays.genres.cardSubtitle")}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleBadgeEnabled("genres")}
+                      aria-label={t("dynamicOverlays.genres.cardTitle")}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                        isGenresEnabled ? "bg-theme-primary" : "bg-theme-card border border-theme"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                          isGenresEnabled ? "translate-x-4" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {isGenresEnabled && (
+                    <div className="mt-3 pt-3 border-t border-theme/50 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.levelLabel")}
+                          <select
+                            value={g.level || (isTv ? "show" : "movie")}
+                            onChange={(e) => updateBadge("genres", { level: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          >
+                            <option value="movie">movie</option>
+                            <option value="show">show</option>
+                            <option value="season">season</option>
+                            <option value="episode">episode</option>
+                            <option value="all">all</option>
+                          </select>
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.modeLabel")}
+                          <select
+                            value={gMode}
+                            onChange={(e) => updateBadge("genres", { genre_mode: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          >
+                            <option value="primary">{t("dynamicOverlays.genres.modePrimary")}</option>
+                            <option value="priority">{t("dynamicOverlays.genres.modePriority")}</option>
+                          </select>
+                        </label>
+                      </div>
+
+                      {gMode === "priority" && (
+                        <div className="space-y-2">
+                          <label className="block text-xs text-theme-muted">
+                            {t("dynamicOverlays.genres.priorityLabel")}
+                            <input
+                              type="text"
+                              value={gPrioText}
+                              placeholder={t("dynamicOverlays.genres.priorityPlaceholder")}
+                              onChange={(e) =>
+                                updateBadge("genres", {
+                                  genre_priority: e.target.value
+                                    .split(",")
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                })
+                              }
+                              className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                            />
+                          </label>
+                          <label className="inline-flex items-center gap-2 text-xs text-theme-muted cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={g.fallback_to_primary !== false}
+                              onChange={(e) => updateBadge("genres", { fallback_to_primary: e.target.checked })}
+                              className="rounded border-theme text-theme-primary focus:ring-theme-primary"
+                            />
+                            <span>{t("dynamicOverlays.genres.fallbackLabel")}</span>
+                          </label>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.maxGenresLabel")}
+                          <input
+                            type="number"
+                            min={1}
+                            max={5}
+                            value={g.max_genres ?? 1}
+                            onChange={(e) => updateBadge("genres", { max_genres: Math.max(1, Math.min(5, parseInt(e.target.value, 10) || 1)) })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.separatorLabel")}
+                          <input
+                            type="text"
+                            value={g.genre_separator ?? " · "}
+                            onChange={(e) => updateBadge("genres", { genre_separator: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                      </div>
+
+                      <label className="flex items-center gap-2 text-xs text-theme-text font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={gIncRating}
+                          onChange={(e) =>
+                            updateBadge("genres", {
+                              include_rating: e.target.checked,
+                              ...(e.target.checked && !g.back_color ? { back_color: "#00000000" } : {}),
+                            })
+                          }
+                          className="rounded border-theme text-theme-primary focus:ring-theme-primary"
+                        />
+                        <span>{t("dynamicOverlays.genres.includeRatingLabel")}</span>
+                      </label>
+
+                      {gIncRating && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="text-xs text-theme-muted">
+                            {t("dynamicOverlays.genres.ratingSourceLabel")}
+                            <select
+                              value={g.rating_source || "imdb"}
+                              onChange={(e) => updateBadge("genres", { rating_source: e.target.value })}
+                              className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                            >
+                              {["imdb", "tmdb", "tomatoes", "tomatoesaudience", "mdblist", "omdb", "trakt", "mal"].map((src) => (
+                                <option key={src} value={src}>{src}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="text-xs text-theme-muted">
+                            {t("dynamicOverlays.genres.bulletLabel")}
+                            <input
+                              type="text"
+                              value={g.bullet_separator ?? " • "}
+                              onChange={(e) => updateBadge("genres", { bullet_separator: e.target.value })}
+                              className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                            />
+                          </label>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.positionLabel")}
+                          <select
+                            value={g.position || (gIncRating ? "bottom-center" : "top-left")}
+                            onChange={(e) => updateBadge("genres", { position: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          >
+                            {["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"].map((pos) => (
+                              <option key={pos} value={pos}>{pos}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.offsetXLabel")}
+                          <input
+                            type="number"
+                            value={g.offset_x ?? (gIncRating ? 0 : 40)}
+                            onChange={(e) => updateBadge("genres", { offset_x: parseInt(e.target.value, 10) || 0 })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.offsetYLabel")}
+                          <input
+                            type="number"
+                            value={g.offset_y ?? 40}
+                            onChange={(e) => updateBadge("genres", { offset_y: parseInt(e.target.value, 10) || 0 })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.fontSizeLabel")}
+                          <input
+                            type="number"
+                            min={12}
+                            max={120}
+                            value={g.font_size ?? (gIncRating ? 42 : 40)}
+                            onChange={(e) => updateBadge("genres", { font_size: parseInt(e.target.value, 10) || 40 })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.fontColorLabel")}
+                          <input
+                            type="text"
+                            value={g.font_color || (gIncRating ? "#E5E5E5" : "#FFFFFF")}
+                            onChange={(e) => updateBadge("genres", { font_color: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text font-mono"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.starColorLabel")}
+                          <input
+                            type="text"
+                            value={g.star_color || g.font_color || "#E5E5E5"}
+                            onChange={(e) => updateBadge("genres", { star_color: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text font-mono"
+                          />
+                        </label>
+                        <label className="text-xs text-theme-muted">
+                          {t("dynamicOverlays.genres.backColorLabel")}
+                          <input
+                            type="text"
+                            value={g.back_color ?? (gIncRating ? "#00000000" : "#000000B3")}
+                            onChange={(e) => updateBadge("genres", { back_color: e.target.value })}
+                            className="mt-1 w-full bg-theme-hover border border-theme rounded-lg p-2 text-xs text-theme-text font-mono"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            };
+
             // 6. Series Status Banner Card (Show only)
             const renderStatusCard = () => {
               const isStatusEnabled = Boolean(badges.status?.enabled);
@@ -8440,6 +8831,7 @@ export default function DynamicOverlays() {
                               {renderCriticRatingCard(false)}
                               {renderAgeRatingCard()}
                               {renderRuntimeCard(isTv ? "Duration on Show posters (e.g. 124 min)" : "Duration on Movie posters (e.g. 124 min)")}
+                              {renderGenresCard()}
                             </>
                           )}
                           {effectiveAssetTarget === "backdrop" && (
@@ -8447,6 +8839,7 @@ export default function DynamicOverlays() {
                               {renderCriticRatingCard(true)}
                               {renderAgeRatingCard()}
                               {renderRuntimeCard("Duration on 16:9 Backdrops (e.g. 124 min)")}
+                              {renderGenresCard()}
                             </>
                           )}
                           {effectiveAssetTarget === "season" && isTv && (
@@ -10799,6 +11192,17 @@ export default function DynamicOverlays() {
                   }} className="accent-amber-500" />
                   Asset boundaries
                 </label>
+                {siloLiveOverlays?.active && siloLiveOverlays?.enabled && (
+                  <label className="flex items-center gap-2 px-2 py-1.5 text-xs font-semibold text-sky-400">
+                    <input
+                      type="checkbox"
+                      checked={showSiloLiveBadges}
+                      onChange={(event) => setShowSiloLiveBadges(event.target.checked)}
+                      className="accent-sky-500"
+                    />
+                    {t("dynamicOverlays.siloLiveBadges.toggle", "Silo live badges")}
+                  </label>
+                )}
                 {showAssetGuides && (
                   <button type="button" onClick={async () => { await fetchServerConfig(); setSampleImageRevision(Date.now()); setPreviewTimestamp(Date.now()); }} title="Reload asset boundaries and overlay from saved configuration" aria-label="Reload asset boundaries" className="p-1.5 rounded-lg text-theme-muted hover:text-theme-text">
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -11024,6 +11428,34 @@ export default function DynamicOverlays() {
               </div>
             </div>
 
+            {/* Silo Live Badge Collision Warning Banner */}
+            {siloLiveOverlays?.active && siloLiveOverlays?.enabled && siloLiveOverlays?.collisions?.has_collisions && (
+              <div className="mb-3 p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-200 flex flex-col gap-1.5">
+                <div className="font-semibold flex items-center gap-1.5 text-amber-300">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  {t("dynamicOverlays.siloLiveBadges.collisionTitle", "Silo Live Badge Overlap Detected")}
+                </div>
+                {siloLiveOverlays.collisions.duplicate_badges?.length > 0 && (
+                  <div className="text-[11px] text-amber-100/90">
+                    {t("dynamicOverlays.siloLiveBadges.duplicateLabel", "Duplicate badges:")}{" "}
+                    {siloLiveOverlays.collisions.duplicate_badges
+                      .slice(0, 6)
+                      .map((d) => `${d.silo_badge} (${d.library})`)
+                      .join(", ")}
+                  </div>
+                )}
+                {siloLiveOverlays.collisions.position_conflicts?.length > 0 && (
+                  <div className="text-[11px] text-amber-100/90">
+                    {t("dynamicOverlays.siloLiveBadges.positionLabel", "Zone conflicts:")}{" "}
+                    {siloLiveOverlays.collisions.position_conflicts
+                      .slice(0, 6)
+                      .map((c) => `${c.posterizarr_overlay} ↔ ${c.zone}`)
+                      .join(", ")}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* CANVAS STAGE */}
             <div className="flex flex-col items-center justify-center py-2">
               {previewMode === "interactive" ? (
@@ -11073,6 +11505,7 @@ export default function DynamicOverlays() {
                     {/* Guidelines Overlay (Rule of Thirds, Center Crosshair, Snap Guides) */}
                     {renderGuidelinesOverlay(isLandscapeFormat(previewTemplate))}
                     {showAssetGuides && <AssetPreviewGuides config={serverConfig} template={previewTemplate} />}
+                    {showSiloLiveBadges && <SiloLiveBadgesOverlay siloOverlays={siloLiveOverlays} template={previewTemplate} />}
                     {previewSprites?.template_type === previewTemplate && previewSprites.sprites.flatMap((sprite) => {
                       const bounds = getBadgeBounds(sprite.key);
                       return (sprite.parts || [{ ...sprite, order: 0 }]).map((part) => ({
@@ -11146,6 +11579,7 @@ export default function DynamicOverlays() {
                         }`}
                       />
                       {showAssetGuides && <AssetPreviewGuides config={serverConfig} template={previewTemplate} />}
+                    {showSiloLiveBadges && <SiloLiveBadgesOverlay siloOverlays={siloLiveOverlays} template={previewTemplate} />}
                     </div>
 
                     {/* Drag-and-drop file dropzone overlay in Rendered mode */}
@@ -11416,6 +11850,30 @@ export default function DynamicOverlays() {
                     </option>
                   ))}
                 </select>
+                <div className="text-[11px] text-theme-muted leading-snug">
+                  {t("dynamicOverlays.sync.additionalTargetsHint")}{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleTabChange("media-changes");
+                      setHighlightedOverlaySetting("additional_servers");
+                      setTimeout(() => {
+                        document
+                          .getElementById("overlay-setting-additional_servers")
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }, 180);
+                      setTimeout(() => {
+                        setHighlightedOverlaySetting((prev) =>
+                          prev === "additional_servers" ? null : prev
+                        );
+                      }, 3500);
+                    }}
+                    className="text-theme-primary hover:underline font-medium"
+                  >
+                    {t("dynamicOverlays.sync.manageAdditionalTargets")}
+                  </button>
+                  .
+                </div>
               </div>
 
               {/* Target Library Selector */}
@@ -12028,7 +12486,66 @@ export default function DynamicOverlays() {
                   </div>
                 </div>
               </div>
+
+              {/* Setting 4: Additional Overlay Sync Targets (multi-server push) */}
+              <div
+                id="overlay-setting-additional_servers"
+                className="p-4 rounded-xl border bg-theme-hover/40 border-theme flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="text-xs font-bold text-theme-text flex items-center gap-1.5">
+                    <Server className="w-3.5 h-3.5 text-theme-muted" />
+                    {t("dynamicOverlays.changeDetection.additionalTargetsTitle")}
+                  </div>
+                  <div className="text-[11px] text-theme-muted mt-1 leading-relaxed">
+                    {t("dynamicOverlays.changeDetection.additionalTargetsDescription")}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: "plex", label: "Plex" },
+                    { id: "jellyfin", label: "Jellyfin" },
+                    { id: "emby", label: "Emby" },
+                    { id: "silo", label: "Silo" },
+                  ]
+                    .filter((srv) => !primaryServers.some((es) => String(es.id).toLowerCase() === srv.id))
+                    .map((srv) => {
+                    const current = Array.isArray(featureSettings?.additional_servers)
+                      ? featureSettings.additional_servers
+                      : [];
+                    const isSelected = current.includes(srv.id);
+                    return (
+                      <button
+                        key={srv.id}
+                        type="button"
+                        disabled={isUpdatingFeatureSettings}
+                        onClick={() => {
+                          const next = isSelected
+                            ? current.filter((x) => x !== srv.id)
+                            : [...current, srv.id];
+                          handleUpdateDynamicSettings({ additional_servers: next });
+                        }}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                          isSelected
+                            ? "bg-theme-primary/15 border-theme-primary text-theme-primary"
+                            : "bg-theme-card border-theme text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                        }`}
+                      >
+                        {srv.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
+
+            {/* Per-library Target Language Upgrade Actions (Notifications, Labels/Tags, DateCreated bump) */}
+            <LanguageUpgradeSettingsCard
+              featureSettings={featureSettings}
+              libraries={configuredLibraries}
+              onUpdateSettings={handleUpdateDynamicSettings}
+              disabled={isUpdatingFeatureSettings}
+            />
 
             {/* Last Scan Summary Banner & Counter Badges */}
             <div className="p-3.5 rounded-xl bg-theme-hover/30 border border-theme flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
@@ -14707,6 +15224,446 @@ export default function DynamicOverlays() {
                     ? "Remove Library"
                     : `Remove (${removeLibraryModal.librariesToRemove.length}) Libraries`}
                 </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: SILO EDGE BAND PRESET (Design concept inspired by Silo media server) */}
+      {isSiloPresetModalOpen && (
+        <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="app-dialog-panel bg-theme-card border border-theme rounded-xl w-full max-w-6xl shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="flex items-center justify-between border-b border-theme px-5 py-3.5 sm:px-6 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-theme-text">{t("siloEdgeBand.title", "Silo Edge Band Layout")}</h3>
+                  <p className="text-xs text-theme-muted">{t("siloEdgeBand.subtitle", "Design inspired by Silo. Works on Plex, Jellyfin, Emby & Silo.")}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSiloPresetModalOpen(false)}
+                className="p-1.5 rounded-lg text-theme-muted hover:text-theme-text hover:bg-theme-hover transition-colors"
+                aria-label={t("siloEdgeBand.close", "Close")}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 p-5 sm:p-6 overflow-y-auto flex-1 min-h-0">
+            <div className="lg:col-span-7 space-y-3 min-w-0">
+              {/* Format selector for live preview */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: "movie_poster", label: t("siloEdgeBand.formats.movie_poster", "Movie Poster") },
+                  { id: "show_poster", label: t("siloEdgeBand.formats.show_poster", "Show Poster") },
+                  { id: "season_poster", label: t("siloEdgeBand.formats.season_poster", "Season") },
+                  { id: "titlecard", label: t("siloEdgeBand.formats.titlecard", "Titlecard") },
+                  { id: "backdrop", label: t("siloEdgeBand.formats.backdrop", "Background") },
+                ].map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => {
+                      setSiloPreviewFormat(fmt.id);
+                      if (siloPreviewUrl) handlePreviewSiloPreset(fmt.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                      siloPreviewFormat === fmt.id
+                        ? "bg-sky-500/20 border-sky-500/50 text-sky-300"
+                        : "bg-theme-hover/40 border-theme text-theme-muted hover:text-theme-text"
+                    }`}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+              {(() => {
+                const BAND_META = {
+                  resolution: { label: t("siloEdgeBand.items.resolution", "Resolution"), sample: "4K" },
+                  hdr: { label: t("siloEdgeBand.items.hdr", "HDR / DV"), sample: "DV" },
+                  audio_codec: { label: t("siloEdgeBand.items.audio_codec", "Audio Codec"), sample: "ATMOS" },
+                  video_format: { label: t("siloEdgeBand.items.video_format", "Source / Version"), sample: "REMUX" },
+                  edition: { label: t("siloEdgeBand.items.edition", "Edition"), sample: "EXTENDED" },
+                  aspect_ratio: { label: t("siloEdgeBand.items.aspect_ratio", "Aspect Ratio"), sample: "2.39:1" },
+                  audio_languages: { label: t("siloEdgeBand.items.audio_languages", "Audio Languages (Flags)"), sample: "DE EN" },
+                  subtitle_languages: { label: t("siloEdgeBand.items.subtitle_languages", "Subtitle Languages"), sample: "SUB DE" },
+                  language_count: { label: t("siloEdgeBand.items.language_count", "Audio Track Count"), sample: "2 AUDIO" },
+                  age_rating: { label: t("siloEdgeBand.items.age_rating", "Age Rating"), sample: "15+" },
+                  year: { label: t("siloEdgeBand.items.year", "Release Year"), sample: "2026" },
+                  runtime: { label: t("siloEdgeBand.items.runtime", "Runtime"), sample: "1h 58m" },
+                  status: { label: t("siloEdgeBand.items.status", "Show Status"), sample: "RETURNING" },
+                  studio: { label: t("siloEdgeBand.items.studio", "Studio (Movies)"), sample: "A24" },
+                  network: { label: t("siloEdgeBand.items.network", "Network (Shows)"), sample: "HBO" },
+                  streaming: { label: t("siloEdgeBand.items.streaming", "Streaming Service"), sample: "NETFLIX" },
+                  ratings: { label: t("siloEdgeBand.items.ratings", "Ratings"), sample: (siloPresetOptions.rating_sources || ["imdb"]).map((s) => ({ imdb: "IMDb 8.4", tmdb: "TMDb 8.1", tomatoes: "RT 92%", tomatoesaudience: "RT% 88%", metacritic: "MC 79%", trakt: "Trakt 8.2", letterboxd: "LB 4.1", mdblist: "MDB 82%" }[s] || s)).join("  ") },
+                };
+                const sep = siloPresetOptions.separator || "|";
+                const topItems = siloPresetOptions.top_items || [];
+                const bottomItems = siloPresetOptions.bottom_items || [];
+                const allKeys = Object.keys(BAND_META);
+
+                const moveItem = (band, idx, dir) => {
+                  setSiloPresetOptions((prev) => {
+                    const arr = [...(prev[band] || [])];
+                    const nextIdx = idx + dir;
+                    if (nextIdx < 0 || nextIdx >= arr.length) return prev;
+                    [arr[idx], arr[nextIdx]] = [arr[nextIdx], arr[idx]];
+                    return { ...prev, [band]: arr };
+                  });
+                };
+
+                const setZone = (key, target) => {
+                  setSiloPresetOptions((prev) => {
+                    const top = (prev.top_items || []).filter((k) => k !== key);
+                    const bottom = (prev.bottom_items || []).filter((k) => k !== key);
+                    if (target === "top") top.push(key);
+                    if (target === "bottom") bottom.push(key);
+                    return { ...prev, top_items: top, bottom_items: bottom };
+                  });
+                };
+
+                const renderPreviewRow = (items, alignClass) => (
+                  <div className={`flex items-center flex-wrap gap-1.5 text-[11px] font-bold tracking-wide text-white ${alignClass}`}>
+                    {items.length === 0 ? (
+                      <span className="text-white/30 italic font-normal">{t("siloEdgeBand.empty", "Empty")}</span>
+                    ) : (
+                      items.map((k, i) => (
+                        <React.Fragment key={k}>
+                          {i > 0 && <span className="text-white/40 font-light">{sep}</span>}
+                          <span>{BAND_META[k]?.sample || k}</span>
+                        </React.Fragment>
+                      ))
+                    )}
+                  </div>
+                );
+
+                const renderBandList = (band, title, items) => (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-theme-muted">{title}</span>
+                    </div>
+                    {items.length === 0 ? (
+                      <p className="text-[11px] text-theme-muted/70 italic px-2 py-1.5 rounded border border-dashed border-theme">{t("siloEdgeBand.noItems", "No items in this band")}</p>
+                    ) : (
+                      <div className="space-y-1">
+                        {items.map((key, idx) => (
+                          <div key={key} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 text-xs">
+                            <span className="font-semibold text-theme-text">{BAND_META[key]?.label || key}</span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => moveItem(band, idx, -1)}
+                                disabled={idx === 0}
+                                className="px-1.5 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
+                                title={t("siloEdgeBand.moveEarlier", "Move earlier")}
+                              >↑</button>
+                              <button
+                                type="button"
+                                onClick={() => moveItem(band, idx, 1)}
+                                disabled={idx === items.length - 1}
+                                className="px-1.5 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
+                                title={t("siloEdgeBand.moveLater", "Move later")}
+                              >↓</button>
+                              <button
+                                type="button"
+                                onClick={() => setZone(key, band === "top_items" ? "bottom" : "top")}
+                                className="px-1.5 py-0.5 rounded bg-theme-hover text-[10px] text-sky-300 hover:bg-theme-card"
+                                title={band === "top_items" ? t("siloEdgeBand.moveToBottom", "Move to Bottom Band") : t("siloEdgeBand.moveToTop", "Move to Top Band")}
+                              >{band === "top_items" ? t("siloEdgeBand.toBot", "→ Bot") : t("siloEdgeBand.toTop", "→ Top")}</button>
+                              <button
+                                type="button"
+                                onClick={() => setZone(key, "off")}
+                                className="px-1.5 py-0.5 rounded bg-theme-hover text-[10px] text-rose-400 hover:bg-theme-card"
+                                title={t("siloEdgeBand.remove", "Remove from band")}
+                              >✕</button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+
+                const unusedKeys = allKeys.filter((k) => !topItems.includes(k) && !bottomItems.includes(k));
+                return (
+                  <>
+                    <div className="rounded-lg border border-theme bg-gradient-to-b from-black/90 via-zinc-900 to-black/95 px-3 py-2.5 space-y-3">
+                      {renderPreviewRow(topItems, "justify-start")}
+                      {renderPreviewRow(bottomItems, "justify-center")}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {renderBandList("top_items", t("siloEdgeBand.topBand", "Top Band (left-aligned)"), topItems)}
+                      {renderBandList("bottom_items", t("siloEdgeBand.bottomBand", "Bottom Band (centered)"), bottomItems)}
+                    </div>
+
+                    {unusedKeys.length > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-theme-muted">{t("siloEdgeBand.availableItems", "Available items (click to add)")}</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {unusedKeys.map((key) => (
+                            <div key={key} className="inline-flex items-center rounded-lg border border-theme bg-theme-hover/50 overflow-hidden text-[11px]">
+                              <span className="px-2 py-1 text-theme-text font-medium">{BAND_META[key].label}</span>
+                              <button
+                                type="button"
+                                onClick={() => setZone(key, "top")}
+                                className="px-1.5 py-1 border-l border-theme text-sky-400 hover:bg-sky-500/15"
+                                title={t("siloEdgeBand.addToTop", "Add to Top Band")}
+                              >{t("siloEdgeBand.addTop", "+Top")}</button>
+                              <button
+                                type="button"
+                                onClick={() => setZone(key, "bottom")}
+                                className="px-1.5 py-1 border-l border-theme text-emerald-400 hover:bg-emerald-500/15"
+                                title={t("siloEdgeBand.addToBottom", "Add to Bottom Band")}
+                              >{t("siloEdgeBand.addBot", "+Bot")}</button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+            {["audio_languages", "subtitle_languages"].some((k) => (siloPresetOptions.top_items || []).includes(k) || (siloPresetOptions.bottom_items || []).includes(k)) && (
+              <div className="space-y-2 border-t border-theme pt-3">
+                <p className="text-xs font-semibold text-theme-text">{t("siloEdgeBand.flagsLayout", "Language flags layout")}</p>
+                <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                  <div className="inline-flex rounded-lg border border-theme overflow-hidden">
+                    {[
+                      { id: "horizontal", label: t("siloEdgeBand.horizontal", "Horizontal") },
+                      { id: "vertical", label: t("siloEdgeBand.vertical", "Vertical") },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSiloPresetOptions((prev) => ({ ...prev, flag_direction: opt.id }))}
+                        className={`px-2.5 py-1 font-semibold transition-colors ${
+                          siloPresetOptions.flag_direction === opt.id
+                            ? "bg-sky-500/20 text-sky-300"
+                            : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="inline-flex rounded-lg border border-theme overflow-hidden">
+                    {[
+                      { val: 0, label: t("siloEdgeBand.noOverlap", "No overlap") },
+                      { val: 0.35, label: t("siloEdgeBand.overlap35", "Overlap 35%") },
+                      { val: 0.5, label: t("siloEdgeBand.overlap50", "Overlap 50%") },
+                    ].map((opt) => (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => setSiloPresetOptions((prev) => ({ ...prev, flag_overlap: opt.val }))}
+                        className={`px-2.5 py-1 font-semibold transition-colors ${
+                          Number(siloPresetOptions.flag_overlap || 0) === opt.val
+                            ? "bg-sky-500/20 text-sky-300"
+                            : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {((siloPresetOptions.top_items || []).includes("ratings") || (siloPresetOptions.bottom_items || []).includes("ratings")) && (
+              <div className="space-y-1.5 border-t border-theme pt-3">
+                <p className="text-xs font-semibold text-theme-text">{t("siloEdgeBand.ratingSources", "Rating sources")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: "imdb", label: "IMDb" },
+                    { id: "tmdb", label: "TMDb" },
+                    { id: "tomatoes", label: "Rotten Tomatoes" },
+                    { id: "tomatoesaudience", label: "RT Audience" },
+                    { id: "metacritic", label: "Metacritic" },
+                    { id: "trakt", label: "Trakt" },
+                    { id: "letterboxd", label: "Letterboxd" },
+                    { id: "mdblist", label: "MDBList" },
+                  ].map((src) => {
+                    const active = (siloPresetOptions.rating_sources || []).includes(src.id);
+                    return (
+                      <button
+                        key={src.id}
+                        type="button"
+                        onClick={() =>
+                          setSiloPresetOptions((prev) => {
+                            const curr = prev.rating_sources || [];
+                            const next = active ? curr.filter((x) => x !== src.id) : [...curr, src.id];
+                            return { ...prev, rating_sources: next.length > 0 ? next : ["imdb"] };
+                          })
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                          active
+                            ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                            : "bg-theme-hover/40 border-theme text-theme-muted hover:text-theme-text"
+                        }`}
+                      >
+                        {src.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2 border-t border-theme pt-3">
+              <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-theme-muted font-semibold">{t("siloEdgeBand.bottomRows", "Bottom band rows")}:</span>
+                  <div className="inline-flex rounded-lg border border-theme overflow-hidden">
+                    {[
+                      { val: 1, label: t("siloEdgeBand.oneRow", "1 row") },
+                      { val: 2, label: t("siloEdgeBand.twoRows", "2 rows") },
+                    ].map((opt) => (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => setSiloPresetOptions((prev) => ({ ...prev, bottom_rows: opt.val }))}
+                        className={`px-2 py-1 font-semibold transition-colors ${
+                          Number(siloPresetOptions.bottom_rows || 1) === opt.val
+                            ? "bg-sky-500/20 text-sky-300"
+                            : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {[
+                  { field: "top_align", label: t("siloEdgeBand.topAlign", "Top align"), fallback: "left" },
+                  { field: "bottom_align", label: t("siloEdgeBand.bottomAlign", "Bottom align"), fallback: "center" },
+                ].map((grp) => (
+                  <div key={grp.field} className="flex items-center gap-1.5">
+                    <span className="text-theme-muted font-semibold">{grp.label}:</span>
+                    <div className="inline-flex rounded-lg border border-theme overflow-hidden">
+                      {[
+                        { id: "left", label: t("siloEdgeBand.alignLeft", "Left") },
+                        { id: "center", label: t("siloEdgeBand.alignCenter", "Center") },
+                        { id: "right", label: t("siloEdgeBand.alignRight", "Right") },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSiloPresetOptions((prev) => ({ ...prev, [grp.field]: opt.id }))}
+                          className={`px-2 py-1 font-semibold transition-colors ${
+                            (siloPresetOptions[grp.field] || grp.fallback) === opt.id
+                              ? "bg-sky-500/20 text-sky-300"
+                              : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-[11px]">
+                {[
+                  { field: "top_scale", label: t("siloEdgeBand.topSize", "Top size") },
+                  { field: "bottom_scale", label: t("siloEdgeBand.bottomSize", "Bottom size") },
+                ].map((s) => (
+                  <label key={s.field} className="flex items-center gap-2">
+                    <span className="text-theme-muted font-semibold shrink-0 w-24">{s.label}</span>
+                    <input
+                      type="range"
+                      min={50}
+                      max={180}
+                      step={5}
+                      value={Number(siloPresetOptions[s.field] ?? 100)}
+                      onChange={(e) => setSiloPresetOptions((prev) => ({ ...prev, [s.field]: Number(e.target.value) }))}
+                      className="flex-1 accent-sky-500"
+                    />
+                    <span className="font-mono text-theme-text w-10 text-right">{Number(siloPresetOptions[s.field] ?? 100)}%</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-theme pt-3">
+              <label className="flex items-center gap-2 text-xs font-semibold text-theme-text cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(siloPresetOptions.use_kometa_icons)}
+                  onChange={(e) => setSiloPresetOptions((prev) => ({ ...prev, use_kometa_icons: e.target.checked }))}
+                  className="rounded border-theme accent-sky-500"
+                />
+                <span>{t("siloEdgeBand.useKometaIcons", "Use existing Kometa / overlay icons automatically")}</span>
+              </label>
+              <p className="text-[11px] text-theme-muted">
+                {t("siloEdgeBand.useKometaIconsDesc", "Reuses already downloaded PNG/WebP icons (resolution, audio codec, studio, network, ratings) and falls back to crisp text when no icon exists.")}
+              </p>
+            </div>
+            </div>
+
+            {/* RIGHT COLUMN: Live Preview */}
+            <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-xl border border-theme bg-black/35 p-4 min-h-[300px] lg:sticky lg:top-0 self-start w-full">
+              {siloPreviewUrl ? (
+                <div className="flex flex-col items-center gap-2 w-full">
+                  <span className="text-[11px] text-theme-muted">{t("siloEdgeBand.previewNote", "Live preview (nothing saved yet)")}</span>
+                  <img
+                    src={siloPreviewUrl}
+                    alt={t("siloEdgeBand.previewAlt", "Silo Edge Band preview")}
+                    className="max-h-[560px] w-full object-contain rounded-lg border border-theme shadow-2xl"
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-3 text-center py-10 px-4">
+                  <Eye className="w-8 h-8 text-theme-muted/60" />
+                  <p className="text-xs text-theme-muted max-w-[240px]">
+                    {t("siloEdgeBand.previewNote", "Live preview (nothing saved yet)")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handlePreviewSiloPreset}
+                    disabled={siloPreviewLoading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 text-xs font-semibold hover:bg-sky-500/20 transition-colors disabled:opacity-50"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>{siloPreviewLoading ? t("siloEdgeBand.rendering", "Rendering...") : t("siloEdgeBand.renderPreview", "Render Preview")}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-theme px-5 py-3 sm:px-6 shrink-0 bg-theme-card">
+              <button
+                type="button"
+                onClick={handlePreviewSiloPreset}
+                disabled={siloPreviewLoading}
+                className="mr-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 text-xs font-semibold hover:bg-sky-500/20 transition-colors disabled:opacity-50"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>{siloPreviewLoading ? t("siloEdgeBand.rendering", "Rendering...") : t("siloEdgeBand.renderPreview", "Render Preview")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSiloPresetModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-theme bg-theme-hover text-theme-text text-xs font-semibold hover:bg-theme-hover/80 transition-colors"
+              >
+                {t("siloEdgeBand.cancel", "Cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={handleApplySiloPreset}
+                disabled={isApplyingSiloPreset}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-black text-xs font-bold transition-colors disabled:opacity-50"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>{isApplyingSiloPreset ? t("siloEdgeBand.applying", "Applying...") : t("siloEdgeBand.apply", "Apply Layout")}</span>
               </button>
             </div>
           </div>

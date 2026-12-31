@@ -493,7 +493,29 @@ function Send-PosterizarrTelemetry {
     if ($osName -in @('Linux', 'Docker')) {
         $distribution = 'Unknown'
         try {
-            if (Test-Path -LiteralPath '/etc/os-release') {
+            if ($osName -eq 'Docker') {
+                $kernelRelease = ''
+                if (Test-Path -LiteralPath '/proc/sys/kernel/osrelease') {
+                    $kernelRelease = (Get-Content -LiteralPath '/proc/sys/kernel/osrelease' -Raw -ErrorAction SilentlyContinue).Trim()
+                }
+                $hostOsEnv = [string]$env:HOST_OS
+                if ($kernelRelease -match '(?i)unraid' -or $hostOsEnv -match '(?i)unraid') {
+                    $distribution = 'unraid'
+                }
+                elseif ($kernelRelease -match '(?i)-pve\b') {
+                    $distribution = 'proxmox'
+                }
+                elseif ($kernelRelease -match '(?i)synology') {
+                    $distribution = 'synology'
+                }
+                elseif ($kernelRelease -match '(?i)truenas') {
+                    $distribution = 'truenas'
+                }
+                elseif ($kernelRelease -match '(?i)qnap') {
+                    $distribution = 'qnap'
+                }
+            }
+            if ($distribution -eq 'Unknown' -and (Test-Path -LiteralPath '/etc/os-release')) {
                 $osRelease = Get-Content -LiteralPath '/etc/os-release' -Raw -ErrorAction Stop
                 $distributionMatch = [regex]::Match($osRelease, '(?m)^ID=(.+)$')
                 if ($distributionMatch.Success) {
