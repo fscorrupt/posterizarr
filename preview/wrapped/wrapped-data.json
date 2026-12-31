@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T12:26:33.890727+00:00",
+  "generatedAt": "2026-12-31T12:28:07.329211+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1017,
@@ -12,9 +12,9 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3995803,
+    "totalPulls": 3995805,
     "totalPullsFormatted": "4M",
-    "last30dPulls": 1144042,
+    "last30dPulls": 1144044,
     "last30dDays": 30,
     "avgDailyPulls": 38135,
     "peakDay": {
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-31",
-        "pulls": 6572
+        "pulls": 6574
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2662,
-        "humanCommits": 1257,
+        "totalCommits": 2664,
+        "humanCommits": 1258,
         "mergeCommits": 231,
-        "botCommits": 1174,
-        "linesAdded": 310371,
-        "linesDeleted": 151651,
-        "netLines": 158720,
+        "botCommits": 1175,
+        "linesAdded": 310407,
+        "linesDeleted": 151669,
+        "netLines": 158738,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          154
+          155
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          55575
+          55611
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,7 +1052,7 @@
           232,
           220,
           247,
-          246,
+          247,
           178,
           77,
           57
@@ -1072,7 +1072,7 @@
           131,
           79,
           93,
-          71,
+          72,
           91,
           90,
           59,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-31",
-          "hash": "d4871cb9",
-          "subject": "Add Plex fallback for season posters"
+          "hash": "85b98d48",
+          "subject": "Harden overlay file path resolution"
         },
         "contributors": {
           "total": 17,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1189,
+              "commits": 1190,
               "sharePct": 94.6,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1052,
-            "linesAdded": 178927,
+            "touches": 1053,
+            "linesAdded": 178963,
             "sharePct": 22.4
           },
           {
@@ -1228,14 +1228,14 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 787
-          },
-          {
-            "label": "Docs & Guides",
-            "commits": 251
+            "commits": 788
           },
           {
             "label": "Dynamic Overlays",
+            "commits": 252
+          },
+          {
+            "label": "Docs & Guides",
             "commits": 251
           },
           {
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 12.1,
-        "commitsDelta": 136,
+        "commitsDeltaPct": 12.2,
+        "commitsDelta": 137,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 12,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1257,
-      "totalCommits": 2662,
-      "linesAdded": 310371,
+      "humanCommits": 1258,
+      "totalCommits": 2664,
+      "linesAdded": 310407,
       "releases": 71,
       "contributors": 17,
       "activeDays": 233,
