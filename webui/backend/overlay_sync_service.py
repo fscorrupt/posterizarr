@@ -3121,12 +3121,13 @@ def build_edge_band_layers_for_item(
     lib_name: str,
     multi_ratings: Optional[Dict[str, Any]] = None,
     overlays_dir: Optional[Path] = None,
+    edge_band_override: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Build dynamic top/bottom edge_band compositor layers for a library with edge_band enabled.
 
     Design credit: Edge Band badge layout concept inspired by Silo.
     """
-    eb = _get_edge_band_config_for_library(lib_name)
+    eb = edge_band_override if isinstance(edge_band_override, dict) else _get_edge_band_config_for_library(lib_name)
     if not eb:
         return []
 

@@ -25898,6 +25898,119 @@ async def quick_start_dynamic_overlays_endpoint():
         return {"success": False, "error": str(e)}
 
 
+@app.post("/api/dynamic-overlays/silo-edge-band-preview")
+async def preview_silo_edge_band_endpoint(request: Request):
+    """Render a live preview JPEG of the Silo Edge Band layout without saving any config."""
+    try:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        opts = body if isinstance(body, dict) else {}
+
+        from overlay_engine import DynamicOverlayCompositor
+        from overlay_sync_service import build_edge_band_layers_for_item
+
+        allowed_items = {
+            "resolution", "hdr", "audio_codec", "video_format",
+            "audio_languages", "age_rating", "runtime", "status", "ratings",
+        }
+        def _clean_list(raw, fallback):
+            if not isinstance(raw, list):
+                return list(fallback)
+            out = []
+            for entry in raw:
+                k = str(entry).strip().lower()
+                if k in allowed_items and k not in out:
+                    out.append(k)
+            return out
+
+        top_items = _clean_list(opts.get("top_items"), ["resolution", "hdr", "audio_codec"])
+        bottom_items = _clean_list(opts.get("bottom_items"), ["audio_languages", "age_rating", "runtime", "ratings"])
+        separator = str(opts.get("separator") if opts.get("separator") is not None else "|").strip()[:3] or "|"
+        flag_direction = str(opts.get("flag_direction") or "horizontal").strip().lower()
+        if flag_direction not in ("horizontal", "vertical"):
+            flag_direction = "horizontal"
+        try:
+            flag_overlap = max(0.0, min(float(opts.get("flag_overlap") or 0.0), 0.75))
+        except (TypeError, ValueError):
+            flag_overlap = 0.0
+        allowed_sources = {"imdb", "tmdb", "tomatoes", "tomatoesaudience", "metacritic", "trakt", "letterboxd", "mdblist"}
+        rating_sources = [str(s).strip().lower() for s in (opts.get("rating_sources") or ["imdb", "tmdb"]) if str(s).strip().lower() in allowed_sources] or ["imdb", "tmdb"]
+
+        template_type = str(opts.get("template_type") or "movie_poster").strip().lower()
+        is_show = template_type in ("show_poster", "season_poster")
+
+        # Build sample poster canvas (reuse user's custom preview image when available)
+        custom_previews_dir = BASE_DIR / "Overlayfiles" / "dynamic_overlays" / "cache" / "custom_previews"
+        base_img = None
+        for cand_name in (f"{template_type}.png", f"{template_type}.jpg", f"{template_type}.jpeg", f"{template_type}.webp", "movie_poster.png", "movie_poster.jpg"):
+            cand = custom_previews_dir / cand_name
+            if _is_within_root(cand.resolve(), custom_previews_dir.resolve()) and cand.is_file():
+                try:
+                    with Image.open(cand) as src:
+                        base_img = src.convert("RGB").resize((1000, 1500), Image.Resampling.LANCZOS)
+                    break
+                except Exception:
+                    continue
+
+        if base_img is None:
+            from PIL import ImageDraw
+            base_img = Image.new("RGB", (1000, 1500), (24, 34, 58))
+            draw = ImageDraw.Draw(base_img)
+            for y in range(1500):
+                t = y / 1500
+                draw.line([(0, y), (1000, y)], fill=(int(24*(1-t)+14*t), int(38*(1-t)+18*t), int(64*(1-t)+28*t)))
+
+        buf = BytesIO()
+        base_img.save(buf, format="JPEG", quality=90)
+        base_bytes = buf.getvalue()
+
+        # Construct layers directly using the exact compositor rules (no config mutation!)
+        eb_cfg = {
+            "enabled": True,
+            "top_items": top_items,
+            "bottom_items": bottom_items,
+            "rating_sources": rating_sources,
+            "separator": separator,
+            "flag_direction": flag_direction,
+            "flag_overlap": flag_overlap,
+        }
+        sample_item = {
+            "media_type": "show" if is_show else "movie",
+            "resolution": "4K",
+            "has_dolby_vision": True,
+            "has_hdr": True,
+            "audio_codec": "truehd_atmos",
+            "video_format": "REMUX",
+            "audio_languages": ["de", "en"],
+            "content_rating": "15+",
+            "runtime_mins": 118,
+            "status": "RETURNING",
+            "ratings": {"imdb_rating": "8.4", "tmdb_rating": "8.1", "rt_critic_rating": "92", "rt_audience_rating": "88"},
+        }
+
+        layers = build_edge_band_layers_for_item(
+            sample_item,
+            "__preview__",
+            multi_ratings=sample_item["ratings"],
+            overlays_dir=get_overlays_dir(),
+            edge_band_override=eb_cfg,
+        )
+
+        rendered_bytes = await asyncio.to_thread(
+            DynamicOverlayCompositor.composite_overlays,
+            base_bytes,
+            layers,
+            "portrait",
+            False,
+        )
+        return Response(content=rendered_bytes, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    except Exception as e:
+        logger.error(f"Error rendering Silo Edge Band preview: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to render preview.")
+
+
 @app.post("/api/dynamic-overlays/silo-edge-band-preset")
 async def apply_silo_edge_band_preset_endpoint(request: Request):
     """

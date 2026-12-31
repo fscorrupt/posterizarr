@@ -1090,6 +1090,8 @@ export default function DynamicOverlays() {
   const [isQuickStarting, setIsQuickStarting] = useState(false);
   const [isSiloPresetModalOpen, setIsSiloPresetModalOpen] = useState(false);
   const [isApplyingSiloPreset, setIsApplyingSiloPreset] = useState(false);
+  const [siloPreviewUrl, setSiloPreviewUrl] = useState("");
+  const [siloPreviewLoading, setSiloPreviewLoading] = useState(false);
   const [siloPresetOptions, setSiloPresetOptions] = useState({
     top_items: ["resolution", "hdr", "audio_codec"],
     bottom_items: ["audio_languages", "age_rating", "runtime", "ratings"],
@@ -2628,6 +2630,30 @@ export default function DynamicOverlays() {
       showError("Quick Start error: " + (err.message || String(err)));
     } finally {
       setIsQuickStarting(false);
+    }
+  };
+
+  const handlePreviewSiloPreset = async () => {
+    try {
+      setSiloPreviewLoading(true);
+      const res = await fetch("/api/dynamic-overlays/silo-edge-band-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...siloPresetOptions, template_type: previewTemplate || "movie_poster" }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      setSiloPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
+      });
+    } catch (err) {
+      console.error(err);
+      showError("Preview failed: " + (err.message || String(err)));
+    } finally {
+      setSiloPreviewLoading(false);
     }
   };
 
@@ -15445,6 +15471,15 @@ export default function DynamicOverlays() {
             <div className="flex items-center justify-end gap-2 border-t border-theme pt-3">
               <button
                 type="button"
+                onClick={handlePreviewSiloPreset}
+                disabled={siloPreviewLoading}
+                className="mr-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 text-xs font-semibold hover:bg-sky-500/20 transition-colors disabled:opacity-50"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>{siloPreviewLoading ? "Rendering..." : "Render Preview"}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setIsSiloPresetModalOpen(false)}
                 className="px-3 py-1.5 rounded-lg border border-theme bg-theme-hover text-theme-text text-xs font-semibold hover:bg-theme-hover/80 transition-colors"
               >
@@ -15460,6 +15495,16 @@ export default function DynamicOverlays() {
                 <span>{isApplyingSiloPreset ? "Applying..." : "Apply Layout"}</span>
               </button>
             </div>
+            {siloPreviewUrl && (
+              <div className="border-t border-theme pt-3 flex flex-col items-center gap-1.5">
+                <span className="text-[11px] text-theme-muted">Live preview (nothing saved yet)</span>
+                <img
+                  src={siloPreviewUrl}
+                  alt="Silo Edge Band preview"
+                  className="max-h-80 w-auto rounded-lg border border-theme shadow-lg"
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
