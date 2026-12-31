@@ -25924,9 +25924,9 @@ async def quick_start_dynamic_overlays_endpoint():
             **({"scan": fresh_scan} if fresh_scan is not None else {}),
             "message": f"Successfully initialized starter configuration for {len(starter.get('libraries', {}))} libraries with standard presets enabled."
         }
-    except Exception as e:
-        logger.error(f"Error in quick-start dynamic overlays: {e}")
-        return {"success": False, "error": str(e)}
+    except Exception:
+        logger.exception("Error in quick-start dynamic overlays")
+        return {"success": False, "error": "Failed to initialize starter dynamic overlays configuration. Check backend logs for details."}
 
 
 @app.post("/api/dynamic-overlays/silo-edge-band-preview")
