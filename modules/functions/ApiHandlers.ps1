@@ -2895,8 +2895,7 @@ function GetPlexArtwork {
         try {
             Invoke-WebRequest -Uri $requestUrl -OutFile $TempImage -Headers $requestHeaders
             $fullImageDownloaded = $true
-            $magickcommand = "& `"$magick`" identify -verbose `"$TempImage`""
-            if (Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
+            if (& $magick identify -verbose $TempImage | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr') {
                 $ExifFound = $true
             }
         }

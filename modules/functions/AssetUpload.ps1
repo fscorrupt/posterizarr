@@ -129,7 +129,7 @@ function UploadOtherMediaServerArtwork {
 
                 $magickcommand = "& `"$magick`" identify -verbose `"$tempFile`""
                 $magickcommand | Write-MagickLog
-                $value = Invoke-Expression $magickcommand | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr'
+                $value = & $magick identify -verbose $tempFile | Select-String -Pattern 'overlay|titlecard|created with ppm|created with posterizarr'
 
                 Remove-Item $tempFile -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | out-null
             }
