@@ -25908,6 +25908,7 @@ async def preview_silo_edge_band_endpoint(request: Request):
             body = {}
         opts = body if isinstance(body, dict) else {}
 
+        from dynamic_overlays_service import get_overlays_dir
         from overlay_engine import DynamicOverlayCompositor
         from overlay_sync_service import build_edge_band_layers_for_item
 
