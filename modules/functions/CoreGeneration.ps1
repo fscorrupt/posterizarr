@@ -3924,6 +3924,17 @@ function Invoke-ShowPosterCreation {
                                                     $global:FallbackText = 'True-Show'
                                                 }
                                             }
+                                            if ($global:EffectivePrimaryProvider -ne 'PLEX' -and !$global:posterurl) {
+                                                $plexFallbackUrl = if ($entry.PlexPosterUrl) { $entry.PlexPosterUrl } elseif ($ArtUrl) { $ArtUrl } else { $null }
+                                                if ($plexFallbackUrl) {
+                                                    GetPlexArtwork -Type ' a Show Poster' -ArtUrl $plexFallbackUrl -TempImage $SeasonImage
+                                                    if ($global:posterurl) {
+                                                        Write-Entry -Subtext "Using Plex Show Poster as Season Fallback..." -Path $global:configLogging -Color Yellow -log Warning
+                                                        $global:IsFallback = $true
+                                                        $global:FallbackText = 'True-Show'
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -4014,6 +4025,17 @@ function Invoke-ShowPosterCreation {
                                                 Write-Entry -Subtext "Using the Show Poster as Season Fallback..." -Path $global:configLogging -Color Yellow -log Warning
                                                 $global:IsFallback = $true
                                                 $global:FallbackText = 'True-Show'
+                                            }
+                                        }
+                                        if ($global:EffectivePrimaryProvider -ne 'PLEX' -and !$global:posterurl) {
+                                            $plexFallbackUrl = if ($entry.PlexPosterUrl) { $entry.PlexPosterUrl } elseif ($ArtUrl) { $ArtUrl } else { $null }
+                                            if ($plexFallbackUrl) {
+                                                GetPlexArtwork -Type ' a Show Poster' -ArtUrl $plexFallbackUrl -TempImage $SeasonImage
+                                                if ($global:posterurl) {
+                                                    Write-Entry -Subtext "Using Plex Show Poster as Season Fallback..." -Path $global:configLogging -Color Yellow -log Warning
+                                                    $global:IsFallback = $true
+                                                    $global:FallbackText = 'True-Show'
+                                                }
                                             }
                                         }
                                     }
