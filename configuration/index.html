@@ -665,6 +665,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Silo (Experimental)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#maintainerr-optional-leaving-soon-overlays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Maintainerr (Optional Leaving Soon Overlays)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1934,6 +1951,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Silo (Experimental)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#maintainerr-optional-leaving-soon-overlays" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Maintainerr (Optional Leaving Soon Overlays)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2235,6 +2269,15 @@ PowerShell output keep their existing English format.</p>
     when blank. Account/profile restrictions still apply.</li>
 <li><code>SiloPart.LibstoExclude</code>: Library names excluded from generation and overlay sync.</li>
 </ul>
+<h3 id="maintainerr-optional-leaving-soon-overlays">Maintainerr (Optional Leaving Soon Overlays)</h3>
+<ul>
+<li><code>MaintainerrPart.UseMaintainerr</code>: <code>"true"</code> to enable querying Maintainerr's
+    <code>GET /api/collections/overlay-data</code> endpoint during Dynamic Overlays sync.</li>
+<li><code>MaintainerrPart.MaintainerrUrl</code>: Base URL of your Maintainerr instance
+    (for example <code>http://maintainerr:6246</code>).</li>
+<li><code>ApiPart.MaintainerrAPIKey</code>: Optional API key sent in the <code>X-Api-Key</code> header
+    if your Maintainerr endpoint sits behind authentication.</li>
+</ul>
 <p>Normal generation uses existing provider and naming settings. The existing global
 <code>PrerequisitePart.PlexUpload</code> setting also controls direct Silo uploads despite its
 historical name. When Dynamic Overlays is enabled, generation keeps clean assets
@@ -2263,9 +2306,12 @@ anime seasons. Silo episode ratings refresh is excluded for now.</p>
     Silo. They do not delete uploaded images or recover an unknown previous selection.
     If no provider candidate exists, the current image is retained.</li>
 <li><strong>Sync Silo</strong> in Run Modes, or <code>Posterizarr.ps1 -SyncSilo</code>, mirrors Plex artwork to
-    matched Silo movies/shows/seasons/episodes. Configure Plex URL/token while leaving
-    Silo as the enabled primary server. Matches require a unique external ID; identical
-    bytes are skipped. This can replace existing Silo artwork and is also schedulable.</li>
+    matched Silo movies/shows/seasons/episodes. Works the same way as Sync Jelly/Emby:
+    keep Plex as the primary server (<code>UsePlex: true</code>) and configure <code>SiloUrl</code> and
+    <code>SiloAPIKey</code> (plus optional <code>SiloProfileId</code> and <code>SiloPart.LibstoExclude</code>). Running
+    with <code>UseSilo: true</code> and Plex URL/token configured also remains supported. Matches
+    require a unique external ID; identical bytes are skipped. This can replace existing
+    Silo artwork and is also schedulable.</li>
 </ul>
 <p>Episode ratings refresh and episode IMDb mapping remain excluded, while episode
 titlecards can be uploaded as native Silo episode stills. Native episode metadata
@@ -2374,6 +2420,7 @@ may require adapter updates.</p>
 </ul>
 </li>
 <li><code>PreferredSquareArtLanguageOrder</code>: Specify language preferences for Square Art. Default is <code>PleaseFillMe</code> (inherits <code>PreferredLanguageOrder</code>; <code>xx</code> is Textless). Example configurations can be found in the config file. 2-digit language codes can be found here: <a href="https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2">ISO 3166-1 Lang Codes</a>.</li>
+<li><code>PreferredThumbLanguageOrder</code>: Specify language preferences for Thumbs (16:9 landscape artwork with the title, used when <code>ThumbAssets</code> is <code>true</code>). Default is <code>PleaseFillMe</code> (inherits <code>PreferredLanguageOrder</code>; <code>xx</code> is Textless).</li>
 <li><code>LogoLanguageOrder</code>: Specify language preferences for Logos. Default is <code>en,de</code>. Example configurations can be found in the config file. 2-digit language codes can be found here: <a href="https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2">ISO 3166-1 Lang Codes</a>.</li>
 <li>
 <p><code>LibraryLanguageOverrides</code>: Override the language order and provider order on a per-library basis, for libraries where the server-wide settings don't fit (e.g. a single French or German library on an otherwise English server). Keyed by exact media server library name; each entry sets one <code>PreferredLanguageOrder</code> that can be applied to that library's posters, season posters and backgrounds using the <code>ApplyTo</code> flags. You can also define an optional separate <code>PreferredBackgroundLanguageOrder</code> (e.g. textless <code>xx</code> first) by enabling <code>EnableBackgroundLanguageOrderOverride</code>. Title cards keep their own textless-first (<code>xx</code>) lead automatically unless the override itself already starts with <code>xx</code>. You can also configure a specific <code>ProviderOrder</code> for the library by setting <code>EnableProviderOrderOverride</code> to <code>true</code>. Libraries not listed here are unaffected and keep using the server-wide or media-type settings.
@@ -2405,7 +2452,7 @@ may require adapter updates.</p>
 <h4 id="plexpart">PlexPart</h4>
 <ul>
 <li><code>LibstoExclude</code>: Libraries, by name, to exclude from processing.</li>
-<li><code>PlexUrl</code>: Plex server URL (i.e. "<a href="http://192.168.1.1:32400">http://192.168.1.1:32400</a>" or "<a href="http://myplexserver.com:32400">http://myplexserver.com:32400</a>").</li>
+<li><code>PlexUrl</code>: Plex server URL (i.e. "<a href="http://192.168.1.1:32400">http://192.168.1.1:32400</a>" or "<a href="http://myplexserver.com:32400">http://myplexserver.com:32400</a>"). For artwork scans, a bare <code>host:port</code> defaults to HTTP. Specify <code>https://</code> explicitly for secure connections.</li>
 <li><code>UsePlex</code>: If set to <code>true</code>, you tell the script to use a Plex Server (Default value is: <code>true</code>)</li>
 <li><code>UploadExistingAssets</code>: If set to <code>true</code>, the script will check local assets and upload them to Plex, but only if Plex does not already have EXIF data from Posterizarr, Kometa, or TCM for the artwork being uploaded.</li>
 </ul>
@@ -2461,7 +2508,7 @@ may require adapter updates.</p>
 <li><code>SkipLocalSquareArtTextAdd</code>: If set to <code>true</code>, Posterizarr will skip adding text to local/manual Square Art assets. (Default value is: <code>false</code>)</li>
 <li><code>SkipAddTextAndOverlay</code>: If set to <code>true</code>, Posterizarr will skip adding text/overlay to the poster if it is flagged as a <code>Poster with text</code> by the provider.</li>
 <li><code>SkipAddTextAndBorder</code>: If set to <code>true</code>, Posterizarr will skip adding text/border to the poster if it is flagged as a <code>Poster with text</code> by the provider.</li>
-<li><code>FollowSymlink</code>: If set to <code>true</code>, Posterizarr will follow symbolic links in the specified directories during hashtable creation, allowing it to process files and folders pointed to by the symlinks. This is useful if your assets are organized with symlinks instead of duplicating files.</li>
+<li><code>FollowSymlink</code>: If set to <code>true</code>, Posterizarr will follow symbolic links in the specified directories during hashtable creation, allowing it to process files and folders pointed to by the symlinks. This is useful if your assets are organized with symlinks instead of duplicating files. With <code>FollowSymlink=false</code> and <code>AssetCleanup=false</code>, the index also recognizes direct directory aliases for images already found in the target directory during the regular scan. This does not recursively scan links or prevent writes through links to unindexed locations.</li>
 <li><code>PlexUpload</code>: If set to <code>true</code>, Posterizarr will directly upload the artwork to Plex during scheduled and normal batch runs (handy if you do not use Kometa).<ul>
 <li><strong>Important for Kometa &amp; Trigger Users:</strong> When set to <code>false</code>, regular and scheduled runs will only generate assets in <code>/assets</code> without uploading them to Plex, allowing Kometa to apply overlays and upload the final artwork. However, *<em>real-time trigger runs (Tautulli Mode and <em>Arr Webhooks) always enforce immediate direct upload to Plex</em></em> (<code>Upload2Plex = true</code>) so newly added items are styled instantly in your media server upon arrival. If you want zero direct uploads from Posterizarr so only Kometa touches Plex, use scheduled Posterizarr batch runs instead of real-time triggers.</li>
 </ul>
@@ -2539,6 +2586,8 @@ may require adapter updates.</p>
 <li><code>NewLineWords</code>: A mapping of specific words to their desired replacement format. Each entry consists of a "Key": "Value" pair (e.g., "FEUERZANGENBOWLE": "FEUERZANGEN-\nBOWLE"). This is used to manually force newlines or hyphens into long words for better visual layout.</li>
 <li><code>SeasonPosters</code>: Set to <code>true</code> to also create season posters.</li>
 <li><code>BackgroundPosters</code>: Set to <code>true</code> to also create background posters.</li>
+<li><code>LogoAssets</code>: Set to <code>true</code> to keep each movie/show clearlogo as <code>logo.&lt;ext&gt;</code> in its asset folder (flat mode: <code>&lt;folder&gt;_logo.&lt;ext&gt;</code>), in the source format (PNG, WebP, or JPG; TMDB SVG logos use TMDB's PNG rendition, since Jellyfin renders SVGs at their intrinsic viewBox size), and upload it to Plex (<code>clearLogos</code>), Jellyfin, Emby, or Silo as the <code>Logo</code> image. The logo is searched once (TMDB/Fanart/TVDB, <code>LogoLanguageOrder</code>) and then reused; a <code>logo.*</code> in the manual asset folder always wins. With <code>UploadExistingAssets</code> the stored logo is re-uploaded, e.g. after Radarr/Sonarr deleted the artwork Jellyfin saved in the media folder. Default is <code>false</code>.</li>
+<li><code>ThumbAssets</code>: Set to <code>true</code> to keep each movie/show thumb (16:9 artwork with the title) as <code>thumb.&lt;ext&gt;</code> in its asset folder (flat mode: <code>&lt;folder&gt;_thumb.&lt;ext&gt;</code>, source format) and upload it to Jellyfin, Emby, or Silo as the <code>Thumb</code> image (on Plex, the file is stored locally for tools like Kometa since Plex has no separate thumb slot). Sources: Fanart.tv <code>moviethumb</code>/<code>tvthumb</code>, then a background in <code>PreferredThumbLanguageOrder</code>. A <code>thumb.*</code> in the manual asset folder always wins; when enabled, <code>ReplaceThumbwithBackdrop</code> will not overwrite the <code>Thumb</code> image. Same reuse/re-upload behaviour as <code>LogoAssets</code>. Default is <code>false</code>.</li>
 <li><code>TitleCards</code> : Set to <code>true</code> to also create title cards.</li>
 <li><code>SquareArt</code>: Set to <code>true</code> to generate 1:1 Square Art (<code>2000x2000</code>) for movies and shows, compatible with Plex 1.43+ (<code>squareArts</code>) and Kometa asset directories. (Default value is: <code>false</code>)</li>
 <li><code>SquareArtFileName</code>: Output file name for Square Art in each asset folder (<code>squareArt.jpg</code>, <code>square.jpg</code>, <code>backgroundSquare.jpg</code>, or <code>all</code> to write all 3 variants). Default is <code>squareArt.jpg</code>.</li>
@@ -2721,53 +2770,53 @@ may require adapter updates.</p>
 <p><code>SpoilerBlurSkipDynamicOverlays</code>: Set to <code>true</code> to skip Dynamic Overlays on TitleCards for shows matching a Spoiler Blur tag (default: <code>true</code>). Show, season, and backdrop overlays continue syncing normally.</p>
 <div class="admonition tip">
 <p class="admonition-title">Per-show Spoiler Blur without watched-state polling</p>
-<div class="highlight"><pre><span></span><code>        Add one of the configured `SpoilerBlurTags` (for example `spoilable` or `blur_titlecards`) as a **Label** in Plex or a **Tag** in Jellyfin/Emby on the shows whose TitleCards should stay permanently blurred:
-
-        ```json
-        {
-            "TitleCardOverlayPart": {
-                "EnableSpoilerBlur": "true",
-                "SpoilerBlurTags": ["blur_titlecards", "spoilable"],
-                "SpoilerBlurStrength": "60",
-                "SpoilerBlurGrayscale": "false",
-                "SpoilerBlurHideTitleText": "false",
-                "SpoilerBlurSkipDynamicOverlays": "true"
-            }
-        }
-        ```
-
-        Posterizarr tracks the applied blur signature inside the generated TitleCard metadata, so adding or removing a tag or changing blur settings automatically rebuilds affected TitleCards (including restoring unblurred TitleCards when the tag is removed).
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>        Add one of the configured `SpoilerBlurTags` (for example `spoilable` or `blur_titlecards`) as a **Label** in Plex or a **Tag** in Jellyfin/Emby on the shows whose TitleCards should stay permanently blurred:
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>        ```json
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>        {
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>            "TitleCardOverlayPart": {
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>                "EnableSpoilerBlur": "true",
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>                "SpoilerBlurTags": ["blur_titlecards", "spoilable"],
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>                "SpoilerBlurStrength": "60",
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>                "SpoilerBlurGrayscale": "false",
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>                "SpoilerBlurHideTitleText": "false",
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>                "SpoilerBlurSkipDynamicOverlays": "true"
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>            }
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>        }
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>        ```
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>        Posterizarr tracks the applied blur signature inside the generated TitleCard metadata, so adding or removing a tag or changing blur settings automatically rebuilds affected TitleCards (including restoring unblurred TitleCards when the tag is removed).
 </code></pre></div>
 </div>
 <ul>
-<li><code>SkipWords</code>: Title prefixes or regex expressions that skip TitleCard generation. <code>SkipTBA</code> must be <code>true</code>. Wrap each regex in <code>/slashes/</code> and add it as a separate list entry. <code>(?i)</code> makes matching case-insensitive.<div class="highlight"><pre><span></span><code>Enter these examples exactly as shown in the Web UI:
-
-```text
-/(?i)^\s*tba\s*$/
-/(?i)^(?:folge|episode)\s*#?\s*[0-9]+(?:\.[0-9]+)?\s*$/
-```
-
-The first matches only `TBA`, allowing surrounding whitespace. The second matches placeholders such as `Folge 12`, `Episode #12`, and `Episode 12.5`, but not `Episode 12 - A Real Title`. These are optional examples, not additional default skip rules. Successful skip logs show the matched title text rather than the regex pattern.
+<li><code>SkipWords</code>: Title prefixes or regex expressions that skip TitleCard generation. <code>SkipTBA</code> must be <code>true</code>. Wrap each regex in <code>/slashes/</code> and add it as a separate list entry. <code>(?i)</code> makes matching case-insensitive.<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>Enter these examples exactly as shown in the Web UI:
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>```text
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>/(?i)^\s*tba\s*$/
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>/(?i)^(?:folge|episode)\s*#?\s*[0-9]+(?:\.[0-9]+)?\s*$/
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>```
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>The first matches only `TBA`, allowing surrounding whitespace. The second matches placeholders such as `Folge 12`, `Episode #12`, and `Episode 12.5`, but not `Episode 12 - A Real Title`. These are optional examples, not additional default skip rules. Successful skip logs show the matched title text rather than the regex pattern.
 </code></pre></div>
 </li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<div class="highlight"><pre><span></span><code>        The Web UI accepts single backslashes and handles JSON escaping when saving. When editing `config.json` manually, double each backslash. Merge the following example into the corresponding sections of your existing configuration; do not replace the entire file:
-
-        ```json
-        {
-            "PrerequisitePart": {
-                "SkipTBA": "true"
-            },
-            "TitleCardOverlayPart": {
-                "SkipWords": [
-                    "/(?i)^\\s*tba\\s*$/",
-                    "/(?i)^(?:folge|episode)\\s*#?\\s*[0-9]+(?:\\.[0-9]+)?\\s*$/"
-                ]
-            }
-        }
-        ```
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>        The Web UI accepts single backslashes and handles JSON escaping when saving. When editing `config.json` manually, double each backslash. Merge the following example into the corresponding sections of your existing configuration; do not replace the entire file:
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>        ```json
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>        {
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>            "PrerequisitePart": {
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>                "SkipTBA": "true"
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>            },
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>            "TitleCardOverlayPart": {
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>                "SkipWords": [
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>                    "/(?i)^\\s*tba\\s*$/",
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>                    "/(?i)^(?:folge|episode)\\s*#?\\s*[0-9]+(?:\\.[0-9]+)?\\s*$/"
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>                ]
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>            }
+<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>        }
+<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>        ```
 </code></pre></div>
 </div>
 <ul>

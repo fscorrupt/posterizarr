@@ -929,6 +929,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#target-language-upgrade-actions-optional-per-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Target Language Upgrade Actions (Optional, Per Library)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#silo-live-badge-integration-collision-detection-preview-bundles" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Silo Live Badge Integration (Collision Detection, Preview &amp; Bundles)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#overlay-cache-ratings-cache" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1840,6 +1862,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#target-language-upgrade-actions-optional-per-library" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Target Language Upgrade Actions (Optional, Per Library)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#silo-live-badge-integration-collision-detection-preview-bundles" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Silo Live Badge Integration (Collision Detection, Preview &amp; Bundles)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#overlay-cache-ratings-cache" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2180,6 +2224,51 @@ interval, Dry Run switch, and standalone <strong>Upload to media server</strong>
 Dynamic Overlays is enabled, recreated artwork is automatically passed through
 targeted overlay sync before upload. Read the full <strong><a href="../asset_title_review/">Asset Title Review
 guide</a></strong>.</p>
+<h3 id="target-language-upgrade-actions-optional-per-library">Target Language Upgrade Actions (Optional, Per Library)</h3>
+<p>Under <strong>Change Detection</strong>, I added optional <strong>Target Language Upgrade Actions</strong>
+(disabled by default). For each library you enable, configure one or more
+target ISO audio language codes (for example <code>de</code> — aliases such as <code>ger</code>,
+<code>deu</code>, <code>de-DE</code>, and <code>German</code> are normalized automatically) and independently
+enable any combination of:</p>
+<ul>
+<li><strong>Notification:</strong> Sends a single grouped Discord or Apprise notification per
+  sync run when a previously scanned item gains a target audio language.</li>
+<li><strong>Label / Tag:</strong> Applies a customizable label/tag (default <code>Updated-{LANG}</code>)
+  on Plex, Jellyfin, and Emby so you can build Smart Collections for recently
+  upgraded titles. An optional expiry (days, <code>0</code> = never) removes the label
+  automatically during later syncs or via <strong>Clean Up Expired Labels</strong>.</li>
+<li><strong>Bump DateCreated (Jellyfin / Emby only):</strong> Opt-in REST API update that sets
+  <code>DateCreated</code> to the current UTC timestamp so upgraded items reappear under
+  <em>Recently Added</em>. (Skipped on Plex because the Plex HTTP API does not expose
+  write access to <code>addedAt</code>.)</li>
+</ul>
+<p>Upgrades are tracked in <code>database/overlay_cache.db</code> (deduplicated per server,
+item, and target language), and the card includes a collapsible activity drawer
+showing recent upgrades and active expiring labels.</p>
+<h3 id="silo-live-badge-integration-collision-detection-preview-bundles">Silo Live Badge Integration (Collision Detection, Preview &amp; Bundles)</h3>
+<p>When Silo is configured as the primary server (<code>UseSilo</code>) or enabled as an
+additional Dynamic Overlays target (<code>additional_servers</code>), Posterizarr queries
+<code>GET /api/v2/settings/overlay-config</code> to inspect Silo's globally enabled live
+badges (<code>top-left</code>, <code>bottom-left</code>, <code>bottom-right</code>, <code>left-edge</code>, <code>right-edge</code>):</p>
+<ul>
+<li><strong>Collision Detection:</strong> Highlights duplicate badge types (such as
+  <code>resolution</code>, <code>hdr</code>, <code>rating_imdb</code>, <code>rating_rt_audience</code>, or <code>show_status</code>)
+  and zone overlaps right above the Dynamic Overlays preview stage.</li>
+<li><strong>Preview Reference Toggle:</strong> Use the <strong>Silo live badges</strong> checkbox next to
+  <strong>Asset boundaries</strong> to show/hide Silo's live badges as a dashed reference
+  layer inside the preview canvas (icons are served via the validated
+  same-origin proxy <code>/api/dynamic-overlays/silo-overlay-image/{ref}</code>).</li>
+<li><strong>Custom Badge Importer (<code>/dynamic-overlays?tab=importer</code>):</strong> When Silo is
+  active, you can preview and download Silo's custom badge icons directly into
+  <code>Overlayfiles/dynamic_overlays/images/silo/</code> via
+  <code>POST /api/dynamic-overlays/silo-overlays/import-badges</code>.</li>
+<li><strong>Blueprint / Bundle Export &amp; Import:</strong> Exporting an overlay bundle while
+  Silo is active automatically embeds <code>silo_overlays</code> and its referenced badge
+  images. During import, an explicit opt-in checkbox warns that applying the
+  included Silo settings overwrites the destination server's global Silo
+  overlay configuration via <code>PUT /api/v2/admin/settings/{key}</code> and
+  <code>POST /api/v2/admin/overlay-images</code>.</li>
+</ul>
 <h3 id="overlay-cache-ratings-cache">Overlay Cache &amp; Ratings Cache</h3>
 <p><img alt="Separate Overlay Cache view with cache statistics and recently updated artwork" src="../images/46-overlay-cache.png" /></p>
 <p><em>Open <strong>Sync &amp; Maintenance &gt; Overlay Cache</strong> to inspect cache statistics,

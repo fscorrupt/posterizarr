@@ -1832,72 +1832,72 @@ PowerShell, ImageMagick, Python, or a separate Web UI installation on the host.<
 <ol>
 <li>
 <p>Create a dedicated folder and its persistent directories.</p>
-<div class="highlight"><pre><span></span><code>Linux, macOS, or an SSH shell on your NAS:
-
-```sh
-mkdir -p posterizarr
-cd posterizarr
-mkdir -p config assets assetsbackup manualassets
-```
-
-Windows PowerShell with Docker Desktop:
-
-```powershell
-New-Item -ItemType Directory -Force posterizarr
-Set-Location posterizarr
-New-Item -ItemType Directory -Force config, assets, assetsbackup, manualassets
-```
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>Linux, macOS, or an SSH shell on your NAS:
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>```sh
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>mkdir -p posterizarr
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>cd posterizarr
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>mkdir -p config assets assetsbackup manualassets
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>```
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>Windows PowerShell with Docker Desktop:
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>```powershell
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>New-Item -ItemType Directory -Force posterizarr
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>Set-Location posterizarr
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a>New-Item -ItemType Directory -Force config, assets, assetsbackup, manualassets
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a>```
 </code></pre></div>
 </li>
 <li>
 <p>Create <code>compose.yaml</code> in that folder with this content:</p>
-<div class="highlight"><pre><span></span><code>```yaml
-services:
-    posterizarr:
-        image: ghcr.io/fscorrupt/posterizarr:latest
-        container_name: posterizarr
-        restart: unless-stopped
-        user: "1000:1000"
-        environment:
-            TZ: Europe/Berlin
-            RUN_TIME: disabled
-        ports:
-            - "8000:8000"
-        volumes:
-            - ./config:/config
-            - ./assets:/assets
-            - ./assetsbackup:/assetsbackup
-            - ./manualassets:/manualassets
-```
-
-Change `TZ` to your time zone. On Linux/NAS, set `user` to the UID/GID that
-owns these folders (`id -u` and `id -g`) and ensure that account can write
-to them. Replace the left-hand volume paths if you want to use existing
-asset folders. The container-side paths stay `/config`, `/assets`,
-`/assetsbackup`, and `/manualassets`.
-
-If host port 8000 is occupied, use `"8003:8000"`, for example. This changes
-the browser port to 8003; the internal container port remains 8000.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>```yaml
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>services:
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    posterizarr:
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>        image: ghcr.io/fscorrupt/posterizarr:latest
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>        container_name: posterizarr
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>        restart: unless-stopped
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>        user: "1000:1000"
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>        environment:
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>            TZ: Europe/Berlin
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>            RUN_TIME: disabled
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>        ports:
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>            - "8000:8000"
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>        volumes:
+<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>            - ./config:/config
+<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>            - ./assets:/assets
+<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a>            - ./assetsbackup:/assetsbackup
+<a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a>            - ./manualassets:/manualassets
+<a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>```
+<a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a>
+<a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a>Change `TZ` to your time zone. On Linux/NAS, set `user` to the UID/GID that
+<a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a>owns these folders (`id -u` and `id -g`) and ensure that account can write
+<a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a>to them. Replace the left-hand volume paths if you want to use existing
+<a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a>asset folders. The container-side paths stay `/config`, `/assets`,
+<a id="__codelineno-7-24" name="__codelineno-7-24" href="#__codelineno-7-24"></a>`/assetsbackup`, and `/manualassets`.
+<a id="__codelineno-7-25" name="__codelineno-7-25" href="#__codelineno-7-25"></a>
+<a id="__codelineno-7-26" name="__codelineno-7-26" href="#__codelineno-7-26"></a>If host port 8000 is occupied, use `"8003:8000"`, for example. This changes
+<a id="__codelineno-7-27" name="__codelineno-7-27" href="#__codelineno-7-27"></a>the browser port to 8003; the internal container port remains 8000.
 </code></pre></div>
 </li>
 <li>
 <p>From the folder containing <code>compose.yaml</code>, start Posterizarr:</p>
-<div class="highlight"><pre><span></span><code>```sh
-docker compose pull
-docker compose up -d
-docker compose ps
-```
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>```sh
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>docker compose pull
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>docker compose up -d
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>docker compose ps
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>```
 </code></pre></div>
 </li>
 <li>
 <p>Open <strong><a href="http://localhost:8000">http://localhost:8000</a></strong> on the Docker host, or
      <strong>http://YOUR_SERVER_IP:8000</strong> from another device. Use your chosen host
      port if you changed it. Give the first startup time to finish; inspect it with:</p>
-<div class="highlight"><pre><span></span><code>```sh
-docker compose logs -f --tail=100 posterizarr
-```
-
-Press Ctrl+C to leave the logs; the container keeps running.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>```sh
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>docker compose logs -f --tail=100 posterizarr
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>```
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>Press Ctrl+C to leave the logs; the container keeps running.
 </code></pre></div>
 </li>
 <li>
