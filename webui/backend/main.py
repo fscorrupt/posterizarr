@@ -3693,18 +3693,24 @@ async def preview_overlay_file(filename: str):
             raise HTTPException(status_code=400, detail="Invalid filename")
 
         base_dir = OVERLAYFILES_DIR.resolve()
-        file_path = (base_dir / safe_filename).resolve(strict=False)
-        try:
-            file_path.relative_to(base_dir)
-        except ValueError:
-            raise HTTPException(status_code=403, detail="Access denied")
+        file_path = None
+        if base_dir.is_dir():
+            for entry in base_dir.iterdir():
+                if entry.name == safe_filename and entry.is_file():
+                    try:
+                        resolved = entry.resolve()
+                        resolved.relative_to(base_dir)
+                        file_path = resolved
+                    except ValueError:
+                        raise HTTPException(status_code=403, detail="Access denied")
+                    break
+
+        if file_path is None:
+            raise HTTPException(status_code=404, detail="File not found")
 
         allowed_extensions = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
         if file_path.suffix.lower() not in allowed_extensions:
             raise HTTPException(status_code=400, detail="Not a valid image file")
-
-        if not file_path.exists() or not file_path.is_file():
-            raise HTTPException(status_code=404, detail="File not found")
 
         # Serve file with NO CACHE headers so overwrites show immediately
         return FileResponse(
@@ -3884,13 +3890,19 @@ async def delete_overlay_file(filename: str):
             raise HTTPException(status_code=400, detail="Invalid filename")
 
         overlay_root = OVERLAYFILES_DIR.resolve()
-        file_path = (overlay_root / safe_filename).resolve(strict=False)
-        try:
-            file_path.relative_to(overlay_root)
-        except ValueError:
-            raise HTTPException(status_code=403, detail="Access denied")
+        file_path = None
+        if overlay_root.is_dir():
+            for entry in overlay_root.iterdir():
+                if entry.name == safe_filename and entry.is_file():
+                    try:
+                        resolved = entry.resolve()
+                        resolved.relative_to(overlay_root)
+                        file_path = resolved
+                    except ValueError:
+                        raise HTTPException(status_code=403, detail="Access denied")
+                    break
 
-        if not file_path.exists():
+        if file_path is None:
             raise HTTPException(status_code=404, detail="File not found")
 
         # Check if file is in use in config
@@ -23402,10 +23414,16 @@ def get_dynamic_overlays_sample_image(
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", custom_id):
             raise HTTPException(status_code=400, detail="Invalid custom_image_id")
         previews_root = custom_previews_dir.resolve()
-        for ext in (".png", ".jpg", ".jpeg", ".webp"):
-            cand = (previews_root / f"{custom_id}{ext}").resolve(strict=False)
-            if cand.is_file() and cand.is_relative_to(previews_root):
-                return _respond(cand)
+        if previews_root.is_dir():
+            allowed_names = {f"{custom_id}{ext}" for ext in (".png", ".jpg", ".jpeg", ".webp")}
+            for entry in previews_root.iterdir():
+                if entry.name in allowed_names and entry.is_file():
+                    try:
+                        resolved = entry.resolve()
+                        resolved.relative_to(previews_root)
+                        return _respond(resolved)
+                    except ValueError:
+                        continue
 
     try:
         try:
