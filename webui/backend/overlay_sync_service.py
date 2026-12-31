@@ -9098,4 +9098,163 @@ def _background_change_detector_loop(
                     with open(config_yml, "r", encoding="utf-8") as yf:
                         raw_cfg = yaml.safe_load(yf) or {}
                         raw_libs = raw_cfg.get("libraries", {})
-... [truncated for diff preview]
+                        if isinstance(raw_libs, dict):
+                            for _, l_data in raw_libs.items():
+                                if isinstance(l_data, dict) and (l_data.get("overlay_files") or l_data.get("overlays")):
+                                    has_configured_libs = True
+                                    break
+                except Exception:
+                    pass
+
+            if not has_configured_libs:
+                for _ in range(30):
+                    if not _change_detector_running:
+                        break
+                    time.sleep(1)
+                continue
+
+            interval_mins = max(5, int(settings.get("change_detection_interval_minutes", 60)))
+            last_run_str = settings.get("last_change_detection_at")
+            should_run = False
+
+            if not last_run_str:
+                # First run after enabling: record timestamp so we do not trigger an immediate sync
+                save_dynamic_overlays_settings({
+                    "last_change_detection_at": datetime.now().isoformat()
+                })
+                should_run = False
+            else:
+                try:
+                    last_run_dt = datetime.fromisoformat(last_run_str)
+                    elapsed_secs = (datetime.now() - last_run_dt).total_seconds()
+                    if elapsed_secs >= (interval_mins * 60):
+                        should_run = True
+                except Exception:
+                    should_run = True
+
+            if should_run:
+                if is_overlay_sync_running():
+                    logger.debug("[OverlayChangeDetector] Sync task already active; skipping iteration.")
+                    for _ in range(30):
+                        if not _change_detector_running:
+                            break
+                        time.sleep(1)
+                    continue
+
+                logger.info("[OverlayChangeDetector] Running scheduled bulk change detection...")
+                overlay_started_iso = datetime.now().isoformat()
+                overlay_t0 = time.monotonic()
+                overlay_run_status = "success"
+                _overlay_change_check_running = True
+                try:
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    report = {}
+                    try:
+                        report = loop.run_until_complete(
+                            detect_media_changes(
+                                target_server="all",
+                                library="all",
+                                base_dir=base_dir,
+                                config_path=config_path
+                            )
+                        )
+                    finally:
+                        loop.close()
+
+                    latest_settings = get_dynamic_overlays_settings()
+                    if not latest_settings.get("enabled", False) or not latest_settings.get("change_detection_enabled", True):
+                        logger.info("[OverlayChangeDetector] Master switch or background checking was disabled during scan; discarding the result.")
+                        for _ in range(30):
+                            if not _change_detector_running:
+                                break
+                            time.sleep(1)
+                        continue
+
+                    save_dynamic_overlays_settings({
+                        "last_change_detection_at": datetime.now().isoformat(),
+                        "last_change_detection_summary": report.get("summary")
+                    })
+
+                    changed_count = report.get("changed_count", 0)
+                    if should_auto_resync_changed_items(latest_settings, changed_count):
+                        logger.info(f"[OverlayChangeDetector] Detected {changed_count} updated media item(s). Auto-triggering resync...")
+                        resync_loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(resync_loop)
+                        try:
+                            resync_loop.run_until_complete(
+                                run_overlay_sync_task(
+                                    target_server="all",
+                                    scope="changed",
+                                    library="all",
+                                    base_dir=base_dir,
+                                    config_path=config_path,
+                                    log_file_path=logs_dir / "DynamicOverlaysSync.log"
+                                )
+                            )
+                            logger.info(f"[OverlayChangeDetector] Auto-resync completed for {changed_count} item(s).")
+                        finally:
+                            resync_loop.close()
+                    else:
+                        logger.debug(f"[OverlayChangeDetector] Scan complete. {changed_count} changed item(s) found.")
+                except Exception:
+                    overlay_run_status = "failed"
+                    raise
+                finally:
+                    _overlay_change_check_running = False
+                    _record_background_monitor_runtime(
+                        "monitor:overlay_change_detection",
+                        time.monotonic() - overlay_t0,
+                        overlay_run_status,
+                        overlay_started_iso,
+                    )
+
+        except Exception as e:
+            logger.error(f"[OverlayChangeDetector] Error in background monitor loop: {e}", exc_info=True)
+
+        for _ in range(30):
+            if not _change_detector_running:
+                break
+            time.sleep(1)
+
+    logger.info("[OverlayChangeDetector] Background media change monitor loop stopped.")
+
+
+def start_overlay_change_detector_background(
+    base_dir: Optional[Path] = None,
+    config_path: Optional[Path] = None,
+    logs_dir: Optional[Path] = None
+):
+    """Start background change detection daemon thread."""
+    global _change_detector_running, _change_detector_thread
+    if _change_detector_thread is not None and _change_detector_thread.is_alive():
+        return
+    _change_detector_running = True
+    _change_detector_thread = threading.Thread(
+        target=_background_change_detector_loop,
+        args=(base_dir, config_path, logs_dir),
+        daemon=True,
+        name="DynamicOverlaysChangeDetector"
+    )
+    _change_detector_thread.start()
+    logger.info("Dynamic overlays background change detector daemon started.")
+
+
+def stop_overlay_change_detector_background(wait=False, timeout=30):
+    """Stop background change detection daemon thread."""
+    global _change_detector_running
+    _change_detector_running = False
+    thread = _change_detector_thread
+    if wait and thread is not None:
+        if thread is threading.current_thread():
+            return False
+        thread.join(timeout=timeout)
+        return not thread.is_alive()
+    return True
+
+
+# ==============================================================================
+# BACKWARD COMPATIBILITY ALIASES
+# ==============================================================================
+run_kometa_overlay_sync_task = run_overlay_sync_task
+is_kometa_sync_running = is_overlay_sync_running
