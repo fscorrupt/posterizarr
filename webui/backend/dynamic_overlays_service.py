@@ -850,10 +850,18 @@ def generate_silo_edge_band_visual_config(
         "hdr",
         "audio_codec",
         "video_format",
+        "edition",
+        "aspect_ratio",
         "audio_languages",
+        "subtitle_languages",
+        "language_count",
         "age_rating",
+        "year",
         "runtime",
         "status",
+        "studio",
+        "network",
+        "streaming",
         "ratings",
     }
 
@@ -901,6 +909,15 @@ def generate_silo_edge_band_visual_config(
         flag_overlap = max(0.0, min(float(opts.get("flag_overlap") or 0.0), 0.75))
     except (TypeError, ValueError):
         flag_overlap = 0.0
+    use_kometa_icons = bool(opts.get("use_kometa_icons", True))
+    raw_icon_map = opts.get("icon_map")
+    icon_map: Dict[str, str] = {}
+    if isinstance(raw_icon_map, dict):
+        for mk, mv in raw_icon_map.items():
+            k_str = str(mk or "").strip()
+            v_str = str(mv or "").strip()
+            if k_str and v_str and ".." not in v_str:
+                icon_map[k_str] = v_str
     used_items = set(top_items) | set(bottom_items)
 
     allowed_rating_sources = {"imdb", "tmdb", "tomatoes", "tomatoesaudience", "metacritic", "trakt", "letterboxd", "mdblist"}
@@ -956,6 +973,8 @@ def generate_silo_edge_band_visual_config(
                 "separator": separator,
                 "flag_direction": flag_direction,
                 "flag_overlap": flag_overlap,
+                "use_kometa_icons": use_kometa_icons,
+                "icon_map": icon_map,
             },
             "badges": {
                 "resolution": {

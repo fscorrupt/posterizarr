@@ -25913,8 +25913,9 @@ async def preview_silo_edge_band_endpoint(request: Request):
         from overlay_sync_service import build_edge_band_layers_for_item
 
         allowed_items = {
-            "resolution", "hdr", "audio_codec", "video_format",
-            "audio_languages", "age_rating", "runtime", "status", "ratings",
+            "resolution", "hdr", "audio_codec", "video_format", "edition", "aspect_ratio",
+            "audio_languages", "subtitle_languages", "language_count",
+            "age_rating", "year", "runtime", "status", "studio", "network", "streaming", "ratings",
         }
         def _clean_list(raw, fallback):
             if not isinstance(raw, list):
@@ -25940,9 +25941,11 @@ async def preview_silo_edge_band_endpoint(request: Request):
         rating_sources = [str(s).strip().lower() for s in (opts.get("rating_sources") or ["imdb", "tmdb"]) if str(s).strip().lower() in allowed_sources] or ["imdb", "tmdb"]
 
         template_type = str(opts.get("template_type") or "movie_poster").strip().lower()
-        is_show = template_type in ("show_poster", "season_poster")
+        is_show = template_type in ("show_poster", "season_poster", "titlecard")
+        is_landscape = template_type in ("titlecard", "backdrop", "background", "episode_card")
+        canvas_w, canvas_h = (1920, 1080) if is_landscape else (1000, 1500)
 
-        # Build sample poster canvas (reuse user's custom preview image when available)
+        # Build sample poster/landscape canvas (reuse user's custom preview image when available)
         custom_previews_dir = BASE_DIR / "Overlayfiles" / "dynamic_overlays" / "cache" / "custom_previews"
         base_img = None
         for cand_name in (f"{template_type}.png", f"{template_type}.jpg", f"{template_type}.jpeg", f"{template_type}.webp", "movie_poster.png", "movie_poster.jpg"):
@@ -25950,18 +25953,18 @@ async def preview_silo_edge_band_endpoint(request: Request):
             if _is_within_root(cand.resolve(), custom_previews_dir.resolve()) and cand.is_file():
                 try:
                     with Image.open(cand) as src:
-                        base_img = src.convert("RGB").resize((1000, 1500), Image.Resampling.LANCZOS)
+                        base_img = src.convert("RGB").resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
                     break
                 except Exception:
                     continue
 
         if base_img is None:
             from PIL import ImageDraw
-            base_img = Image.new("RGB", (1000, 1500), (24, 34, 58))
+            base_img = Image.new("RGB", (canvas_w, canvas_h), (24, 34, 58))
             draw = ImageDraw.Draw(base_img)
-            for y in range(1500):
-                t = y / 1500
-                draw.line([(0, y), (1000, y)], fill=(int(24*(1-t)+14*t), int(38*(1-t)+18*t), int(64*(1-t)+28*t)))
+            for y in range(canvas_h):
+                t = y / canvas_h
+                draw.line([(0, y), (canvas_w, y)], fill=(int(24*(1-t)+14*t), int(38*(1-t)+18*t), int(64*(1-t)+28*t)))
 
         buf = BytesIO()
         base_img.save(buf, format="JPEG", quality=90)
@@ -25976,6 +25979,8 @@ async def preview_silo_edge_band_endpoint(request: Request):
             "separator": separator,
             "flag_direction": flag_direction,
             "flag_overlap": flag_overlap,
+            "use_kometa_icons": bool(opts.get("use_kometa_icons", True)),
+            "icon_map": opts.get("icon_map") if isinstance(opts.get("icon_map"), dict) else {},
         }
         sample_item = {
             "media_type": "show" if is_show else "movie",
@@ -25984,10 +25989,18 @@ async def preview_silo_edge_band_endpoint(request: Request):
             "has_hdr": True,
             "audio_codec": "truehd_atmos",
             "video_format": "REMUX",
+            "video_source": "REMUX",
+            "edition": "EXTENDED",
+            "aspect_ratio": "2.39",
+            "year": "2026",
             "audio_languages": ["de", "en"],
+            "subtitle_languages": ["de", "en"],
             "content_rating": "15+",
             "runtime_mins": 118,
             "status": "RETURNING",
+            "studio": "A24",
+            "network": "HBO",
+            "streaming_providers": ["Netflix"],
             "ratings": {"imdb_rating": "8.4", "tmdb_rating": "8.1", "rt_critic_rating": "92", "rt_audience_rating": "88"},
         }
 
@@ -26003,7 +26016,7 @@ async def preview_silo_edge_band_endpoint(request: Request):
             DynamicOverlayCompositor.composite_overlays,
             base_bytes,
             layers,
-            "portrait",
+            "landscape" if is_landscape else "portrait",
             False,
         )
         return Response(content=rendered_bytes, media_type="image/jpeg", headers={"Cache-Control": "no-store"})

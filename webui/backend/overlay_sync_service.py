@@ -3116,6 +3116,198 @@ def _get_edge_band_config_for_library(lib_name: str) -> Optional[Dict[str, Any]]
     return None
 
 
+_EDGE_BAND_FLAG_ALIASES: Dict[str, Tuple[str, ...]] = {
+    "en": ("en", "us", "gb", "uk", "en-us", "en-gb"),
+    "de": ("de", "at", "ch"),
+    "ja": ("ja", "jp"),
+    "zh": ("zh", "cn", "tw"),
+    "ko": ("ko", "kr"),
+    "sv": ("sv", "se"),
+    "da": ("da", "dk"),
+    "cs": ("cs", "cz"),
+    "el": ("el", "gr"),
+    "uk": ("uk", "ua"),
+    "he": ("he", "il"),
+    "hi": ("hi", "in"),
+}
+
+
+def _resolve_edge_band_flag_paths(overlays_dir: Optional[Path], lang_codes: List[str]) -> List[str]:
+    if not overlays_dir or not lang_codes:
+        return []
+    exts = (".png", ".webp", ".jpg", ".jpeg")
+    search_roots = [
+        overlays_dir / "assets" / "flag" / "custom" / "square",
+        overlays_dir / "assets" / "flag" / "custom" / "round",
+        overlays_dir / "assets" / "flag" / "square",
+        overlays_dir / "assets" / "flag" / "round",
+        overlays_dir / "assets" / "flags" / "square",
+        overlays_dir / "assets" / "flags" / "round",
+        overlays_dir / "flag" / "square",
+        overlays_dir / "flag" / "round",
+        overlays_dir / "flags" / "square",
+        overlays_dir / "flags" / "round",
+    ]
+    resolved: List[str] = []
+    for lc in lang_codes:
+        norm = str(lc or "").strip().lower().replace("_", "-")
+        aliases = _EDGE_BAND_FLAG_ALIASES.get(norm[:2], (norm[:2],))
+        found = None
+        for root in search_roots:
+            if not root.is_dir():
+                continue
+            for code in aliases:
+                for ext in exts:
+                    cand = root / f"{code}{ext}"
+                    if cand.is_file():
+                        found = str(cand)
+                        break
+                if found:
+                    break
+            if found:
+                break
+        if found:
+            resolved.append(found)
+    return resolved
+
+
+def _resolve_edge_band_rating_icon(overlays_dir: Optional[Path], src: str, score_num: Optional[float] = None) -> Optional[str]:
+    if not overlays_dir:
+        return None
+    if src == "tomatoes":
+        names = ("RT-Crit-Fresh.png", "RT-Crit.png", "Critic.png") if (score_num is None or score_num >= 60) else ("RT-Crit-Rotten.png", "RT-Crit.png", "Critic.png")
+    elif src == "tomatoesaudience":
+        names = ("RT-Aud-Fresh.png", "RT-Aud.png", "Audience.png") if (score_num is None or score_num >= 60) else ("RT-Aud-Rotten.png", "RT-Aud.png", "Audience.png")
+    else:
+        name_map = {
+            "imdb": ("IMDb.png", "imdb.png", "IMDb.webp"),
+            "tmdb": ("TMDb.png", "tmdb.png", "TMDb.webp"),
+            "trakt": ("Trakt.png", "trakt.png"),
+            "letterboxd": ("Letterboxd.png", "letterboxd.png"),
+            "metacritic": ("Metacritic.png", "metacritic.png"),
+            "mdblist": ("MDBList.png", "mdblist.png"),
+        }
+        names = name_map.get(src, ())
+    if not names:
+        return None
+    search_dirs = [
+        overlays_dir / "assets",
+        overlays_dir / "assets" / "rating",
+        overlays_dir / "assets" / "ratings",
+        overlays_dir / "defaults" / "overlays" / "images" / "rating",
+        overlays_dir,
+        Path(__file__).resolve().parent / "assets",
+    ]
+    for d in search_dirs:
+        if not d.is_dir():
+            continue
+        for name in names:
+            cand = d / name
+            if cand.is_file():
+                return str(cand)
+    return None
+
+
+def _resolve_edge_band_value_icon(
+    overlays_dir: Optional[Path],
+    category: str,
+    value: str,
+    icon_map: Optional[Dict[str, str]] = None,
+) -> Optional[str]:
+    """Resolve an icon for an Edge Band item: custom value->icon map first, then existing Kometa assets."""
+    if not overlays_dir:
+        return None
+    val_raw = str(value or "").strip()
+    if not val_raw:
+        return None
+    val_l = val_raw.lower()
+    cat_l = str(category or "").strip().lower()
+    safe_root = overlays_dir.resolve()
+
+    # 1. User-defined Silo-style value -> icon mapping (strictly contained in overlays_dir)
+    if isinstance(icon_map, dict) and icon_map:
+        for lookup_key in (f"{cat_l}:{val_raw}", f"{cat_l}:{val_l}", val_raw, val_l):
+            mapped = icon_map.get(lookup_key)
+            if mapped and isinstance(mapped, str):
+                mapped_clean = mapped.strip().lstrip("/\\")
+                if not mapped_clean or ".." in mapped_clean:
+                    continue
+                for base in (overlays_dir / "assets", overlays_dir / "silo_overlay_images", overlays_dir):
+                    cand = (base / mapped_clean).resolve()
+                    try:
+                        if cand.is_relative_to(safe_root) and cand.is_file():
+                            return str(cand)
+                    except ValueError:
+                        continue
+
+    # 2. Automatic reuse of existing Kometa downloaded icons
+    exts = (".png", ".webp")
+    slug = re.sub(r"[^a-z0-9]+", "_", val_l).strip("_")
+    slug_dash = re.sub(r"[^a-z0-9]+", "-", val_l).strip("-")
+    candidates: List[Path] = []
+    roots = (
+        overlays_dir / "assets",
+        overlays_dir / "defaults" / "overlays" / "images",
+        overlays_dir,
+    )
+    if cat_l == "resolution":
+        tier = "4k" if ("2160" in val_l or "4k" in val_l or "uhd" in val_l) else ("1080p" if "1080" in val_l else ("720p" if "720" in val_l else ("480p" if ("480" in val_l or "576" in val_l or "sd" in val_l) else slug)))
+        for r in roots:
+            for ext in exts:
+                candidates.append(r / "resolution" / f"{tier}{ext}")
+                candidates.append(r / f"{tier}{ext}")
+    elif cat_l == "audio_codec":
+        codec_names = [slug]
+        if "atmos" in val_l:
+            codec_names = ["truehd_atmos", "dolby_atmos", "atmos", slug]
+        elif "dtsx" in val_l or "dts:x" in val_l:
+            codec_names = ["dtsx", slug]
+        elif "truehd" in val_l:
+            codec_names = ["truehd", slug]
+        elif "dts-hd" in val_l or "ma" == val_l:
+            codec_names = ["ma", "dts_hd_ma", slug]
+        elif "eac3" in val_l or "dd+" in val_l or "plus" in val_l:
+            codec_names = ["plus", "eac3", slug]
+        elif "ac3" in val_l or "dd" in val_l or "digital" in val_l:
+            codec_names = ["digital", "ac3", slug]
+        for r in roots:
+            for style in ("compact", "standard"):
+                for cn in codec_names:
+                    for ext in exts:
+                        candidates.append(r / "audio_codec" / style / f"{cn}{ext}")
+    elif cat_l in ("studio", "network", "streaming", "video_format"):
+        folder = "video_format" if cat_l == "video_format" else cat_l
+        for r in roots:
+            for nm in (val_raw, val_l, slug, slug_dash):
+                if not nm:
+                    continue
+                for ext in exts:
+                    candidates.append(r / folder / f"{nm}{ext}")
+    elif cat_l == "hdr":
+        hdr_names = [val_raw, val_l, slug]
+        if "dv" in val_l and "hdr" in val_l:
+            hdr_names = ["DV_HDR10+", "DV_HDR10", "dv_hdr", "dvhdr", "hdr"]
+        elif "dv" in val_l:
+            hdr_names = ["DV", "dv", "dolby_vision"]
+        elif "hdr10+" in val_l:
+            hdr_names = ["HDR10+", "hdr10plus", "hdr"]
+        elif "hdr" in val_l:
+            hdr_names = ["HDR", "hdr", "hdr10"]
+        for r in roots:
+            for nm in hdr_names:
+                for ext in exts:
+                    candidates.append(r / "resolution" / f"{nm}{ext}")
+                    candidates.append(r / f"{nm}{ext}")
+
+    for cand in candidates:
+        try:
+            if cand.is_file() and cand.resolve().is_relative_to(safe_root):
+                return str(cand)
+        except ValueError:
+            continue
+    return None
+
+
 def build_edge_band_layers_for_item(
     item: Dict[str, Any],
     lib_name: str,
@@ -3139,6 +3331,25 @@ def build_edge_band_layers_for_item(
         flag_overlap = max(0.0, min(float(eb.get("flag_overlap") or 0.0), 0.75))
     except (TypeError, ValueError):
         flag_overlap = 0.0
+    use_kometa_icons = bool(eb.get("use_kometa_icons", True))
+    icon_map = eb.get("icon_map") if isinstance(eb.get("icon_map"), dict) else {}
+
+    def _maybe_icon(cat: str, val: str, fallback_text: str, color: str = "#FFFFFF") -> List[Dict[str, Any]]:
+        if use_kometa_icons or icon_map:
+            ic_path = _resolve_edge_band_value_icon(
+                overlays_dir,
+                cat,
+                val,
+                icon_map=icon_map,
+            ) if use_kometa_icons else _resolve_edge_band_value_icon(
+                overlays_dir,
+                cat,
+                val,
+                icon_map=icon_map,
+            )
+            if ic_path and (use_kometa_icons or any(k in icon_map for k in (f"{cat}:{val}", f"{cat}:{val.lower()}", val, val.lower()))):
+                return [{"kind": "image", "path": ic_path}]
+        return [{"kind": "text", "text": fallback_text, "color": color}]
     rating_sources = [str(s).strip().lower() for s in (eb.get("rating_sources") or ["imdb", "tmdb"])]
     is_movie = str(item.get("media_type") or "movie").lower() == "movie"
 
@@ -3192,30 +3403,80 @@ def build_edge_band_layers_for_item(
             if not res:
                 return []
             if "2160" in res or "4K" in res or "UHD" in res:
-                return [{"kind": "text", "text": "4K", "color": "#FFFFFF"}]
+                return _maybe_icon("resolution", "4K", "4K", "#FFFFFF")
             if "1080" in res:
-                return [{"kind": "text", "text": "1080P", "color": "#FFFFFF"}]
+                return _maybe_icon("resolution", "1080p", "1080P", "#FFFFFF")
             if "720" in res:
-                return [{"kind": "text", "text": "720P", "color": "#FFFFFF"}]
+                return _maybe_icon("resolution", "720p", "720P", "#FFFFFF")
             if "480" in res or "576" in res or "SD" in res:
-                return [{"kind": "text", "text": "SD", "color": "#FFFFFF"}]
-            return [{"kind": "text", "text": res, "color": "#FFFFFF"}]
+                return _maybe_icon("resolution", "480p", "SD", "#FFFFFF")
+            return _maybe_icon("resolution", res, res, "#FFFFFF")
         if k == "hdr":
             if item.get("has_dolby_vision") and item.get("has_hdr"):
-                return [{"kind": "text", "text": "DV HDR", "color": "#93C5FD"}]
+                return _maybe_icon("hdr", "DV HDR", "DV HDR", "#93C5FD")
             if item.get("has_dolby_vision"):
-                return [{"kind": "text", "text": "DV", "color": "#93C5FD"}]
+                return _maybe_icon("hdr", "DV", "DV", "#93C5FD")
             if item.get("has_hdr"):
-                return [{"kind": "text", "text": "HDR", "color": "#FCD34D"}]
+                return _maybe_icon("hdr", "HDR", "HDR", "#FCD34D")
             return []
         if k == "audio_codec":
             txt = _fmt_audio(item.get("audio_codec"))
-            return [{"kind": "text", "text": txt, "color": "#E2E8F0"}] if txt else []
+            return _maybe_icon("audio_codec", str(item.get("audio_codec") or txt), txt, "#E2E8F0") if txt else []
         if k == "video_format":
-            vf = str(item.get("video_format") or item.get("video_source") or "").strip().upper()
+            vf = str(item.get("video_source") or item.get("video_format") or "").strip().upper()
             if not vf or vf == "UNKNOWN":
                 return []
-            return [{"kind": "text", "text": vf, "color": "#CBD5E1"}]
+            return _maybe_icon("video_format", vf, vf, "#CBD5E1")
+        if k == "edition":
+            ed = str(item.get("edition") or "").strip().upper()
+            return [{"kind": "text", "text": ed, "color": "#FDE68A"}] if ed else []
+        if k == "aspect_ratio":
+            ar = str(item.get("aspect_ratio") or "").strip()
+            if not ar:
+                return []
+            try:
+                num = float(ar)
+                ar_txt = f"{num:.2f}:1"
+            except (TypeError, ValueError):
+                ar_txt = ar
+            return [{"kind": "text", "text": ar_txt, "color": "#CBD5E1"}]
+        if k == "year":
+            yr = str(item.get("year") or "").strip()
+            return [{"kind": "text", "text": yr, "color": "#E2E8F0"}] if yr else []
+        if k == "language_count":
+            langs = item.get("audio_languages") or []
+            if isinstance(langs, str):
+                langs = [x.strip() for x in langs.split(",") if x.strip()]
+            cnt = len([l for l in langs if str(l).strip()])
+            return [{"kind": "text", "text": f"{cnt} AUDIO", "color": "#BAE6FD"}] if cnt >= 2 else []
+        if k == "subtitle_languages":
+            subs = item.get("subtitle_languages") or []
+            if isinstance(subs, str):
+                subs = [x.strip() for x in subs.split(",") if x.strip()]
+            sub_codes = [str(l).strip().lower()[:2] for l in subs if str(l).strip()][:4]
+            if not sub_codes:
+                return []
+            sub_flag_paths = _resolve_edge_band_flag_paths(overlays_dir, sub_codes)
+            if sub_flag_paths:
+                return [{"kind": "flags", "paths": sub_flag_paths, "gap": 8, "direction": flag_direction, "overlap": flag_overlap}]
+            return [{"kind": "text", "text": "SUB " + " ".join(c.upper() for c in sub_codes), "color": "#CBD5E1"}]
+        if k == "studio":
+            st_val = str(item.get("studio") or "").strip()
+            return _maybe_icon("studio", st_val, st_val.upper()[:18], "#E2E8F0") if st_val else []
+        if k == "network":
+            net_val = item.get("network")
+            if not net_val and isinstance(item.get("networks"), list) and item["networks"]:
+                net_val = item["networks"][0]
+            net_txt = str(net_val or "").strip()
+            return _maybe_icon("network", net_txt, net_txt.upper()[:18], "#E2E8F0") if net_txt else []
+        if k == "streaming":
+            sp = item.get("streaming_providers") or []
+            if isinstance(sp, list) and sp:
+                first = sp[0]
+                sp_name = first.get("name") or first.get("provider_name") if isinstance(first, dict) else first
+                sp_txt = str(sp_name or "").strip()
+                return _maybe_icon("streaming", sp_txt, sp_txt.upper()[:18], "#93C5FD") if sp_txt else []
+            return []
         if k == "audio_languages":
             langs = item.get("audio_languages") or []
             if isinstance(langs, str):
@@ -3223,28 +3484,15 @@ def build_edge_band_layers_for_item(
             norm_codes = [str(l).strip().lower()[:2] for l in langs if str(l).strip()][:4]
             if not norm_codes:
                 return []
-            if overlays_dir:
-                flag_paths: List[str] = []
-                for lc in norm_codes:
-                    found_flag = None
-                    for style_name in ("square", "round"):
-                        for sub in (Path("assets") / "flag" / style_name / f"{lc}.png", Path("flag") / style_name / f"{lc}.png"):
-                            cand = overlays_dir / sub
-                            if cand.is_file():
-                                found_flag = str(cand)
-                                break
-                        if found_flag:
-                            break
-                    if found_flag:
-                        flag_paths.append(found_flag)
-                if flag_paths:
-                    return [{
-                        "kind": "flags",
-                        "paths": flag_paths,
-                        "gap": 8,
-                        "direction": flag_direction,
-                        "overlap": flag_overlap,
-                    }]
+            flag_paths = _resolve_edge_band_flag_paths(overlays_dir, norm_codes)
+            if flag_paths:
+                return [{
+                    "kind": "flags",
+                    "paths": flag_paths,
+                    "gap": 8,
+                    "direction": flag_direction,
+                    "overlap": flag_overlap,
+                }]
             return [{"kind": "text", "text": " ".join(c.upper() for c in norm_codes), "color": "#E2E8F0"}]
         if k == "age_rating":
             cr = str(item.get("content_rating") or "").strip().upper()
@@ -3288,13 +3536,23 @@ def build_edge_band_layers_for_item(
                         break
                 if val is None:
                     continue
+                score_num = None
                 try:
                     num = float(val)
-                    score_txt = f"{int(round(num))}%" if src in ("tomatoes", "tomatoesaudience", "metacritic") and num > 10 else f"{num:.1f}"
+                    score_num = num * 100.0 if (src in ("tomatoes", "tomatoesaudience") and num <= 1.0) else num
+                    score_txt = f"{int(round(score_num))}%" if src in ("tomatoes", "tomatoesaudience", "metacritic") and score_num > 10 else f"{num:.1f}"
                 except (TypeError, ValueError):
                     score_txt = str(val).strip()
                 if score_txt:
-                    out.append({"kind": "rating", "label": lbl, "label_color": lbl_col, "score": score_txt, "score_color": "#FFFFFF"})
+                    icon_path = _resolve_edge_band_rating_icon(overlays_dir, src, score_num)
+                    out.append({
+                        "kind": "rating",
+                        "label": lbl,
+                        "label_color": lbl_col,
+                        "score": score_txt,
+                        "score_color": "#FFFFFF",
+                        **({"icon_path": icon_path} if icon_path else {}),
+                    })
             return out
         return []
 

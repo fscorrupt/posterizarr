@@ -1092,6 +1092,7 @@ export default function DynamicOverlays() {
   const [isApplyingSiloPreset, setIsApplyingSiloPreset] = useState(false);
   const [siloPreviewUrl, setSiloPreviewUrl] = useState("");
   const [siloPreviewLoading, setSiloPreviewLoading] = useState(false);
+  const [siloPreviewFormat, setSiloPreviewFormat] = useState("movie_poster");
   const [siloPresetOptions, setSiloPresetOptions] = useState({
     top_items: ["resolution", "hdr", "audio_codec"],
     bottom_items: ["audio_languages", "age_rating", "runtime", "ratings"],
@@ -1099,6 +1100,8 @@ export default function DynamicOverlays() {
     separator: "|",
     flag_direction: "horizontal",
     flag_overlap: 0,
+    use_kometa_icons: true,
+    icon_map: {},
   });
   const [previewTimestamp, setPreviewTimestamp] = useState(Date.now());
   const [sampleImageRevision, setSampleImageRevision] = useState(0);
@@ -2633,13 +2636,14 @@ export default function DynamicOverlays() {
     }
   };
 
-  const handlePreviewSiloPreset = async () => {
+  const handlePreviewSiloPreset = async (formatOverride) => {
+    const fmt = typeof formatOverride === "string" ? formatOverride : (siloPreviewFormat || previewTemplate || "movie_poster");
     try {
       setSiloPreviewLoading(true);
       const res = await fetch("/api/dynamic-overlays/silo-edge-band-preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...siloPresetOptions, template_type: previewTemplate || "movie_poster" }),
+        body: JSON.stringify({ ...siloPresetOptions, template_type: fmt }),
       });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
@@ -6057,10 +6061,10 @@ export default function DynamicOverlays() {
                 type="button"
                 onClick={() => setIsSiloPresetModalOpen(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all"
-                title="Apply the Silo Edge Band badge layout (inspired by Silo — works on Plex, Jellyfin, Emby & Silo)"
+                title={t("siloEdgeBand.buttonTitle", "Apply the Silo Edge Band badge layout (inspired by Silo — works on Plex, Jellyfin, Emby & Silo)")}
               >
                 <Layers className="w-3.5 h-3.5 text-sky-400" />
-                <span>Silo Edge Band</span>
+                <span>{t("siloEdgeBand.button", "Silo Edge Band")}</span>
               </button>
             </div>
 
@@ -15231,32 +15235,66 @@ export default function DynamicOverlays() {
                   <Layers className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-theme-text">Silo Edge Band Layout</h3>
-                  <p className="text-xs text-theme-muted">Design inspired by Silo. Works on Plex, Jellyfin, Emby &amp; Silo.</p>
+                  <h3 className="text-base font-bold text-theme-text">{t("siloEdgeBand.title", "Silo Edge Band Layout")}</h3>
+                  <p className="text-xs text-theme-muted">{t("siloEdgeBand.subtitle", "Design inspired by Silo. Works on Plex, Jellyfin, Emby & Silo.")}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSiloPresetModalOpen(false)}
                 className="p-1.5 rounded-lg text-theme-muted hover:text-theme-text hover:bg-theme-hover transition-colors"
-                aria-label="Close"
+                aria-label={t("siloEdgeBand.close", "Close")}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="space-y-3">
+              {/* Format selector for live preview */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: "movie_poster", label: t("siloEdgeBand.formats.movie_poster", "Movie Poster") },
+                  { id: "show_poster", label: t("siloEdgeBand.formats.show_poster", "Show Poster") },
+                  { id: "season_poster", label: t("siloEdgeBand.formats.season_poster", "Season") },
+                  { id: "titlecard", label: t("siloEdgeBand.formats.titlecard", "Titlecard") },
+                  { id: "backdrop", label: t("siloEdgeBand.formats.backdrop", "Background") },
+                ].map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => {
+                      setSiloPreviewFormat(fmt.id);
+                      if (siloPreviewUrl) handlePreviewSiloPreset(fmt.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                      siloPreviewFormat === fmt.id
+                        ? "bg-sky-500/20 border-sky-500/50 text-sky-300"
+                        : "bg-theme-hover/40 border-theme text-theme-muted hover:text-theme-text"
+                    }`}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
               {(() => {
                 const BAND_META = {
-                  resolution: { label: "Resolution", sample: "4K" },
-                  hdr: { label: "HDR / DV", sample: "DV" },
-                  audio_codec: { label: "Audio Codec", sample: "ATMOS" },
-                  video_format: { label: "Source / Version", sample: "REMUX" },
-                  audio_languages: { label: "Languages (Flags)", sample: "DE EN" },
-                  age_rating: { label: "Age Rating", sample: "PG-13" },
-                  runtime: { label: "Runtime", sample: "1h 58m" },
-                  status: { label: "Show Status", sample: "RETURNING" },
-                  ratings: { label: "Ratings", sample: (siloPresetOptions.rating_sources || ["imdb"]).map((s) => ({ imdb: "IMDb 8.4", tmdb: "TMDb 8.1", tomatoes: "RT 92%", tomatoesaudience: "RT% 88%" }[s] || s)).join("  ") },
+                  resolution: { label: t("siloEdgeBand.items.resolution", "Resolution"), sample: "4K" },
+                  hdr: { label: t("siloEdgeBand.items.hdr", "HDR / DV"), sample: "DV" },
+                  audio_codec: { label: t("siloEdgeBand.items.audio_codec", "Audio Codec"), sample: "ATMOS" },
+                  video_format: { label: t("siloEdgeBand.items.video_format", "Source / Version"), sample: "REMUX" },
+                  edition: { label: t("siloEdgeBand.items.edition", "Edition"), sample: "EXTENDED" },
+                  aspect_ratio: { label: t("siloEdgeBand.items.aspect_ratio", "Aspect Ratio"), sample: "2.39:1" },
+                  audio_languages: { label: t("siloEdgeBand.items.audio_languages", "Audio Languages (Flags)"), sample: "DE EN" },
+                  subtitle_languages: { label: t("siloEdgeBand.items.subtitle_languages", "Subtitle Languages"), sample: "SUB DE" },
+                  language_count: { label: t("siloEdgeBand.items.language_count", "Audio Track Count"), sample: "2 AUDIO" },
+                  age_rating: { label: t("siloEdgeBand.items.age_rating", "Age Rating"), sample: "15+" },
+                  year: { label: t("siloEdgeBand.items.year", "Release Year"), sample: "2026" },
+                  runtime: { label: t("siloEdgeBand.items.runtime", "Runtime"), sample: "1h 58m" },
+                  status: { label: t("siloEdgeBand.items.status", "Show Status"), sample: "RETURNING" },
+                  studio: { label: t("siloEdgeBand.items.studio", "Studio (Movies)"), sample: "A24" },
+                  network: { label: t("siloEdgeBand.items.network", "Network (Shows)"), sample: "HBO" },
+                  streaming: { label: t("siloEdgeBand.items.streaming", "Streaming Service"), sample: "NETFLIX" },
+                  ratings: { label: t("siloEdgeBand.items.ratings", "Ratings"), sample: (siloPresetOptions.rating_sources || ["imdb"]).map((s) => ({ imdb: "IMDb 8.4", tmdb: "TMDb 8.1", tomatoes: "RT 92%", tomatoesaudience: "RT% 88%", metacritic: "MC 79%", trakt: "Trakt 8.2", letterboxd: "LB 4.1", mdblist: "MDB 82%" }[s] || s)).join("  ") },
                 };
                 const sep = siloPresetOptions.separator || "|";
                 const topItems = siloPresetOptions.top_items || [];
@@ -15286,7 +15324,7 @@ export default function DynamicOverlays() {
                 const renderPreviewRow = (items, alignClass) => (
                   <div className={`flex items-center flex-wrap gap-1.5 text-[11px] font-bold tracking-wide text-white ${alignClass}`}>
                     {items.length === 0 ? (
-                      <span className="text-white/30 italic font-normal">Empty</span>
+                      <span className="text-white/30 italic font-normal">{t("siloEdgeBand.empty", "Empty")}</span>
                     ) : (
                       items.map((k, i) => (
                         <React.Fragment key={k}>
@@ -15304,7 +15342,7 @@ export default function DynamicOverlays() {
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-theme-muted">{title}</span>
                     </div>
                     {items.length === 0 ? (
-                      <p className="text-[11px] text-theme-muted/70 italic px-2 py-1.5 rounded border border-dashed border-theme">No items in this band</p>
+                      <p className="text-[11px] text-theme-muted/70 italic px-2 py-1.5 rounded border border-dashed border-theme">{t("siloEdgeBand.noItems", "No items in this band")}</p>
                     ) : (
                       <div className="space-y-1">
                         {items.map((key, idx) => (
@@ -15316,26 +15354,26 @@ export default function DynamicOverlays() {
                                 onClick={() => moveItem(band, idx, -1)}
                                 disabled={idx === 0}
                                 className="px-1.5 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
-                                title="Move earlier"
+                                title={t("siloEdgeBand.moveEarlier", "Move earlier")}
                               >↑</button>
                               <button
                                 type="button"
                                 onClick={() => moveItem(band, idx, 1)}
                                 disabled={idx === items.length - 1}
                                 className="px-1.5 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
-                                title="Move later"
+                                title={t("siloEdgeBand.moveLater", "Move later")}
                               >↓</button>
                               <button
                                 type="button"
                                 onClick={() => setZone(key, band === "top_items" ? "bottom" : "top")}
                                 className="px-1.5 py-0.5 rounded bg-theme-hover text-[10px] text-sky-300 hover:bg-theme-card"
-                                title={band === "top_items" ? "Move to Bottom Band" : "Move to Top Band"}
-                              >{band === "top_items" ? "→ Bot" : "→ Top"}</button>
+                                title={band === "top_items" ? t("siloEdgeBand.moveToBottom", "Move to Bottom Band") : t("siloEdgeBand.moveToTop", "Move to Top Band")}
+                              >{band === "top_items" ? t("siloEdgeBand.toBot", "→ Bot") : t("siloEdgeBand.toTop", "→ Top")}</button>
                               <button
                                 type="button"
                                 onClick={() => setZone(key, "off")}
                                 className="px-1.5 py-0.5 rounded bg-theme-hover text-[10px] text-rose-400 hover:bg-theme-card"
-                                title="Remove from band"
+                                title={t("siloEdgeBand.remove", "Remove from band")}
                               >✕</button>
                             </div>
                           </div>
@@ -15353,12 +15391,12 @@ export default function DynamicOverlays() {
                       {renderPreviewRow(bottomItems, "justify-center")}
                     </div>
 
-                    {renderBandList("top_items", "Top Band (left-aligned)", topItems)}
-                    {renderBandList("bottom_items", "Bottom Band (centered)", bottomItems)}
+                    {renderBandList("top_items", t("siloEdgeBand.topBand", "Top Band (left-aligned)"), topItems)}
+                    {renderBandList("bottom_items", t("siloEdgeBand.bottomBand", "Bottom Band (centered)"), bottomItems)}
 
                     {unusedKeys.length > 0 && (
                       <div className="space-y-1.5 pt-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-theme-muted">Available items (click to add)</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-theme-muted">{t("siloEdgeBand.availableItems", "Available items (click to add)")}</span>
                         <div className="flex flex-wrap gap-1.5">
                           {unusedKeys.map((key) => (
                             <div key={key} className="inline-flex items-center rounded-lg border border-theme bg-theme-hover/50 overflow-hidden text-[11px]">
@@ -15367,14 +15405,14 @@ export default function DynamicOverlays() {
                                 type="button"
                                 onClick={() => setZone(key, "top")}
                                 className="px-1.5 py-1 border-l border-theme text-sky-400 hover:bg-sky-500/15"
-                                title="Add to Top Band"
-                              >+Top</button>
+                                title={t("siloEdgeBand.addToTop", "Add to Top Band")}
+                              >{t("siloEdgeBand.addTop", "+Top")}</button>
                               <button
                                 type="button"
                                 onClick={() => setZone(key, "bottom")}
                                 className="px-1.5 py-1 border-l border-theme text-emerald-400 hover:bg-emerald-500/15"
-                                title="Add to Bottom Band"
-                              >+Bot</button>
+                                title={t("siloEdgeBand.addToBottom", "Add to Bottom Band")}
+                              >{t("siloEdgeBand.addBot", "+Bot")}</button>
                             </div>
                           ))}
                         </div>
@@ -15385,14 +15423,14 @@ export default function DynamicOverlays() {
               })()}
             </div>
 
-            {((siloPresetOptions.top_items || []).includes("audio_languages") || (siloPresetOptions.bottom_items || []).includes("audio_languages")) && (
+            {["audio_languages", "subtitle_languages"].some((k) => (siloPresetOptions.top_items || []).includes(k) || (siloPresetOptions.bottom_items || []).includes(k)) && (
               <div className="space-y-2 border-t border-theme pt-3">
-                <p className="text-xs font-semibold text-theme-text">Language flags layout</p>
+                <p className="text-xs font-semibold text-theme-text">{t("siloEdgeBand.flagsLayout", "Language flags layout")}</p>
                 <div className="flex flex-wrap items-center gap-3 text-[11px]">
                   <div className="inline-flex rounded-lg border border-theme overflow-hidden">
                     {[
-                      { id: "horizontal", label: "Horizontal" },
-                      { id: "vertical", label: "Vertical" },
+                      { id: "horizontal", label: t("siloEdgeBand.horizontal", "Horizontal") },
+                      { id: "vertical", label: t("siloEdgeBand.vertical", "Vertical") },
                     ].map((opt) => (
                       <button
                         key={opt.id}
@@ -15410,9 +15448,9 @@ export default function DynamicOverlays() {
                   </div>
                   <div className="inline-flex rounded-lg border border-theme overflow-hidden">
                     {[
-                      { val: 0, label: "No overlap" },
-                      { val: 0.35, label: "Overlap 35%" },
-                      { val: 0.5, label: "Overlap 50%" },
+                      { val: 0, label: t("siloEdgeBand.noOverlap", "No overlap") },
+                      { val: 0.35, label: t("siloEdgeBand.overlap35", "Overlap 35%") },
+                      { val: 0.5, label: t("siloEdgeBand.overlap50", "Overlap 50%") },
                     ].map((opt) => (
                       <button
                         key={opt.val}
@@ -15434,13 +15472,17 @@ export default function DynamicOverlays() {
 
             {((siloPresetOptions.top_items || []).includes("ratings") || (siloPresetOptions.bottom_items || []).includes("ratings")) && (
               <div className="space-y-1.5 border-t border-theme pt-3">
-                <p className="text-xs font-semibold text-theme-text">Rating sources</p>
+                <p className="text-xs font-semibold text-theme-text">{t("siloEdgeBand.ratingSources", "Rating sources")}</p>
                 <div className="flex flex-wrap gap-2">
                   {[
                     { id: "imdb", label: "IMDb" },
                     { id: "tmdb", label: "TMDb" },
                     { id: "tomatoes", label: "Rotten Tomatoes" },
                     { id: "tomatoesaudience", label: "RT Audience" },
+                    { id: "metacritic", label: "Metacritic" },
+                    { id: "trakt", label: "Trakt" },
+                    { id: "letterboxd", label: "Letterboxd" },
+                    { id: "mdblist", label: "MDBList" },
                   ].map((src) => {
                     const active = (siloPresetOptions.rating_sources || []).includes(src.id);
                     return (
@@ -15468,6 +15510,21 @@ export default function DynamicOverlays() {
               </div>
             )}
 
+            <div className="space-y-2 border-t border-theme pt-3">
+              <label className="flex items-center gap-2 text-xs font-semibold text-theme-text cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(siloPresetOptions.use_kometa_icons)}
+                  onChange={(e) => setSiloPresetOptions((prev) => ({ ...prev, use_kometa_icons: e.target.checked }))}
+                  className="rounded border-theme accent-sky-500"
+                />
+                <span>{t("siloEdgeBand.useKometaIcons", "Use existing Kometa / overlay icons automatically")}</span>
+              </label>
+              <p className="text-[11px] text-theme-muted">
+                {t("siloEdgeBand.useKometaIconsDesc", "Reuses already downloaded PNG/WebP icons (resolution, audio codec, studio, network, ratings) and falls back to crisp text when no icon exists.")}
+              </p>
+            </div>
+
             <div className="flex items-center justify-end gap-2 border-t border-theme pt-3">
               <button
                 type="button"
@@ -15476,14 +15533,14 @@ export default function DynamicOverlays() {
                 className="mr-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 text-xs font-semibold hover:bg-sky-500/20 transition-colors disabled:opacity-50"
               >
                 <Eye className="w-3.5 h-3.5" />
-                <span>{siloPreviewLoading ? "Rendering..." : "Render Preview"}</span>
+                <span>{siloPreviewLoading ? t("siloEdgeBand.rendering", "Rendering...") : t("siloEdgeBand.renderPreview", "Render Preview")}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIsSiloPresetModalOpen(false)}
                 className="px-3 py-1.5 rounded-lg border border-theme bg-theme-hover text-theme-text text-xs font-semibold hover:bg-theme-hover/80 transition-colors"
               >
-                Cancel
+                {t("siloEdgeBand.cancel", "Cancel")}
               </button>
               <button
                 type="button"
@@ -15492,15 +15549,15 @@ export default function DynamicOverlays() {
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-black text-xs font-bold transition-colors disabled:opacity-50"
               >
                 <Layers className="w-3.5 h-3.5" />
-                <span>{isApplyingSiloPreset ? "Applying..." : "Apply Layout"}</span>
+                <span>{isApplyingSiloPreset ? t("siloEdgeBand.applying", "Applying...") : t("siloEdgeBand.apply", "Apply Layout")}</span>
               </button>
             </div>
             {siloPreviewUrl && (
               <div className="border-t border-theme pt-3 flex flex-col items-center gap-1.5">
-                <span className="text-[11px] text-theme-muted">Live preview (nothing saved yet)</span>
+                <span className="text-[11px] text-theme-muted">{t("siloEdgeBand.previewNote", "Live preview (nothing saved yet)")}</span>
                 <img
                   src={siloPreviewUrl}
-                  alt="Silo Edge Band preview"
+                  alt={t("siloEdgeBand.previewAlt", "Silo Edge Band preview")}
                   className="max-h-80 w-auto rounded-lg border border-theme shadow-lg"
                 />
               </div>

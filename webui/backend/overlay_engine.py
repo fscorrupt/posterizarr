@@ -904,21 +904,32 @@ class DynamicOverlayCompositor:
                     if txt:
                         rendered_item = _render_text_chip(txt, _eb_rgba(item.get("color"), (255, 255, 255, 255)))
                 elif kind == "rating":
+                    icon_path = item.get("icon_path")
                     lbl = str(item.get("label") or "").strip()
                     score = str(item.get("score") or "").strip()
-                    if lbl or score:
-                        lbl_img = _render_text_chip(lbl, _eb_rgba(item.get("label_color"), (245, 197, 24, 255))) if lbl else None
-                        sc_img = _render_text_chip(score, _eb_rgba(item.get("score_color"), (255, 255, 255, 255))) if score else None
-                        parts = [p for p in (lbl_img, sc_img) if p is not None]
-                        if parts:
-                            inner_gap = 8
-                            total_w = sum(p.width for p in parts) + inner_gap * (len(parts) - 1)
-                            max_h = max(p.height for p in parts)
-                            rendered_item = Image.new("RGBA", (total_w, max_h), (0, 0, 0, 0))
-                            cx = 0
-                            for p in parts:
-                                rendered_item.alpha_composite(p, (cx, (max_h - p.height) // 2))
-                                cx += p.width + inner_gap
+                    lbl_img: Optional[Image.Image] = None
+                    if icon_path and os.path.isfile(str(icon_path)):
+                        try:
+                            with Image.open(str(icon_path)) as src:
+                                ic = src.convert("RGBA")
+                                if ic.height > 0:
+                                    ih = max(16, int(round(item_h * 0.92)))
+                                    lbl_img = ic.resize((max(1, int(round(ic.width * (ih / ic.height)))), ih), Image.Resampling.LANCZOS)
+                        except Exception:
+                            lbl_img = None
+                    if lbl_img is None and lbl:
+                        lbl_img = _render_text_chip(lbl, _eb_rgba(item.get("label_color"), (245, 197, 24, 255)))
+                    sc_img = _render_text_chip(score, _eb_rgba(item.get("score_color"), (255, 255, 255, 255))) if score else None
+                    parts = [p for p in (lbl_img, sc_img) if p is not None]
+                    if parts:
+                        inner_gap = 8
+                        total_w = sum(p.width for p in parts) + inner_gap * (len(parts) - 1)
+                        max_h = max(p.height for p in parts)
+                        rendered_item = Image.new("RGBA", (total_w, max_h), (0, 0, 0, 0))
+                        cx = 0
+                        for p in parts:
+                            rendered_item.alpha_composite(p, (cx, (max_h - p.height) // 2))
+                            cx += p.width + inner_gap
                 elif kind == "image":
                     img_path = item.get("path")
                     if img_path and os.path.isfile(str(img_path)):
