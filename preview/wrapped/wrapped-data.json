@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T12:28:07.329211+00:00",
+  "generatedAt": "2026-12-31T12:36:20.062201+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1017,
     "forks": 43,
-    "openIssues": 14,
+    "openIssues": 1,
     "createdAt": "2024-02-02T10:09:57Z",
     "homepage": "https://fscorrupt.github.io/posterizarr/"
   },
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3995805,
+    "totalPulls": 3995832,
     "totalPullsFormatted": "4M",
-    "last30dPulls": 1144044,
+    "last30dPulls": 1144071,
     "last30dDays": 30,
-    "avgDailyPulls": 38135,
+    "avgDailyPulls": 38136,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-31",
-        "pulls": 6574
+        "pulls": 6601
       }
     ]
   },
@@ -1007,12 +1007,12 @@
         ]
       },
       "git": {
-        "totalCommits": 2664,
-        "humanCommits": 1258,
+        "totalCommits": 2666,
+        "humanCommits": 1259,
         "mergeCommits": 231,
-        "botCommits": 1175,
-        "linesAdded": 310407,
-        "linesDeleted": 151669,
+        "botCommits": 1176,
+        "linesAdded": 310409,
+        "linesDeleted": 151671,
         "netLines": 158738,
         "filesTouched": 540,
         "monthlyCommits": [
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          155
+          156
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          55611
+          55613
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,12 +1052,12 @@
           232,
           220,
           247,
-          247,
+          248,
           178,
           77,
           57
         ],
-        "weekendSharePct": 10.7,
+        "weekendSharePct": 10.6,
         "hourlyCommits": [
           7,
           3,
@@ -1072,7 +1072,7 @@
           131,
           79,
           93,
-          72,
+          73,
           91,
           90,
           59,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-31",
-          "hash": "85b98d48",
-          "subject": "Harden overlay file path resolution"
+          "hash": "a0fb1995",
+          "subject": "Bump version to 4.0.15"
         },
         "contributors": {
           "total": 17,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1190,
+              "commits": 1191,
               "sharePct": 94.6,
               "isNew": false
             },
@@ -1185,8 +1185,8 @@
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1169,
-            "linesAdded": 178649,
+            "touches": 1170,
+            "linesAdded": 178651,
             "sharePct": 24.9
           },
           {
@@ -1206,8 +1206,8 @@
           {
             "id": "other",
             "label": "Config & Other",
-            "touches": 212,
-            "linesAdded": 155324,
+            "touches": 213,
+            "linesAdded": 155326,
             "sharePct": 4.5
           },
           {
@@ -1267,9 +1267,9 @@
         }
       },
       "releases": {
-        "count": 71,
+        "count": 72,
         "firstTag": "2.2.15",
-        "lastTag": "4.0.13",
+        "lastTag": "4.0.14",
         "majorMinorTags": [
           "3.0.0",
           "3.1.0",
@@ -1291,13 +1291,13 @@
           7,
           1,
           7,
-          7
+          8
         ]
       },
       "github": {
-        "mergedPRs": 188,
-        "closedIssues": 88,
-        "githubReleases": 71,
+        "mergedPRs": 189,
+        "closedIssues": 100,
+        "githubReleases": 72,
         "releaseHighlights": [
           {
             "tag": "4.0.0",
@@ -1360,10 +1360,10 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 12.2,
-        "commitsDelta": 137,
-        "releasesDeltaPct": -46.2,
-        "releasesDelta": -61,
+        "commitsDeltaPct": 12.3,
+        "commitsDelta": 138,
+        "releasesDeltaPct": -45.5,
+        "releasesDelta": -60,
         "contributorsDelta": 12,
         "linesDeltaPct": 22.2,
         "starsDeltaPct": -32.4,
@@ -1431,15 +1431,15 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1258,
-      "totalCommits": 2664,
-      "linesAdded": 310407,
-      "releases": 71,
+      "humanCommits": 1259,
+      "totalCommits": 2666,
+      "linesAdded": 310409,
+      "releases": 72,
       "contributors": 17,
       "activeDays": 233,
       "starsGained": 347,
-      "mergedPRs": 188,
-      "closedIssues": 88,
+      "mergedPRs": 189,
+      "closedIssues": 100,
       "totalFiles": 516
     }
   ],
