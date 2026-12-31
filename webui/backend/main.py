@@ -23232,6 +23232,41 @@ def preview_dynamic_overlay(
         }, placements, library_rules, get_overlays_dir(), build_overlay_layers_for_item,
             animetafill_config=get_animetafill_config())
 
+        # Append dynamic Silo Edge Band layers in live preview when configured on this library
+        if not is_landscape and library_name:
+            try:
+                from overlay_sync_service import build_edge_band_layers_for_item
+                sample_res_upper = str(resolution or "").upper()
+                parsed_multi_ratings = {}
+                if multi_ratings:
+                    try:
+                        parsed_multi_ratings = json.loads(multi_ratings) if isinstance(multi_ratings, str) else multi_ratings
+                    except Exception:
+                        parsed_multi_ratings = {}
+                preview_eb_item = {
+                    "media_type": "show" if template_type in ("show_poster", "season_poster") else "movie",
+                    "resolution": resolution or "4K",
+                    "has_dolby_vision": "DV" in sample_res_upper,
+                    "has_hdr": "HDR" in sample_res_upper or "DV" in sample_res_upper,
+                    "audio_codec": audio_codec or "truehd_atmos",
+                    "video_format": video_format or "REMUX",
+                    "audio_languages": [x.strip() for x in str(languages or "de,en").split(",") if x.strip()],
+                    "content_rating": age_rating or "15+",
+                    "runtime_mins": 118,
+                    "status": status_label or "RETURNING",
+                    "ratings": {
+                        "imdb_rating": parsed_multi_ratings.get("imdb") or rating or "8.4",
+                        "tmdb_rating": parsed_multi_ratings.get("tmdb") or "8.1",
+                        "rt_critic_rating": parsed_multi_ratings.get("tomatoes") or parsed_multi_ratings.get("rt") or "92",
+                        "rt_audience_rating": parsed_multi_ratings.get("tomatoesaudience") or parsed_multi_ratings.get("rt_audience") or "88",
+                    },
+                }
+                eb_preview_layers = build_edge_band_layers_for_item(preview_eb_item, library_name, multi_ratings=preview_eb_item["ratings"], overlays_dir=get_overlays_dir())
+                if eb_preview_layers:
+                    layers.extend(eb_preview_layers)
+            except Exception as eb_preview_err:
+                logger.debug(f"[Preview] Could not append edge_band layers: {eb_preview_err}")
+
         if output == "sprites":
             sprites = DynamicOverlayCompositor.render_preview_groups(layers, "landscape" if is_landscape else "portrait")
             for sprite in sprites:
@@ -25861,6 +25896,46 @@ async def quick_start_dynamic_overlays_endpoint():
     except Exception as e:
         logger.error(f"Error in quick-start dynamic overlays: {e}")
         return {"success": False, "error": str(e)}
+
+
+@app.post("/api/dynamic-overlays/silo-edge-band-preset")
+async def apply_silo_edge_band_preset_endpoint(request: Request):
+    """
+    Apply the customizable 'Silo Edge Band' badge layout preset to selected or all libraries.
+    Uses standard Posterizarr badges so every item can still be toggled, edited, or moved afterward.
+    """
+    try:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        options = body if isinstance(body, dict) else {}
+
+        from dynamic_overlays_service import (
+            generate_silo_edge_band_visual_config,
+            save_visual_config,
+            compile_visual_to_config_yml,
+        )
+        config = generate_silo_edge_band_visual_config(options=options)
+        save_visual_config(config)
+        compile_visual_to_config_yml(config)
+        if kometa_resolver:
+            try:
+                default_names = _extract_default_names_from_config_yml()
+                if default_names:
+                    await kometa_resolver.ensure_default_templates(default_names)
+            except Exception as ensure_err:
+                logger.warning(f"Failed ensuring default templates during Silo Edge Band preset: {ensure_err}")
+        fresh_scan = kometa_resolver.scan_and_analyze_rules() if kometa_resolver else None
+        return {
+            "success": True,
+            "config": config,
+            **({"scan": fresh_scan} if fresh_scan is not None else {}),
+            "message": f"Applied Silo Edge Band layout to {len(config.get('libraries', {}))} libraries. You can toggle or move any badge anytime.",
+        }
+    except Exception as e:
+        logger.error(f"Error applying Silo Edge Band preset: {e}")
+        return {"success": False, "error": "Failed to apply Silo Edge Band preset."}
 
 
 if FRONTEND_DIR.exists():

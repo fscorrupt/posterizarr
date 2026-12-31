@@ -3090,6 +3090,242 @@ def select_item_genres(
     return unique_genres[:limit]
 
 
+_EDGE_BAND_CFG_CACHE: Dict[str, Any] = {"mtime": None, "libs": {}}
+
+
+def _get_edge_band_config_for_library(lib_name: str) -> Optional[Dict[str, Any]]:
+    """Return the library's edge_band config from visual_config.json (cached by mtime)."""
+    try:
+        from dynamic_overlays_service import get_visual_config_path
+        cfg_path = get_visual_config_path()
+        if not cfg_path or not cfg_path.is_file():
+            return None
+        mtime = cfg_path.stat().st_mtime
+        if _EDGE_BAND_CFG_CACHE["mtime"] != mtime:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            libs = data.get("libraries") if isinstance(data, dict) and isinstance(data.get("libraries"), dict) else {}
+            _EDGE_BAND_CFG_CACHE["mtime"] = mtime
+            _EDGE_BAND_CFG_CACHE["libs"] = {str(k).strip().lower(): v for k, v in libs.items() if isinstance(v, dict)}
+        lib_cfg = _EDGE_BAND_CFG_CACHE["libs"].get(str(lib_name or "").strip().lower())
+        if isinstance(lib_cfg, dict):
+            eb = lib_cfg.get("edge_band")
+            if isinstance(eb, dict) and eb.get("enabled"):
+                return eb
+    except Exception as eb_err:
+        logger.debug(f"[EdgeBand] Could not load edge_band config for '{lib_name}': {eb_err}")
+    return None
+
+
+def build_edge_band_layers_for_item(
+    item: Dict[str, Any],
+    lib_name: str,
+    multi_ratings: Optional[Dict[str, Any]] = None,
+    overlays_dir: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Build dynamic top/bottom edge_band compositor layers for a library with edge_band enabled.
+
+    Design credit: Edge Band badge layout concept inspired by Silo.
+    """
+    eb = _get_edge_band_config_for_library(lib_name)
+    if not eb:
+        return []
+
+    separator = str(eb.get("separator") or "|")
+    flag_direction = str(eb.get("flag_direction") or "horizontal").strip().lower()
+    if flag_direction not in ("horizontal", "vertical"):
+        flag_direction = "horizontal"
+    try:
+        flag_overlap = max(0.0, min(float(eb.get("flag_overlap") or 0.0), 0.75))
+    except (TypeError, ValueError):
+        flag_overlap = 0.0
+    rating_sources = [str(s).strip().lower() for s in (eb.get("rating_sources") or ["imdb", "tmdb"])]
+    is_movie = str(item.get("media_type") or "movie").lower() == "movie"
+
+    def _fmt_runtime(mins_val: Any) -> str:
+        try:
+            m = int(round(float(mins_val)))
+        except (TypeError, ValueError):
+            return ""
+        if m <= 0:
+            return ""
+        h, rem = divmod(m, 60)
+        if h > 0 and rem > 0:
+            return f"{h}h {rem}m"
+        if h > 0:
+            return f"{h}h"
+        return f"{rem}m"
+
+    def _fmt_audio(codec_val: Any) -> str:
+        raw = str(codec_val or "").strip().lower()
+        if not raw:
+            return ""
+        mapping = [
+            ("truehd_atmos", "ATMOS"),
+            ("dolby_atmos", "ATMOS"),
+            ("plus_atmos", "ATMOS"),
+            ("atmos", "ATMOS"),
+            ("dtsx", "DTS:X"),
+            ("dts:x", "DTS:X"),
+            ("truehd", "TRUEHD"),
+            ("dts-hd", "DTS-HD"),
+            ("ma", "DTS-HD"),
+            ("eac3", "DD+"),
+            ("plus", "DD+"),
+            ("ac3", "DD 5.1"),
+            ("digital", "DD"),
+            ("flac", "FLAC"),
+            ("pcm", "PCM"),
+            ("opus", "OPUS"),
+            ("aac", "AAC"),
+            ("dts", "DTS"),
+        ]
+        for token, label in mapping:
+            if token in raw:
+                return label
+        return raw.upper()[:10]
+
+    def _resolve_key(key: str) -> List[Dict[str, Any]]:
+        k = str(key).strip().lower()
+        if k == "resolution":
+            res = str(item.get("resolution") or "").strip().upper()
+            if not res:
+                return []
+            if "2160" in res or "4K" in res or "UHD" in res:
+                return [{"kind": "text", "text": "4K", "color": "#FFFFFF"}]
+            if "1080" in res:
+                return [{"kind": "text", "text": "1080P", "color": "#FFFFFF"}]
+            if "720" in res:
+                return [{"kind": "text", "text": "720P", "color": "#FFFFFF"}]
+            if "480" in res or "576" in res or "SD" in res:
+                return [{"kind": "text", "text": "SD", "color": "#FFFFFF"}]
+            return [{"kind": "text", "text": res, "color": "#FFFFFF"}]
+        if k == "hdr":
+            if item.get("has_dolby_vision") and item.get("has_hdr"):
+                return [{"kind": "text", "text": "DV HDR", "color": "#93C5FD"}]
+            if item.get("has_dolby_vision"):
+                return [{"kind": "text", "text": "DV", "color": "#93C5FD"}]
+            if item.get("has_hdr"):
+                return [{"kind": "text", "text": "HDR", "color": "#FCD34D"}]
+            return []
+        if k == "audio_codec":
+            txt = _fmt_audio(item.get("audio_codec"))
+            return [{"kind": "text", "text": txt, "color": "#E2E8F0"}] if txt else []
+        if k == "video_format":
+            vf = str(item.get("video_format") or item.get("video_source") or "").strip().upper()
+            if not vf or vf == "UNKNOWN":
+                return []
+            return [{"kind": "text", "text": vf, "color": "#CBD5E1"}]
+        if k == "audio_languages":
+            langs = item.get("audio_languages") or []
+            if isinstance(langs, str):
+                langs = [x.strip() for x in langs.split(",") if x.strip()]
+            norm_codes = [str(l).strip().lower()[:2] for l in langs if str(l).strip()][:4]
+            if not norm_codes:
+                return []
+            if overlays_dir:
+                flag_paths: List[str] = []
+                for lc in norm_codes:
+                    found_flag = None
+                    for style_name in ("square", "round"):
+                        for sub in (Path("assets") / "flag" / style_name / f"{lc}.png", Path("flag") / style_name / f"{lc}.png"):
+                            cand = overlays_dir / sub
+                            if cand.is_file():
+                                found_flag = str(cand)
+                                break
+                        if found_flag:
+                            break
+                    if found_flag:
+                        flag_paths.append(found_flag)
+                if flag_paths:
+                    return [{
+                        "kind": "flags",
+                        "paths": flag_paths,
+                        "gap": 8,
+                        "direction": flag_direction,
+                        "overlap": flag_overlap,
+                    }]
+            return [{"kind": "text", "text": " ".join(c.upper() for c in norm_codes), "color": "#E2E8F0"}]
+        if k == "age_rating":
+            cr = str(item.get("content_rating") or "").strip().upper()
+            return [{"kind": "text", "text": cr, "color": "#E2E8F0"}] if cr else []
+        if k == "runtime":
+            rt = _fmt_runtime(item.get("runtime_mins"))
+            return [{"kind": "text", "text": rt, "color": "#FFFFFF"}] if rt else []
+        if k == "status":
+            if is_movie:
+                return []
+            st = str(item.get("status") or "").strip().upper()
+            if not st:
+                return []
+            st_color = "#4ADE80" if "RETURN" in st or "AIR" in st or "CONTINU" in st else ("#F87171" if "CANCEL" in st else "#FBBF24")
+            return [{"kind": "text", "text": st, "color": st_color}]
+        if k == "ratings":
+            ratings_map = multi_ratings if isinstance(multi_ratings, dict) else (item.get("ratings") if isinstance(item.get("ratings"), dict) else {})
+            out: List[Dict[str, Any]] = []
+            meta = {
+                "imdb": ("IMDb", "#F5C518", ("imdb_rating", "imdb")),
+                "tmdb": ("TMDb", "#38BDF8", ("tmdb_rating", "tmdb")),
+                "tomatoes": ("RT", "#EF4444", ("rt_critic_rating", "tomatoes", "rt")),
+                "tomatoesaudience": ("RT%", "#FB923C", ("rt_audience_rating", "tomatoesaudience", "rt_audience")),
+                "metacritic": ("MC", "#FACC15", ("metacritic_rating", "metacritic")),
+                "trakt": ("Trakt", "#EC4899", ("trakt_rating", "trakt")),
+                "letterboxd": ("LB", "#22C55E", ("letterboxd_rating", "letterboxd")),
+                "mdblist": ("MDB", "#A78BFA", ("mdblist_rating", "mdblist")),
+            }
+            for src in rating_sources:
+                info = meta.get(src)
+                if not info:
+                    continue
+                lbl, lbl_col, keys = info
+                val = None
+                for rk in keys:
+                    if ratings_map.get(rk) not in (None, "", 0, "0"):
+                        val = ratings_map.get(rk)
+                        break
+                    if item.get(rk) not in (None, "", 0, "0"):
+                        val = item.get(rk)
+                        break
+                if val is None:
+                    continue
+                try:
+                    num = float(val)
+                    score_txt = f"{int(round(num))}%" if src in ("tomatoes", "tomatoesaudience", "metacritic") and num > 10 else f"{num:.1f}"
+                except (TypeError, ValueError):
+                    score_txt = str(val).strip()
+                if score_txt:
+                    out.append({"kind": "rating", "label": lbl, "label_color": lbl_col, "score": score_txt, "score_color": "#FFFFFF"})
+            return out
+        return []
+
+    layers: List[Dict[str, Any]] = []
+    for edge_name, keys_field, default_align in (
+        ("top", "top_items", "left"),
+        ("bottom", "bottom_items", "center"),
+    ):
+        resolved_items: List[Dict[str, Any]] = []
+        for key in eb.get(keys_field) or []:
+            resolved_items.extend(_resolve_key(key))
+        if resolved_items:
+            layers.append({
+                "type": "edge_band",
+                "name": f"edge_band_{edge_name}",
+                "edge": edge_name,
+                "align": default_align,
+                "band_height": 135,
+                "gradient_opacity": 215,
+                "padding_x": 36,
+                "padding_y": 26,
+                "gap": 20,
+                "item_height": 42,
+                "font_size": 36,
+                "separator": separator,
+                "separator_color": "#FFFFFF70",
+                "shadow": True,
+                "items": resolved_items,
+            })
+    return layers
+
+
 def build_overlay_layers_for_item(
     item_metadata: Dict[str, Any],
     library_rules: List[Dict[str, Any]],
@@ -5771,12 +6007,15 @@ async def _run_overlay_sync_task(
                         "Content-Type": "image/jpeg",
                     } if s_type in ["jellyfin", "emby"] else None
 
-                    # 1. Resolve library rules immediately. If not configured, skip right away
+                    # 1. Resolve library rules immediately. If neither YAML rules nor edge_band are configured, skip right away
                     matched_rule_key, lib_rules = resolve_library_rules(lib_name, m_type, library_rules_map)
-                    if matched_rule_key == "none" or not lib_rules:
+                    has_edge_band = _get_edge_band_config_for_library(lib_name) is not None
+                    if (matched_rule_key == "none" or not lib_rules) and not has_edge_band:
                         await _inc_stats(skipped=1)
                         write_log(f"  [-] {w_tag}Skipped: '{title}' ({lib_name}) -> No library overlay rules configured")
                         return
+                    if not lib_rules:
+                        lib_rules = []
 
                     if maintainerr_index:
                         m_entries = lookup_maintainerr_entries(maintainerr_index, item)
@@ -6380,6 +6619,9 @@ async def _run_overlay_sync_task(
                     if clean_asset and process_poster:
                         mtime, size, clean_asset_hash = compute_file_fingerprint(clean_asset)
                         overlay_layers = build_overlay_layers_for_item(item, lib_rules, overlays_dir, is_landscape=False)
+                        eb_layers = build_edge_band_layers_for_item(item, lib_name, multi_ratings=multi_ratings, overlays_dir=overlays_dir)
+                        if eb_layers:
+                            overlay_layers.extend(eb_layers)
                         recipe_hash = compute_layers_recipe_hash(overlay_layers)
                         meta_hash = compute_metadata_hash(
                             languages=item.get("audio_languages"),
@@ -8856,165 +9098,4 @@ def _background_change_detector_loop(
                     with open(config_yml, "r", encoding="utf-8") as yf:
                         raw_cfg = yaml.safe_load(yf) or {}
                         raw_libs = raw_cfg.get("libraries", {})
-                        if isinstance(raw_libs, dict):
-                            for _, l_data in raw_libs.items():
-                                if isinstance(l_data, dict) and (l_data.get("overlay_files") or l_data.get("overlays")):
-                                    has_configured_libs = True
-                                    break
-                except Exception:
-                    pass
-
-            if not has_configured_libs:
-                for _ in range(30):
-                    if not _change_detector_running:
-                        break
-                    time.sleep(1)
-                continue
-
-            interval_mins = max(5, int(settings.get("change_detection_interval_minutes", 60)))
-            last_run_str = settings.get("last_change_detection_at")
-            should_run = False
-
-            if not last_run_str:
-                # First run after enabling: record timestamp so we do not trigger an immediate sync
-                save_dynamic_overlays_settings({
-                    "last_change_detection_at": datetime.now().isoformat()
-                })
-                should_run = False
-            else:
-                try:
-                    last_run_dt = datetime.fromisoformat(last_run_str)
-                    elapsed_secs = (datetime.now() - last_run_dt).total_seconds()
-                    if elapsed_secs >= (interval_mins * 60):
-                        should_run = True
-                except Exception:
-                    should_run = True
-
-            if should_run:
-                if is_overlay_sync_running():
-                    logger.debug("[OverlayChangeDetector] Sync task already active; skipping iteration.")
-                    for _ in range(30):
-                        if not _change_detector_running:
-                            break
-                        time.sleep(1)
-                    continue
-
-                logger.info("[OverlayChangeDetector] Running scheduled bulk change detection...")
-                overlay_started_iso = datetime.now().isoformat()
-                overlay_t0 = time.monotonic()
-                overlay_run_status = "success"
-                _overlay_change_check_running = True
-                try:
-                    loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(loop)
-                    report = {}
-                    try:
-                        report = loop.run_until_complete(
-                            detect_media_changes(
-                                target_server="all",
-                                library="all",
-                                base_dir=base_dir,
-                                config_path=config_path
-                            )
-                        )
-                    finally:
-                        loop.close()
-
-                    latest_settings = get_dynamic_overlays_settings()
-                    if not latest_settings.get("enabled", False) or not latest_settings.get("change_detection_enabled", True):
-                        logger.info("[OverlayChangeDetector] Master switch or background checking was disabled during scan; discarding the result.")
-                        for _ in range(30):
-                            if not _change_detector_running:
-                                break
-                            time.sleep(1)
-                        continue
-
-                    save_dynamic_overlays_settings({
-                        "last_change_detection_at": datetime.now().isoformat(),
-                        "last_change_detection_summary": report.get("summary")
-                    })
-
-                    changed_count = report.get("changed_count", 0)
-                    if should_auto_resync_changed_items(latest_settings, changed_count):
-                        logger.info(f"[OverlayChangeDetector] Detected {changed_count} updated media item(s). Auto-triggering resync...")
-                        resync_loop = asyncio.new_event_loop()
-                        asyncio.set_event_loop(resync_loop)
-                        try:
-                            resync_loop.run_until_complete(
-                                run_overlay_sync_task(
-                                    target_server="all",
-                                    scope="changed",
-                                    library="all",
-                                    base_dir=base_dir,
-                                    config_path=config_path,
-                                    log_file_path=logs_dir / "DynamicOverlaysSync.log"
-                                )
-                            )
-                            logger.info(f"[OverlayChangeDetector] Auto-resync completed for {changed_count} item(s).")
-                        finally:
-                            resync_loop.close()
-                    else:
-                        logger.debug(f"[OverlayChangeDetector] Scan complete. {changed_count} changed item(s) found.")
-                except Exception:
-                    overlay_run_status = "failed"
-                    raise
-                finally:
-                    _overlay_change_check_running = False
-                    _record_background_monitor_runtime(
-                        "monitor:overlay_change_detection",
-                        time.monotonic() - overlay_t0,
-                        overlay_run_status,
-                        overlay_started_iso,
-                    )
-
-        except Exception as e:
-            logger.error(f"[OverlayChangeDetector] Error in background monitor loop: {e}", exc_info=True)
-
-        for _ in range(30):
-            if not _change_detector_running:
-                break
-            time.sleep(1)
-
-    logger.info("[OverlayChangeDetector] Background media change monitor loop stopped.")
-
-
-def start_overlay_change_detector_background(
-    base_dir: Optional[Path] = None,
-    config_path: Optional[Path] = None,
-    logs_dir: Optional[Path] = None
-):
-    """Start background change detection daemon thread."""
-    global _change_detector_running, _change_detector_thread
-    if _change_detector_thread is not None and _change_detector_thread.is_alive():
-        return
-    _change_detector_running = True
-    _change_detector_thread = threading.Thread(
-        target=_background_change_detector_loop,
-        args=(base_dir, config_path, logs_dir),
-        daemon=True,
-        name="DynamicOverlaysChangeDetector"
-    )
-    _change_detector_thread.start()
-    logger.info("Dynamic overlays background change detector daemon started.")
-
-
-def stop_overlay_change_detector_background(wait=False, timeout=30):
-    """Stop background change detection daemon thread."""
-    global _change_detector_running
-    _change_detector_running = False
-    thread = _change_detector_thread
-    if wait and thread is not None:
-        if thread is threading.current_thread():
-            return False
-        thread.join(timeout=timeout)
-        return not thread.is_alive()
-    return True
-
-
-# ==============================================================================
-# BACKWARD COMPATIBILITY ALIASES
-# ==============================================================================
-run_kometa_overlay_sync_task = run_overlay_sync_task
-is_kometa_sync_running = is_overlay_sync_running
-
-
+... [truncated for diff preview]

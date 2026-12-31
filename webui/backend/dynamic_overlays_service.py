@@ -832,6 +832,247 @@ def generate_starter_visual_config(detected_libraries: Optional[List[Dict[str, s
     return {"libraries": visual_libs}
 
 
+def generate_silo_edge_band_visual_config(
+    options: Optional[Dict[str, Any]] = None,
+    detected_libraries: Optional[List[Dict[str, str]]] = None,
+) -> Dict[str, Any]:
+    """
+    Create or update a visual overlay config styled after Silo's clean Edge Band layout
+    for all media servers (Plex, Jellyfin, Emby, Silo).
+
+    Design credit: The Edge Band badge layout concept is inspired by Silo.
+    Every badge stays a standard Posterizarr badge so users can individually toggle,
+    customize, or reposition any badge afterward in the normal Visual Editor.
+    """
+    opts = options if isinstance(options, dict) else {}
+    allowed_band_items = {
+        "resolution",
+        "hdr",
+        "audio_codec",
+        "video_format",
+        "audio_languages",
+        "age_rating",
+        "runtime",
+        "status",
+        "ratings",
+    }
+
+    def _clean_item_list(raw_list: Any, fallback: List[str]) -> List[str]:
+        if not isinstance(raw_list, list):
+            return list(fallback)
+        out: List[str] = []
+        for entry in raw_list:
+            key = str(entry).strip().lower()
+            if key in allowed_band_items and key not in out:
+                out.append(key)
+        return out
+
+    # Support either explicit ordered top_items/bottom_items OR simple boolean flags
+    if "top_items" in opts or "bottom_items" in opts:
+        top_items = _clean_item_list(opts.get("top_items"), ["resolution", "hdr", "audio_codec"])
+        bottom_items = _clean_item_list(opts.get("bottom_items"), ["status", "ratings"])
+    else:
+        top_items = []
+        if bool(opts.get("resolution", True)):
+            top_items.append("resolution")
+        if bool(opts.get("hdr", True)):
+            top_items.append("hdr")
+        if bool(opts.get("audio_codec", True)):
+            top_items.append("audio_codec")
+        bottom_items = []
+        if bool(opts.get("audio_languages", False)):
+            bottom_items.append("audio_languages")
+        if bool(opts.get("age_rating", False)):
+            bottom_items.append("age_rating")
+        if bool(opts.get("video_format", True)):
+            bottom_items.append("video_format")
+        if bool(opts.get("runtime", False)):
+            bottom_items.append("runtime")
+        if bool(opts.get("status", True)):
+            bottom_items.append("status")
+        if bool(opts.get("critic_rating", True)):
+            bottom_items.append("ratings")
+
+    separator = str(opts.get("separator") if opts.get("separator") is not None else "|").strip()[:3] or "|"
+    flag_direction = str(opts.get("flag_direction") or "horizontal").strip().lower()
+    if flag_direction not in ("horizontal", "vertical"):
+        flag_direction = "horizontal"
+    try:
+        flag_overlap = max(0.0, min(float(opts.get("flag_overlap") or 0.0), 0.75))
+    except (TypeError, ValueError):
+        flag_overlap = 0.0
+    used_items = set(top_items) | set(bottom_items)
+
+    allowed_rating_sources = {"imdb", "tmdb", "tomatoes", "tomatoesaudience", "metacritic", "trakt", "letterboxd", "mdblist"}
+    raw_sources = opts.get("rating_sources")
+    if isinstance(raw_sources, list):
+        rating_sources = [str(s).strip().lower() for s in raw_sources if str(s).strip().lower() in allowed_rating_sources]
+    else:
+        rating_sources = ["imdb", "tmdb"]
+    if not rating_sources:
+        rating_sources = ["imdb", "tmdb"]
+
+    target_libs_filter = None
+    if isinstance(opts.get("libraries"), list) and opts.get("libraries"):
+        target_libs_filter = {str(x).strip().lower() for x in opts["libraries"] if str(x).strip()}
+
+    base = generate_starter_visual_config(detected_libraries=detected_libraries)
+    existing = {}
+    try:
+        loaded = load_visual_config()
+        if isinstance(loaded, dict) and isinstance(loaded.get("libraries"), dict):
+            existing = loaded["libraries"]
+    except Exception:
+        existing = {}
+
+    # Prefer existing library list when present so user libraries are preserved
+    source_libs = dict(existing) if existing else dict(base.get("libraries", {}))
+    if not source_libs:
+        source_libs = dict(base.get("libraries", {}))
+
+    updated_libs: Dict[str, Any] = {}
+    for lib_name, lib_cfg in source_libs.items():
+        if target_libs_filter is not None and lib_name.strip().lower() not in target_libs_filter:
+            updated_libs[lib_name] = lib_cfg
+            continue
+
+        media_type = (
+            (lib_cfg.get("media_type") if isinstance(lib_cfg, dict) else None)
+            or get_media_server_library_type(lib_name)
+            or ("show" if any(w in lib_name.lower() for w in ["tv", "show", "series", "serie", "season", "episode"]) else "movie")
+        )
+        is_movie = (media_type == "movie")
+
+        # Disable standalone duplicate slots when rendered dynamically inside the Edge Band
+        updated_libs[lib_name] = {
+            "name": lib_name,
+            "media_type": media_type,
+            "enabled": True,
+            "edge_band": {
+                "enabled": bool(top_items or bottom_items),
+                "top_items": list(top_items),
+                "bottom_items": list(bottom_items),
+                "rating_sources": list(rating_sources),
+                "separator": separator,
+                "flag_direction": flag_direction,
+                "flag_overlap": flag_overlap,
+            },
+            "badges": {
+                "resolution": {
+                    "enabled": False,
+                    "mode": "corner_badge",
+                    "banner_4k": False,
+                    "banner_1080p": False,
+                    "banner_720p": False,
+                    "tiers": ["4k", "1080p", "720p", "576p", "480p"],
+                    "position": "top-left",
+                    "offset_x": 28,
+                    "offset_y": 24,
+                    "back_color": "#00000000",
+                },
+                "audio_codec": {
+                    "enabled": False,
+                    "style": "compact",
+                    "position": "top-left",
+                    "offset_x": 195,
+                    "offset_y": 24,
+                    "back_color": "#00000000",
+                    "codecs": ["truehd_atmos", "dtsx", "plus_atmos", "dolby_atmos", "truehd", "ma", "flac", "pcm", "hra", "plus", "dtses", "dts", "digital", "aac", "mp3", "opus"],
+                },
+                "video_format": {
+                    "enabled": False,
+                    "position": "bottom-left",
+                    "offset_x": 28,
+                    "offset_y": 28,
+                    "back_color": "#00000000",
+                    "formats": ["remux", "bluray", "web", "hdtv", "dvd", "telesync", "cam"],
+                },
+                "audio_languages": {
+                    "enabled": False,
+                    "languages": ["de", "en"],
+                    "level": "movie" if is_movie else "episode",
+                    "position": "center-left",
+                    "style": "square",
+                    "offset_x": 28,
+                    "offset_y": 0,
+                    "limit": 4,
+                },
+                "runtime": {
+                    "enabled": False,
+                    "level": "movie" if is_movie else "episode",
+                    "position": "bottom-left",
+                    "offset_x": 28,
+                    "offset_y": 28,
+                    "back_color": "#00000000",
+                    "back_width": 190,
+                    "back_height": 64,
+                },
+                "status": {
+                    "enabled": False,
+                    "position": "bottom-center",
+                    "offset_x": 0,
+                    "offset_y": 26,
+                    "font_size": 52,
+                    "colors": dict(STATUS_DEFAULT_COLORS),
+                    "states": {st: True for st in STATUS_STATE_KEYS},
+                    "texts": {st: "" for st in STATUS_STATE_KEYS},
+                },
+                "network": {
+                    "enabled": False,
+                    "level": "season",
+                    "position": "bottom-center",
+                    "offset_x": 30,
+                    "offset_y": 50,
+                    "back_color": "#00000000",
+                },
+                "rating": {
+                    "enabled": False,
+                    "source": "audience_rating",
+                    "position": "bottom-right",
+                    "offset_x": 30,
+                    "offset_y": 25,
+                    "back_color": "#00000000",
+                    "back_width": 130,
+                    "back_height": 65,
+                },
+                "critic_rating": {
+                    "enabled": False,
+                    "source": "ratings",
+                    "level": "all",
+                    "position": "bottom-center",
+                    "offset_x": 0,
+                    "offset_y": 26,
+                    "back_color": "#00000000",
+                    "back_width": 150,
+                    "sources": rating_sources,
+                    "orientation": "horizontal",
+                    "spacing": 24,
+                    "contrast_box": True,
+                    "back_radius": 8,
+                    "back_padding": 8,
+                    "font_size": 42,
+                },
+                "age_rating": {
+                    "enabled": False,
+                    "source": "commonsense",
+                    "level": "movie" if is_movie else "show",
+                    "position": "top-right",
+                    "offset_x": 28,
+                    "offset_y": 24,
+                    "back_color": "#00000000",
+                    "back_width": 140,
+                },
+                "anime": {
+                    "enabled": False,
+                    "level": "episode",
+                },
+            },
+        }
+        _ = used_items
+
+    return {"libraries": updated_libs}
+
+
 def _safe_int_or_none(value: Any) -> Optional[int]:
     if value is None or value == "" or isinstance(value, bool):
         return None
