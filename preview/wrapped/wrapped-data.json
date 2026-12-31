@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-30T23:08:33.396672+00:00",
+  "generatedAt": "2026-12-31T07:20:20.342389+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1017,
@@ -12,135 +12,135 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3989132,
+    "totalPulls": 3992846,
     "totalPullsFormatted": "3.99M",
-    "last30dPulls": 1143883,
+    "last30dPulls": 1141085,
     "last30dDays": 30,
-    "avgDailyPulls": 38129,
+    "avgDailyPulls": 38036,
     "peakDay": {
-      "date": "2026-12-22",
+      "date": "2026-12-21",
       "pulls": 46336
     },
     "dailyPulls": [
       {
         "date": "2026-12-01",
-        "pulls": 6512
-      },
-      {
-        "date": "2026-12-02",
         "pulls": 5661
       },
       {
-        "date": "2026-12-03",
+        "date": "2026-12-02",
         "pulls": 36480
       },
       {
-        "date": "2026-12-04",
+        "date": "2026-12-03",
         "pulls": 41355
       },
       {
-        "date": "2026-12-05",
+        "date": "2026-12-04",
         "pulls": 42723
       },
       {
-        "date": "2026-12-06",
+        "date": "2026-12-05",
         "pulls": 40300
       },
       {
-        "date": "2026-12-07",
+        "date": "2026-12-06",
         "pulls": 41899
       },
       {
-        "date": "2026-12-08",
+        "date": "2026-12-07",
         "pulls": 39988
       },
       {
-        "date": "2026-12-09",
+        "date": "2026-12-08",
         "pulls": 41109
       },
       {
-        "date": "2026-12-10",
+        "date": "2026-12-09",
         "pulls": 43154
       },
       {
-        "date": "2026-12-11",
+        "date": "2026-12-10",
         "pulls": 41426
       },
       {
-        "date": "2026-12-12",
+        "date": "2026-12-11",
         "pulls": 42084
       },
       {
-        "date": "2026-12-13",
+        "date": "2026-12-12",
         "pulls": 42776
       },
       {
-        "date": "2026-12-14",
+        "date": "2026-12-13",
         "pulls": 42936
       },
       {
-        "date": "2026-12-15",
+        "date": "2026-12-14",
         "pulls": 44128
       },
       {
-        "date": "2026-12-16",
+        "date": "2026-12-15",
         "pulls": 43150
       },
       {
-        "date": "2026-12-17",
+        "date": "2026-12-16",
         "pulls": 42247
       },
       {
-        "date": "2026-12-18",
+        "date": "2026-12-17",
         "pulls": 42721
       },
       {
-        "date": "2026-12-19",
+        "date": "2026-12-18",
         "pulls": 40962
       },
       {
-        "date": "2026-12-20",
+        "date": "2026-12-19",
         "pulls": 41003
       },
       {
-        "date": "2026-12-21",
+        "date": "2026-12-20",
         "pulls": 43257
       },
       {
-        "date": "2026-12-22",
+        "date": "2026-12-21",
         "pulls": 46336
       },
       {
-        "date": "2026-12-23",
+        "date": "2026-12-22",
         "pulls": 43551
       },
       {
-        "date": "2026-12-24",
+        "date": "2026-12-23",
         "pulls": 42476
       },
       {
-        "date": "2026-12-25",
+        "date": "2026-12-24",
         "pulls": 42405
       },
       {
-        "date": "2026-12-26",
+        "date": "2026-12-25",
         "pulls": 44143
       },
       {
-        "date": "2026-12-27",
+        "date": "2026-12-26",
         "pulls": 42791
       },
       {
-        "date": "2026-12-28",
+        "date": "2026-12-27",
         "pulls": 42841
       },
       {
-        "date": "2026-12-29",
+        "date": "2026-12-28",
         "pulls": 22510
       },
       {
+        "date": "2026-12-29",
+        "pulls": 11058
+      },
+      {
         "date": "2026-12-30",
-        "pulls": 10959
+        "pulls": 3615
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2640,
-        "humanCommits": 1246,
+        "totalCommits": 2642,
+        "humanCommits": 1247,
         "mergeCommits": 231,
-        "botCommits": 1163,
-        "linesAdded": 307653,
-        "linesDeleted": 151275,
-        "netLines": 156378,
+        "botCommits": 1164,
+        "linesAdded": 307656,
+        "linesDeleted": 151280,
+        "netLines": 156376,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          143
+          144
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          52857
+          52860
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,12 +1052,12 @@
           232,
           220,
           247,
-          235,
+          236,
           178,
           77,
           57
         ],
-        "weekendSharePct": 10.8,
+        "weekendSharePct": 10.7,
         "hourlyCommits": [
           7,
           3,
@@ -1067,7 +1067,7 @@
           4,
           9,
           117,
-          157,
+          158,
           154,
           130,
           77,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-31",
-          "hash": "9ce434d5",
-          "subject": "Harden Tautulli webhook argument handling"
+          "hash": "172bab2f",
+          "subject": "Invoke ImageMagick directly for artwork checks"
         },
         "contributors": {
           "total": 17,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1178,
+              "commits": 1179,
               "sharePct": 94.5,
               "isNew": false
             },
@@ -1185,8 +1185,8 @@
           {
             "id": "core",
             "label": "Core Engine (PowerShell)",
-            "touches": 1164,
-            "linesAdded": 178599,
+            "touches": 1167,
+            "linesAdded": 178602,
             "sharePct": 25.0
           },
           {
@@ -1256,7 +1256,7 @@
           },
           {
             "label": "Plex",
-            "commits": 84
+            "commits": 85
           }
         ],
         "codebaseSnapshot": {
@@ -1361,7 +1361,7 @@
       "vsPrevYear": {
         "prevYear": "2025",
         "commitsDeltaPct": 11.2,
-        "commitsDelta": 125,
+        "commitsDelta": 126,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 12,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1246,
-      "totalCommits": 2640,
-      "linesAdded": 307653,
+      "humanCommits": 1247,
+      "totalCommits": 2642,
+      "linesAdded": 307656,
       "releases": 71,
       "contributors": 17,
       "activeDays": 233,
