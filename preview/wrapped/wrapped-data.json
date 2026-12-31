@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T16:29:07.932185+00:00",
+  "generatedAt": "2026-12-31T20:31:24.912628+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1017,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3997602,
+    "totalPulls": 4000844,
     "totalPullsFormatted": "4M",
-    "last30dPulls": 1145841,
+    "last30dPulls": 1149083,
     "last30dDays": 30,
-    "avgDailyPulls": 38195,
+    "avgDailyPulls": 38303,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-31",
-        "pulls": 8371
+        "pulls": 11613
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2676,
-        "humanCommits": 1262,
+        "totalCommits": 2678,
+        "humanCommits": 1263,
         "mergeCommits": 233,
-        "botCommits": 1181,
-        "linesAdded": 310488,
-        "linesDeleted": 151690,
-        "netLines": 158798,
+        "botCommits": 1182,
+        "linesAdded": 310525,
+        "linesDeleted": 151697,
+        "netLines": 158828,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          159
+          160
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          55692
+          55729
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,7 +1052,7 @@
           232,
           220,
           247,
-          251,
+          252,
           178,
           77,
           57
@@ -1080,7 +1080,7 @@
           37,
           30,
           28,
-          35,
+          36,
           24,
           5
         ],
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-31",
-          "hash": "6e073dfc",
-          "subject": "Reject option-like Tautulli argument values"
+          "hash": "eec02e5e",
+          "subject": "Harden media server image proxy validation"
         },
         "contributors": {
           "total": 17,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1194,
+              "commits": 1195,
               "sharePct": 94.6,
               "isNew": false
             },
@@ -1192,8 +1192,8 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1056,
-            "linesAdded": 179038,
+            "touches": 1057,
+            "linesAdded": 179075,
             "sharePct": 22.4
           },
           {
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 790
+            "commits": 791
           },
           {
             "label": "Dynamic Overlays",
@@ -1360,8 +1360,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2025",
-        "commitsDeltaPct": 12.6,
-        "commitsDelta": 141,
+        "commitsDeltaPct": 12.7,
+        "commitsDelta": 142,
         "releasesDeltaPct": -45.5,
         "releasesDelta": -60,
         "contributorsDelta": 12,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1262,
-      "totalCommits": 2676,
-      "linesAdded": 310488,
+      "humanCommits": 1263,
+      "totalCommits": 2678,
+      "linesAdded": 310525,
       "releases": 72,
       "contributors": 17,
       "activeDays": 233,
