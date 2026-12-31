@@ -21067,6 +21067,30 @@ def invalidate_media_server_thumb_cache(rating_key: Optional[str] = None):
     except Exception as e:
         logger.warning(f"Error invalidating thumb cache: {e}")
 
+def _validate_media_server_image_path(raw_path: str) -> str:
+    """Iteratively percent-decode and normalize a media server image path, rejecting traversal."""
+    import posixpath
+
+    decoded = raw_path or ""
+    for _ in range(10):
+        next_decoded = urllib.parse.unquote(decoded)
+        if next_decoded == decoded:
+            break
+        decoded = next_decoded
+    else:
+        raise HTTPException(status_code=400, detail="Excessive URL encoding in image path")
+
+    if any(ch in decoded for ch in ("\x00", "\r", "\n", "\\")) or ".." in decoded.split("/"):
+        raise HTTPException(status_code=400, detail="Path traversal in image URL not permitted")
+
+    normalized = posixpath.normpath(decoded)
+    if not normalized.startswith("/"):
+        normalized = f"/{normalized}"
+    if ".." in normalized.split("/"):
+        raise HTTPException(status_code=400, detail="Path traversal in image URL not permitted")
+    return normalized
+
+
 def _is_allowed_media_server_image_path(server_type: str, target_path: str, base_path: str = "") -> bool:
     """Validate that target_path hits a permitted image endpoint for server_type, respecting configured base paths (e.g. /emby, /jellyfin)."""
     normalized_base = (base_path or "").rstrip("/")
@@ -21138,9 +21162,7 @@ async def proxy_media_server_image(
     if parsed_target.netloc and parsed_target.netloc.lower() != parsed_base.netloc.lower():
         raise HTTPException(status_code=403, detail="Proxy URL host mismatch with configured media server")
 
-    target_path = parsed_target.path
-    if ".." in target_path or "\\" in target_path:
-        raise HTTPException(status_code=400, detail="Path traversal in image URL not permitted")
+    target_path = _validate_media_server_image_path(parsed_target.path)
 
     if not _is_allowed_media_server_image_path(server_type, target_path, parsed_base.path):
         raise HTTPException(status_code=403, detail="Requested image endpoint not permitted for media server")
@@ -21178,7 +21200,9 @@ async def proxy_media_server_image(
         if cached_meta_path.is_file():
             try:
                 meta = json.loads(cached_meta_path.read_text(encoding="utf-8"))
-                content_type = meta.get("content_type", "image/jpeg")
+                cached_ct = str(meta.get("content_type", "image/jpeg")).split(";", 1)[0].strip().lower()
+                if cached_ct.startswith("image/"):
+                    content_type = cached_ct
             except Exception:
                 pass
         return FileResponse(
@@ -21186,7 +21210,8 @@ async def proxy_media_server_image(
             media_type=content_type,
             headers={
                 "Cache-Control": "public, max-age=604800, stale-while-revalidate=86400",
-                "X-Posterizarr-Cache": "HIT"
+                "X-Posterizarr-Cache": "HIT",
+                "X-Content-Type-Options": "nosniff",
             }
         )
 
@@ -21205,7 +21230,11 @@ async def proxy_media_server_image(
             if resp.status_code != 200:
                 raise HTTPException(status_code=resp.status_code, detail="Media server image not found")
 
-            content_type = resp.headers.get("content-type", "image/jpeg")
+            raw_content_type = resp.headers.get("content-type", "")
+            content_type = raw_content_type.split(";", 1)[0].strip().lower()
+            if not content_type.startswith("image/"):
+                logger.warning("Rejected non-image response from media server proxy (%s): %s", server_type, raw_content_type)
+                raise HTTPException(status_code=502, detail="Media server did not return an image")
 
             # Persist to local disk cache securely
             try:
@@ -21228,7 +21257,8 @@ async def proxy_media_server_image(
                 media_type=content_type,
                 headers={
                     "Cache-Control": "public, max-age=604800, stale-while-revalidate=86400",
-                    "X-Posterizarr-Cache": "BYPASS" if bypass_cache else "MISS"
+                    "X-Posterizarr-Cache": "BYPASS" if bypass_cache else "MISS",
+                    "X-Content-Type-Options": "nosniff",
                 }
             )
     except HTTPException:
