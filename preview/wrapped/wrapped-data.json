@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T11:44:43.967644+00:00",
+  "generatedAt": "2026-12-31T12:00:33.236128+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1017,
     "forks": 43,
-    "openIssues": 13,
+    "openIssues": 14,
     "createdAt": "2024-02-02T10:09:57Z",
     "homepage": "https://fscorrupt.github.io/posterizarr/"
   },
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 3995565,
+    "totalPulls": 3995697,
     "totalPullsFormatted": "4M",
-    "last30dPulls": 1143804,
+    "last30dPulls": 1143936,
     "last30dDays": 30,
-    "avgDailyPulls": 38127,
+    "avgDailyPulls": 38131,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2026-12-31",
-        "pulls": 6334
+        "pulls": 6466
       }
     ]
   },
@@ -1007,13 +1007,13 @@
         ]
       },
       "git": {
-        "totalCommits": 2658,
-        "humanCommits": 1255,
+        "totalCommits": 2660,
+        "humanCommits": 1256,
         "mergeCommits": 231,
-        "botCommits": 1172,
-        "linesAdded": 310044,
-        "linesDeleted": 151587,
-        "netLines": 158457,
+        "botCommits": 1173,
+        "linesAdded": 310349,
+        "linesDeleted": 151651,
+        "netLines": 158698,
         "filesTouched": 540,
         "monthlyCommits": [
           130,
@@ -1027,7 +1027,7 @@
           77,
           147,
           177,
-          152
+          153
         ],
         "monthlyLines": [
           5224,
@@ -1041,7 +1041,7 @@
           16642,
           62580,
           47955,
-          55248
+          55553
         ],
         "peakMonth": {
           "monthIndex": 10,
@@ -1052,7 +1052,7 @@
           232,
           220,
           247,
-          244,
+          245,
           178,
           77,
           57
@@ -1071,7 +1071,7 @@
           154,
           131,
           79,
-          92,
+          93,
           70,
           91,
           90,
@@ -1105,8 +1105,8 @@
         },
         "lastCommit": {
           "date": "2026-12-31",
-          "hash": "120641a5",
-          "subject": "Improve Silo preset modal layout"
+          "hash": "c84ea7de",
+          "subject": "Add edge-band layout controls and harden paths"
         },
         "contributors": {
           "total": 17,
@@ -1114,7 +1114,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 1187,
+              "commits": 1188,
               "sharePct": 94.6,
               "isNew": false
             },
@@ -1178,9 +1178,9 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 1526,
-            "linesAdded": 179958,
-            "sharePct": 32.5
+            "touches": 1532,
+            "linesAdded": 180263,
+            "sharePct": 32.6
           },
           {
             "id": "core",
@@ -1192,16 +1192,16 @@
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 1047,
-            "linesAdded": 178622,
-            "sharePct": 22.3
+            "touches": 1052,
+            "linesAdded": 178927,
+            "sharePct": 22.4
           },
           {
             "id": "docs",
             "label": "Documentation",
             "touches": 664,
             "linesAdded": 120485,
-            "sharePct": 14.2
+            "sharePct": 14.1
           },
           {
             "id": "other",
@@ -1228,7 +1228,7 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 786
+            "commits": 787
           },
           {
             "label": "Docs & Guides",
@@ -1236,7 +1236,7 @@
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 250
+            "commits": 251
           },
           {
             "label": "AniMetaFill & Metadata",
@@ -1244,7 +1244,7 @@
           },
           {
             "label": "Translations & i18n",
-            "commits": 155
+            "commits": 156
           },
           {
             "label": "Collections & Title Cards",
@@ -1361,11 +1361,11 @@
       "vsPrevYear": {
         "prevYear": "2025",
         "commitsDeltaPct": 12.0,
-        "commitsDelta": 134,
+        "commitsDelta": 135,
         "releasesDeltaPct": -46.2,
         "releasesDelta": -61,
         "contributorsDelta": 12,
-        "linesDeltaPct": 22.1,
+        "linesDeltaPct": 22.2,
         "starsDeltaPct": -32.4,
         "prevMonthlyCommits": [
           36,
@@ -1431,9 +1431,9 @@
     {
       "year": "2026",
       "era": "The v4 Platform Era",
-      "humanCommits": 1255,
-      "totalCommits": 2658,
-      "linesAdded": 310044,
+      "humanCommits": 1256,
+      "totalCommits": 2660,
+      "linesAdded": 310349,
       "releases": 71,
       "contributors": 17,
       "activeDays": 233,
