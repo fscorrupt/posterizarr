@@ -1153,6 +1153,32 @@ export default function DynamicOverlays() {
       }
       return [{ items: Array.isArray(fallbackItems) ? [...fallbackItems] : [], align: fallbackAlign, scale: fallbackScale }];
     };
+    const findAnyIconMap = () => {
+      const scanCfg = (cfg) => {
+        if (!cfg || typeof cfg !== "object") return null;
+        if (cfg.edge_band?.icon_map && Object.keys(cfg.edge_band.icon_map).length > 0) return cfg.edge_band.icon_map;
+        if (cfg.edge_band_by_type && typeof cfg.edge_band_by_type === "object") {
+          for (const tCfg of Object.values(cfg.edge_band_by_type)) {
+            if (tCfg?.icon_map && Object.keys(tCfg.icon_map).length > 0) return tCfg.icon_map;
+          }
+        }
+        return null;
+      };
+      const localFound = scanCfg(libCfg);
+      if (localFound) return localFound;
+      for (const candidate of Object.values(libs)) {
+        const found = scanCfg(candidate);
+        if (found) return found;
+      }
+      return null;
+    };
+    const effectiveIconMap = (cfg) => {
+      if (cfg?.icon_map && typeof cfg.icon_map === "object" && Object.keys(cfg.icon_map).length > 0) {
+        return { ...cfg.icon_map };
+      }
+      const fallback = findAnyIconMap();
+      return fallback ? { ...fallback } : {};
+    };
     if (savedEb) {
       const tItems = Array.isArray(savedEb.top_items) ? [...savedEb.top_items] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.top_items];
       const bItems = Array.isArray(savedEb.bottom_items) ? [...savedEb.bottom_items] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.bottom_items];
@@ -1168,7 +1194,7 @@ export default function DynamicOverlays() {
         top_rows: normRows(savedEb.top_rows, tItems, tAlign, tScale),
         bottom_rows_cfg: normRows(savedEb.bottom_rows_cfg, bItems, bAlign, bScale),
         rating_sources: Array.isArray(savedEb.rating_sources) ? [...savedEb.rating_sources] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.rating_sources],
-        icon_map: savedEb.icon_map && typeof savedEb.icon_map === "object" ? { ...savedEb.icon_map } : {},
+        icon_map: effectiveIconMap(savedEb),
       });
     } else {
       setSiloPresetOptions({
@@ -1178,6 +1204,7 @@ export default function DynamicOverlays() {
         top_rows: [{ items: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.top_items], align: "left", scale: 100 }],
         bottom_rows_cfg: [{ items: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.bottom_items], align: "center", scale: 100 }],
         rating_sources: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.rating_sources],
+        icon_map: effectiveIconMap(null),
       });
     }
   };
@@ -2747,11 +2774,43 @@ export default function DynamicOverlays() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        const importedMap = data.icon_map || {};
         setSiloPresetOptions((prev) => ({
           ...prev,
-          icon_map: { ...(prev.icon_map || {}), ...(data.icon_map || {}) },
+          icon_map: { ...(prev.icon_map || {}), ...importedMap },
         }));
-        showSuccess(data.message || `Imported ${data.mapping_count || 0} mapping(s) from Silo.`);
+        // Persist silo_icon_map directly onto the selected library (or all libraries) so normal badges immediately use them
+        if (Object.keys(importedMap).length > 0 && visualConfig?.libraries) {
+          const targetLib = selectedVisualLib && visualConfig.libraries[selectedVisualLib]
+            ? selectedVisualLib
+            : Object.keys(visualConfig.libraries)[0];
+          if (targetLib) {
+            const nextCfg = {
+              ...visualConfig,
+              libraries: {
+                ...visualConfig.libraries,
+                [targetLib]: {
+                  ...visualConfig.libraries[targetLib],
+                  silo_icon_map: {
+                    ...(visualConfig.libraries[targetLib]?.silo_icon_map || {}),
+                    ...importedMap,
+                  },
+                },
+              },
+            };
+            setVisualConfig(nextCfg);
+            try {
+              await fetch("/api/dynamic-overlays/visual-config", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ config: nextCfg }),
+              });
+            } catch {}
+            setPreviewRecipeRevision((prev) => prev + 1);
+            setPreviewTimestamp(Date.now());
+          }
+        }
+        showSuccess(data.message || `Imported ${data.mapping_count || 0} Silo icon mapping(s).`);
       } else {
         showError(data.detail || data.error || "Failed to import overlay icons from Silo.");
       }
@@ -6169,21 +6228,24 @@ export default function DynamicOverlays() {
 
               <button
                 type="button"
-                onClick={() => {
-                  const allowedFormats = ["movie_poster", "show_poster", "season_poster", "titlecard", "backdrop"];
-                  const initialFmt = allowedFormats.includes(siloPreviewFormat)
-                    ? siloPreviewFormat
-                    : (allowedFormats.includes(previewTemplate) ? previewTemplate : "movie_poster");
-                  setSiloPreviewFormat(initialFmt);
-                  setSiloTargetLib(selectedVisualLib || Object.keys(visualConfig?.libraries || {})[0] || "");
-                  loadSiloPresetOptions(initialFmt, selectedVisualLib || Object.keys(visualConfig?.libraries || {})[0] || "", visualConfig);
-                  setIsSiloPresetModalOpen(true);
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all"
-                title={t("siloEdgeBand.buttonTitle", "Apply the Silo Edge Band badge layout (inspired by Silo — works on Plex, Jellyfin, Emby & Silo)")}
+                onClick={handleApplySiloPreset}
+                disabled={isApplyingSiloPreset}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all disabled:opacity-50"
+                title={t("siloEdgeBand.buttonTitle", "Apply the Silo badge layout as standard draggable Visual Badges (works on Plex, Jellyfin, Emby & Silo)")}
               >
                 <Layers className="w-3.5 h-3.5 text-sky-400" />
-                <span>{t("siloEdgeBand.button", "Silo Edge Band")}</span>
+                <span>{isApplyingSiloPreset ? t("siloEdgeBand.applying", "Applying...") : t("siloEdgeBand.button", "Silo Style Preset")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleImportSiloIconMap}
+                disabled={isImportingSiloIcons}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all disabled:opacity-50"
+                title={t("siloEdgeBand.customIconMapDesc", "Import Silo PNG/WebP icon mappings for combined resolution/HDR and audio codec badges.")}
+              >
+                <Upload className={`w-3.5 h-3.5 text-sky-400 ${isImportingSiloIcons ? "animate-pulse" : ""}`} />
+                <span>{isImportingSiloIcons ? t("siloEdgeBand.importingFromSilo", "Importing...") : t("siloEdgeBand.importFromSilo", "Import from Silo")}</span>
               </button>
             </div>
 
@@ -15345,709 +15407,7 @@ export default function DynamicOverlays() {
       )}
 
       {/* MODAL: SILO EDGE BAND PRESET (Design concept inspired by Silo media server) */}
-      {isSiloPresetModalOpen && (
-        <div className="app-dialog-backdrop fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="app-dialog-panel bg-theme-card border border-theme rounded-xl w-full max-w-6xl shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="flex items-center justify-between border-b border-theme px-5 py-3.5 sm:px-6 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                  <Layers className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-theme-text">{t("siloEdgeBand.title", "Silo Edge Band Layout")}</h3>
-                  <p className="text-xs text-theme-muted">{t("siloEdgeBand.subtitle", "Design inspired by Silo. Works on Plex, Jellyfin, Emby & Silo.")}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSiloPresetModalOpen(false)}
-                className="p-1.5 rounded-lg text-theme-muted hover:text-theme-text hover:bg-theme-hover transition-colors"
-                aria-label={t("siloEdgeBand.close", "Close")}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 p-5 sm:p-6 overflow-y-auto flex-1 min-h-0">
-            <div className="lg:col-span-7 space-y-3 min-w-0">
-              {/* Format selector for live preview */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { id: "movie_poster", label: t("siloEdgeBand.formats.movie_poster", "Movie Poster") },
-                  { id: "show_poster", label: t("siloEdgeBand.formats.show_poster", "Show Poster") },
-                  { id: "season_poster", label: t("siloEdgeBand.formats.season_poster", "Season") },
-                  { id: "titlecard", label: t("siloEdgeBand.formats.titlecard", "Titlecard") },
-                  { id: "backdrop", label: t("siloEdgeBand.formats.backdrop", "Background") },
-                ].map((fmt) => (
-                  <button
-                    key={fmt.id}
-                    type="button"
-                    onClick={() => {
-                      setSiloPreviewFormat(fmt.id);
-                      loadSiloPresetOptions(fmt.id, siloTargetLib || selectedVisualLib);
-                      if (siloPreviewUrl) handlePreviewSiloPreset(fmt.id);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                      siloPreviewFormat === fmt.id
-                        ? "bg-sky-500/20 border-sky-500/50 text-sky-300"
-                        : "bg-theme-hover/40 border-theme text-theme-muted hover:text-theme-text"
-                    }`}
-                  >
-                    {fmt.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-[11px] bg-theme-hover/30 border border-theme rounded-lg px-2.5 py-1.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-theme-muted font-semibold">{t("siloEdgeBand.saveFor", "Save for:")}</span>
-                  <button
-                    type="button"
-                    onClick={() => setSiloSaveType("current_type")}
-                    className={`px-2 py-0.5 rounded font-semibold transition-colors ${siloSaveType === "current_type" ? "bg-sky-500/20 text-sky-300 border border-sky-500/40" : "text-theme-muted hover:text-theme-text border border-transparent"}`}
-                  >
-                    {t("siloEdgeBand.thisTypeOnly", "This type")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSiloSaveType("all")}
-                    className={`px-2 py-0.5 rounded font-semibold transition-colors ${siloSaveType === "all" ? "bg-sky-500/20 text-sky-300 border border-sky-500/40" : "text-theme-muted hover:text-theme-text border border-transparent"}`}
-                  >
-                    {t("siloEdgeBand.allTypes", "All types")}
-                  </button>
-                </div>
-                {Object.keys(visualConfig?.libraries || {}).length > 0 && (
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-theme-muted font-semibold">{t("siloEdgeBand.applyTo", "Library:")}</span>
-                    <select
-                      value={siloTargetScope === "all_libs" ? "__ALL__" : (siloTargetLib || selectedVisualLib || "")}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === "__ALL__") {
-                          setSiloTargetScope("all_libs");
-                        } else {
-                          setSiloTargetScope("current_lib");
-                          setSiloTargetLib(val);
-                          loadSiloPresetOptions(siloPreviewFormat, val);
-                        }
-                      }}
-                      className="px-2 py-0.5 rounded border border-theme bg-theme-bg text-theme-text text-[11px] font-semibold focus:outline-none focus:border-sky-500/60"
-                    >
-                      {Object.keys(visualConfig?.libraries || {}).map((libKey) => (
-                        <option key={libKey} value={libKey}>
-                          {libKey}
-                        </option>
-                      ))}
-                      <option value="__ALL__">{t("siloEdgeBand.allLibraries", "All libraries")}</option>
-                    </select>
-                  </div>
-                )}
-              </div>
-              {(() => {
-                const BAND_META = {
-                  resolution: { label: t("siloEdgeBand.items.resolution", "Resolution"), sample: "4K" },
-                  hdr: { label: t("siloEdgeBand.items.hdr", "HDR / DV"), sample: "DV" },
-                  audio_codec: { label: t("siloEdgeBand.items.audio_codec", "Audio Codec"), sample: "ATMOS" },
-                  video_format: { label: t("siloEdgeBand.items.video_format", "Source / Version"), sample: "REMUX" },
-                  edition: { label: t("siloEdgeBand.items.edition", "Edition"), sample: "EXTENDED" },
-                  aspect_ratio: { label: t("siloEdgeBand.items.aspect_ratio", "Aspect Ratio"), sample: "2.39:1" },
-                  audio_languages: { label: t("siloEdgeBand.items.audio_languages", "Audio Languages (Flags)"), sample: "DE EN" },
-                  subtitle_languages: { label: t("siloEdgeBand.items.subtitle_languages", "Subtitle Languages"), sample: "SUB DE" },
-                  language_count: { label: t("siloEdgeBand.items.language_count", "Audio Track Count"), sample: "2 AUDIO" },
-                  age_rating: { label: t("siloEdgeBand.items.age_rating", "Age Rating"), sample: "15+" },
-                  year: { label: t("siloEdgeBand.items.year", "Release Year"), sample: "2026" },
-                  runtime: { label: t("siloEdgeBand.items.runtime", "Runtime"), sample: "1h 58m" },
-                  status: { label: t("siloEdgeBand.items.status", "Show Status"), sample: "RETURNING" },
-                  studio: { label: t("siloEdgeBand.items.studio", "Studio (Movies)"), sample: "A24" },
-                  network: { label: t("siloEdgeBand.items.network", "Network (Shows)"), sample: "HBO" },
-                  streaming: { label: t("siloEdgeBand.items.streaming", "Streaming Service"), sample: "NETFLIX" },
-                  ratings: { label: t("siloEdgeBand.items.ratings", "Ratings"), sample: (siloPresetOptions.rating_sources || ["imdb"]).map((s) => ({ imdb: "IMDb 8.4", tmdb: "TMDb 8.1", tomatoes: "RT 92%", tomatoesaudience: "RT% 88%", metacritic: "MC 79%", trakt: "Trakt 8.2", letterboxd: "LB 4.1", mdblist: "MDB 82%" }[s] || s)).join("  ") },
-                };
-                const sep = siloPresetOptions.separator || "|";
-                const topRows = Array.isArray(siloPresetOptions.top_rows) && siloPresetOptions.top_rows.length > 0
-                  ? siloPresetOptions.top_rows
-                  : [{ items: siloPresetOptions.top_items || [], align: siloPresetOptions.top_align || "left", scale: Number(siloPresetOptions.top_scale) || 100 }];
-                const bottomRows = Array.isArray(siloPresetOptions.bottom_rows_cfg) && siloPresetOptions.bottom_rows_cfg.length > 0
-                  ? siloPresetOptions.bottom_rows_cfg
-                  : [{ items: siloPresetOptions.bottom_items || [], align: siloPresetOptions.bottom_align || "center", scale: Number(siloPresetOptions.bottom_scale) || 100 }];
-                const topItems = topRows.flatMap((r) => r.items || []);
-                const bottomItems = bottomRows.flatMap((r) => r.items || []);
-                const allKeys = Object.keys(BAND_META);
-
-                const commitRows = (nextTopRows, nextBottomRows) => {
-                  const safeTop = nextTopRows.length > 0 ? nextTopRows : [{ items: [], align: "left", scale: 100 }];
-                  const safeBot = nextBottomRows.length > 0 ? nextBottomRows : [{ items: [], align: "center", scale: 100 }];
-                  setSiloPresetOptions((prev) => ({
-                    ...prev,
-                    top_rows: safeTop,
-                    bottom_rows_cfg: safeBot,
-                    top_items: safeTop.flatMap((r) => r.items || []),
-                    bottom_items: safeBot.flatMap((r) => r.items || []),
-                  }));
-                };
-
-                const getRowsPair = (band) => (band === "top" ? [[...topRows], [...bottomRows]] : [[...bottomRows], [...topRows]]);
-                const applyRowsPair = (band, mine, other) => (band === "top" ? commitRows(mine, other) : commitRows(other, mine));
-
-                const moveItemInRow = (band, rIdx, idx, dir) => {
-                  const [mine, other] = getRowsPair(band);
-                  const arr = [...(mine[rIdx]?.items || [])];
-                  const nextIdx = idx + dir;
-                  if (nextIdx < 0 || nextIdx >= arr.length) return;
-                  [arr[idx], arr[nextIdx]] = [arr[nextIdx], arr[idx]];
-                  mine[rIdx] = { ...mine[rIdx], items: arr };
-                  applyRowsPair(band, mine, other);
-                };
-
-                const moveItemToRow = (key, targetBand, targetRowIdx) => {
-                  const cleanTop = topRows.map((r) => ({ ...r, items: (r.items || []).filter((k) => k !== key) }));
-                  const cleanBot = bottomRows.map((r) => ({ ...r, items: (r.items || []).filter((k) => k !== key) }));
-                  if (targetBand === "top" && cleanTop[targetRowIdx]) {
-                    cleanTop[targetRowIdx].items.push(key);
-                  } else if (targetBand === "bottom" && cleanBot[targetRowIdx]) {
-                    cleanBot[targetRowIdx].items.push(key);
-                  }
-                  commitRows(cleanTop, cleanBot);
-                };
-
-                const setZone = (key, target) => {
-                  if (target === "top") moveItemToRow(key, "top", 0);
-                  else if (target === "bottom") moveItemToRow(key, "bottom", bottomRows.length - 1);
-                  else moveItemToRow(key, "off", 0);
-                };
-
-                const addRow = (band) => {
-                  const [mine, other] = getRowsPair(band);
-                  if (mine.length >= 4) return;
-                  mine.push({ items: [], align: band === "top" ? "left" : "center", scale: 100 });
-                  applyRowsPair(band, mine, other);
-                };
-
-                const removeRow = (band, rIdx) => {
-                  const [mine, other] = getRowsPair(band);
-                  if (mine.length <= 1) return;
-                  mine.splice(rIdx, 1);
-                  applyRowsPair(band, mine, other);
-                };
-
-                const updateRowProp = (band, rIdx, field, val) => {
-                  const [mine, other] = getRowsPair(band);
-                  if (!mine[rIdx]) return;
-                  mine[rIdx] = { ...mine[rIdx], [field]: val };
-                  applyRowsPair(band, mine, other);
-                };
-
-                const alignToClass = (a) => (a === "center" ? "justify-center" : a === "right" ? "justify-end" : "justify-start");
-                const renderPreviewRow = (row, rKey) => (
-                  <div
-                    key={rKey}
-                    className={`flex items-center flex-wrap gap-1.5 font-bold tracking-wide text-white ${alignToClass(row.align)}`}
-                    style={{ fontSize: `${Math.max(9, Math.round(11 * ((Number(row.scale) || 100) / 100)))}px` }}
-                  >
-                    {(row.items || []).length === 0 ? (
-                      <span className="text-white/30 italic font-normal">{t("siloEdgeBand.empty", "Empty")}</span>
-                    ) : (
-                      (row.items || []).map((k, i) => (
-                        <React.Fragment key={k}>
-                          {i > 0 && <span className="text-white/40 font-light">{sep}</span>}
-                          <span>{BAND_META[k]?.sample || k}</span>
-                        </React.Fragment>
-                      ))
-                    )}
-                  </div>
-                );
-
-                const renderBandList = (band, title, rows) => (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-theme-muted">{title}</span>
-                      {rows.length < 4 && (
-                        <button
-                          type="button"
-                          onClick={() => addRow(band)}
-                          className="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/20"
-                        >
-                          {t("siloEdgeBand.addRow", "+ Row")}
-                        </button>
-                      )}
-                    </div>
-                    {rows.map((row, rIdx) => (
-                      <div key={`${band}-r${rIdx}`} className="rounded-lg border border-theme bg-theme-hover/25 p-2 space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
-                          <span className="font-semibold text-theme-muted uppercase">
-                            {t("siloEdgeBand.rowLabel", "Row")} {rIdx + 1}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            {["left", "center", "right"].map((al) => (
-                              <button
-                                key={al}
-                                type="button"
-                                onClick={() => updateRowProp(band, rIdx, "align", al)}
-                                className={`px-1.5 py-0.5 rounded border font-semibold ${row.align === al ? "bg-sky-500/25 border-sky-500/50 text-sky-300" : "border-theme text-theme-muted hover:text-theme-text"}`}
-                              >
-                                {al[0].toUpperCase()}
-                              </button>
-                            ))}
-                            <input
-                              type="range"
-                              min={50}
-                              max={180}
-                              step={5}
-                              value={Number(row.scale) || 100}
-                              onChange={(e) => updateRowProp(band, rIdx, "scale", Number(e.target.value))}
-                              className="w-16 accent-sky-500"
-                              title={`${t("siloEdgeBand.rowSize", "Size")}: ${Number(row.scale) || 100}%`}
-                            />
-                            <span className="font-mono text-theme-muted w-8 text-right">{Number(row.scale) || 100}%</span>
-                            {rows.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => removeRow(band, rIdx)}
-                                className="px-1 text-rose-400 hover:text-rose-300"
-                                title={t("siloEdgeBand.removeRow", "Remove row")}
-                              >✕</button>
-                            )}
-                          </div>
-                        </div>
-                        {(row.items || []).length === 0 ? (
-                          <p className="text-[11px] text-theme-muted/70 italic px-2 py-1 rounded border border-dashed border-theme">{t("siloEdgeBand.noItems", "No items in this band")}</p>
-                        ) : (
-                          <div className="space-y-1">
-                            {(row.items || []).map((key, idx) => (
-                              <div key={key} className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-xs">
-                                <span className="font-semibold text-theme-text truncate">{BAND_META[key]?.label || key}</span>
-                                <div className="flex items-center gap-0.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => moveItemInRow(band, rIdx, idx, -1)}
-                                    disabled={idx === 0}
-                                    className="px-1 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
-                                    title={t("siloEdgeBand.moveEarlier", "Move earlier")}
-                                  >↑</button>
-                                  <button
-                                    type="button"
-                                    onClick={() => moveItemInRow(band, rIdx, idx, 1)}
-                                    disabled={idx === (row.items || []).length - 1}
-                                    className="px-1 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
-                                    title={t("siloEdgeBand.moveLater", "Move later")}
-                                  >↓</button>
-                                  {rIdx > 0 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => moveItemToRow(key, band, rIdx - 1)}
-                                      className="px-1 py-0.5 rounded bg-theme-hover text-[10px] text-amber-300 hover:bg-theme-card"
-                                      title={`${t("siloEdgeBand.rowLabel", "Row")} ${rIdx}`}
-                                    >↑R{rIdx}</button>
-                                  )}
-                                  {rIdx < rows.length - 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => moveItemToRow(key, band, rIdx + 1)}
-                                      className="px-1 py-0.5 rounded bg-theme-hover text-[10px] text-amber-300 hover:bg-theme-card"
-                                      title={`${t("siloEdgeBand.rowLabel", "Row")} ${rIdx + 2}`}
-                                    >↓R{rIdx + 2}</button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() => setZone(key, band === "top" ? "bottom" : "top")}
-                                    className="px-1 py-0.5 rounded bg-theme-hover text-[10px] text-sky-300 hover:bg-theme-card"
-                                    title={band === "top" ? t("siloEdgeBand.moveToBottom", "Move to Bottom Band") : t("siloEdgeBand.moveToTop", "Move to Top Band")}
-                                  >{band === "top" ? t("siloEdgeBand.toBot", "→ Bot") : t("siloEdgeBand.toTop", "→ Top")}</button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setZone(key, "off")}
-                                    className="px-1 py-0.5 rounded bg-theme-hover text-[10px] text-rose-400 hover:bg-theme-card"
-                                    title={t("siloEdgeBand.remove", "Remove from band")}
-                                  >✕</button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                );
-
-                const unusedKeys = allKeys.filter((k) => !topItems.includes(k) && !bottomItems.includes(k));
-                return (
-                  <>
-                    <div className="rounded-lg border border-theme bg-gradient-to-b from-black/90 via-zinc-900 to-black/95 px-3 py-2.5 space-y-2.5">
-                      <div className="space-y-1">
-                        {topRows.map((r, i) => renderPreviewRow(r, `pt-${i}`))}
-                      </div>
-                      <div className="space-y-1">
-                        {bottomRows.map((r, i) => renderPreviewRow(r, `pb-${i}`))}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {renderBandList("top", t("siloEdgeBand.topBand", "Top Band"), topRows)}
-                      {renderBandList("bottom", t("siloEdgeBand.bottomBand", "Bottom Band"), bottomRows)}
-                    </div>
-
-                    {unusedKeys.length > 0 && (
-                      <div className="space-y-1.5 pt-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-theme-muted">{t("siloEdgeBand.availableItems", "Available items (click to add)")}</span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {unusedKeys.map((key) => (
-                            <div key={key} className="inline-flex items-center rounded-lg border border-theme bg-theme-hover/50 overflow-hidden text-[11px]">
-                              <span className="px-2 py-1 text-theme-text font-medium">{BAND_META[key].label}</span>
-                              <button
-                                type="button"
-                                onClick={() => setZone(key, "top")}
-                                className="px-1.5 py-1 border-l border-theme text-sky-400 hover:bg-sky-500/15"
-                                title={t("siloEdgeBand.addToTop", "Add to Top Band")}
-                              >{t("siloEdgeBand.addTop", "+Top")}</button>
-                              <button
-                                type="button"
-                                onClick={() => setZone(key, "bottom")}
-                                className="px-1.5 py-1 border-l border-theme text-emerald-400 hover:bg-emerald-500/15"
-                                title={t("siloEdgeBand.addToBottom", "Add to Bottom Band")}
-                              >{t("siloEdgeBand.addBot", "+Bot")}</button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-
-            {["audio_languages", "subtitle_languages"].some((k) => (siloPresetOptions.top_items || []).includes(k) || (siloPresetOptions.bottom_items || []).includes(k)) && (
-              <div className="space-y-2 border-t border-theme pt-3">
-                <p className="text-xs font-semibold text-theme-text">{t("siloEdgeBand.flagsLayout", "Language flags layout")}</p>
-                <div className="flex flex-wrap items-center gap-3 text-[11px]">
-                  <div className="inline-flex rounded-lg border border-theme overflow-hidden">
-                    {[
-                      { id: "horizontal", label: t("siloEdgeBand.horizontal", "Horizontal") },
-                      { id: "vertical", label: t("siloEdgeBand.vertical", "Vertical") },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setSiloPresetOptions((prev) => ({ ...prev, flag_direction: opt.id }))}
-                        className={`px-2.5 py-1 font-semibold transition-colors ${
-                          siloPresetOptions.flag_direction === opt.id
-                            ? "bg-sky-500/20 text-sky-300"
-                            : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="inline-flex rounded-lg border border-theme overflow-hidden">
-                    {[
-                      { val: 0, label: t("siloEdgeBand.noOverlap", "No overlap") },
-                      { val: 0.35, label: t("siloEdgeBand.overlap35", "Overlap 35%") },
-                      { val: 0.5, label: t("siloEdgeBand.overlap50", "Overlap 50%") },
-                    ].map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setSiloPresetOptions((prev) => ({ ...prev, flag_overlap: opt.val }))}
-                        className={`px-2.5 py-1 font-semibold transition-colors ${
-                          Number(siloPresetOptions.flag_overlap || 0) === opt.val
-                            ? "bg-sky-500/20 text-sky-300"
-                            : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {((siloPresetOptions.top_items || []).includes("ratings") || (siloPresetOptions.bottom_items || []).includes("ratings")) && (
-              <div className="space-y-1.5 border-t border-theme pt-3">
-                <p className="text-xs font-semibold text-theme-text">{t("siloEdgeBand.ratingSources", "Rating sources")}</p>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { id: "imdb", label: "IMDb" },
-                    { id: "tmdb", label: "TMDb" },
-                    { id: "tomatoes", label: "Rotten Tomatoes" },
-                    { id: "tomatoesaudience", label: "RT Audience" },
-                    { id: "metacritic", label: "Metacritic" },
-                    { id: "trakt", label: "Trakt" },
-                    { id: "letterboxd", label: "Letterboxd" },
-                    { id: "mdblist", label: "MDBList" },
-                  ].map((src) => {
-                    const active = (siloPresetOptions.rating_sources || []).includes(src.id);
-                    return (
-                      <button
-                        key={src.id}
-                        type="button"
-                        onClick={() =>
-                          setSiloPresetOptions((prev) => {
-                            const curr = prev.rating_sources || [];
-                            const next = active ? curr.filter((x) => x !== src.id) : [...curr, src.id];
-                            return { ...prev, rating_sources: next.length > 0 ? next : ["imdb"] };
-                          })
-                        }
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                          active
-                            ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
-                            : "bg-theme-hover/40 border-theme text-theme-muted hover:text-theme-text"
-                        }`}
-                      >
-                        {src.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-2 border-t border-theme pt-3">
-              <div className="flex flex-wrap items-center gap-3 text-[11px]">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-theme-muted font-semibold">{t("siloEdgeBand.bottomRows", "Bottom band rows")}:</span>
-                  <div className="inline-flex rounded-lg border border-theme overflow-hidden">
-                    {[
-                      { val: 1, label: t("siloEdgeBand.oneRow", "1 row") },
-                      { val: 2, label: t("siloEdgeBand.twoRows", "2 rows") },
-                    ].map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setSiloPresetOptions((prev) => ({ ...prev, bottom_rows: opt.val }))}
-                        className={`px-2 py-1 font-semibold transition-colors ${
-                          Number(siloPresetOptions.bottom_rows || 1) === opt.val
-                            ? "bg-sky-500/20 text-sky-300"
-                            : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {[
-                  { field: "top_align", label: t("siloEdgeBand.topAlign", "Top align"), fallback: "left" },
-                  { field: "bottom_align", label: t("siloEdgeBand.bottomAlign", "Bottom align"), fallback: "center" },
-                ].map((grp) => (
-                  <div key={grp.field} className="flex items-center gap-1.5">
-                    <span className="text-theme-muted font-semibold">{grp.label}:</span>
-                    <div className="inline-flex rounded-lg border border-theme overflow-hidden">
-                      {[
-                        { id: "left", label: t("siloEdgeBand.alignLeft", "Left") },
-                        { id: "center", label: t("siloEdgeBand.alignCenter", "Center") },
-                        { id: "right", label: t("siloEdgeBand.alignRight", "Right") },
-                      ].map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setSiloPresetOptions((prev) => ({ ...prev, [grp.field]: opt.id }))}
-                          className={`px-2 py-1 font-semibold transition-colors ${
-                            (siloPresetOptions[grp.field] || grp.fallback) === opt.id
-                              ? "bg-sky-500/20 text-sky-300"
-                              : "bg-theme-hover/40 text-theme-muted hover:text-theme-text"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-[11px]">
-                {[
-                  { field: "top_scale", label: t("siloEdgeBand.topSize", "Top size") },
-                  { field: "bottom_scale", label: t("siloEdgeBand.bottomSize", "Bottom size") },
-                ].map((s) => (
-                  <label key={s.field} className="flex items-center gap-2">
-                    <span className="text-theme-muted font-semibold shrink-0 w-24">{s.label}</span>
-                    <input
-                      type="range"
-                      min={50}
-                      max={180}
-                      step={5}
-                      value={Number(siloPresetOptions[s.field] ?? 100)}
-                      onChange={(e) => setSiloPresetOptions((prev) => ({ ...prev, [s.field]: Number(e.target.value) }))}
-                      className="flex-1 accent-sky-500"
-                    />
-                    <span className="font-mono text-theme-text w-10 text-right">{Number(siloPresetOptions[s.field] ?? 100)}%</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5 border-t border-theme pt-3">
-              <label className="flex items-center gap-2 text-xs font-semibold text-theme-text cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(siloPresetOptions.use_kometa_icons)}
-                  onChange={(e) => setSiloPresetOptions((prev) => ({ ...prev, use_kometa_icons: e.target.checked }))}
-                  className="rounded border-theme accent-sky-500"
-                />
-                <span>{t("siloEdgeBand.useKometaIcons", "Use existing Kometa / overlay icons automatically")}</span>
-              </label>
-              <p className="text-[11px] text-theme-muted">
-                {t("siloEdgeBand.useKometaIconsDesc", "Reuses already downloaded PNG/WebP icons (resolution, audio codec, studio, network, ratings) and falls back to crisp text when no icon exists.")}
-              </p>
-            </div>
-
-            {/* Custom Value -> Icon Mapping (Silo-style icon_map) */}
-            <div className="space-y-2 border-t border-theme pt-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <p className="text-xs font-semibold text-theme-text">
-                    {t("siloEdgeBand.customIconMap", "Custom value → icon mapping")}
-                  </p>
-                  <span className="text-[10px] text-theme-muted font-mono">
-                    {Object.keys(siloPresetOptions.icon_map || {}).length}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleImportSiloIconMap}
-                  disabled={isImportingSiloIcons}
-                  className="px-2.5 py-1 rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-300 text-[11px] font-semibold hover:bg-sky-500/25 transition-colors disabled:opacity-50"
-                >
-                  {isImportingSiloIcons
-                    ? t("siloEdgeBand.importingFromSilo", "Importing...")
-                    : t("siloEdgeBand.importFromSilo", "Import from Silo")}
-                </button>
-              </div>
-              <p className="text-[11px] text-theme-muted">
-                {t("siloEdgeBand.customIconMapDesc", "Map exact values to PNG/WebP files inside Overlayfiles/dynamic_overlays/assets/ or silo_overlay_images/ (e.g. audio_codec:Atmos → Atmos.png, ratings:tmdb → Rating_TMDB.png).")}
-              </p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  type="text"
-                  value={siloIconMapKey}
-                  onChange={(e) => setSiloIconMapKey(e.target.value)}
-                  placeholder={t("siloEdgeBand.iconMapKeyPlaceholder", "e.g. audio_codec:Atmos or 2160p DV HDR10+")}
-                  className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-theme bg-theme-bg text-xs text-theme-text placeholder:text-theme-muted/60 focus:outline-none focus:border-sky-500/60"
-                />
-                <input
-                  type="text"
-                  value={siloIconMapVal}
-                  onChange={(e) => setSiloIconMapVal(e.target.value)}
-                  placeholder={t("siloEdgeBand.iconMapValPlaceholder", "e.g. Atmos.png")}
-                  className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-theme bg-theme-bg text-xs text-theme-text placeholder:text-theme-muted/60 focus:outline-none focus:border-sky-500/60"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const k = siloIconMapKey.trim();
-                    const v = siloIconMapVal.trim();
-                    if (!k || !v) return;
-                    setSiloPresetOptions((prev) => ({
-                      ...prev,
-                      icon_map: { ...(prev.icon_map || {}), [k]: v },
-                    }));
-                    setSiloIconMapKey("");
-                    setSiloIconMapVal("");
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-300 text-xs font-semibold hover:bg-sky-500/25 transition-colors"
-                >
-                  {t("siloEdgeBand.addMapping", "+ Add")}
-                </button>
-              </div>
-              {Object.keys(siloPresetOptions.icon_map || {}).length > 0 && (
-                <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
-                  {Object.entries(siloPresetOptions.icon_map || {}).map(([mk, mv]) => (
-                    <div
-                      key={mk}
-                      className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-theme bg-theme-hover/40 text-[11px]"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <img
-                          src={`/api/dynamic-overlays/silo-edge-band-icon/${encodeURIComponent(mv)}`}
-                          alt={mk}
-                          className="h-5 max-w-[64px] object-contain rounded bg-black/50 px-1 shrink-0"
-                          loading="lazy"
-                        />
-                        <span className="font-mono text-theme-text truncate">
-                          {mk} <span className="text-theme-muted">→</span> {mv}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSiloPresetOptions((prev) => {
-                            const nextMap = { ...(prev.icon_map || {}) };
-                            delete nextMap[mk];
-                            return { ...prev, icon_map: nextMap };
-                          });
-                        }}
-                        className="text-rose-400 hover:text-rose-300 px-1 shrink-0"
-                        title={t("siloEdgeBand.remove", "Remove")}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            </div>
-
-            {/* RIGHT COLUMN: Live Preview */}
-            <div className="lg:col-span-5 flex flex-col items-center justify-center rounded-xl border border-theme bg-black/35 p-4 min-h-[300px] lg:sticky lg:top-0 self-start w-full">
-              {siloPreviewUrl ? (
-                <div className="flex flex-col items-center gap-2 w-full">
-                  <span className="text-[11px] text-theme-muted">{t("siloEdgeBand.previewNote", "Live preview (nothing saved yet)")}</span>
-                  <img
-                    src={siloPreviewUrl}
-                    alt={t("siloEdgeBand.previewAlt", "Silo Edge Band preview")}
-                    className="max-h-[560px] w-full object-contain rounded-lg border border-theme shadow-2xl"
-                  />
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center gap-3 text-center py-10 px-4">
-                  <Eye className="w-8 h-8 text-theme-muted/60" />
-                  <p className="text-xs text-theme-muted max-w-[240px]">
-                    {t("siloEdgeBand.previewNote", "Live preview (nothing saved yet)")}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handlePreviewSiloPreset}
-                    disabled={siloPreviewLoading}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 text-xs font-semibold hover:bg-sky-500/20 transition-colors disabled:opacity-50"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>{siloPreviewLoading ? t("siloEdgeBand.rendering", "Rendering...") : t("siloEdgeBand.renderPreview", "Render Preview")}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-theme px-5 py-3 sm:px-6 shrink-0 bg-theme-card">
-              <button
-                type="button"
-                onClick={handlePreviewSiloPreset}
-                disabled={siloPreviewLoading}
-                className="mr-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-300 text-xs font-semibold hover:bg-sky-500/20 transition-colors disabled:opacity-50"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>{siloPreviewLoading ? t("siloEdgeBand.rendering", "Rendering...") : t("siloEdgeBand.renderPreview", "Render Preview")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsSiloPresetModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg border border-theme bg-theme-hover text-theme-text text-xs font-semibold hover:bg-theme-hover/80 transition-colors"
-              >
-                {t("siloEdgeBand.cancel", "Cancel")}
-              </button>
-              <button
-                type="button"
-                onClick={handleApplySiloPreset}
-                disabled={isApplyingSiloPreset}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-black text-xs font-bold transition-colors disabled:opacity-50"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>{isApplyingSiloPreset ? t("siloEdgeBand.applying", "Applying...") : t("siloEdgeBand.apply", "Apply Layout")}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Silo Edge Band modal removed: Silo style now applies directly as standard Visual Badges. */}
 
       {/* MODAL: IMPORT EXISTING YAML ONCE */}
       {isImportModalOpen && (

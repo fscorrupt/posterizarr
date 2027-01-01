@@ -1029,28 +1029,30 @@ def generate_silo_edge_band_visual_config(
         )
         is_movie = (media_type == "movie")
 
-        if target_template_type != "all" and isinstance(lib_cfg, dict):
-            preserved = dict(lib_cfg)
-            preserved["name"] = lib_name
-            preserved["media_type"] = media_type
-            preserved["enabled"] = True
-            by_type = dict(preserved.get("edge_band_by_type")) if isinstance(preserved.get("edge_band_by_type"), dict) else {}
-            by_type[target_template_type] = dict(edge_band_cfg)
-            preserved["edge_band_by_type"] = by_type
-            updated_libs[lib_name] = preserved
-            continue
+        # Unified architecture: apply Silo-style layout directly as normal, draggable Visual Badges
+        # (no parallel edge_band layer — prevents double-rendered badges in preview and sync).
+        # Preserve any existing icon_map so imported Silo PNG mappings remain available.
+        preserved_icon_map: Dict[str, str] = {}
+        if isinstance(lib_cfg, dict):
+            old_eb = lib_cfg.get("edge_band")
+            if isinstance(old_eb, dict) and isinstance(old_eb.get("icon_map"), dict):
+                preserved_icon_map.update(old_eb["icon_map"])
+            old_by = lib_cfg.get("edge_band_by_type")
+            if isinstance(old_by, dict):
+                for _tv in old_by.values():
+                    if isinstance(_tv, dict) and isinstance(_tv.get("icon_map"), dict):
+                        preserved_icon_map.update(_tv["icon_map"])
+        if icon_map:
+            preserved_icon_map.update(icon_map)
 
-        # Disable standalone duplicate slots when rendered dynamically inside the Edge Band
-        existing_by_type = dict(lib_cfg.get("edge_band_by_type")) if isinstance(lib_cfg, dict) and isinstance(lib_cfg.get("edge_band_by_type"), dict) else {}
         updated_libs[lib_name] = {
             "name": lib_name,
             "media_type": media_type,
             "enabled": True,
-            "edge_band": dict(edge_band_cfg),
-            **({"edge_band_by_type": existing_by_type} if existing_by_type else {}),
+            **({"silo_icon_map": preserved_icon_map} if preserved_icon_map else {}),
             "badges": {
                 "resolution": {
-                    "enabled": False,
+                    "enabled": "resolution" in used_items or "hdr" in used_items,
                     "mode": "corner_badge",
                     "banner_4k": False,
                     "banner_1080p": False,
@@ -1062,7 +1064,7 @@ def generate_silo_edge_band_visual_config(
                     "back_color": "#00000000",
                 },
                 "audio_codec": {
-                    "enabled": False,
+                    "enabled": "audio_codec" in used_items,
                     "style": "compact",
                     "position": "top-left",
                     "offset_x": 195,
@@ -1071,7 +1073,7 @@ def generate_silo_edge_band_visual_config(
                     "codecs": ["truehd_atmos", "dtsx", "plus_atmos", "dolby_atmos", "truehd", "ma", "flac", "pcm", "hra", "plus", "dtses", "dts", "digital", "aac", "mp3", "opus"],
                 },
                 "video_format": {
-                    "enabled": False,
+                    "enabled": "video_format" in used_items,
                     "position": "bottom-left",
                     "offset_x": 28,
                     "offset_y": 28,
@@ -1079,27 +1081,27 @@ def generate_silo_edge_band_visual_config(
                     "formats": ["remux", "bluray", "web", "hdtv", "dvd", "telesync", "cam"],
                 },
                 "audio_languages": {
-                    "enabled": False,
+                    "enabled": "audio_languages" in used_items,
                     "languages": ["de", "en"],
                     "level": "movie" if is_movie else "episode",
-                    "position": "center-left",
+                    "position": "bottom-left",
                     "style": "square",
                     "offset_x": 28,
-                    "offset_y": 0,
+                    "offset_y": 28,
                     "limit": 4,
                 },
                 "runtime": {
-                    "enabled": False,
+                    "enabled": "runtime" in used_items,
                     "level": "movie" if is_movie else "episode",
-                    "position": "bottom-left",
-                    "offset_x": 28,
+                    "position": "bottom-center",
+                    "offset_x": 0,
                     "offset_y": 28,
                     "back_color": "#00000000",
                     "back_width": 190,
                     "back_height": 64,
                 },
                 "status": {
-                    "enabled": False,
+                    "enabled": (not is_movie) and ("status" in used_items),
                     "position": "bottom-center",
                     "offset_x": 0,
                     "offset_y": 26,
@@ -1109,7 +1111,7 @@ def generate_silo_edge_band_visual_config(
                     "texts": {st: "" for st in STATUS_STATE_KEYS},
                 },
                 "network": {
-                    "enabled": False,
+                    "enabled": (not is_movie) and ("network" in used_items),
                     "level": "season",
                     "position": "bottom-center",
                     "offset_x": 30,
@@ -1127,11 +1129,11 @@ def generate_silo_edge_band_visual_config(
                     "back_height": 65,
                 },
                 "critic_rating": {
-                    "enabled": False,
+                    "enabled": "ratings" in used_items,
                     "source": "ratings",
                     "level": "all",
-                    "position": "bottom-center",
-                    "offset_x": 0,
+                    "position": "bottom-right",
+                    "offset_x": 28,
                     "offset_y": 26,
                     "back_color": "#00000000",
                     "back_width": 150,
@@ -1144,7 +1146,7 @@ def generate_silo_edge_band_visual_config(
                     "font_size": 42,
                 },
                 "age_rating": {
-                    "enabled": False,
+                    "enabled": "age_rating" in used_items,
                     "source": "commonsense",
                     "level": "movie" if is_movie else "show",
                     "position": "top-right",
@@ -1159,7 +1161,6 @@ def generate_silo_edge_band_visual_config(
                 },
             },
         }
-        _ = used_items
 
     return {"libraries": updated_libs}
 

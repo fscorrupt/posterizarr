@@ -3716,6 +3716,76 @@ def build_edge_band_layers_for_item(
     return layers
 
 
+def _get_silo_icon_map_for_overlays() -> Dict[str, str]:
+    """Return merged Silo value->icon mapping from visual_config.json (cached by mtime)."""
+    try:
+        from dynamic_overlays_service import get_visual_config_file
+        cfg_path = get_visual_config_file(for_writing=False)
+        if not cfg_path or not cfg_path.is_file():
+            return {}
+        mtime = cfg_path.stat().st_mtime
+        if _EDGE_BAND_CFG_CACHE["mtime"] != mtime:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            libs = data.get("libraries") if isinstance(data, dict) and isinstance(data.get("libraries"), dict) else {}
+            _EDGE_BAND_CFG_CACHE["mtime"] = mtime
+            _EDGE_BAND_CFG_CACHE["libs"] = {str(k).strip().lower(): v for k, v in libs.items() if isinstance(v, dict)}
+        merged: Dict[str, str] = {}
+        for lib_cfg in _EDGE_BAND_CFG_CACHE["libs"].values():
+            if not isinstance(lib_cfg, dict):
+                continue
+            sm = lib_cfg.get("silo_icon_map")
+            if isinstance(sm, dict):
+                merged.update(sm)
+            eb = lib_cfg.get("edge_band")
+            if isinstance(eb, dict) and isinstance(eb.get("icon_map"), dict):
+                merged.update(eb["icon_map"])
+            by_t = lib_cfg.get("edge_band_by_type")
+            if isinstance(by_t, dict):
+                for tv in by_t.values():
+                    if isinstance(tv, dict) and isinstance(tv.get("icon_map"), dict):
+                        merged.update(tv["icon_map"])
+        return merged
+    except Exception:
+        return {}
+
+
+def _build_combined_resolution_keys(item_metadata: Dict[str, Any]) -> List[str]:
+    """Build exact Silo-style combined resolution+HDR lookup keys (most specific first)."""
+    res_raw = str(item_metadata.get("resolution") or "").strip().lower()
+    if "4k" in res_raw or "2160" in res_raw or "uhd" in res_raw:
+        tier = "2160p"
+    elif "1080" in res_raw:
+        tier = "1080p"
+    elif "720" in res_raw:
+        tier = "720p"
+    elif "576" in res_raw:
+        tier = "576p"
+    elif "480" in res_raw or "sd" in res_raw:
+        tier = "480p"
+    else:
+        return []
+    has_dv = bool(item_metadata.get("has_dolby_vision")) or "dv" in res_raw
+    has_hdr10p = "hdr10+" in res_raw or "hdr10plus" in res_raw or bool(item_metadata.get("has_hdr10_plus"))
+    has_hlg = "hlg" in res_raw or bool(item_metadata.get("has_hlg"))
+    has_hdr = bool(item_metadata.get("has_hdr")) or "hdr" in res_raw
+    keys: List[str] = []
+    if has_dv and has_hdr10p:
+        keys.append(f"{tier} DV HDR10+")
+    if has_dv and has_hdr:
+        keys.append(f"{tier} DV HDR10")
+    if has_dv:
+        keys.append(f"{tier} DV")
+    if has_hdr10p:
+        keys.append(f"{tier} HDR10+")
+    if has_hlg:
+        keys.append(f"{tier} HLG")
+    if has_hdr:
+        keys.append(f"{tier} HDR10")
+        keys.append(f"{tier} HDR")
+    keys.append(tier)
+    return keys
+
+
 def build_overlay_layers_for_item(
     item_metadata: Dict[str, Any],
     library_rules: List[Dict[str, Any]],
@@ -4060,12 +4130,42 @@ def build_overlay_layers_for_item(
             if selected_asset:
                 codec_image = engine.resolve_image_path(str(selected_asset))
             else:
-                codec_image = engine.resolve_image_path(f"audio_codec/{style}/{matched_codec}.png")
-                if style != "standard":
-                    fallback_codec_image = engine.resolve_image_path(f"audio_codec/standard/{matched_codec}.png")
+                # Prefer user-imported Silo icon_map PNG/WebP when available
+                codec_image = None
+                try:
+                    _silo_map = _get_silo_icon_map_for_overlays()
+                    if _silo_map:
+                        _codec_aliases = {
+                            "truehd_atmos": ("Atmos", "truehd_atmos", "TrueHD Atmos"),
+                            "plus_atmos": ("Atmos", "plus_atmos"),
+                            "dolby_atmos": ("Atmos", "dolby_atmos"),
+                            "truehd": ("TrueHD", "truehd"),
+                            "dtsx": ("DTS:X", "DTSX", "dtsx"),
+                            "ma": ("DTS-HD", "DTS-HD MA", "ma"),
+                            "dtses": ("DTS-ES", "DTS", "dtses"),
+                            "dts": ("DTS", "dts"),
+                            "plus": ("EAC3", "DD+", "plus"),
+                            "digital": ("AC3", "DD", "digital"),
+                            "aac": ("AAC", "aac"),
+                            "flac": ("FLAC", "flac"),
+                            "opus": ("OPUS", "opus"),
+                            "mp3": ("MP3", "mp3"),
+                            "pcm": ("PCM", "pcm"),
+                        }.get(matched_codec, (matched_codec,))
+                        for _alias in _codec_aliases:
+                            _hit = _resolve_edge_band_value_icon(overlays_dir, "audio_codec", _alias, icon_map=_silo_map)
+                            if _hit:
+                                codec_image = Path(_hit)
+                                break
+                except Exception:
+                    codec_image = None
                 if codec_image is None:
-                    codec_image = fallback_codec_image
-                    fallback_codec_image = None
+                    codec_image = engine.resolve_image_path(f"audio_codec/{style}/{matched_codec}.png")
+                    if style != "standard":
+                        fallback_codec_image = engine.resolve_image_path(f"audio_codec/standard/{matched_codec}.png")
+                    if codec_image is None:
+                        codec_image = fallback_codec_image
+                        fallback_codec_image = None
             if codec_image is not None:
                 codec_layer = {
                     "name": f"audio_codec_{matched_codec}",
@@ -4093,6 +4193,27 @@ def build_overlay_layers_for_item(
                 layer for layer in layers
                 if str(layer.get("name") or "").lower() not in LEGACY_AUDIENCE_RATING_LAYERS
             ]
+        # Swap standard resolution layer image when user has a combined Silo resolution+HDR PNG mapped
+        _silo_res_map = _get_silo_icon_map_for_overlays()
+        if _silo_res_map:
+            _res_keys = _build_combined_resolution_keys(item_metadata)
+            if _res_keys:
+                _silo_res_img = None
+                for _rk in _res_keys:
+                    _hit = _resolve_edge_band_value_icon(overlays_dir, "resolution", _rk, icon_map=_silo_res_map)
+                    if _hit:
+                        _silo_res_img = _hit
+                        break
+                if _silo_res_img:
+                    for layer in layers:
+                        _lname = str(layer.get("name") or "").lower()
+                        if layer.get("type") == "image" and (
+                            _lname.startswith("resolution")
+                            or any(t in _lname for t in ("4k", "2160", "1080p", "720p", "480p", "576p"))
+                        ):
+                            layer["image_path"] = _silo_res_img
+                            layer.pop("fallback_image_path", None)
+                            break
         elif any(str(layer.get("name") or "").lower() in ("user_rating", "user_rating_black") for layer in layers):
             native_rating_layers = [layer for layer in native_rating_layers if layer.get("name") != "single_rating"]
         if any(layer.get("name") in ("resolution_banner", "resolution") for layer in native_rating_layers):
@@ -6398,10 +6519,10 @@ async def _run_overlay_sync_task(
                         "Content-Type": "image/jpeg",
                     } if s_type in ["jellyfin", "emby"] else None
 
-                    # 1. Resolve library rules immediately. If neither YAML rules nor edge_band are configured, skip right away
+                    # 1. Resolve library rules immediately. If no YAML rules are configured, skip right away
+                    # (Parallel edge_band rendering is disabled so Visual Badges / config.yml is the single source of truth.)
                     matched_rule_key, lib_rules = resolve_library_rules(lib_name, m_type, library_rules_map)
-                    has_edge_band = _get_edge_band_config_for_library(lib_name) is not None
-                    if (matched_rule_key == "none" or not lib_rules) and not has_edge_band:
+                    if matched_rule_key == "none" or not lib_rules:
                         await _inc_stats(skipped=1)
                         write_log(f"  [-] {w_tag}Skipped: '{title}' ({lib_name}) -> No library overlay rules configured")
                         return
@@ -7010,15 +7131,6 @@ async def _run_overlay_sync_task(
                     if clean_asset and process_poster:
                         mtime, size, clean_asset_hash = compute_file_fingerprint(clean_asset)
                         overlay_layers = build_overlay_layers_for_item(item, lib_rules, overlays_dir, is_landscape=False)
-                        eb_layers = build_edge_band_layers_for_item(
-                            item,
-                            lib_name,
-                            multi_ratings=multi_ratings,
-                            overlays_dir=overlays_dir,
-                            template_type=f"{m_type}_poster" if m_type in ("movie", "show", "season") else m_type,
-                        )
-                        if eb_layers:
-                            overlay_layers.extend(eb_layers)
                         recipe_hash = compute_layers_recipe_hash(overlay_layers)
                         meta_hash = compute_metadata_hash(
                             languages=item.get("audio_languages"),
