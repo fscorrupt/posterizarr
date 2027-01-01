@@ -2268,6 +2268,15 @@ badges (<code>top-left</code>, <code>bottom-left</code>, <code>bottom-right</cod
   included Silo settings overwrites the destination server's global Silo
   overlay configuration via <code>PUT /api/v2/admin/settings/{key}</code> and
   <code>POST /api/v2/admin/overlay-images</code>.</li>
+<li><strong>Silo Style Preset &amp; Icon Mapping (<code>silo_icon_map</code>):</strong> In the <strong>Visual
+  Badges</strong> toolbar, <strong>Silo Style Preset</strong> applies a Silo-inspired layout to the
+  currently selected library as standard, draggable Visual Badges (no parallel
+  edge-band layer, so badges never double-render). Clicking <strong>Import from Silo</strong>
+  downloads Silo's <code>valueImages</code> and rating icons into
+  <code>Overlayfiles/dynamic_overlays/silo_overlay_images/</code> and saves <code>silo_icon_map</code>
+  so standard <code>resolution</code> (including combined HDR/DV keys like
+  <code>2160p DV HDR10+</code>) and <code>audio_codec</code> badges reuse those PNG/WebP files while
+  staying fully editable and draggable in <strong>Live Preview</strong>.</li>
 </ul>
 <h3 id="overlay-cache-ratings-cache">Overlay Cache &amp; Ratings Cache</h3>
 <p><img alt="Separate Overlay Cache view with cache statistics and recently updated artwork" src="../images/46-overlay-cache.png" /></p>
