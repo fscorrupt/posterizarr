@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T20:31:24.912628+00:00",
+  "generatedAt": "2027-01-01T10:31:09.012561+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
-    "stars": 1017,
+    "stars": 1019,
     "forks": 43,
     "openIssues": 1,
     "createdAt": "2024-02-02T10:09:57Z",
@@ -12,20 +12,16 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 4000844,
-    "totalPullsFormatted": "4M",
-    "last30dPulls": 1149083,
+    "totalPulls": 4008276,
+    "totalPullsFormatted": "4.01M",
+    "last30dPulls": 1150854,
     "last30dDays": 30,
-    "avgDailyPulls": 38303,
+    "avgDailyPulls": 38362,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
     },
     "dailyPulls": [
-      {
-        "date": "2026-12-02",
-        "pulls": 5661
-      },
       {
         "date": "2026-12-03",
         "pulls": 36480
@@ -140,16 +136,21 @@
       },
       {
         "date": "2026-12-31",
-        "pulls": 11613
+        "pulls": 12753
+      },
+      {
+        "date": "2027-01-01",
+        "pulls": 6292
       }
     ]
   },
   "yearsAvailable": [
     "2024",
     "2025",
-    "2026"
+    "2026",
+    "2027"
   ],
-  "defaultYear": "2026",
+  "defaultYear": "2027",
   "years": {
     "2024": {
       "year": "2024",
@@ -1007,10 +1008,10 @@
         ]
       },
       "git": {
-        "totalCommits": 2678,
+        "totalCommits": 2679,
         "humanCommits": 1263,
         "mergeCommits": 233,
-        "botCommits": 1182,
+        "botCommits": 1183,
         "linesAdded": 310525,
         "linesDeleted": 151697,
         "netLines": 158828,
@@ -1355,8 +1356,8 @@
             ]
           }
         ],
-        "starsGained": 347,
-        "cumulativeStars": 1017
+        "starsGained": 348,
+        "cumulativeStars": 1018
       },
       "vsPrevYear": {
         "prevYear": "2025",
@@ -1366,7 +1367,7 @@
         "releasesDelta": -60,
         "contributorsDelta": 12,
         "linesDeltaPct": 22.3,
-        "starsDeltaPct": -32.4,
+        "starsDeltaPct": -32.2,
         "prevMonthlyCommits": [
           36,
           38,
@@ -1395,6 +1396,258 @@
           "psModules": 0,
           "frontendComponents": 66,
           "docPages": 12
+        }
+      }
+    },
+    "2027": {
+      "year": "2027",
+      "era": "Posterizarr 2027",
+      "subtitle": "Shipping 1 human commits across 0 releases",
+      "highlights": [
+        {
+          "title": "Dynamic Overlays",
+          "detail": "Featured in 1 commits during 2027.",
+          "tag": "Focus"
+        },
+        {
+          "title": "WebUI & UX",
+          "detail": "Featured in 1 commits during 2027.",
+          "tag": "Focus"
+        },
+        {
+          "title": "Silo",
+          "detail": "Featured in 1 commits during 2027.",
+          "tag": "Focus"
+        },
+        {
+          "title": "Translations & i18n",
+          "detail": "Featured in 1 commits during 2027.",
+          "tag": "Focus"
+        }
+      ],
+      "telemetry": null,
+      "git": {
+        "totalCommits": 1,
+        "humanCommits": 1,
+        "mergeCommits": 0,
+        "botCommits": 0,
+        "linesAdded": 211,
+        "linesDeleted": 33,
+        "netLines": 178,
+        "filesTouched": 9,
+        "monthlyCommits": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "monthlyLines": [
+          211,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "peakMonth": {
+          "monthIndex": 0,
+          "monthName": "January",
+          "commits": 1
+        },
+        "weekdayCommits": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "weekendSharePct": 0.0,
+        "hourlyCommits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "peakHour": 11,
+        "nightOwlPct": 0.0,
+        "codingPersona": "Early Bird Engineer",
+        "activeDays": 1,
+        "longestStreak": {
+          "days": 1,
+          "startDate": "2027-01-01",
+          "endDate": "2027-01-01"
+        },
+        "busiestDay": {
+          "date": "2027-01-01",
+          "commits": 1,
+          "sampleSubject": "Add type-specific Silo Edge Band presets"
+        },
+        "firstCommit": {
+          "date": "2027-01-01",
+          "hash": "1bff5c8c",
+          "subject": "Add type-specific Silo Edge Band presets"
+        },
+        "lastCommit": {
+          "date": "2027-01-01",
+          "hash": "1bff5c8c",
+          "subject": "Add type-specific Silo Edge Band presets"
+        },
+        "contributors": {
+          "total": 1,
+          "newContributors": 0,
+          "topContributors": [
+            {
+              "name": "FSCorrupt",
+              "commits": 1,
+              "sharePct": 100.0,
+              "isNew": false
+            }
+          ]
+        },
+        "subsystems": [
+          {
+            "id": "frontend",
+            "label": "WebUI Frontend",
+            "touches": 6,
+            "linesAdded": 211,
+            "sharePct": 66.7
+          },
+          {
+            "id": "backend",
+            "label": "WebUI Backend",
+            "touches": 3,
+            "linesAdded": 211,
+            "sharePct": 33.3
+          }
+        ],
+        "themes": [
+          {
+            "label": "Dynamic Overlays",
+            "commits": 1
+          },
+          {
+            "label": "WebUI & UX",
+            "commits": 1
+          },
+          {
+            "label": "Silo",
+            "commits": 1
+          },
+          {
+            "label": "Translations & i18n",
+            "commits": 1
+          }
+        ],
+        "codebaseSnapshot": {
+          "totalFiles": 516,
+          "psModules": 29,
+          "frontendComponents": 120,
+          "docPages": 37
+        }
+      },
+      "releases": {
+        "count": 0,
+        "firstTag": null,
+        "lastTag": null,
+        "majorMinorTags": [],
+        "avgDaysBetweenReleases": null,
+        "busiestReleaseMonth": null,
+        "monthlyReleases": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "github": {
+        "mergedPRs": 0,
+        "closedIssues": 0,
+        "githubReleases": null,
+        "releaseHighlights": [],
+        "starsGained": 1,
+        "cumulativeStars": 1019
+      },
+      "vsPrevYear": {
+        "prevYear": "2026",
+        "commitsDeltaPct": -99.9,
+        "commitsDelta": -1262,
+        "releasesDeltaPct": -100.0,
+        "releasesDelta": -72,
+        "contributorsDelta": -16,
+        "linesDeltaPct": -99.9,
+        "starsDeltaPct": -99.7,
+        "prevMonthlyCommits": [
+          130,
+          67,
+          67,
+          45,
+          35,
+          146,
+          124,
+          88,
+          77,
+          147,
+          177,
+          160
+        ],
+        "prevSubsystems": {
+          "frontend": 32.5,
+          "core": 24.9,
+          "backend": 22.4,
+          "docs": 14.1,
+          "other": 4.5,
+          "infra": 1.0,
+          "overlays": 0.5
+        },
+        "prevCodebaseSnapshot": {
+          "totalFiles": 516,
+          "psModules": 29,
+          "frontendComponents": 120,
+          "docPages": 37
         }
       }
     }
@@ -1432,14 +1685,28 @@
       "year": "2026",
       "era": "The v4 Platform Era",
       "humanCommits": 1263,
-      "totalCommits": 2678,
+      "totalCommits": 2679,
       "linesAdded": 310525,
       "releases": 72,
       "contributors": 17,
       "activeDays": 233,
-      "starsGained": 347,
+      "starsGained": 348,
       "mergedPRs": 190,
       "closedIssues": 100,
+      "totalFiles": 516
+    },
+    {
+      "year": "2027",
+      "era": "Posterizarr 2027",
+      "humanCommits": 1,
+      "totalCommits": 1,
+      "linesAdded": 211,
+      "releases": 0,
+      "contributors": 1,
+      "activeDays": 1,
+      "starsGained": 1,
+      "mergedPRs": 0,
+      "closedIssues": 0,
       "totalFiles": 516
     }
   ],
