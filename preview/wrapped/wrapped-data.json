@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T16:40:07.055681+00:00",
+  "generatedAt": "2027-01-01T17:26:36.140676+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1019,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 4012033,
+    "totalPulls": 4012336,
     "totalPullsFormatted": "4.01M",
-    "last30dPulls": 1154611,
+    "last30dPulls": 1154914,
     "last30dDays": 30,
-    "avgDailyPulls": 38487,
+    "avgDailyPulls": 38497,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2027-01-01",
-        "pulls": 10049
+        "pulls": 10352
       }
     ]
   },
@@ -1402,7 +1402,7 @@
     "2027": {
       "year": "2027",
       "era": "Posterizarr 2027",
-      "subtitle": "Shipping 11 human commits across 0 releases",
+      "subtitle": "Shipping 12 human commits across 0 releases",
       "highlights": [
         {
           "title": "Dynamic Overlays",
@@ -1427,16 +1427,16 @@
       ],
       "telemetry": null,
       "git": {
-        "totalCommits": 21,
-        "humanCommits": 11,
+        "totalCommits": 23,
+        "humanCommits": 12,
         "mergeCommits": 0,
-        "botCommits": 10,
-        "linesAdded": 2255,
-        "linesDeleted": 1047,
+        "botCommits": 11,
+        "linesAdded": 2258,
+        "linesDeleted": 1050,
         "netLines": 1208,
-        "filesTouched": 13,
+        "filesTouched": 15,
         "monthlyCommits": [
-          11,
+          12,
           0,
           0,
           0,
@@ -1450,7 +1450,7 @@
           0
         ],
         "monthlyLines": [
-          2255,
+          2258,
           0,
           0,
           0,
@@ -1466,14 +1466,14 @@
         "peakMonth": {
           "monthIndex": 0,
           "monthName": "January",
-          "commits": 11
+          "commits": 12
         },
         "weekdayCommits": [
           0,
           0,
           0,
           0,
-          11,
+          12,
           0,
           0
         ],
@@ -1497,7 +1497,7 @@
           1,
           0,
           1,
-          0,
+          1,
           0,
           0,
           0,
@@ -1515,7 +1515,7 @@
         },
         "busiestDay": {
           "date": "2027-01-01",
-          "commits": 11,
+          "commits": 12,
           "sampleSubject": "Add type-specific Silo Edge Band presets"
         },
         "firstCommit": {
@@ -1525,8 +1525,8 @@
         },
         "lastCommit": {
           "date": "2027-01-01",
-          "hash": "444604d7",
-          "subject": "Support backdrop-to-thumb sync for Emby and Jellyfin"
+          "hash": "a79b6b09",
+          "subject": "Update Mediux links to .io"
         },
         "contributors": {
           "total": 1,
@@ -1534,7 +1534,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 11,
+              "commits": 12,
               "sharePct": 100.0,
               "isNew": false
             }
@@ -1546,14 +1546,21 @@
             "label": "WebUI Frontend",
             "touches": 31,
             "linesAdded": 2201,
-            "sharePct": 56.4
+            "sharePct": 54.4
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
             "touches": 23,
             "linesAdded": 2255,
-            "sharePct": 41.8
+            "sharePct": 40.4
+          },
+          {
+            "id": "core",
+            "label": "Core Engine (PowerShell)",
+            "touches": 2,
+            "linesAdded": 3,
+            "sharePct": 3.5
           },
           {
             "id": "docs",
@@ -1628,8 +1635,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2026",
-        "commitsDeltaPct": -99.1,
-        "commitsDelta": -1252,
+        "commitsDeltaPct": -99.0,
+        "commitsDelta": -1251,
         "releasesDeltaPct": -100.0,
         "releasesDelta": -72,
         "contributorsDelta": -16,
@@ -1713,9 +1720,9 @@
     {
       "year": "2027",
       "era": "Posterizarr 2027",
-      "humanCommits": 11,
-      "totalCommits": 21,
-      "linesAdded": 2255,
+      "humanCommits": 12,
+      "totalCommits": 23,
+      "linesAdded": 2258,
       "releases": 0,
       "contributors": 1,
       "activeDays": 1,
