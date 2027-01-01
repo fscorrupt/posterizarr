@@ -2732,6 +2732,8 @@ export default function DynamicOverlays() {
         showSuccess(data.message || "Silo Edge Band layout applied!");
         setIsVisualDirty(false);
         setIsSiloPresetModalOpen(false);
+        setPreviewRecipeRevision((prev) => prev + 1);
+        setPreviewTimestamp(Date.now());
         if (data.scan) {
           setScanData(data.scan);
         } else {

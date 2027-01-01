@@ -26152,11 +26152,16 @@ async def apply_silo_edge_band_preset_endpoint(request: Request):
             except Exception as ensure_err:
                 logger.warning(f"Failed ensuring default templates during Silo Edge Band preset: {ensure_err}")
         fresh_scan = kometa_resolver.scan_and_analyze_rules() if kometa_resolver else None
+        target_libs = [str(x).strip() for x in (options.get("libraries") or []) if str(x).strip()]
+        target_count = len(target_libs) if target_libs else len(config.get("libraries", {}))
+        target_type = str(options.get("template_type") or "all").strip().lower()
+        target_label = f"{target_libs[0]}" if len(target_libs) == 1 else f"{target_count} libraries"
+        type_suffix = f" ({target_type})" if target_type and target_type != "all" else ""
         return {
             "success": True,
             "config": config,
             **({"scan": fresh_scan} if fresh_scan is not None else {}),
-            "message": f"Applied Silo Edge Band layout to {len(config.get('libraries', {}))} libraries. You can toggle or move any badge anytime.",
+            "message": f"Applied Silo Edge Band layout{type_suffix} to {target_label}. You can toggle or move any badge anytime.",
         }
     except Exception as e:
         logger.error(f"Error applying Silo Edge Band preset: {e}")
