@@ -2987,10 +2987,10 @@ function Get-FavProviderUrl {
         'MEDIUX*' {
             if ($tmdb) {
                 if ($Type -like 'Movie*') {
-                    return "https://mediux.pro/movies/$tmdb"
+                    return "https://mediux.io/movies/$tmdb"
                 }
                 else {
-                    return "https://mediux.pro/shows/$tmdb"
+                    return "https://mediux.io/shows/$tmdb"
                 }
             }
         }

@@ -552,7 +552,7 @@ function Resolve-MediuxArtwork {
                 $creatorName = Get-MediuxSummaryCreatorUsername -Summary $summary
                 if ([string]::IsNullOrWhiteSpace($creatorName)) { $creatorName = "Unknown" }
 
-                $global:MediuxAssetChangeUrl = "https://mediux.pro/sets/$sid"
+                $global:MediuxAssetChangeUrl = "https://mediux.io/sets/$sid"
                 if ($assetLang -eq 'xx') {
                     $global:TextlessPoster = $true
                     $global:PosterWithText = $false
