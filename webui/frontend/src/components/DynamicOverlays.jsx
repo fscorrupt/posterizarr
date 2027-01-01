@@ -11,6 +11,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import SiloSupportNotice from "./SiloSupportNotice";
+import SiloBandEditor from "./SiloBandEditor";
 import {
   WorkspaceCard,
   WorkspaceControlBar,
@@ -6262,13 +6263,87 @@ export default function DynamicOverlays() {
 
               <button
                 type="button"
-                onClick={handleApplySiloPreset}
+                onClick={async () => {
+                  const targetLib = selectedVisualLib || Object.keys(visualConfig?.libraries || {})[0];
+                  if (!targetLib) return;
+                  const libCfg = visualConfig?.libraries?.[targetLib] || {};
+                  const currentlyOn = Boolean(
+                    libCfg.edge_band?.enabled ||
+                    Object.values(libCfg.edge_band_by_type || {}).some((v) => v && v.enabled)
+                  );
+                  if (currentlyOn) {
+                    // Turn off Silo Band -> switch back to Option A (normal Visual Badges)
+                    const nextLib = { ...libCfg };
+                    if (nextLib.edge_band) nextLib.edge_band = { ...nextLib.edge_band, enabled: false };
+                    if (nextLib.edge_band_by_type) {
+                      const nextBy = {};
+                      for (const [tk, tv] of Object.entries(nextLib.edge_band_by_type)) {
+                        nextBy[tk] = tv && typeof tv === "object" ? { ...tv, enabled: false } : tv;
+                      }
+                      nextLib.edge_band_by_type = nextBy;
+                    }
+                    const nextCfg = { ...visualConfig, libraries: { ...visualConfig.libraries, [targetLib]: nextLib } };
+                    setVisualConfig(nextCfg);
+                    try {
+                      await fetch("/api/dynamic-overlays/visual-config", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ config: nextCfg }),
+                      });
+                    } catch {}
+                    setPreviewRecipeRevision((prev) => prev + 1);
+                    setPreviewTimestamp(Date.now());
+                    showSuccess(`Switched ${targetLib} back to standard Visual Badges.`);
+                  } else {
+                    // Turn on Silo Band (Option B) for this library & open Live Preview inline editor
+                    const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        mode: "band",
+                        libraries: [targetLib],
+                        template_type: "all",
+                        top_rows: [{ items: ["resolution", "hdr", "audio_codec"], align: "left", scale: 100 }],
+                        bottom_rows_cfg: [
+                          { items: ["audio_languages", "age_rating", "runtime"], align: "center", scale: 100 },
+                          { items: ["ratings"], align: "center", scale: 105 },
+                        ],
+                        rating_sources: ["imdb", "tmdb", "tomatoesaudience"],
+                        use_kometa_icons: true,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                      if (data.config) setVisualConfig(data.config);
+                      setPreviewRecipeRevision((prev) => prev + 1);
+                      setPreviewTimestamp(Date.now());
+                      showSuccess(`Silo Band enabled for ${targetLib}. Customize rows below Live Preview.`);
+                      setActiveTab("preview");
+                    } else {
+                      showError(data.error || "Failed to enable Silo Band.");
+                    }
+                  }
+                }}
                 disabled={isApplyingSiloPreset}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all disabled:opacity-50"
-                title={t("siloEdgeBand.buttonTitle", "Apply the Silo badge layout as standard draggable Visual Badges (works on Plex, Jellyfin, Emby & Silo)")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all disabled:opacity-50 ${
+                  (() => {
+                    const lc = selectedVisualLib ? visualConfig?.libraries?.[selectedVisualLib] : null;
+                    const on = Boolean(lc?.edge_band?.enabled || Object.values(lc?.edge_band_by_type || {}).some((v) => v && v.enabled));
+                    return on
+                      ? "bg-sky-500/20 border-sky-500/50 text-sky-300"
+                      : "bg-theme-hover hover:bg-theme-hover/80 border-theme text-theme-text";
+                  })()
+                }`}
+                title={t("siloEdgeBand.buttonTitle", "Toggle Silo Band mode for the selected library (mutually exclusive with standard Visual Badges)")}
               >
                 <Layers className="w-3.5 h-3.5 text-sky-400" />
-                <span>{isApplyingSiloPreset ? t("siloEdgeBand.applying", "Applying...") : t("siloEdgeBand.button", "Silo Style Preset")}</span>
+                <span>
+                  {(() => {
+                    const lc = selectedVisualLib ? visualConfig?.libraries?.[selectedVisualLib] : null;
+                    const on = Boolean(lc?.edge_band?.enabled || Object.values(lc?.edge_band_by_type || {}).some((v) => v && v.enabled));
+                    return on ? "Silo Band: ON" : t("siloEdgeBand.button", "Silo Band");
+                  })()}
+                </span>
               </button>
 
               <button
@@ -10353,7 +10428,53 @@ export default function DynamicOverlays() {
               </div>
             </div>
 
-            {/* Card 2: Badges & Ratings */}
+            {/* Card 2: Silo Band Editor (when Option B is enabled for this library) OR standard Badges & Ratings (Option A default) */}
+            {(() => {
+              const lc = selectedSaveLibrary ? visualConfig?.libraries?.[selectedSaveLibrary] : null;
+              const isBandActive = Boolean(lc?.edge_band?.enabled || Object.values(lc?.edge_band_by_type || {}).some((v) => v && v.enabled));
+              if (!isBandActive) return null;
+              return (
+                <SiloBandEditor
+                  libraryName={selectedSaveLibrary}
+                  libraryConfig={lc}
+                  previewTemplate={previewTemplate}
+                  onChangePreviewTemplate={(fmt) => handleFormatChange(fmt)}
+                  onSaved={(newConfig, newScan) => {
+                    if (newConfig) setVisualConfig(newConfig);
+                    if (newScan) setScanData(newScan);
+                    setPreviewRecipeRevision((prev) => prev + 1);
+                    setPreviewTimestamp(Date.now());
+                  }}
+                  onDisableBand={async () => {
+                    const nextLib = { ...lc };
+                    if (nextLib.edge_band) nextLib.edge_band = { ...nextLib.edge_band, enabled: false };
+                    if (nextLib.edge_band_by_type) {
+                      const nextBy = {};
+                      for (const [tk, tv] of Object.entries(nextLib.edge_band_by_type)) {
+                        nextBy[tk] = tv && typeof tv === "object" ? { ...tv, enabled: false } : tv;
+                      }
+                      nextLib.edge_band_by_type = nextBy;
+                    }
+                    const nextCfg = { ...visualConfig, libraries: { ...visualConfig.libraries, [selectedSaveLibrary]: nextLib } };
+                    setVisualConfig(nextCfg);
+                    try {
+                      await fetch("/api/dynamic-overlays/visual-config", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ config: nextCfg }),
+                      });
+                    } catch {}
+                    setPreviewRecipeRevision((prev) => prev + 1);
+                    setPreviewTimestamp(Date.now());
+                    showSuccess(`Switched ${selectedSaveLibrary} back to standard Visual Badges.`);
+                  }}
+                  onImportFromSilo={handleImportSiloIconMap}
+                  isImportingSilo={isImportingSiloIcons}
+                  showSuccess={showSuccess}
+                  showError={showError}
+                />
+              );
+            })()}
             <div className="bg-theme-card border border-theme rounded-2xl p-5 shadow-sm space-y-4">
               <div className="border-b border-theme/60 pb-3">
                 <h3 className="font-bold text-theme-text text-sm flex items-center gap-2">

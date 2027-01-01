@@ -23276,8 +23276,13 @@ def preview_dynamic_overlay(
                     preview_config = yaml.safe_load(config_file) or {}
                 library_config = (preview_config.get("libraries") or {}).get(library_name)
                 if library_config is None:
-                    raise ValueError("Selected preview library is not configured")
-                library_rules = library_config.get("overlay_files") or library_config.get("overlays") or []
+                    from overlay_sync_service import _get_edge_band_config_for_library
+                    if _get_edge_band_config_for_library(library_name, template_type=template_type) is not None:
+                        library_rules = []
+                    else:
+                        raise ValueError("Selected preview library is not configured")
+                else:
+                    library_rules = library_config.get("overlay_files") or library_config.get("overlays") or []
         layers = build_preview_layers({
             "template_type": template_type, "rating": rating, "runtime": runtime,
             "runtime_prefix": runtime_prefix, "runtime_format": runtime_format,
@@ -25879,11 +25884,28 @@ async def test_dynamic_overlays_api_key_endpoint(req: DynamicOverlaysTestApiKeyR
 async def get_dynamic_overlays_visual_config_endpoint():
     """
     Translates config.yml into a high-level visual JSON configuration for the UI.
-    Eliminates raw YAML editing for users.
+    Preserves non-YAML visual metadata (silo_icon_map, edge_band, edge_band_by_type).
     """
     try:
-        from dynamic_overlays_service import parse_config_yml_to_visual
+        from dynamic_overlays_service import load_visual_config, parse_config_yml_to_visual
         vis = parse_config_yml_to_visual(auto_seed=False)
+        try:
+            saved = load_visual_config()
+            saved_libs = saved.get("libraries") if isinstance(saved, dict) and isinstance(saved.get("libraries"), dict) else {}
+            if isinstance(vis, dict) and isinstance(vis.get("libraries"), dict) and saved_libs:
+                for lib_name, lib_cfg in vis["libraries"].items():
+                    if not isinstance(lib_cfg, dict):
+                        continue
+                    prev_cfg = saved_libs.get(lib_name)
+                    if isinstance(prev_cfg, dict):
+                        if isinstance(prev_cfg.get("silo_icon_map"), dict) and prev_cfg["silo_icon_map"]:
+                            lib_cfg["silo_icon_map"] = dict(prev_cfg["silo_icon_map"])
+                        if isinstance(prev_cfg.get("edge_band"), dict):
+                            lib_cfg["edge_band"] = dict(prev_cfg["edge_band"])
+                        if isinstance(prev_cfg.get("edge_band_by_type"), dict):
+                            lib_cfg["edge_band_by_type"] = dict(prev_cfg["edge_band_by_type"])
+        except Exception:
+            pass
         return {"success": True, "config": vis}
     except Exception:
         logger.exception("Failed to load dynamic overlays visual configuration")

@@ -1029,11 +1029,11 @@ def generate_silo_edge_band_visual_config(
         )
         is_movie = (media_type == "movie")
 
-        # Unified architecture: apply Silo-style layout directly as normal, draggable Visual Badges
-        # (no parallel edge_band layer — prevents double-rendered badges in preview and sync).
         # Preserve any existing icon_map so imported Silo PNG mappings remain available.
         preserved_icon_map: Dict[str, str] = {}
         if isinstance(lib_cfg, dict):
+            if isinstance(lib_cfg.get("silo_icon_map"), dict):
+                preserved_icon_map.update(lib_cfg["silo_icon_map"])
             old_eb = lib_cfg.get("edge_band")
             if isinstance(old_eb, dict) and isinstance(old_eb.get("icon_map"), dict):
                 preserved_icon_map.update(old_eb["icon_map"])
@@ -1044,7 +1044,27 @@ def generate_silo_edge_band_visual_config(
                         preserved_icon_map.update(_tv["icon_map"])
         if icon_map:
             preserved_icon_map.update(icon_map)
+        edge_band_cfg["icon_map"] = dict(preserved_icon_map)
 
+        mode = str(opts.get("mode") or "badges").strip().lower()
+        if mode == "band":
+            # Option B (mutually exclusive Silo Band): preserve user's normal badges so switching back to Option A restores them.
+            preserved = dict(lib_cfg) if isinstance(lib_cfg, dict) else {"name": lib_name, "media_type": media_type, "enabled": True, "badges": {}}
+            preserved["name"] = lib_name
+            preserved["media_type"] = media_type
+            preserved["enabled"] = True
+            if preserved_icon_map:
+                preserved["silo_icon_map"] = dict(preserved_icon_map)
+            if target_template_type != "all":
+                by_type = dict(preserved.get("edge_band_by_type")) if isinstance(preserved.get("edge_band_by_type"), dict) else {}
+                by_type[target_template_type] = dict(edge_band_cfg)
+                preserved["edge_band_by_type"] = by_type
+            else:
+                preserved["edge_band"] = dict(edge_band_cfg)
+            updated_libs[lib_name] = preserved
+            continue
+
+        # Option A (default): normal, draggable Visual Badges (no parallel edge_band layer).
         updated_libs[lib_name] = {
             "name": lib_name,
             "media_type": media_type,
