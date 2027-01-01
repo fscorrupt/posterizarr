@@ -3124,8 +3124,8 @@ def _get_edge_band_config_for_library(lib_name: str, template_type: Optional[str
     in ``edge_band_by_type`` disables Edge Band for that poster type.
     """
     try:
-        from dynamic_overlays_service import get_visual_config_path
-        cfg_path = get_visual_config_path()
+        from dynamic_overlays_service import get_visual_config_file
+        cfg_path = get_visual_config_file(for_writing=False)
         if not cfg_path or not cfg_path.is_file():
             return None
         mtime = cfg_path.stat().st_mtime
@@ -4741,9 +4741,10 @@ def stop_overlay_sync() -> bool:
     with _sync_condition:
         _cancel_requested = True
         _pending_sync_requests.clear()
+        _sync_condition.notify_all()
     with _fast_lane_condition:
         _fast_lane_requests.clear()
-        _sync_condition.notify_all()
+        _fast_lane_condition.notify_all()
     return True
 
 

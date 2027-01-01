@@ -1112,10 +1112,31 @@ export default function DynamicOverlays() {
   };
   const [siloPresetOptions, setSiloPresetOptions] = useState(DEFAULT_SILO_EDGE_BAND_OPTIONS);
 
-  const loadSiloPresetOptions = (fmt, libName = selectedVisualLib) => {
-    const libCfg = libName && visualConfig?.libraries ? visualConfig.libraries[libName] : null;
-    const typedEb = libCfg?.edge_band_by_type && typeof libCfg.edge_band_by_type === "object" ? libCfg.edge_band_by_type[fmt] : null;
-    const savedEb = (typedEb && typeof typedEb === "object") ? typedEb : (libCfg?.edge_band && typeof libCfg.edge_band === "object" ? libCfg.edge_band : null);
+  const loadSiloPresetOptions = (fmt, libName = selectedVisualLib, configOverride = visualConfig) => {
+    const libs = configOverride?.libraries && typeof configOverride.libraries === "object" ? configOverride.libraries : {};
+    let libCfg = libName ? libs[libName] : null;
+    if (!libCfg && libName) {
+      const targetLower = String(libName).trim().toLowerCase();
+      const matchedKey = Object.keys(libs).find((k) => k.trim().toLowerCase() === targetLower);
+      if (matchedKey) libCfg = libs[matchedKey];
+    }
+    const pickSavedEb = (cfg) => {
+      if (!cfg || typeof cfg !== "object") return null;
+      const typedEb = cfg.edge_band_by_type && typeof cfg.edge_band_by_type === "object" ? cfg.edge_band_by_type[fmt] : null;
+      if (typedEb && typeof typedEb === "object") return typedEb;
+      if (cfg.edge_band && typeof cfg.edge_band === "object") return cfg.edge_band;
+      return null;
+    };
+    let savedEb = pickSavedEb(libCfg);
+    if (!savedEb) {
+      for (const candidate of Object.values(libs)) {
+        const found = pickSavedEb(candidate);
+        if (found) {
+          savedEb = found;
+          break;
+        }
+      }
+    }
     if (savedEb) {
       setSiloPresetOptions({
         ...DEFAULT_SILO_EDGE_BAND_OPTIONS,
@@ -6096,12 +6117,12 @@ export default function DynamicOverlays() {
               <button
                 type="button"
                 onClick={() => {
-                  const initialFmt = previewTemplate && ["movie_poster", "show_poster", "season_poster", "titlecard", "backdrop"].includes(previewTemplate)
-                    ? previewTemplate
-                    : "movie_poster";
+                  const allowedFormats = ["movie_poster", "show_poster", "season_poster", "titlecard", "backdrop"];
+                  const initialFmt = allowedFormats.includes(siloPreviewFormat)
+                    ? siloPreviewFormat
+                    : (allowedFormats.includes(previewTemplate) ? previewTemplate : "movie_poster");
                   setSiloPreviewFormat(initialFmt);
-                  setSiloTargetScope(selectedVisualLib ? "current_lib" : "all_libs");
-                  loadSiloPresetOptions(initialFmt, selectedVisualLib);
+                  loadSiloPresetOptions(initialFmt, selectedVisualLib, visualConfig);
                   setIsSiloPresetModalOpen(true);
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all"
