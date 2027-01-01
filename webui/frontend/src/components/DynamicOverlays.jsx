@@ -1095,6 +1095,8 @@ export default function DynamicOverlays() {
   const [siloPreviewFormat, setSiloPreviewFormat] = useState("movie_poster");
   const [siloTargetScope, setSiloTargetScope] = useState("current_lib");
   const [siloSaveType, setSiloSaveType] = useState("current_type");
+  const [siloIconMapKey, setSiloIconMapKey] = useState("");
+  const [siloIconMapVal, setSiloIconMapVal] = useState("");
   const DEFAULT_SILO_EDGE_BAND_OPTIONS = {
     top_items: ["resolution", "hdr", "audio_codec"],
     bottom_items: ["audio_languages", "age_rating", "runtime", "ratings"],
@@ -15706,6 +15708,82 @@ export default function DynamicOverlays() {
               <p className="text-[11px] text-theme-muted">
                 {t("siloEdgeBand.useKometaIconsDesc", "Reuses already downloaded PNG/WebP icons (resolution, audio codec, studio, network, ratings) and falls back to crisp text when no icon exists.")}
               </p>
+            </div>
+
+            {/* Custom Value -> Icon Mapping (Silo-style icon_map) */}
+            <div className="space-y-2 border-t border-theme pt-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-theme-text">
+                  {t("siloEdgeBand.customIconMap", "Custom value → icon mapping")}
+                </p>
+                <span className="text-[10px] text-theme-muted font-mono">
+                  {Object.keys(siloPresetOptions.icon_map || {}).length}
+                </span>
+              </div>
+              <p className="text-[11px] text-theme-muted">
+                {t("siloEdgeBand.customIconMapDesc", "Map exact values to PNG/WebP files inside Overlayfiles/dynamic_overlays/assets/ or silo_overlay_images/ (e.g. audio_codec:Atmos → Atmos.png, ratings:tmdb → Rating_TMDB.png).")}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="text"
+                  value={siloIconMapKey}
+                  onChange={(e) => setSiloIconMapKey(e.target.value)}
+                  placeholder={t("siloEdgeBand.iconMapKeyPlaceholder", "e.g. audio_codec:Atmos or 2160p DV HDR10+")}
+                  className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-theme bg-theme-bg text-xs text-theme-text placeholder:text-theme-muted/60 focus:outline-none focus:border-sky-500/60"
+                />
+                <input
+                  type="text"
+                  value={siloIconMapVal}
+                  onChange={(e) => setSiloIconMapVal(e.target.value)}
+                  placeholder={t("siloEdgeBand.iconMapValPlaceholder", "e.g. Atmos.png")}
+                  className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-theme bg-theme-bg text-xs text-theme-text placeholder:text-theme-muted/60 focus:outline-none focus:border-sky-500/60"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const k = siloIconMapKey.trim();
+                    const v = siloIconMapVal.trim();
+                    if (!k || !v) return;
+                    setSiloPresetOptions((prev) => ({
+                      ...prev,
+                      icon_map: { ...(prev.icon_map || {}), [k]: v },
+                    }));
+                    setSiloIconMapKey("");
+                    setSiloIconMapVal("");
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-300 text-xs font-semibold hover:bg-sky-500/25 transition-colors"
+                >
+                  {t("siloEdgeBand.addMapping", "+ Add")}
+                </button>
+              </div>
+              {Object.keys(siloPresetOptions.icon_map || {}).length > 0 && (
+                <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                  {Object.entries(siloPresetOptions.icon_map || {}).map(([mk, mv]) => (
+                    <div
+                      key={mk}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-theme bg-theme-hover/40 text-[11px]"
+                    >
+                      <span className="font-mono text-theme-text truncate">
+                        {mk} <span className="text-theme-muted">→</span> {mv}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSiloPresetOptions((prev) => {
+                            const nextMap = { ...(prev.icon_map || {}) };
+                            delete nextMap[mk];
+                            return { ...prev, icon_map: nextMap };
+                          });
+                        }}
+                        className="text-rose-400 hover:text-rose-300 px-1 shrink-0"
+                        title={t("siloEdgeBand.remove", "Remove")}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             </div>
 

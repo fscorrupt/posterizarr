@@ -4613,6 +4613,11 @@
     "thisTypeOnly": "Este tipo",
     "allTypes": "Todos os tipos",
     "applyTo": "Biblioteca:",
-    "allLibraries": "Todas as bibliotecas"
+    "allLibraries": "Todas as bibliotecas",
+    "customIconMap": "Mapeamento personalizado valor → ícone",
+    "customIconMapDesc": "Mapeie valores exatos para arquivos PNG/WebP em Overlayfiles/dynamic_overlays/assets/ ou silo_overlay_images/ (ex. audio_codec:Atmos → Atmos.png, ratings:tmdb → Rating_TMDB.png).",
+    "iconMapKeyPlaceholder": "ex. audio_codec:Atmos ou 2160p DV HDR10+",
+    "iconMapValPlaceholder": "ex. Atmos.png",
+    "addMapping": "+ Adicionar"
   }
 }

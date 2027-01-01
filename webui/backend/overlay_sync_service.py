@@ -3584,7 +3584,11 @@ def build_edge_band_layers_for_item(
                 except (TypeError, ValueError):
                     score_txt = str(val).strip()
                 if score_txt:
-                    icon_path = _resolve_edge_band_rating_icon(overlays_dir, src, score_num)
+                    icon_path = _resolve_edge_band_value_icon(
+                        overlays_dir, "ratings", src, icon_map=icon_map
+                    ) if icon_map else None
+                    if not icon_path:
+                        icon_path = _resolve_edge_band_rating_icon(overlays_dir, src, score_num)
                     out.append({
                         "kind": "rating",
                         "label": lbl,
