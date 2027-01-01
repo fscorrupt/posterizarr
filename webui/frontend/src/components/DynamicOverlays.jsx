@@ -1097,6 +1097,7 @@ export default function DynamicOverlays() {
   const [siloSaveType, setSiloSaveType] = useState("current_type");
   const [siloIconMapKey, setSiloIconMapKey] = useState("");
   const [siloIconMapVal, setSiloIconMapVal] = useState("");
+  const [isImportingSiloIcons, setIsImportingSiloIcons] = useState(false);
   const DEFAULT_SILO_EDGE_BAND_OPTIONS = {
     top_items: ["resolution", "hdr", "audio_codec"],
     bottom_items: ["audio_languages", "age_rating", "runtime", "ratings"],
@@ -1139,12 +1140,32 @@ export default function DynamicOverlays() {
         }
       }
     }
+    const normRows = (rawRows, fallbackItems, fallbackAlign, fallbackScale) => {
+      if (Array.isArray(rawRows) && rawRows.length > 0) {
+        return rawRows
+          .filter((r) => r && typeof r === "object")
+          .map((r) => ({
+            items: Array.isArray(r.items) ? [...r.items] : [],
+            align: ["left", "center", "right"].includes(r.align) ? r.align : fallbackAlign,
+            scale: Math.max(50, Math.min(180, Number(r.scale) || fallbackScale)),
+          }));
+      }
+      return [{ items: Array.isArray(fallbackItems) ? [...fallbackItems] : [], align: fallbackAlign, scale: fallbackScale }];
+    };
     if (savedEb) {
+      const tItems = Array.isArray(savedEb.top_items) ? [...savedEb.top_items] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.top_items];
+      const bItems = Array.isArray(savedEb.bottom_items) ? [...savedEb.bottom_items] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.bottom_items];
+      const tAlign = savedEb.top_align || "left";
+      const bAlign = savedEb.bottom_align || "center";
+      const tScale = Number(savedEb.top_scale) || 100;
+      const bScale = Number(savedEb.bottom_scale) || 100;
       setSiloPresetOptions({
         ...DEFAULT_SILO_EDGE_BAND_OPTIONS,
         ...savedEb,
-        top_items: Array.isArray(savedEb.top_items) ? [...savedEb.top_items] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.top_items],
-        bottom_items: Array.isArray(savedEb.bottom_items) ? [...savedEb.bottom_items] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.bottom_items],
+        top_items: tItems,
+        bottom_items: bItems,
+        top_rows: normRows(savedEb.top_rows, tItems, tAlign, tScale),
+        bottom_rows_cfg: normRows(savedEb.bottom_rows_cfg, bItems, bAlign, bScale),
         rating_sources: Array.isArray(savedEb.rating_sources) ? [...savedEb.rating_sources] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.rating_sources],
         icon_map: savedEb.icon_map && typeof savedEb.icon_map === "object" ? { ...savedEb.icon_map } : {},
       });
@@ -1153,6 +1174,8 @@ export default function DynamicOverlays() {
         ...DEFAULT_SILO_EDGE_BAND_OPTIONS,
         top_items: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.top_items],
         bottom_items: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.bottom_items],
+        top_rows: [{ items: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.top_items], align: "left", scale: 100 }],
+        bottom_rows_cfg: [{ items: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.bottom_items], align: "center", scale: 100 }],
         rating_sources: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.rating_sources],
       });
     }
@@ -2712,6 +2735,30 @@ export default function DynamicOverlays() {
       showError("Preview failed: " + (err.message || String(err)));
     } finally {
       setSiloPreviewLoading(false);
+    }
+  };
+
+  const handleImportSiloIconMap = async () => {
+    try {
+      setIsImportingSiloIcons(true);
+      const res = await fetch("/api/dynamic-overlays/silo-edge-band-import-icons", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSiloPresetOptions((prev) => ({
+          ...prev,
+          icon_map: { ...(prev.icon_map || {}), ...(data.icon_map || {}) },
+        }));
+        showSuccess(data.message || `Imported ${data.mapping_count || 0} mapping(s) from Silo.`);
+      } else {
+        showError(data.detail || data.error || "Failed to import overlay icons from Silo.");
+      }
+    } catch (err) {
+      console.error(err);
+      showError("Import from Silo failed: " + (err.message || String(err)));
+    } finally {
+      setIsImportingSiloIcons(false);
     }
   };
 
@@ -15406,36 +15453,90 @@ export default function DynamicOverlays() {
                   ratings: { label: t("siloEdgeBand.items.ratings", "Ratings"), sample: (siloPresetOptions.rating_sources || ["imdb"]).map((s) => ({ imdb: "IMDb 8.4", tmdb: "TMDb 8.1", tomatoes: "RT 92%", tomatoesaudience: "RT% 88%", metacritic: "MC 79%", trakt: "Trakt 8.2", letterboxd: "LB 4.1", mdblist: "MDB 82%" }[s] || s)).join("  ") },
                 };
                 const sep = siloPresetOptions.separator || "|";
-                const topItems = siloPresetOptions.top_items || [];
-                const bottomItems = siloPresetOptions.bottom_items || [];
+                const topRows = Array.isArray(siloPresetOptions.top_rows) && siloPresetOptions.top_rows.length > 0
+                  ? siloPresetOptions.top_rows
+                  : [{ items: siloPresetOptions.top_items || [], align: siloPresetOptions.top_align || "left", scale: Number(siloPresetOptions.top_scale) || 100 }];
+                const bottomRows = Array.isArray(siloPresetOptions.bottom_rows_cfg) && siloPresetOptions.bottom_rows_cfg.length > 0
+                  ? siloPresetOptions.bottom_rows_cfg
+                  : [{ items: siloPresetOptions.bottom_items || [], align: siloPresetOptions.bottom_align || "center", scale: Number(siloPresetOptions.bottom_scale) || 100 }];
+                const topItems = topRows.flatMap((r) => r.items || []);
+                const bottomItems = bottomRows.flatMap((r) => r.items || []);
                 const allKeys = Object.keys(BAND_META);
 
-                const moveItem = (band, idx, dir) => {
-                  setSiloPresetOptions((prev) => {
-                    const arr = [...(prev[band] || [])];
-                    const nextIdx = idx + dir;
-                    if (nextIdx < 0 || nextIdx >= arr.length) return prev;
-                    [arr[idx], arr[nextIdx]] = [arr[nextIdx], arr[idx]];
-                    return { ...prev, [band]: arr };
-                  });
+                const commitRows = (nextTopRows, nextBottomRows) => {
+                  const safeTop = nextTopRows.length > 0 ? nextTopRows : [{ items: [], align: "left", scale: 100 }];
+                  const safeBot = nextBottomRows.length > 0 ? nextBottomRows : [{ items: [], align: "center", scale: 100 }];
+                  setSiloPresetOptions((prev) => ({
+                    ...prev,
+                    top_rows: safeTop,
+                    bottom_rows_cfg: safeBot,
+                    top_items: safeTop.flatMap((r) => r.items || []),
+                    bottom_items: safeBot.flatMap((r) => r.items || []),
+                  }));
+                };
+
+                const getRowsPair = (band) => (band === "top" ? [[...topRows], [...bottomRows]] : [[...bottomRows], [...topRows]]);
+                const applyRowsPair = (band, mine, other) => (band === "top" ? commitRows(mine, other) : commitRows(other, mine));
+
+                const moveItemInRow = (band, rIdx, idx, dir) => {
+                  const [mine, other] = getRowsPair(band);
+                  const arr = [...(mine[rIdx]?.items || [])];
+                  const nextIdx = idx + dir;
+                  if (nextIdx < 0 || nextIdx >= arr.length) return;
+                  [arr[idx], arr[nextIdx]] = [arr[nextIdx], arr[idx]];
+                  mine[rIdx] = { ...mine[rIdx], items: arr };
+                  applyRowsPair(band, mine, other);
+                };
+
+                const moveItemToRow = (key, targetBand, targetRowIdx) => {
+                  const cleanTop = topRows.map((r) => ({ ...r, items: (r.items || []).filter((k) => k !== key) }));
+                  const cleanBot = bottomRows.map((r) => ({ ...r, items: (r.items || []).filter((k) => k !== key) }));
+                  if (targetBand === "top" && cleanTop[targetRowIdx]) {
+                    cleanTop[targetRowIdx].items.push(key);
+                  } else if (targetBand === "bottom" && cleanBot[targetRowIdx]) {
+                    cleanBot[targetRowIdx].items.push(key);
+                  }
+                  commitRows(cleanTop, cleanBot);
                 };
 
                 const setZone = (key, target) => {
-                  setSiloPresetOptions((prev) => {
-                    const top = (prev.top_items || []).filter((k) => k !== key);
-                    const bottom = (prev.bottom_items || []).filter((k) => k !== key);
-                    if (target === "top") top.push(key);
-                    if (target === "bottom") bottom.push(key);
-                    return { ...prev, top_items: top, bottom_items: bottom };
-                  });
+                  if (target === "top") moveItemToRow(key, "top", 0);
+                  else if (target === "bottom") moveItemToRow(key, "bottom", bottomRows.length - 1);
+                  else moveItemToRow(key, "off", 0);
                 };
 
-                const renderPreviewRow = (items, alignClass) => (
-                  <div className={`flex items-center flex-wrap gap-1.5 text-[11px] font-bold tracking-wide text-white ${alignClass}`}>
-                    {items.length === 0 ? (
+                const addRow = (band) => {
+                  const [mine, other] = getRowsPair(band);
+                  if (mine.length >= 4) return;
+                  mine.push({ items: [], align: band === "top" ? "left" : "center", scale: 100 });
+                  applyRowsPair(band, mine, other);
+                };
+
+                const removeRow = (band, rIdx) => {
+                  const [mine, other] = getRowsPair(band);
+                  if (mine.length <= 1) return;
+                  mine.splice(rIdx, 1);
+                  applyRowsPair(band, mine, other);
+                };
+
+                const updateRowProp = (band, rIdx, field, val) => {
+                  const [mine, other] = getRowsPair(band);
+                  if (!mine[rIdx]) return;
+                  mine[rIdx] = { ...mine[rIdx], [field]: val };
+                  applyRowsPair(band, mine, other);
+                };
+
+                const alignToClass = (a) => (a === "center" ? "justify-center" : a === "right" ? "justify-end" : "justify-start");
+                const renderPreviewRow = (row, rKey) => (
+                  <div
+                    key={rKey}
+                    className={`flex items-center flex-wrap gap-1.5 font-bold tracking-wide text-white ${alignToClass(row.align)}`}
+                    style={{ fontSize: `${Math.max(9, Math.round(11 * ((Number(row.scale) || 100) / 100)))}px` }}
+                  >
+                    {(row.items || []).length === 0 ? (
                       <span className="text-white/30 italic font-normal">{t("siloEdgeBand.empty", "Empty")}</span>
                     ) : (
-                      items.map((k, i) => (
+                      (row.items || []).map((k, i) => (
                         <React.Fragment key={k}>
                           {i > 0 && <span className="text-white/40 font-light">{sep}</span>}
                           <span>{BAND_META[k]?.sample || k}</span>
@@ -15445,64 +15546,133 @@ export default function DynamicOverlays() {
                   </div>
                 );
 
-                const renderBandList = (band, title, items) => (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
+                const renderBandList = (band, title, rows) => (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-theme-muted">{title}</span>
+                      {rows.length < 4 && (
+                        <button
+                          type="button"
+                          onClick={() => addRow(band)}
+                          className="px-2 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/20"
+                        >
+                          {t("siloEdgeBand.addRow", "+ Row")}
+                        </button>
+                      )}
                     </div>
-                    {items.length === 0 ? (
-                      <p className="text-[11px] text-theme-muted/70 italic px-2 py-1.5 rounded border border-dashed border-theme">{t("siloEdgeBand.noItems", "No items in this band")}</p>
-                    ) : (
-                      <div className="space-y-1">
-                        {items.map((key, idx) => (
-                          <div key={key} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 text-xs">
-                            <span className="font-semibold text-theme-text">{BAND_META[key]?.label || key}</span>
-                            <div className="flex items-center gap-1">
+                    {rows.map((row, rIdx) => (
+                      <div key={`${band}-r${rIdx}`} className="rounded-lg border border-theme bg-theme-hover/25 p-2 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                          <span className="font-semibold text-theme-muted uppercase">
+                            {t("siloEdgeBand.rowLabel", "Row")} {rIdx + 1}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {["left", "center", "right"].map((al) => (
+                              <button
+                                key={al}
+                                type="button"
+                                onClick={() => updateRowProp(band, rIdx, "align", al)}
+                                className={`px-1.5 py-0.5 rounded border font-semibold ${row.align === al ? "bg-sky-500/25 border-sky-500/50 text-sky-300" : "border-theme text-theme-muted hover:text-theme-text"}`}
+                              >
+                                {al[0].toUpperCase()}
+                              </button>
+                            ))}
+                            <input
+                              type="range"
+                              min={50}
+                              max={180}
+                              step={5}
+                              value={Number(row.scale) || 100}
+                              onChange={(e) => updateRowProp(band, rIdx, "scale", Number(e.target.value))}
+                              className="w-16 accent-sky-500"
+                              title={`${t("siloEdgeBand.rowSize", "Size")}: ${Number(row.scale) || 100}%`}
+                            />
+                            <span className="font-mono text-theme-muted w-8 text-right">{Number(row.scale) || 100}%</span>
+                            {rows.length > 1 && (
                               <button
                                 type="button"
-                                onClick={() => moveItem(band, idx, -1)}
-                                disabled={idx === 0}
-                                className="px-1.5 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
-                                title={t("siloEdgeBand.moveEarlier", "Move earlier")}
-                              >↑</button>
-                              <button
-                                type="button"
-                                onClick={() => moveItem(band, idx, 1)}
-                                disabled={idx === items.length - 1}
-                                className="px-1.5 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
-                                title={t("siloEdgeBand.moveLater", "Move later")}
-                              >↓</button>
-                              <button
-                                type="button"
-                                onClick={() => setZone(key, band === "top_items" ? "bottom" : "top")}
-                                className="px-1.5 py-0.5 rounded bg-theme-hover text-[10px] text-sky-300 hover:bg-theme-card"
-                                title={band === "top_items" ? t("siloEdgeBand.moveToBottom", "Move to Bottom Band") : t("siloEdgeBand.moveToTop", "Move to Top Band")}
-                              >{band === "top_items" ? t("siloEdgeBand.toBot", "→ Bot") : t("siloEdgeBand.toTop", "→ Top")}</button>
-                              <button
-                                type="button"
-                                onClick={() => setZone(key, "off")}
-                                className="px-1.5 py-0.5 rounded bg-theme-hover text-[10px] text-rose-400 hover:bg-theme-card"
-                                title={t("siloEdgeBand.remove", "Remove from band")}
+                                onClick={() => removeRow(band, rIdx)}
+                                className="px-1 text-rose-400 hover:text-rose-300"
+                                title={t("siloEdgeBand.removeRow", "Remove row")}
                               >✕</button>
-                            </div>
+                            )}
                           </div>
-                        ))}
+                        </div>
+                        {(row.items || []).length === 0 ? (
+                          <p className="text-[11px] text-theme-muted/70 italic px-2 py-1 rounded border border-dashed border-theme">{t("siloEdgeBand.noItems", "No items in this band")}</p>
+                        ) : (
+                          <div className="space-y-1">
+                            {(row.items || []).map((key, idx) => (
+                              <div key={key} className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-xs">
+                                <span className="font-semibold text-theme-text truncate">{BAND_META[key]?.label || key}</span>
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => moveItemInRow(band, rIdx, idx, -1)}
+                                    disabled={idx === 0}
+                                    className="px-1 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
+                                    title={t("siloEdgeBand.moveEarlier", "Move earlier")}
+                                  >↑</button>
+                                  <button
+                                    type="button"
+                                    onClick={() => moveItemInRow(band, rIdx, idx, 1)}
+                                    disabled={idx === (row.items || []).length - 1}
+                                    className="px-1 py-0.5 rounded bg-theme-hover text-theme-text disabled:opacity-30 hover:bg-theme-card"
+                                    title={t("siloEdgeBand.moveLater", "Move later")}
+                                  >↓</button>
+                                  {rIdx > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => moveItemToRow(key, band, rIdx - 1)}
+                                      className="px-1 py-0.5 rounded bg-theme-hover text-[10px] text-amber-300 hover:bg-theme-card"
+                                      title={`${t("siloEdgeBand.rowLabel", "Row")} ${rIdx}`}
+                                    >↑R{rIdx}</button>
+                                  )}
+                                  {rIdx < rows.length - 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => moveItemToRow(key, band, rIdx + 1)}
+                                      className="px-1 py-0.5 rounded bg-theme-hover text-[10px] text-amber-300 hover:bg-theme-card"
+                                      title={`${t("siloEdgeBand.rowLabel", "Row")} ${rIdx + 2}`}
+                                    >↓R{rIdx + 2}</button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setZone(key, band === "top" ? "bottom" : "top")}
+                                    className="px-1 py-0.5 rounded bg-theme-hover text-[10px] text-sky-300 hover:bg-theme-card"
+                                    title={band === "top" ? t("siloEdgeBand.moveToBottom", "Move to Bottom Band") : t("siloEdgeBand.moveToTop", "Move to Top Band")}
+                                  >{band === "top" ? t("siloEdgeBand.toBot", "→ Bot") : t("siloEdgeBand.toTop", "→ Top")}</button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setZone(key, "off")}
+                                    className="px-1 py-0.5 rounded bg-theme-hover text-[10px] text-rose-400 hover:bg-theme-card"
+                                    title={t("siloEdgeBand.remove", "Remove from band")}
+                                  >✕</button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
+                    ))}
                   </div>
                 );
 
                 const unusedKeys = allKeys.filter((k) => !topItems.includes(k) && !bottomItems.includes(k));
                 return (
                   <>
-                    <div className="rounded-lg border border-theme bg-gradient-to-b from-black/90 via-zinc-900 to-black/95 px-3 py-2.5 space-y-3">
-                      {renderPreviewRow(topItems, "justify-start")}
-                      {renderPreviewRow(bottomItems, "justify-center")}
+                    <div className="rounded-lg border border-theme bg-gradient-to-b from-black/90 via-zinc-900 to-black/95 px-3 py-2.5 space-y-2.5">
+                      <div className="space-y-1">
+                        {topRows.map((r, i) => renderPreviewRow(r, `pt-${i}`))}
+                      </div>
+                      <div className="space-y-1">
+                        {bottomRows.map((r, i) => renderPreviewRow(r, `pb-${i}`))}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {renderBandList("top_items", t("siloEdgeBand.topBand", "Top Band (left-aligned)"), topItems)}
-                      {renderBandList("bottom_items", t("siloEdgeBand.bottomBand", "Bottom Band (centered)"), bottomItems)}
+                      {renderBandList("top", t("siloEdgeBand.topBand", "Top Band"), topRows)}
+                      {renderBandList("bottom", t("siloEdgeBand.bottomBand", "Bottom Band"), bottomRows)}
                     </div>
 
                     {unusedKeys.length > 0 && (
@@ -15712,13 +15882,25 @@ export default function DynamicOverlays() {
 
             {/* Custom Value -> Icon Mapping (Silo-style icon_map) */}
             <div className="space-y-2 border-t border-theme pt-3">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-theme-text">
-                  {t("siloEdgeBand.customIconMap", "Custom value → icon mapping")}
-                </p>
-                <span className="text-[10px] text-theme-muted font-mono">
-                  {Object.keys(siloPresetOptions.icon_map || {}).length}
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-semibold text-theme-text">
+                    {t("siloEdgeBand.customIconMap", "Custom value → icon mapping")}
+                  </p>
+                  <span className="text-[10px] text-theme-muted font-mono">
+                    {Object.keys(siloPresetOptions.icon_map || {}).length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleImportSiloIconMap}
+                  disabled={isImportingSiloIcons}
+                  className="px-2.5 py-1 rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-300 text-[11px] font-semibold hover:bg-sky-500/25 transition-colors disabled:opacity-50"
+                >
+                  {isImportingSiloIcons
+                    ? t("siloEdgeBand.importingFromSilo", "Importing...")
+                    : t("siloEdgeBand.importFromSilo", "Import from Silo")}
+                </button>
               </div>
               <p className="text-[11px] text-theme-muted">
                 {t("siloEdgeBand.customIconMapDesc", "Map exact values to PNG/WebP files inside Overlayfiles/dynamic_overlays/assets/ or silo_overlay_images/ (e.g. audio_codec:Atmos → Atmos.png, ratings:tmdb → Rating_TMDB.png).")}

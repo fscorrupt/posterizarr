@@ -3616,33 +3616,103 @@ def build_edge_band_layers_for_item(
         bottom_scale = max(50, min(int(round(float(eb.get("bottom_scale") or 100))), 180))
     except (TypeError, ValueError):
         bottom_scale = 100
-    for edge_name, keys_field, default_align, max_rows, scale_pct in (
-        ("top", "top_items", top_align, 1, top_scale),
-        ("bottom", "bottom_items", bottom_align, bottom_rows, bottom_scale),
-    ):
-        resolved_items: List[Dict[str, Any]] = []
-        for key in eb.get(keys_field) or []:
-            resolved_items.extend(_resolve_key(key))
-        if resolved_items:
-            sf = scale_pct / 100.0
-            layers.append({
-                "type": "edge_band",
-                "name": f"edge_band_{edge_name}",
-                "edge": edge_name,
-                "align": default_align,
-                "max_rows": max_rows,
-                "band_height": max(60, int(round(135 * sf))),
-                "gradient_opacity": 215,
-                "padding_x": 36,
-                "padding_y": max(12, int(round(26 * sf))),
-                "gap": max(8, int(round(20 * sf))),
-                "item_height": max(20, int(round(42 * sf))),
-                "font_size": max(18, int(round(36 * sf))),
-                "separator": separator,
-                "separator_color": "#FFFFFF70",
-                "shadow": True,
-                "items": resolved_items,
-            })
+    def _normalize_row_specs(raw_rows: Any, fallback_items: Any, fallback_align: str, fallback_scale: int, legacy_max_rows: int = 1) -> List[Dict[str, Any]]:
+        if isinstance(raw_rows, list) and raw_rows:
+            out_rows: List[Dict[str, Any]] = []
+            for r in raw_rows:
+                if not isinstance(r, dict):
+                    continue
+                r_items = [str(k).strip().lower() for k in (r.get("items") or []) if str(k).strip()]
+                if not r_items:
+                    continue
+                r_align = str(r.get("align") or fallback_align).strip().lower()
+                if r_align not in ("left", "center", "right"):
+                    r_align = fallback_align
+                try:
+                    r_scale = max(50, min(int(round(float(r.get("scale") or fallback_scale))), 180))
+                except (TypeError, ValueError):
+                    r_scale = fallback_scale
+                out_rows.append({"items": r_items, "align": r_align, "scale": r_scale, "max_rows": 1})
+            if out_rows:
+                return out_rows
+        f_items = [str(k).strip().lower() for k in (fallback_items or []) if str(k).strip()]
+        if f_items:
+            return [{"items": f_items, "align": fallback_align, "scale": fallback_scale, "max_rows": legacy_max_rows}]
+        return []
+
+    edge_row_defs = [
+        ("top", _normalize_row_specs(eb.get("top_rows"), eb.get("top_items"), top_align, top_scale, 1)),
+        ("bottom", _normalize_row_specs(eb.get("bottom_rows_cfg"), eb.get("bottom_items"), bottom_align, bottom_scale, bottom_rows)),
+    ]
+    row_gap_px = 14
+    for edge_name, row_specs in edge_row_defs:
+        resolved_rows: List[Tuple[Dict[str, Any], List[Dict[str, Any]], int]] = []
+        for spec in row_specs:
+            resolved_items: List[Dict[str, Any]] = []
+            for key in spec["items"]:
+                resolved_items.extend(_resolve_key(key))
+            if resolved_items:
+                sf = spec["scale"] / 100.0
+                est_item_h = max(20, int(round(42 * sf)))
+                resolved_rows.append((spec, resolved_items, est_item_h))
+        if not resolved_rows:
+            continue
+
+        base_pad_y = 26
+        total_stack_h = sum(h for _, _, h in resolved_rows) + row_gap_px * (len(resolved_rows) - 1)
+        full_band_h = max(135, total_stack_h + base_pad_y + 44)
+
+        if edge_name == "top":
+            cur_pad_y = base_pad_y
+            for idx, (spec, resolved_items, est_item_h) in enumerate(resolved_rows):
+                sf = spec["scale"] / 100.0
+                layers.append({
+                    "type": "edge_band",
+                    "name": f"edge_band_top_r{idx + 1}" if len(resolved_rows) > 1 else "edge_band_top",
+                    "edge": "top",
+                    "align": spec["align"],
+                    "max_rows": spec["max_rows"],
+                    "band_height": full_band_h if idx == 0 else max(60, est_item_h + cur_pad_y),
+                    "gradient_opacity": 215 if idx == 0 else 0,
+                    "padding_x": 36,
+                    "padding_y": cur_pad_y,
+                    "gap": max(8, int(round(20 * sf))),
+                    "item_height": est_item_h,
+                    "font_size": max(18, int(round(36 * sf))),
+                    "separator": separator,
+                    "separator_color": "#FFFFFF70",
+                    "shadow": True,
+                    "items": resolved_items,
+                })
+                cur_pad_y += est_item_h + row_gap_px
+        else:
+            offsets_from_bottom: List[int] = [0] * len(resolved_rows)
+            acc = base_pad_y
+            for idx in range(len(resolved_rows) - 1, -1, -1):
+                offsets_from_bottom[idx] = acc
+                acc += resolved_rows[idx][2] + row_gap_px
+            last_idx = len(resolved_rows) - 1
+            for idx, (spec, resolved_items, est_item_h) in enumerate(resolved_rows):
+                sf = spec["scale"] / 100.0
+                pad_y = offsets_from_bottom[idx]
+                layers.append({
+                    "type": "edge_band",
+                    "name": f"edge_band_bottom_r{idx + 1}" if len(resolved_rows) > 1 else "edge_band_bottom",
+                    "edge": "bottom",
+                    "align": spec["align"],
+                    "max_rows": spec["max_rows"],
+                    "band_height": full_band_h if idx == last_idx else max(60, est_item_h + pad_y),
+                    "gradient_opacity": 215 if idx == last_idx else 0,
+                    "padding_x": 36,
+                    "padding_y": pad_y,
+                    "gap": max(8, int(round(20 * sf))),
+                    "item_height": est_item_h,
+                    "font_size": max(18, int(round(36 * sf))),
+                    "separator": separator,
+                    "separator_color": "#FFFFFF70",
+                    "shadow": True,
+                    "items": resolved_items,
+                })
     return layers
 
 

@@ -4618,6 +4618,12 @@
     "customIconMapDesc": "Associa valori esatti a file PNG/WebP in Overlayfiles/dynamic_overlays/assets/ o silo_overlay_images/ (es. audio_codec:Atmos → Atmos.png, ratings:tmdb → Rating_TMDB.png).",
     "iconMapKeyPlaceholder": "es. audio_codec:Atmos o 2160p DV HDR10+",
     "iconMapValPlaceholder": "es. Atmos.png",
-    "addMapping": "+ Aggiungi"
+    "addMapping": "+ Aggiungi",
+    "addRow": "+ Riga",
+    "rowLabel": "Riga",
+    "rowSize": "Dimensione",
+    "removeRow": "Rimuovi riga",
+    "importFromSilo": "Importa da Silo",
+    "importingFromSilo": "Importazione..."
   }
 }

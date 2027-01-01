@@ -970,10 +970,39 @@ def generate_silo_edge_band_visual_config(
     if not source_libs:
         source_libs = dict(base.get("libraries", {}))
 
+    def _clean_rows(raw_rows: Any, fallback_align: str, fallback_scale: int) -> List[Dict[str, Any]]:
+        if not isinstance(raw_rows, list):
+            return []
+        cleaned: List[Dict[str, Any]] = []
+        for r in raw_rows[:5]:
+            if not isinstance(r, dict):
+                continue
+            r_items = _clean_item_list(r.get("items"), [])
+            if not r_items:
+                continue
+            r_align = str(r.get("align") or fallback_align).strip().lower()
+            if r_align not in ("left", "center", "right"):
+                r_align = fallback_align
+            try:
+                r_scale = max(50, min(int(round(float(r.get("scale") or fallback_scale))), 180))
+            except (TypeError, ValueError):
+                r_scale = fallback_scale
+            cleaned.append({"items": r_items, "align": r_align, "scale": r_scale})
+        return cleaned
+
+    top_rows_cfg = _clean_rows(opts.get("top_rows"), top_align, top_scale)
+    bottom_rows_cfg = _clean_rows(opts.get("bottom_rows_cfg"), bottom_align, bottom_scale)
+    if top_rows_cfg:
+        top_items = [k for r in top_rows_cfg for k in r["items"]]
+    if bottom_rows_cfg:
+        bottom_items = [k for r in bottom_rows_cfg for k in r["items"]]
+
     edge_band_cfg: Dict[str, Any] = {
         "enabled": bool(top_items or bottom_items),
         "top_items": list(top_items),
         "bottom_items": list(bottom_items),
+        **({"top_rows": top_rows_cfg} if top_rows_cfg else {}),
+        **({"bottom_rows_cfg": bottom_rows_cfg} if bottom_rows_cfg else {}),
         "rating_sources": list(rating_sources),
         "separator": separator,
         "flag_direction": flag_direction,

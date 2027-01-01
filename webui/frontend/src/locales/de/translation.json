@@ -4658,6 +4658,12 @@
     "customIconMapDesc": "Exakte Werte auf PNG/WebP-Dateien in Overlayfiles/dynamic_overlays/assets/ oder silo_overlay_images/ mappen (z. B. audio_codec:Atmos → Atmos.png, ratings:tmdb → Rating_TMDB.png).",
     "iconMapKeyPlaceholder": "z. B. audio_codec:Atmos oder 2160p DV HDR10+",
     "iconMapValPlaceholder": "z. B. Atmos.png",
-    "addMapping": "+ Hinzufügen"
+    "addMapping": "+ Hinzufügen",
+    "addRow": "+ Zeile",
+    "rowLabel": "Zeile",
+    "rowSize": "Größe",
+    "removeRow": "Zeile entfernen",
+    "importFromSilo": "Aus Silo importieren",
+    "importingFromSilo": "Importiere..."
   }
 }

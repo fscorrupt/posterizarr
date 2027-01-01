@@ -26068,6 +26068,8 @@ async def preview_silo_edge_band_endpoint(request: Request):
             "enabled": True,
             "top_items": top_items,
             "bottom_items": bottom_items,
+            **({"top_rows": opts["top_rows"]} if isinstance(opts.get("top_rows"), list) else {}),
+            **({"bottom_rows_cfg": opts["bottom_rows_cfg"]} if isinstance(opts.get("bottom_rows_cfg"), list) else {}),
             "rating_sources": rating_sources,
             "separator": separator,
             "flag_direction": flag_direction,
@@ -26121,6 +26123,162 @@ async def preview_silo_edge_band_endpoint(request: Request):
     except Exception as e:
         logger.error(f"Error rendering Silo Edge Band preview: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to render preview.")
+
+
+@app.post("/api/dynamic-overlays/silo-edge-band-import-icons")
+async def import_silo_edge_band_icons_endpoint():
+    """Fetch Silo's overlay-config valueImages and referenced badge icons into silo_overlay_images/."""
+    try:
+        from silo_client import get_silo_credentials
+        from silo_overlays_service import (
+            fetch_silo_overlay_config,
+            fetch_silo_overlay_image,
+            is_valid_silo_image_ref,
+            parse_silo_overlay_config,
+        )
+        from dynamic_overlays_service import get_overlays_dir
+
+        config = {}
+        if CONFIG_PATH.exists():
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                config = json.load(f)
+        creds = get_silo_credentials(config)
+        silo_url = str(creds.get("url") or "").rstrip("/")
+        silo_api_key = str(creds.get("api_key") or "").strip()
+        if not silo_url or not silo_api_key:
+            return {"success": False, "error": "Silo URL or API key is not configured."}
+        if not is_safe_url(silo_url, allow_private=True, allow_loopback=True):
+            return {"success": False, "error": "Invalid Silo server URL."}
+
+        overlays_dir = get_overlays_dir().resolve()
+        dest_dir = (overlays_dir / "silo_overlay_images").resolve()
+        if not dest_dir.is_relative_to(overlays_dir):
+            return {"success": False, "error": "Invalid destination directory."}
+        dest_dir.mkdir(parents=True, exist_ok=True)
+
+        badge_to_cat = {
+            "resolution": "resolution",
+            "resolution_hdr": "resolution",
+            "resolution_hdr_audio": "resolution",
+            "video_resolution": "resolution",
+            "hdr": "hdr",
+            "audio_codec": "audio_codec",
+            "audio": "audio_codec",
+            "video_format": "video_format",
+            "source": "video_format",
+            "edition": "edition",
+            "aspect_ratio": "aspect_ratio",
+            "studio": "studio",
+            "network": "network",
+            "streaming": "streaming",
+            "status": "status",
+            "age_rating": "age_rating",
+            "rating_imdb": ("ratings", "imdb"),
+            "imdb": ("ratings", "imdb"),
+            "rating_tmdb": ("ratings", "tmdb"),
+            "tmdb": ("ratings", "tmdb"),
+            "rating_rt": ("ratings", "tomatoes"),
+            "tomatoes": ("ratings", "tomatoes"),
+            "rating_rt_audience": ("ratings", "tomatoesaudience"),
+            "tomatoesaudience": ("ratings", "tomatoesaudience"),
+            "rating_metacritic": ("ratings", "metacritic"),
+            "metacritic": ("ratings", "metacritic"),
+            "rating_trakt": ("ratings", "trakt"),
+            "trakt": ("ratings", "trakt"),
+            "rating_letterboxd": ("ratings", "letterboxd"),
+            "letterboxd": ("ratings", "letterboxd"),
+            "rating_mdblist": ("ratings", "mdblist"),
+            "mdblist": ("ratings", "mdblist"),
+        }
+
+        ext_for_ct = {
+            "image/png": ".png",
+            "image/webp": ".webp",
+            "image/jpeg": ".jpg",
+            "image/jpg": ".jpg",
+        }
+
+        downloaded_refs: Dict[str, str] = {}
+        imported_map: Dict[str, str] = {}
+        skipped = 0
+
+        async with httpx.AsyncClient(timeout=20.0, trust_env=False) as client:
+            raw = await fetch_silo_overlay_config(client, silo_url, silo_api_key)
+            parsed = parse_silo_overlay_config(raw)
+            images_by_ref = {
+                str(img.get("ref")): img
+                for img in (parsed.get("images") or [])
+                if isinstance(img, dict) and img.get("ref")
+            }
+            raw_defaults = parsed.get("raw_defaults") if isinstance(parsed.get("raw_defaults"), dict) else {}
+            items = raw_defaults.get("items") if isinstance(raw_defaults.get("items"), dict) else {}
+
+            async def _ensure_ref_file(ref: str) -> Optional[str]:
+                nonlocal skipped
+                if ref in downloaded_refs:
+                    return downloaded_refs[ref]
+                if not is_valid_silo_image_ref(ref):
+                    skipped += 1
+                    return None
+                try:
+                    img_bytes, ctype = await fetch_silo_overlay_image(client, silo_url, silo_api_key, ref)
+                    mime = str(ctype or "").split(";", 1)[0].strip().lower()
+                    if not mime.startswith("image/"):
+                        skipped += 1
+                        return None
+                    img_meta = images_by_ref.get(ref) or {}
+                    orig_name = str(img_meta.get("name") or "").strip()
+                    safe_name = "".join(c for c in os.path.basename(orig_name) if c.isalnum() or c in "._- ").strip()
+                    if not safe_name or not Path(safe_name).suffix:
+                        safe_name = f"{ref}{ext_for_ct.get(mime, '.png')}"
+                    target_path = (dest_dir / safe_name).resolve()
+                    if not target_path.is_relative_to(dest_dir):
+                        skipped += 1
+                        return None
+                    target_path.write_bytes(img_bytes)
+                    downloaded_refs[ref] = safe_name
+                    return safe_name
+                except Exception as img_err:
+                    logger.warning(f"Failed downloading Silo overlay image {ref}: {img_err}")
+                    skipped += 1
+                    return None
+
+            for badge_key, cfg in items.items():
+                if not isinstance(cfg, dict):
+                    continue
+                b_low = str(badge_key).strip().lower()
+                mapped_target = badge_to_cat.get(b_low)
+                if isinstance(mapped_target, tuple):
+                    cat_name, rating_src = mapped_target
+                    img_ref = cfg.get("image")
+                    if img_ref:
+                        saved_name = await _ensure_ref_file(str(img_ref))
+                        if saved_name:
+                            imported_map[f"{cat_name}:{rating_src}"] = saved_name
+                    continue
+
+                cat_name = mapped_target or b_low
+                value_images = cfg.get("valueImages")
+                if isinstance(value_images, dict):
+                    for raw_val, ref in value_images.items():
+                        val_str = str(raw_val or "").strip()
+                        if not val_str or not ref:
+                            continue
+                        saved_name = await _ensure_ref_file(str(ref))
+                        if saved_name:
+                            imported_map[f"{cat_name}:{val_str}"] = saved_name
+
+        return {
+            "success": True,
+            "icon_map": imported_map,
+            "imported_images": len(downloaded_refs),
+            "mapping_count": len(imported_map),
+            "skipped_images": skipped,
+            "message": f"Imported {len(imported_map)} mapping(s) and {len(downloaded_refs)} image(s) from Silo.",
+        }
+    except Exception as e:
+        logger.exception("Error importing Silo overlay icon mappings")
+        return {"success": False, "error": "Failed to import overlay icons from Silo. Check backend logs."}
 
 
 @app.post("/api/dynamic-overlays/silo-edge-band-preset")
