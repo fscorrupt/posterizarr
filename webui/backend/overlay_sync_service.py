@@ -1717,12 +1717,25 @@ def get_server_credentials(config_path: Path) -> Dict[str, Any]:
         )
         jf_use = cfg.get("UseJellyfin") or cfg.get("JellyfinPart", {}).get("UseJellyfin")
         jf_ex = cfg.get("JellyfinLibstoExclude") or cfg.get("JellyfinPart", {}).get("LibstoExclude", [])
+        thumb_assets_raw = (
+            cfg.get("ThumbAssets")
+            if "ThumbAssets" in cfg
+            else cfg.get("PrerequisitePart", {}).get("ThumbAssets", cfg.get("AssetPart", {}).get("ThumbAssets", False))
+        )
+        thumb_assets_enabled = str(thumb_assets_raw).lower() in ["true", "1", "yes"]
+
+        # Jellyfin
+        jf_replace_raw = cfg.get("JellyfinReplaceThumbwithBackdrop") if "JellyfinReplaceThumbwithBackdrop" in cfg else cfg.get("JellyfinPart", {}).get("ReplaceThumbwithBackdrop", False)
+        jf_replace_excl_raw = cfg.get("JellyfinReplaceThumbwithBackdropExclusively") if "JellyfinReplaceThumbwithBackdropExclusively" in cfg else cfg.get("JellyfinPart", {}).get("ReplaceThumbwithBackdropExclusively", False)
         if jf_url and is_safe_url(jf_url):
             info["jellyfin"] = {
                 "enabled": str(jf_use).lower() in ["true", "1", "yes"],
                 "url": jf_url.rstrip('/'),
                 "api_key": jf_key,
-                "excluded_libs": jf_ex or []
+                "excluded_libs": jf_ex or [],
+                "replace_thumb_with_backdrop": str(jf_replace_raw).lower() in ["true", "1", "yes"],
+                "replace_thumb_with_backdrop_exclusively": str(jf_replace_excl_raw).lower() in ["true", "1", "yes"],
+                "thumb_assets": thumb_assets_enabled,
             }
 
         # Emby
@@ -1737,12 +1750,17 @@ def get_server_credentials(config_path: Path) -> Dict[str, Any]:
         )
         em_use = cfg.get("UseEmby") or cfg.get("EmbyPart", {}).get("UseEmby")
         em_ex = cfg.get("EmbyLibstoExclude") or cfg.get("EmbyPart", {}).get("LibstoExclude", [])
+        em_replace_raw = cfg.get("EmbyReplaceThumbwithBackdrop") if "EmbyReplaceThumbwithBackdrop" in cfg else cfg.get("EmbyPart", {}).get("ReplaceThumbwithBackdrop", False)
+        em_replace_excl_raw = cfg.get("EmbyReplaceThumbwithBackdropExclusively") if "EmbyReplaceThumbwithBackdropExclusively" in cfg else cfg.get("EmbyPart", {}).get("ReplaceThumbwithBackdropExclusively", False)
         if em_url and is_safe_url(em_url):
             info["emby"] = {
                 "enabled": str(em_use).lower() in ["true", "1", "yes"],
                 "url": em_url.rstrip('/'),
                 "api_key": em_key,
-                "excluded_libs": em_ex or []
+                "excluded_libs": em_ex or [],
+                "replace_thumb_with_backdrop": str(em_replace_raw).lower() in ["true", "1", "yes"],
+                "replace_thumb_with_backdrop_exclusively": str(em_replace_excl_raw).lower() in ["true", "1", "yes"],
+                "thumb_assets": thumb_assets_enabled,
             }
         silo = get_silo_credentials(cfg)
         if silo["url"] and is_safe_url(silo["url"]):
@@ -7513,23 +7531,41 @@ async def _run_overlay_sync_task(
                                             http_client, creds, item_id, b_comp, "backdrop", m_type, write_log, dry_run
                                         )
                                     elif s_type in ["jellyfin", "emby"]:
-                                        await clear_emby_jellyfin_backdrops(
-                                            http_client,
-                                            s_url,
-                                            str(item_id),
-                                            emby_auth_headers,
-                                            item_label=f"{w_tag}Background '{title}' ({lib_name})",
-                                            write_log=write_log,
-                                            dry_run=dry_run,
-                                        )
-                                        b_url = f"{s_url}/Items/{item_id}/Images/Backdrop"
+                                        replace_thumb = bool(creds.get("replace_thumb_with_backdrop")) and not bool(creds.get("thumb_assets"))
+                                        replace_thumb_excl = replace_thumb and bool(creds.get("replace_thumb_with_backdrop_exclusively"))
                                         b64_b_comp = base64.b64encode(b_comp)
-                                        b_resp = await _post_artwork_with_retry(
-                                            http_client, b_url, headers=emby_image_headers, content=b64_b_comp,
-                                            item_label=f"{w_tag}Background '{title}' ({lib_name})", write_log=write_log,
-                                            dry_run=dry_run
-                                        )
-                                        b_upload_success = b_resp is not None and b_resp.status_code in [200, 201, 204]
+                                        if replace_thumb_excl:
+                                            t_url = f"{s_url}/Items/{item_id}/Images/Thumb"
+                                            t_resp = await _post_artwork_with_retry(
+                                                http_client, t_url, headers=emby_image_headers, content=b64_b_comp,
+                                                item_label=f"{w_tag}Thumb (from Backdrop) '{title}' ({lib_name})", write_log=write_log,
+                                                dry_run=dry_run
+                                            )
+                                            b_upload_success = t_resp is not None and t_resp.status_code in [200, 201, 204]
+                                        else:
+                                            await clear_emby_jellyfin_backdrops(
+                                                http_client,
+                                                s_url,
+                                                str(item_id),
+                                                emby_auth_headers,
+                                                item_label=f"{w_tag}Background '{title}' ({lib_name})",
+                                                write_log=write_log,
+                                                dry_run=dry_run,
+                                            )
+                                            b_url = f"{s_url}/Items/{item_id}/Images/Backdrop"
+                                            b_resp = await _post_artwork_with_retry(
+                                                http_client, b_url, headers=emby_image_headers, content=b64_b_comp,
+                                                item_label=f"{w_tag}Background '{title}' ({lib_name})", write_log=write_log,
+                                                dry_run=dry_run
+                                            )
+                                            b_upload_success = b_resp is not None and b_resp.status_code in [200, 201, 204]
+                                            if b_upload_success and replace_thumb:
+                                                t_url = f"{s_url}/Items/{item_id}/Images/Thumb"
+                                                await _post_artwork_with_retry(
+                                                    http_client, t_url, headers=emby_image_headers, content=b64_b_comp,
+                                                    item_label=f"{w_tag}Thumb (from Backdrop) '{title}' ({lib_name})", write_log=write_log,
+                                                    dry_run=dry_run
+                                                )
 
                                 if _cancel_requested:
                                     return
