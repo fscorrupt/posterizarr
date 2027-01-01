@@ -4536,8 +4536,8 @@
     }
   },
   "siloEdgeBand": {
-    "button": "Silo Edge Band",
-    "buttonTitle": "Aplicar layout Silo Edge Band (inspirado no Silo — funciona no Plex, Jellyfin, Emby & Silo)",
+    "button": "Preset estilo Silo",
+    "buttonTitle": "Aplicar o layout Silo como Visual Badges arrastáveis padrão (funciona no Plex, Jellyfin, Emby & Silo)",
     "title": "Layout Silo Edge Band",
     "subtitle": "Design inspirado no Silo. Funciona no Plex, Jellyfin, Emby & Silo.",
     "close": "Fechar",

@@ -1061,7 +1061,7 @@ def generate_silo_edge_band_visual_config(
                     "position": "top-left",
                     "offset_x": 28,
                     "offset_y": 24,
-                    "back_color": "#00000000",
+                    "back_color": "#00000099",
                 },
                 "audio_codec": {
                     "enabled": "audio_codec" in used_items,
@@ -1069,7 +1069,7 @@ def generate_silo_edge_band_visual_config(
                     "position": "top-left",
                     "offset_x": 195,
                     "offset_y": 24,
-                    "back_color": "#00000000",
+                    "back_color": "#00000099",
                     "codecs": ["truehd_atmos", "dtsx", "plus_atmos", "dolby_atmos", "truehd", "ma", "flac", "pcm", "hra", "plus", "dtses", "dts", "digital", "aac", "mp3", "opus"],
                 },
                 "video_format": {

@@ -26210,13 +26210,22 @@ async def import_silo_edge_band_icons_endpoint():
                     skipped += 1
                     return None
 
+            active_badges: Dict[str, str] = {}
+            active_rating_sources: List[str] = []
             for badge_key, cfg in items.items():
                 if not isinstance(cfg, dict):
                     continue
                 b_low = str(badge_key).strip().lower()
+                is_enabled = bool(cfg.get("enabled", False))
+                pos = str(cfg.get("position") or "top-left").strip().lower()
+                if pos not in ("top-left", "top-center", "top-right", "center-left", "center", "center-right", "bottom-left", "bottom-center", "bottom-right"):
+                    pos = "top-left"
                 mapped_target = badge_to_cat.get(b_low)
                 if isinstance(mapped_target, tuple):
                     cat_name, rating_src = mapped_target
+                    if is_enabled and rating_src not in active_rating_sources:
+                        active_rating_sources.append(rating_src)
+                        active_badges["critic_rating"] = pos
                     img_ref = cfg.get("image")
                     if img_ref:
                         saved_name = await _ensure_ref_file(str(img_ref))
@@ -26225,6 +26234,24 @@ async def import_silo_edge_band_icons_endpoint():
                     continue
 
                 cat_name = mapped_target or b_low
+                if is_enabled:
+                    slot_map = {
+                        "resolution": "resolution",
+                        "hdr": "resolution",
+                        "audio_codec": "audio_codec",
+                        "video_format": "video_format",
+                        "audio_languages": "audio_languages",
+                        "subtitle_languages": "subtitle_languages",
+                        "runtime": "runtime",
+                        "status": "status",
+                        "show_status": "status",
+                        "network": "network",
+                        "age_rating": "age_rating",
+                        "content_rating": "age_rating",
+                    }
+                    slot_key = slot_map.get(cat_name)
+                    if slot_key and slot_key not in active_badges:
+                        active_badges[slot_key] = pos
                 value_images = cfg.get("valueImages")
                 if isinstance(value_images, dict):
                     for raw_val, ref in value_images.items():
@@ -26238,10 +26265,12 @@ async def import_silo_edge_band_icons_endpoint():
         return {
             "success": True,
             "icon_map": imported_map,
+            "active_badges": active_badges,
+            "rating_sources": active_rating_sources,
             "imported_images": len(downloaded_refs),
             "mapping_count": len(imported_map),
             "skipped_images": skipped,
-            "message": f"Imported {len(imported_map)} mapping(s) and {len(downloaded_refs)} image(s) from Silo.",
+            "message": f"Imported {len(active_badges)} active badge(s), {len(imported_map)} mapping(s), and {len(downloaded_refs)} image(s) from Silo.",
         }
     except Exception as e:
         logger.exception("Error importing Silo overlay icon mappings")

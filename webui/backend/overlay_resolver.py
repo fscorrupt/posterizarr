@@ -1775,7 +1775,11 @@ class OverlayResolver:
             elif cat == "template":
                 p1 = self.defaults_dir / name
 
-                if p1.exists():
+                if name.lower() in ("single_rating.yml", "single_rating.yaml", "single_rating"):
+                    status = "ready"
+                    source_type = "builtin"
+                    resolved_path = "built-in"
+                elif p1.exists():
                     status = "ready"
                     source_type = "local"
                     resolved_path = str(p1)

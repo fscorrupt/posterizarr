@@ -2775,26 +2775,59 @@ export default function DynamicOverlays() {
       const data = await res.json();
       if (res.ok && data.success) {
         const importedMap = data.icon_map || {};
+        const activeBadges = data.active_badges && typeof data.active_badges === "object" ? data.active_badges : {};
+        const activeRatingSources = Array.isArray(data.rating_sources) ? data.rating_sources : [];
         setSiloPresetOptions((prev) => ({
           ...prev,
           icon_map: { ...(prev.icon_map || {}), ...importedMap },
         }));
-        // Persist silo_icon_map directly onto the selected library (or all libraries) so normal badges immediately use them
-        if (Object.keys(importedMap).length > 0 && visualConfig?.libraries) {
+        // Persist silo_icon_map AND mirror Silo's actually enabled badges & positions into normal Visual Badges
+        if (visualConfig?.libraries) {
           const targetLib = selectedVisualLib && visualConfig.libraries[selectedVisualLib]
             ? selectedVisualLib
             : Object.keys(visualConfig.libraries)[0];
           if (targetLib) {
+            const existingLib = visualConfig.libraries[targetLib] || {};
+            const nextBadges = { ...(existingLib.badges || {}) };
+            const hasActiveInfo = Object.keys(activeBadges).length > 0;
+            if (hasActiveInfo) {
+              const allSlots = [
+                "resolution", "audio_codec", "video_format", "audio_languages",
+                "subtitle_languages", "runtime", "status", "network", "age_rating",
+                "critic_rating", "rating",
+              ];
+              for (const slot of allSlots) {
+                if (activeBadges[slot]) {
+                  nextBadges[slot] = {
+                    ...(nextBadges[slot] || {}),
+                    enabled: true,
+                    position: activeBadges[slot],
+                    ...((slot === "resolution" || slot === "audio_codec") ? { back_color: "#00000099" } : {}),
+                    ...(slot === "critic_rating" && activeRatingSources.length > 0 ? { sources: activeRatingSources } : {}),
+                  };
+                } else if (nextBadges[slot]) {
+                  nextBadges[slot] = {
+                    ...nextBadges[slot],
+                    enabled: false,
+                  };
+                }
+              }
+            }
             const nextCfg = {
               ...visualConfig,
               libraries: {
                 ...visualConfig.libraries,
                 [targetLib]: {
-                  ...visualConfig.libraries[targetLib],
-                  silo_icon_map: {
-                    ...(visualConfig.libraries[targetLib]?.silo_icon_map || {}),
-                    ...importedMap,
-                  },
+                  ...existingLib,
+                  badges: nextBadges,
+                  ...(Object.keys(importedMap).length > 0
+                    ? {
+                        silo_icon_map: {
+                          ...(existingLib.silo_icon_map || {}),
+                          ...importedMap,
+                        },
+                      }
+                    : {}),
                 },
               },
             };
