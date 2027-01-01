@@ -6519,13 +6519,16 @@ async def _run_overlay_sync_task(
                         "Content-Type": "image/jpeg",
                     } if s_type in ["jellyfin", "emby"] else None
 
-                    # 1. Resolve library rules immediately. If no YAML rules are configured, skip right away
-                    # (Parallel edge_band rendering is disabled so Visual Badges / config.yml is the single source of truth.)
+                    # 1. Resolve library rules immediately. If neither YAML rules nor edge_band are configured, skip right away
+                    # When edge_band IS enabled (Option B), it replaces normal overlay_layers exclusively (no double-overlays).
                     matched_rule_key, lib_rules = resolve_library_rules(lib_name, m_type, library_rules_map)
-                    if matched_rule_key == "none" or not lib_rules:
+                    has_edge_band = _get_edge_band_config_for_library(lib_name) is not None
+                    if (matched_rule_key == "none" or not lib_rules) and not has_edge_band:
                         await _inc_stats(skipped=1)
                         write_log(f"  [-] {w_tag}Skipped: '{title}' ({lib_name}) -> No library overlay rules configured")
                         return
+                    if not lib_rules:
+                        lib_rules = []
                     if not lib_rules:
                         lib_rules = []
 
@@ -7130,7 +7133,19 @@ async def _run_overlay_sync_task(
                     meta_hash = None
                     if clean_asset and process_poster:
                         mtime, size, clean_asset_hash = compute_file_fingerprint(clean_asset)
-                        overlay_layers = build_overlay_layers_for_item(item, lib_rules, overlays_dir, is_landscape=False)
+                        eb_layers = build_edge_band_layers_for_item(
+                            item,
+                            lib_name,
+                            multi_ratings=multi_ratings,
+                            overlays_dir=overlays_dir,
+                            template_type=f"{m_type}_poster" if m_type in ("movie", "show", "season") else m_type,
+                        )
+                        if eb_layers:
+                            # Option B (mutually exclusive): Silo Band replaces standard badges — zero double-overlays.
+                            overlay_layers = eb_layers
+                        else:
+                            # Option A (default): standard Visual Badges / Kometa YAML rules.
+                            overlay_layers = build_overlay_layers_for_item(item, lib_rules, overlays_dir, is_landscape=False)
                         recipe_hash = compute_layers_recipe_hash(overlay_layers)
                         meta_hash = compute_metadata_hash(
                             languages=item.get("audio_languages"),

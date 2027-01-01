@@ -1112,7 +1112,7 @@ def generate_silo_edge_band_visual_config(
                 },
                 "network": {
                     "enabled": (not is_movie) and ("network" in used_items),
-                    "level": "season",
+                    "level": "all",
                     "position": "bottom-center",
                     "offset_x": 30,
                     "offset_y": 50,
@@ -2553,7 +2553,31 @@ def import_yaml_to_visual(raw_yaml_text: str) -> Dict[str, Any]:
 
 
 def sync_visual_config_from_yaml(config_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Re-parse authoritative config.yml into visual JSON and persist it to disk."""
+    """Re-parse authoritative config.yml into visual JSON and persist it to disk.
+
+    Preserves non-YAML visual metadata such as ``silo_icon_map`` so imported Silo
+    icon mappings are never wiped when saving layout or compiling config.yml.
+    """
+    existing_libs: Dict[str, Any] = {}
+    try:
+        prev = load_visual_config()
+        if isinstance(prev, dict) and isinstance(prev.get("libraries"), dict):
+            existing_libs = prev["libraries"]
+    except Exception:
+        existing_libs = {}
+
     vis = parse_config_yml_to_visual(config_path=config_path, auto_seed=False)
+    if isinstance(vis, dict) and isinstance(vis.get("libraries"), dict) and existing_libs:
+        for lib_name, lib_cfg in vis["libraries"].items():
+            if not isinstance(lib_cfg, dict):
+                continue
+            prev_cfg = existing_libs.get(lib_name)
+            if isinstance(prev_cfg, dict):
+                if isinstance(prev_cfg.get("silo_icon_map"), dict) and prev_cfg["silo_icon_map"]:
+                    lib_cfg["silo_icon_map"] = dict(prev_cfg["silo_icon_map"])
+                if isinstance(prev_cfg.get("edge_band"), dict):
+                    lib_cfg["edge_band"] = dict(prev_cfg["edge_band"])
+                if isinstance(prev_cfg.get("edge_band_by_type"), dict):
+                    lib_cfg["edge_band_by_type"] = dict(prev_cfg["edge_band_by_type"])
     save_visual_config(vis)
     return vis

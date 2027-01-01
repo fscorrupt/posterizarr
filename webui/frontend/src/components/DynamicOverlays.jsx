@@ -2802,6 +2802,7 @@ export default function DynamicOverlays() {
                     ...(nextBadges[slot] || {}),
                     enabled: true,
                     position: activeBadges[slot],
+                    ...(slot === "network" ? { level: "all" } : {}),
                     ...((slot === "resolution" || slot === "audio_codec") ? { back_color: "#00000099" } : {}),
                     ...(slot === "critic_rating" && activeRatingSources.length > 0 ? { sources: activeRatingSources } : {}),
                   };
