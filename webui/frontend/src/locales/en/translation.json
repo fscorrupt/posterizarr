@@ -4602,6 +4602,11 @@
     "alignCenter": "Center",
     "alignRight": "Right",
     "topSize": "Top size",
-    "bottomSize": "Bottom size"
+    "bottomSize": "Bottom size",
+    "saveFor": "Save for:",
+    "thisTypeOnly": "This type",
+    "allTypes": "All types",
+    "applyTo": "Library:",
+    "allLibraries": "All libraries"
   }
 }

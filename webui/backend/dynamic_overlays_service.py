@@ -944,6 +944,14 @@ def generate_silo_edge_band_visual_config(
     if not rating_sources:
         rating_sources = ["imdb", "tmdb"]
 
+    allowed_template_types = {"movie_poster", "show_poster", "season_poster", "titlecard", "backdrop"}
+    raw_template_type = str(opts.get("template_type") or "all").strip().lower()
+    if raw_template_type in ("background",):
+        raw_template_type = "backdrop"
+    elif raw_template_type in ("episode_card",):
+        raw_template_type = "titlecard"
+    target_template_type = raw_template_type if raw_template_type in allowed_template_types else "all"
+
     target_libs_filter = None
     if isinstance(opts.get("libraries"), list) and opts.get("libraries"):
         target_libs_filter = {str(x).strip().lower() for x in opts["libraries"] if str(x).strip()}
@@ -962,6 +970,23 @@ def generate_silo_edge_band_visual_config(
     if not source_libs:
         source_libs = dict(base.get("libraries", {}))
 
+    edge_band_cfg: Dict[str, Any] = {
+        "enabled": bool(top_items or bottom_items),
+        "top_items": list(top_items),
+        "bottom_items": list(bottom_items),
+        "rating_sources": list(rating_sources),
+        "separator": separator,
+        "flag_direction": flag_direction,
+        "flag_overlap": flag_overlap,
+        "use_kometa_icons": use_kometa_icons,
+        "icon_map": icon_map,
+        "bottom_rows": bottom_rows,
+        "top_align": top_align,
+        "bottom_align": bottom_align,
+        "top_scale": top_scale,
+        "bottom_scale": bottom_scale,
+    }
+
     updated_libs: Dict[str, Any] = {}
     for lib_name, lib_cfg in source_libs.items():
         if target_libs_filter is not None and lib_name.strip().lower() not in target_libs_filter:
@@ -975,27 +1000,25 @@ def generate_silo_edge_band_visual_config(
         )
         is_movie = (media_type == "movie")
 
+        if target_template_type != "all" and isinstance(lib_cfg, dict):
+            preserved = dict(lib_cfg)
+            preserved["name"] = lib_name
+            preserved["media_type"] = media_type
+            preserved["enabled"] = True
+            by_type = dict(preserved.get("edge_band_by_type")) if isinstance(preserved.get("edge_band_by_type"), dict) else {}
+            by_type[target_template_type] = dict(edge_band_cfg)
+            preserved["edge_band_by_type"] = by_type
+            updated_libs[lib_name] = preserved
+            continue
+
         # Disable standalone duplicate slots when rendered dynamically inside the Edge Band
+        existing_by_type = dict(lib_cfg.get("edge_band_by_type")) if isinstance(lib_cfg, dict) and isinstance(lib_cfg.get("edge_band_by_type"), dict) else {}
         updated_libs[lib_name] = {
             "name": lib_name,
             "media_type": media_type,
             "enabled": True,
-            "edge_band": {
-                "enabled": bool(top_items or bottom_items),
-                "top_items": list(top_items),
-                "bottom_items": list(bottom_items),
-                "rating_sources": list(rating_sources),
-                "separator": separator,
-                "flag_direction": flag_direction,
-                "flag_overlap": flag_overlap,
-                "use_kometa_icons": use_kometa_icons,
-                "icon_map": icon_map,
-                "bottom_rows": bottom_rows,
-                "top_align": top_align,
-                "bottom_align": bottom_align,
-                "top_scale": top_scale,
-                "bottom_scale": bottom_scale,
-            },
+            "edge_band": dict(edge_band_cfg),
+            **({"edge_band_by_type": existing_by_type} if existing_by_type else {}),
             "badges": {
                 "resolution": {
                     "enabled": False,

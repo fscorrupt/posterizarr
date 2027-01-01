@@ -3093,8 +3093,36 @@ def select_item_genres(
 _EDGE_BAND_CFG_CACHE: Dict[str, Any] = {"mtime": None, "libs": {}}
 
 
-def _get_edge_band_config_for_library(lib_name: str) -> Optional[Dict[str, Any]]:
-    """Return the library's edge_band config from visual_config.json (cached by mtime)."""
+_EDGE_BAND_TEMPLATE_ALIASES: Dict[str, str] = {
+    "movie": "movie_poster",
+    "movie_poster": "movie_poster",
+    "show": "show_poster",
+    "series": "show_poster",
+    "show_poster": "show_poster",
+    "season": "season_poster",
+    "season_poster": "season_poster",
+    "episode": "titlecard",
+    "episode_card": "titlecard",
+    "titlecard": "titlecard",
+    "background": "backdrop",
+    "backdrop": "backdrop",
+}
+
+
+def _normalize_edge_band_template_type(template_type: Optional[str]) -> Optional[str]:
+    if not template_type:
+        return None
+    raw = str(template_type).strip().lower()
+    return _EDGE_BAND_TEMPLATE_ALIASES.get(raw)
+
+
+def _get_edge_band_config_for_library(lib_name: str, template_type: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Return the library's edge_band config from visual_config.json (cached by mtime).
+
+    When ``template_type`` is given, prefers ``edge_band_by_type[template_type]`` and
+    falls back to the library-wide ``edge_band``. An explicit ``enabled: False`` entry
+    in ``edge_band_by_type`` disables Edge Band for that poster type.
+    """
     try:
         from dynamic_overlays_service import get_visual_config_path
         cfg_path = get_visual_config_path()
@@ -3108,9 +3136,19 @@ def _get_edge_band_config_for_library(lib_name: str) -> Optional[Dict[str, Any]]
             _EDGE_BAND_CFG_CACHE["libs"] = {str(k).strip().lower(): v for k, v in libs.items() if isinstance(v, dict)}
         lib_cfg = _EDGE_BAND_CFG_CACHE["libs"].get(str(lib_name or "").strip().lower())
         if isinstance(lib_cfg, dict):
+            norm_type = _normalize_edge_band_template_type(template_type)
+            by_type = lib_cfg.get("edge_band_by_type")
+            if norm_type and isinstance(by_type, dict) and norm_type in by_type:
+                typed_eb = by_type.get(norm_type)
+                if isinstance(typed_eb, dict):
+                    return typed_eb if typed_eb.get("enabled") else None
             eb = lib_cfg.get("edge_band")
             if isinstance(eb, dict) and eb.get("enabled"):
                 return eb
+            if not norm_type and isinstance(by_type, dict):
+                for typed_eb in by_type.values():
+                    if isinstance(typed_eb, dict) and typed_eb.get("enabled"):
+                        return typed_eb
     except Exception as eb_err:
         logger.debug(f"[EdgeBand] Could not load edge_band config for '{lib_name}': {eb_err}")
     return None
@@ -3314,12 +3352,14 @@ def build_edge_band_layers_for_item(
     multi_ratings: Optional[Dict[str, Any]] = None,
     overlays_dir: Optional[Path] = None,
     edge_band_override: Optional[Dict[str, Any]] = None,
+    template_type: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Build dynamic top/bottom edge_band compositor layers for a library with edge_band enabled.
 
     Design credit: Edge Band badge layout concept inspired by Silo.
     """
-    eb = edge_band_override if isinstance(edge_band_override, dict) else _get_edge_band_config_for_library(lib_name)
+    eff_type = template_type or str(item.get("media_type") or "movie").lower()
+    eb = edge_band_override if isinstance(edge_band_override, dict) else _get_edge_band_config_for_library(lib_name, template_type=eff_type)
     if not eb:
         return []
 
@@ -6895,7 +6935,13 @@ async def _run_overlay_sync_task(
                     if clean_asset and process_poster:
                         mtime, size, clean_asset_hash = compute_file_fingerprint(clean_asset)
                         overlay_layers = build_overlay_layers_for_item(item, lib_rules, overlays_dir, is_landscape=False)
-                        eb_layers = build_edge_band_layers_for_item(item, lib_name, multi_ratings=multi_ratings, overlays_dir=overlays_dir)
+                        eb_layers = build_edge_band_layers_for_item(
+                            item,
+                            lib_name,
+                            multi_ratings=multi_ratings,
+                            overlays_dir=overlays_dir,
+                            template_type=f"{m_type}_poster" if m_type in ("movie", "show", "season") else m_type,
+                        )
                         if eb_layers:
                             overlay_layers.extend(eb_layers)
                         recipe_hash = compute_layers_recipe_hash(overlay_layers)

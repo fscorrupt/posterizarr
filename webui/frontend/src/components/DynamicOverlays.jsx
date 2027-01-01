@@ -1093,7 +1093,9 @@ export default function DynamicOverlays() {
   const [siloPreviewUrl, setSiloPreviewUrl] = useState("");
   const [siloPreviewLoading, setSiloPreviewLoading] = useState(false);
   const [siloPreviewFormat, setSiloPreviewFormat] = useState("movie_poster");
-  const [siloPresetOptions, setSiloPresetOptions] = useState({
+  const [siloTargetScope, setSiloTargetScope] = useState("current_lib");
+  const [siloSaveType, setSiloSaveType] = useState("current_type");
+  const DEFAULT_SILO_EDGE_BAND_OPTIONS = {
     top_items: ["resolution", "hdr", "audio_codec"],
     bottom_items: ["audio_languages", "age_rating", "runtime", "ratings"],
     rating_sources: ["imdb", "tmdb"],
@@ -1107,7 +1109,31 @@ export default function DynamicOverlays() {
     bottom_align: "center",
     top_scale: 100,
     bottom_scale: 100,
-  });
+  };
+  const [siloPresetOptions, setSiloPresetOptions] = useState(DEFAULT_SILO_EDGE_BAND_OPTIONS);
+
+  const loadSiloPresetOptions = (fmt, libName = selectedVisualLib) => {
+    const libCfg = libName && visualConfig?.libraries ? visualConfig.libraries[libName] : null;
+    const typedEb = libCfg?.edge_band_by_type && typeof libCfg.edge_band_by_type === "object" ? libCfg.edge_band_by_type[fmt] : null;
+    const savedEb = (typedEb && typeof typedEb === "object") ? typedEb : (libCfg?.edge_band && typeof libCfg.edge_band === "object" ? libCfg.edge_band : null);
+    if (savedEb) {
+      setSiloPresetOptions({
+        ...DEFAULT_SILO_EDGE_BAND_OPTIONS,
+        ...savedEb,
+        top_items: Array.isArray(savedEb.top_items) ? [...savedEb.top_items] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.top_items],
+        bottom_items: Array.isArray(savedEb.bottom_items) ? [...savedEb.bottom_items] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.bottom_items],
+        rating_sources: Array.isArray(savedEb.rating_sources) ? [...savedEb.rating_sources] : [...DEFAULT_SILO_EDGE_BAND_OPTIONS.rating_sources],
+        icon_map: savedEb.icon_map && typeof savedEb.icon_map === "object" ? { ...savedEb.icon_map } : {},
+      });
+    } else {
+      setSiloPresetOptions({
+        ...DEFAULT_SILO_EDGE_BAND_OPTIONS,
+        top_items: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.top_items],
+        bottom_items: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.bottom_items],
+        rating_sources: [...DEFAULT_SILO_EDGE_BAND_OPTIONS.rating_sources],
+      });
+    }
+  };
   const [previewTimestamp, setPreviewTimestamp] = useState(Date.now());
   const [sampleImageRevision, setSampleImageRevision] = useState(0);
   const [previewRecipeRevision, setPreviewRecipeRevision] = useState(0);
@@ -2670,10 +2696,15 @@ export default function DynamicOverlays() {
   const handleApplySiloPreset = async () => {
     try {
       setIsApplyingSiloPreset(true);
+      const payload = {
+        ...siloPresetOptions,
+        template_type: siloSaveType === "all" ? "all" : (siloPreviewFormat || "movie_poster"),
+        ...(siloTargetScope === "current_lib" && selectedVisualLib ? { libraries: [selectedVisualLib] } : {}),
+      };
       const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(siloPresetOptions),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (res.ok && data.success) {
@@ -6064,7 +6095,15 @@ export default function DynamicOverlays() {
 
               <button
                 type="button"
-                onClick={() => setIsSiloPresetModalOpen(true)}
+                onClick={() => {
+                  const initialFmt = previewTemplate && ["movie_poster", "show_poster", "season_poster", "titlecard", "backdrop"].includes(previewTemplate)
+                    ? previewTemplate
+                    : "movie_poster";
+                  setSiloPreviewFormat(initialFmt);
+                  setSiloTargetScope(selectedVisualLib ? "current_lib" : "all_libs");
+                  loadSiloPresetOptions(initialFmt, selectedVisualLib);
+                  setIsSiloPresetModalOpen(true);
+                }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all"
                 title={t("siloEdgeBand.buttonTitle", "Apply the Silo Edge Band badge layout (inspired by Silo — works on Plex, Jellyfin, Emby & Silo)")}
               >
@@ -15270,6 +15309,7 @@ export default function DynamicOverlays() {
                     type="button"
                     onClick={() => {
                       setSiloPreviewFormat(fmt.id);
+                      loadSiloPresetOptions(fmt.id, selectedVisualLib);
                       if (siloPreviewUrl) handlePreviewSiloPreset(fmt.id);
                     }}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
@@ -15281,6 +15321,44 @@ export default function DynamicOverlays() {
                     {fmt.label}
                   </button>
                 ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-[11px] bg-theme-hover/30 border border-theme rounded-lg px-2.5 py-1.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-theme-muted font-semibold">{t("siloEdgeBand.saveFor", "Save for:")}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSiloSaveType("current_type")}
+                    className={`px-2 py-0.5 rounded font-semibold transition-colors ${siloSaveType === "current_type" ? "bg-sky-500/20 text-sky-300 border border-sky-500/40" : "text-theme-muted hover:text-theme-text border border-transparent"}`}
+                  >
+                    {t("siloEdgeBand.thisTypeOnly", "This type")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSiloSaveType("all")}
+                    className={`px-2 py-0.5 rounded font-semibold transition-colors ${siloSaveType === "all" ? "bg-sky-500/20 text-sky-300 border border-sky-500/40" : "text-theme-muted hover:text-theme-text border border-transparent"}`}
+                  >
+                    {t("siloEdgeBand.allTypes", "All types")}
+                  </button>
+                </div>
+                {selectedVisualLib && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-theme-muted font-semibold">{t("siloEdgeBand.applyTo", "Library:")}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSiloTargetScope("current_lib")}
+                      className={`px-2 py-0.5 rounded font-semibold transition-colors ${siloTargetScope === "current_lib" ? "bg-sky-500/20 text-sky-300 border border-sky-500/40" : "text-theme-muted hover:text-theme-text border border-transparent"}`}
+                    >
+                      {selectedVisualLib}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSiloTargetScope("all_libs")}
+                      className={`px-2 py-0.5 rounded font-semibold transition-colors ${siloTargetScope === "all_libs" ? "bg-sky-500/20 text-sky-300 border border-sky-500/40" : "text-theme-muted hover:text-theme-text border border-transparent"}`}
+                    >
+                      {t("siloEdgeBand.allLibraries", "All libraries")}
+                    </button>
+                  </div>
+                )}
               </div>
               {(() => {
                 const BAND_META = {

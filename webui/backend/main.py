@@ -23304,8 +23304,8 @@ def preview_dynamic_overlay(
         }, placements, library_rules, get_overlays_dir(), build_overlay_layers_for_item,
             animetafill_config=get_animetafill_config())
 
-        # Append dynamic Silo Edge Band layers in live preview when configured on this library
-        if not is_landscape and library_name:
+        # Append dynamic Silo Edge Band layers in live preview when configured on this library/type
+        if library_name:
             try:
                 from overlay_sync_service import build_edge_band_layers_for_item
                 sample_res_upper = str(resolution or "").upper()
@@ -23316,7 +23316,7 @@ def preview_dynamic_overlay(
                     except Exception:
                         parsed_multi_ratings = {}
                 preview_eb_item = {
-                    "media_type": "show" if template_type in ("show_poster", "season_poster") else "movie",
+                    "media_type": "show" if template_type in ("show_poster", "season_poster", "titlecard") else "movie",
                     "resolution": resolution or "4K",
                     "has_dolby_vision": "DV" in sample_res_upper,
                     "has_hdr": "HDR" in sample_res_upper or "DV" in sample_res_upper,
@@ -23333,7 +23333,13 @@ def preview_dynamic_overlay(
                         "rt_audience_rating": parsed_multi_ratings.get("tomatoesaudience") or parsed_multi_ratings.get("rt_audience") or "88",
                     },
                 }
-                eb_preview_layers = build_edge_band_layers_for_item(preview_eb_item, library_name, multi_ratings=preview_eb_item["ratings"], overlays_dir=get_overlays_dir())
+                eb_preview_layers = build_edge_band_layers_for_item(
+                    preview_eb_item,
+                    library_name,
+                    multi_ratings=preview_eb_item["ratings"],
+                    overlays_dir=get_overlays_dir(),
+                    template_type=template_type,
+                )
                 if eb_preview_layers:
                     layers.extend(eb_preview_layers)
             except Exception as eb_preview_err:

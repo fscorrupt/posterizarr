@@ -4608,6 +4608,11 @@
     "alignCenter": "Centro",
     "alignRight": "Direita",
     "topSize": "Tamanho superior",
-    "bottomSize": "Tamanho inferior"
+    "bottomSize": "Tamanho inferior",
+    "saveFor": "Salvar para:",
+    "thisTypeOnly": "Este tipo",
+    "allTypes": "Todos os tipos",
+    "applyTo": "Biblioteca:",
+    "allLibraries": "Todas as bibliotecas"
   }
 }
