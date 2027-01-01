@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T10:51:33.908949+00:00",
+  "generatedAt": "2027-01-01T11:20:34.198600+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1019,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 4008363,
+    "totalPulls": 4008707,
     "totalPullsFormatted": "4.01M",
-    "last30dPulls": 1150941,
+    "last30dPulls": 1151285,
     "last30dDays": 30,
-    "avgDailyPulls": 38365,
+    "avgDailyPulls": 38376,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2027-01-01",
-        "pulls": 6379
+        "pulls": 6723
       }
     ]
   },
@@ -1402,21 +1402,21 @@
     "2027": {
       "year": "2027",
       "era": "Posterizarr 2027",
-      "subtitle": "Shipping 2 human commits across 0 releases",
+      "subtitle": "Shipping 3 human commits across 0 releases",
       "highlights": [
         {
           "title": "Dynamic Overlays",
-          "detail": "Featured in 2 commits during 2027.",
+          "detail": "Featured in 3 commits during 2027.",
           "tag": "Focus"
         },
         {
           "title": "WebUI & UX",
-          "detail": "Featured in 2 commits during 2027.",
+          "detail": "Featured in 3 commits during 2027.",
           "tag": "Focus"
         },
         {
           "title": "Silo",
-          "detail": "Featured in 2 commits during 2027.",
+          "detail": "Featured in 3 commits during 2027.",
           "tag": "Focus"
         },
         {
@@ -1427,16 +1427,16 @@
       ],
       "telemetry": null,
       "git": {
-        "totalCommits": 3,
-        "humanCommits": 2,
+        "totalCommits": 5,
+        "humanCommits": 3,
         "mergeCommits": 0,
-        "botCommits": 1,
-        "linesAdded": 245,
-        "linesDeleted": 45,
-        "netLines": 200,
+        "botCommits": 2,
+        "linesAdded": 253,
+        "linesDeleted": 46,
+        "netLines": 207,
         "filesTouched": 9,
         "monthlyCommits": [
-          2,
+          3,
           0,
           0,
           0,
@@ -1450,7 +1450,7 @@
           0
         ],
         "monthlyLines": [
-          245,
+          253,
           0,
           0,
           0,
@@ -1466,14 +1466,14 @@
         "peakMonth": {
           "monthIndex": 0,
           "monthName": "January",
-          "commits": 2
+          "commits": 3
         },
         "weekdayCommits": [
           0,
           0,
           0,
           0,
-          2,
+          3,
           0,
           0
         ],
@@ -1491,7 +1491,7 @@
           0,
           0,
           2,
-          0,
+          1,
           0,
           0,
           0,
@@ -1515,7 +1515,7 @@
         },
         "busiestDay": {
           "date": "2027-01-01",
-          "commits": 2,
+          "commits": 3,
           "sampleSubject": "Add type-specific Silo Edge Band presets"
         },
         "firstCommit": {
@@ -1525,8 +1525,8 @@
         },
         "lastCommit": {
           "date": "2027-01-01",
-          "hash": "7b23b05a",
-          "subject": "Fix overlay sync and silo preset loading"
+          "hash": "d3059c44",
+          "subject": "Refresh preview after Silo preset"
         },
         "contributors": {
           "total": 1,
@@ -1534,7 +1534,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 2,
+              "commits": 3,
               "sharePct": 100.0,
               "isNew": false
             }
@@ -1544,30 +1544,30 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 7,
-            "linesAdded": 245,
-            "sharePct": 63.6
+            "touches": 8,
+            "linesAdded": 253,
+            "sharePct": 61.5
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 4,
-            "linesAdded": 245,
-            "sharePct": 36.4
+            "touches": 5,
+            "linesAdded": 253,
+            "sharePct": 38.5
           }
         ],
         "themes": [
           {
             "label": "Dynamic Overlays",
-            "commits": 2
+            "commits": 3
           },
           {
             "label": "WebUI & UX",
-            "commits": 2
+            "commits": 3
           },
           {
             "label": "Silo",
-            "commits": 2
+            "commits": 3
           },
           {
             "label": "Translations & i18n",
@@ -1614,7 +1614,7 @@
       "vsPrevYear": {
         "prevYear": "2026",
         "commitsDeltaPct": -99.8,
-        "commitsDelta": -1261,
+        "commitsDelta": -1260,
         "releasesDeltaPct": -100.0,
         "releasesDelta": -72,
         "contributorsDelta": -16,
@@ -1698,9 +1698,9 @@
     {
       "year": "2027",
       "era": "Posterizarr 2027",
-      "humanCommits": 2,
-      "totalCommits": 3,
-      "linesAdded": 245,
+      "humanCommits": 3,
+      "totalCommits": 5,
+      "linesAdded": 253,
       "releases": 0,
       "contributors": 1,
       "activeDays": 1,
