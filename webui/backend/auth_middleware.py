@@ -162,6 +162,7 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
             "/api/dynamic-overlays/custom-preview-image",
             "/api/dynamic-overlays/dry-run-preview/",
             "/api/dynamic-overlays/silo-overlay-image/",
+            "/api/dynamic-overlays/silo-edge-band-icon/",
             "/poster_assets/",
             "/manual_poster_assets/",
             "/backup_assets/",

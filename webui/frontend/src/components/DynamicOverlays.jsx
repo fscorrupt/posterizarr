@@ -1094,6 +1094,7 @@ export default function DynamicOverlays() {
   const [siloPreviewLoading, setSiloPreviewLoading] = useState(false);
   const [siloPreviewFormat, setSiloPreviewFormat] = useState("movie_poster");
   const [siloTargetScope, setSiloTargetScope] = useState("current_lib");
+  const [siloTargetLib, setSiloTargetLib] = useState("");
   const [siloSaveType, setSiloSaveType] = useState("current_type");
   const [siloIconMapKey, setSiloIconMapKey] = useState("");
   const [siloIconMapVal, setSiloIconMapVal] = useState("");
@@ -2766,10 +2767,11 @@ export default function DynamicOverlays() {
   const handleApplySiloPreset = async () => {
     try {
       setIsApplyingSiloPreset(true);
+      const effectiveLib = siloTargetLib || selectedVisualLib;
       const payload = {
         ...siloPresetOptions,
         template_type: siloSaveType === "all" ? "all" : (siloPreviewFormat || "movie_poster"),
-        ...(siloTargetScope === "current_lib" && selectedVisualLib ? { libraries: [selectedVisualLib] } : {}),
+        ...(siloTargetScope === "current_lib" && effectiveLib ? { libraries: [effectiveLib] } : {}),
       };
       const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
         method: "POST",
@@ -6173,7 +6175,8 @@ export default function DynamicOverlays() {
                     ? siloPreviewFormat
                     : (allowedFormats.includes(previewTemplate) ? previewTemplate : "movie_poster");
                   setSiloPreviewFormat(initialFmt);
-                  loadSiloPresetOptions(initialFmt, selectedVisualLib, visualConfig);
+                  setSiloTargetLib(selectedVisualLib || Object.keys(visualConfig?.libraries || {})[0] || "");
+                  loadSiloPresetOptions(initialFmt, selectedVisualLib || Object.keys(visualConfig?.libraries || {})[0] || "", visualConfig);
                   setIsSiloPresetModalOpen(true);
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-theme-hover hover:bg-theme-hover/80 border border-theme text-theme-text text-xs font-semibold transition-all"
@@ -15381,7 +15384,7 @@ export default function DynamicOverlays() {
                     type="button"
                     onClick={() => {
                       setSiloPreviewFormat(fmt.id);
-                      loadSiloPresetOptions(fmt.id, selectedVisualLib);
+                      loadSiloPresetOptions(fmt.id, siloTargetLib || selectedVisualLib);
                       if (siloPreviewUrl) handlePreviewSiloPreset(fmt.id);
                     }}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
@@ -15412,23 +15415,30 @@ export default function DynamicOverlays() {
                     {t("siloEdgeBand.allTypes", "All types")}
                   </button>
                 </div>
-                {selectedVisualLib && (
+                {Object.keys(visualConfig?.libraries || {}).length > 0 && (
                   <div className="flex items-center gap-1.5">
                     <span className="text-theme-muted font-semibold">{t("siloEdgeBand.applyTo", "Library:")}</span>
-                    <button
-                      type="button"
-                      onClick={() => setSiloTargetScope("current_lib")}
-                      className={`px-2 py-0.5 rounded font-semibold transition-colors ${siloTargetScope === "current_lib" ? "bg-sky-500/20 text-sky-300 border border-sky-500/40" : "text-theme-muted hover:text-theme-text border border-transparent"}`}
+                    <select
+                      value={siloTargetScope === "all_libs" ? "__ALL__" : (siloTargetLib || selectedVisualLib || "")}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "__ALL__") {
+                          setSiloTargetScope("all_libs");
+                        } else {
+                          setSiloTargetScope("current_lib");
+                          setSiloTargetLib(val);
+                          loadSiloPresetOptions(siloPreviewFormat, val);
+                        }
+                      }}
+                      className="px-2 py-0.5 rounded border border-theme bg-theme-bg text-theme-text text-[11px] font-semibold focus:outline-none focus:border-sky-500/60"
                     >
-                      {selectedVisualLib}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSiloTargetScope("all_libs")}
-                      className={`px-2 py-0.5 rounded font-semibold transition-colors ${siloTargetScope === "all_libs" ? "bg-sky-500/20 text-sky-300 border border-sky-500/40" : "text-theme-muted hover:text-theme-text border border-transparent"}`}
-                    >
-                      {t("siloEdgeBand.allLibraries", "All libraries")}
-                    </button>
+                      {Object.keys(visualConfig?.libraries || {}).map((libKey) => (
+                        <option key={libKey} value={libKey}>
+                          {libKey}
+                        </option>
+                      ))}
+                      <option value="__ALL__">{t("siloEdgeBand.allLibraries", "All libraries")}</option>
+                    </select>
                   </div>
                 )}
               </div>
@@ -15945,9 +15955,17 @@ export default function DynamicOverlays() {
                       key={mk}
                       className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-theme bg-theme-hover/40 text-[11px]"
                     >
-                      <span className="font-mono text-theme-text truncate">
-                        {mk} <span className="text-theme-muted">→</span> {mv}
-                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={`/api/dynamic-overlays/silo-edge-band-icon/${encodeURIComponent(mv)}`}
+                          alt={mk}
+                          className="h-5 max-w-[64px] object-contain rounded bg-black/50 px-1 shrink-0"
+                          loading="lazy"
+                        />
+                        <span className="font-mono text-theme-text truncate">
+                          {mk} <span className="text-theme-muted">→</span> {mv}
+                        </span>
+                      </div>
                       <button
                         type="button"
                         onClick={() => {

@@ -23322,10 +23322,18 @@ def preview_dynamic_overlay(
                     "has_hdr": "HDR" in sample_res_upper or "DV" in sample_res_upper,
                     "audio_codec": audio_codec or "truehd_atmos",
                     "video_format": video_format or "REMUX",
+                    "video_source": video_format or "REMUX",
+                    "edition": "EXTENDED",
+                    "aspect_ratio": "2.39",
+                    "year": "2026",
                     "audio_languages": [x.strip() for x in str(languages or "de,en").split(",") if x.strip()],
+                    "subtitle_languages": ["de", "en"],
                     "content_rating": age_rating or "15+",
                     "runtime_mins": 118,
                     "status": status_label or "RETURNING",
+                    "studio": "A24",
+                    "network": "HBO",
+                    "streaming_providers": ["Netflix"],
                     "ratings": {
                         "imdb_rating": parsed_multi_ratings.get("imdb") or rating or "8.4",
                         "tmdb_rating": parsed_multi_ratings.get("tmdb") or "8.1",
@@ -26172,6 +26180,7 @@ async def import_silo_edge_band_icons_endpoint():
             "network": "network",
             "streaming": "streaming",
             "status": "status",
+            "show_status": "status",
             "age_rating": "age_rating",
             "rating_imdb": ("ratings", "imdb"),
             "imdb": ("ratings", "imdb"),
@@ -26230,7 +26239,11 @@ async def import_silo_edge_band_icons_endpoint():
                     orig_name = str(img_meta.get("name") or "").strip()
                     safe_name = "".join(c for c in os.path.basename(orig_name) if c.isalnum() or c in "._- ").strip()
                     if not safe_name or not Path(safe_name).suffix:
-                        safe_name = f"{ref}{ext_for_ct.get(mime, '.png')}"
+                        ref_clean = "".join(c for c in os.path.basename(ref) if c.isalnum() or c in "._-").strip()
+                        if ref_clean and Path(ref_clean).suffix.lower() in {".png", ".webp", ".jpg", ".jpeg"}:
+                            safe_name = ref_clean
+                        else:
+                            safe_name = f"{ref_clean or ref}{ext_for_ct.get(mime, '.png')}"
                     target_path = (dest_dir / safe_name).resolve()
                     if not target_path.is_relative_to(dest_dir):
                         skipped += 1
@@ -26279,6 +26292,25 @@ async def import_silo_edge_band_icons_endpoint():
     except Exception as e:
         logger.exception("Error importing Silo overlay icon mappings")
         return {"success": False, "error": "Failed to import overlay icons from Silo. Check backend logs."}
+
+
+@app.get("/api/dynamic-overlays/silo-edge-band-icon/{filename}")
+async def get_silo_edge_band_icon_endpoint(filename: str):
+    """Serve a local icon image referenced by Silo Edge Band icon_map."""
+    from dynamic_overlays_service import get_overlays_dir
+
+    safe_name = os.path.basename(str(filename or "").strip())
+    if not safe_name or safe_name != str(filename or "").strip() or ".." in safe_name:
+        raise HTTPException(status_code=400, detail="Invalid icon filename")
+    if Path(safe_name).suffix.lower() not in {".png", ".webp", ".jpg", ".jpeg"}:
+        raise HTTPException(status_code=400, detail="Unsupported icon file type")
+
+    overlays_dir = get_overlays_dir().resolve()
+    for base in (overlays_dir / "silo_overlay_images", overlays_dir / "assets", overlays_dir):
+        cand = (base / safe_name).resolve()
+        if cand.is_relative_to(overlays_dir) and cand.is_file():
+            return FileResponse(cand, headers={"X-Content-Type-Options": "nosniff"})
+    raise HTTPException(status_code=404, detail="Icon not found")
 
 
 @app.post("/api/dynamic-overlays/silo-edge-band-preset")
