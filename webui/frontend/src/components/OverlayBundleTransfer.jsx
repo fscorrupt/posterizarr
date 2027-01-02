@@ -540,7 +540,7 @@ export default function OverlayBundleTransfer({
             </div>
             <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-theme p-4">
               <button type="button" className={buttonClass} disabled={Boolean(busy)} onClick={closePreview}>{t("overlayBundle.cancel")}</button>
-              <button type="button" onClick={importBundle} disabled={Boolean(busy) || !selected.length || duplicates || (preview.conflicts.length > 0 && !replaceFiles)} className="flex items-center gap-2 rounded-lg bg-theme-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              <button type="button" onClick={importBundle} disabled={Boolean(busy) || !selected.length || duplicates} className="flex items-center gap-2 rounded-lg bg-theme-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                 {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                 {busy === "import"
                   ? (fetchDependencies ? t("overlayBundle.importingWithDeps") : t("overlayBundle.importing"))

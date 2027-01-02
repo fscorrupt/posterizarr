@@ -623,8 +623,7 @@ def prepare_import(payload, overlays_dir, local_libraries, mapping, anime_librar
         raise BundleError("Feature targets must be mapped destination libraries.", "invalidMapping")
     if any(known[name].get("type") != "show" for name in set(anime_libraries) | set(season_libraries)):
         raise BundleError("AniMetaFill and season ratings require show libraries.", "invalidMapping")
-    if summary["conflicts"] and not replace_files:
-        raise BundleError("Confirm replacement of the conflicting shared YAML/assets before importing.", "conflicts")
+    conflicts_set = set(summary["conflicts"]) if not replace_files else set()
     root = Path(overlays_dir).resolve()
 
     def local_reference(value):
@@ -680,6 +679,8 @@ def prepare_import(payload, overlays_dir, local_libraries, mapping, anime_librar
         if name.startswith("files/silo_overlay_images/"):
             continue
         relative = bundle_path(name).relative_to("files")
+        if relative.as_posix() in conflicts_set and name != "files/configs/config.yml":
+            continue
         destination = root / relative
         if not destination.resolve().is_relative_to(root):
             raise BundleError("An import destination points outside the overlay directory.")
