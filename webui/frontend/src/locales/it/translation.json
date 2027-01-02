@@ -4648,6 +4648,9 @@
     "copyFromTooltip": "Copia il layout Edge Band e la mappa icone da un'altra libreria",
     "copiedFromLibrary": "Layout copiato da {{source}}. Fai clic su Salva per applicare.",
     "fskFallback": "Fallback FSK",
-    "fskFallbackTooltip": "Mappa le età numeriche senza corrispondenza esatta (es. 8, 10) al livello FSK tedesco successivo (0, 6, 12, 16, 18)"
+    "fskFallbackTooltip": "Mappa le età numeriche senza corrispondenza esatta (es. 8, 10) al livello FSK tedesco successivo (0, 6, 12, 16, 18)",
+    "applyAllLibs": "Tutte le libr.",
+    "fskFallbackApplyAllTooltip": "Applica lo stato attuale del fallback FSK a tutte le librerie e tipi senza modificare le altre impostazioni",
+    "fskFallbackAppliedAll": "Fallback FSK ({{state}}) applicato a tutte le librerie e tipi."
   }
 }

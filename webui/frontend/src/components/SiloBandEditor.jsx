@@ -892,18 +892,53 @@ export default function SiloBandEditor({
           />
           <span>Kometa icons</span>
         </label>
-        <label
-          className="flex items-center gap-1.5 cursor-pointer text-theme-text font-semibold"
-          title={t("siloEdgeBand.fskFallbackTooltip", "Map numeric age ratings without an exact match (e.g. 8, 10) to the next German FSK tier (0, 6, 12, 16, 18)")}
-        >
-          <input
-            type="checkbox"
-            checked={fskFallback}
-            onChange={(e) => setFskFallback(e.target.checked)}
-            className="rounded border-theme accent-sky-500"
-          />
-          <span>{t("siloEdgeBand.fskFallback", "FSK fallback")}</span>
-        </label>
+        <div className="flex items-center gap-1.5">
+          <label
+            className="flex items-center gap-1.5 cursor-pointer text-theme-text font-semibold"
+            title={t("siloEdgeBand.fskFallbackTooltip", "Map numeric age ratings without an exact match (e.g. 8, 10) to the next German FSK tier (0, 6, 12, 16, 18)")}
+          >
+            <input
+              type="checkbox"
+              checked={fskFallback}
+              onChange={(e) => setFskFallback(e.target.checked)}
+              className="rounded border-theme accent-sky-500"
+            />
+            <span>{t("siloEdgeBand.fskFallback", "FSK fallback")}</span>
+          </label>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={async () => {
+              try {
+                setSaving(true);
+                const res = await fetch("/api/dynamic-overlays/silo-edge-band-fsk-fallback", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ enabled: fskFallback }),
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                  showSuccess(
+                    t("siloEdgeBand.fskFallbackAppliedAll", "Applied FSK fallback ({{state}}) to all libraries and types.", {
+                      state: fskFallback ? "ON" : "OFF",
+                    })
+                  );
+                  onSaved?.(data.config, null);
+                } else {
+                  showError(data.error || "Failed to apply FSK fallback globally.");
+                }
+              } catch (err) {
+                showError("Save failed: " + (err.message || String(err)));
+              } finally {
+                setSaving(false);
+              }
+            }}
+            className="px-1.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/10 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/20 disabled:opacity-50"
+            title={t("siloEdgeBand.fskFallbackApplyAllTooltip", "Apply current FSK fallback state to all libraries and types without changing other settings")}
+          >
+            {t("siloEdgeBand.applyAllLibs", "All libs")}
+          </button>
+        </div>
         <div className="flex items-center gap-1.5">
           <span className="text-theme-muted font-semibold">{t("siloEdgeBand.textColor", "Text color")}:</span>
           <input

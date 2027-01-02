@@ -26410,6 +26410,34 @@ async def get_silo_edge_band_icon_endpoint(filename: str):
     raise HTTPException(status_code=404, detail="Icon not found")
 
 
+@app.post("/api/dynamic-overlays/silo-edge-band-fsk-fallback")
+async def set_silo_edge_band_fsk_fallback_global(request: Request):
+    """Apply fsk_fallback toggle across every library and media type in visual_config.json."""
+    try:
+        body = await request.json()
+        enabled = bool((body or {}).get("enabled", False))
+        from dynamic_overlays_service import load_visual_config, save_visual_config
+        config = load_visual_config() or {}
+        libs = config.get("libraries") if isinstance(config.get("libraries"), dict) else {}
+        updated = 0
+        for lib_cfg in libs.values():
+            if not isinstance(lib_cfg, dict):
+                continue
+            if isinstance(lib_cfg.get("edge_band"), dict):
+                lib_cfg["edge_band"]["fsk_fallback"] = enabled
+                updated += 1
+            if isinstance(lib_cfg.get("edge_band_by_type"), dict):
+                for tv in lib_cfg["edge_band_by_type"].values():
+                    if isinstance(tv, dict):
+                        tv["fsk_fallback"] = enabled
+                        updated += 1
+        save_visual_config(config)
+        return {"success": True, "enabled": enabled, "updated": updated, "config": config}
+    except Exception as e:
+        logger.error(f"Error updating global FSK fallback: {e}")
+        return {"success": False, "error": str(e)}
+
+
 @app.post("/api/dynamic-overlays/silo-edge-band-preset")
 async def apply_silo_edge_band_preset_endpoint(request: Request):
     """

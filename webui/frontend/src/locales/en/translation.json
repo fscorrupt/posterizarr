@@ -4642,6 +4642,9 @@
     "copyFromTooltip": "Copy Edge Band layout and icon map from another library",
     "copiedFromLibrary": "Copied layout from {{source}}. Click Save to apply.",
     "fskFallback": "FSK fallback",
-    "fskFallbackTooltip": "Map numeric age ratings without an exact match (e.g. 8, 10) to the next German FSK tier (0, 6, 12, 16, 18)"
+    "fskFallbackTooltip": "Map numeric age ratings without an exact match (e.g. 8, 10) to the next German FSK tier (0, 6, 12, 16, 18)",
+    "applyAllLibs": "All libs",
+    "fskFallbackApplyAllTooltip": "Apply current FSK fallback state to all libraries and types without changing other settings",
+    "fskFallbackAppliedAll": "Applied FSK fallback ({{state}}) to all libraries and types."
   }
 }

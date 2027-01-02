@@ -4648,6 +4648,9 @@
     "copyFromTooltip": "Copiar layout Edge Band e mapa de ícones de outra biblioteca",
     "copiedFromLibrary": "Layout copiado de {{source}}. Clique em Salvar para aplicar.",
     "fskFallback": "Fallback FSK",
-    "fskFallbackTooltip": "Mapear classificações numéricas sem correspondência exata (ex. 8, 10) para o próximo nível FSK alemão (0, 6, 12, 16, 18)"
+    "fskFallbackTooltip": "Mapear classificações numéricas sem correspondência exata (ex. 8, 10) para o próximo nível FSK alemão (0, 6, 12, 16, 18)",
+    "applyAllLibs": "Todas as bibl.",
+    "fskFallbackApplyAllTooltip": "Aplicar o estado atual do fallback FSK a todas as bibliotecas e tipos sem alterar outras configurações",
+    "fskFallbackAppliedAll": "Fallback FSK ({{state}}) aplicado a todas as bibliotecas e tipos."
   }
 }

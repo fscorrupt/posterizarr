@@ -4648,6 +4648,9 @@
     "copyFromTooltip": "Copier la mise en page et le mappage d'icônes d'une autre bibliothèque",
     "copiedFromLibrary": "Mise en page copiée depuis {{source}}. Cliquez sur Enregistrer pour appliquer.",
     "fskFallback": "Repli FSK",
-    "fskFallbackTooltip": "Associer les âges numériques sans correspondance exacte (ex. 8, 10) au palier FSK allemand supérieur (0, 6, 12, 16, 18)"
+    "fskFallbackTooltip": "Associer les âges numériques sans correspondance exacte (ex. 8, 10) au palier FSK allemand supérieur (0, 6, 12, 16, 18)",
+    "applyAllLibs": "Toutes les bibl.",
+    "fskFallbackApplyAllTooltip": "Appliquer l'état actuel du repli FSK à toutes les bibliothèques et types sans modifier les autres paramètres",
+    "fskFallbackAppliedAll": "Repli FSK ({{state}}) appliqué à toutes les bibliothèques et types."
   }
 }
