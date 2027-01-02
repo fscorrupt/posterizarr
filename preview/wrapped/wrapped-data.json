@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-02T14:07:25.762441+00:00",
+  "generatedAt": "2027-01-02T14:21:47.427622+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1019,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 4022344,
+    "totalPulls": 4022385,
     "totalPullsFormatted": "4.02M",
-    "last30dPulls": 1128442,
+    "last30dPulls": 1128483,
     "last30dDays": 30,
-    "avgDailyPulls": 37615,
+    "avgDailyPulls": 37616,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2027-01-02",
-        "pulls": 6353
+        "pulls": 6394
       }
     ]
   },
@@ -1402,16 +1402,16 @@
     "2027": {
       "year": "2027",
       "era": "Posterizarr 2027",
-      "subtitle": "Shipping 21 human commits across 0 releases",
+      "subtitle": "Shipping 22 human commits across 0 releases",
       "highlights": [
         {
           "title": "WebUI & UX",
-          "detail": "Featured in 20 commits during 2027.",
+          "detail": "Featured in 21 commits during 2027.",
           "tag": "Focus"
         },
         {
           "title": "Dynamic Overlays",
-          "detail": "Featured in 18 commits during 2027.",
+          "detail": "Featured in 19 commits during 2027.",
           "tag": "Focus"
         },
         {
@@ -1427,16 +1427,16 @@
       ],
       "telemetry": null,
       "git": {
-        "totalCommits": 41,
-        "humanCommits": 21,
+        "totalCommits": 43,
+        "humanCommits": 22,
         "mergeCommits": 0,
-        "botCommits": 20,
-        "linesAdded": 3659,
-        "linesDeleted": 1298,
-        "netLines": 2361,
+        "botCommits": 21,
+        "linesAdded": 3711,
+        "linesDeleted": 1309,
+        "netLines": 2402,
         "filesTouched": 25,
         "monthlyCommits": [
-          21,
+          22,
           0,
           0,
           0,
@@ -1450,7 +1450,7 @@
           0
         ],
         "monthlyLines": [
-          3659,
+          3711,
           0,
           0,
           0,
@@ -1466,7 +1466,7 @@
         "peakMonth": {
           "monthIndex": 0,
           "monthName": "January",
-          "commits": 21
+          "commits": 22
         },
         "weekdayCommits": [
           0,
@@ -1474,10 +1474,10 @@
           0,
           0,
           12,
-          9,
+          10,
           0
         ],
-        "weekendSharePct": 42.9,
+        "weekendSharePct": 45.5,
         "hourlyCommits": [
           0,
           0,
@@ -1494,7 +1494,7 @@
           4,
           4,
           6,
-          2,
+          3,
           0,
           1,
           1,
@@ -1525,8 +1525,8 @@
         },
         "lastCommit": {
           "date": "2027-01-02",
-          "hash": "e99999e9",
-          "subject": "Add global FSK fallback control"
+          "hash": "ec4101ef",
+          "subject": "Improve rating and anime overlay handling"
         },
         "contributors": {
           "total": 1,
@@ -1534,7 +1534,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 21,
+              "commits": 22,
               "sharePct": 100.0,
               "isNew": false
             }
@@ -1546,14 +1546,14 @@
             "label": "WebUI Frontend",
             "touches": 60,
             "linesAdded": 3566,
-            "sharePct": 56.1
+            "sharePct": 55.6
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 41,
-            "linesAdded": 3656,
-            "sharePct": 38.3
+            "touches": 42,
+            "linesAdded": 3708,
+            "sharePct": 38.9
           },
           {
             "id": "core",
@@ -1580,11 +1580,11 @@
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 20
+            "commits": 21
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 18
+            "commits": 19
           },
           {
             "label": "Silo",
@@ -1599,11 +1599,11 @@
             "commits": 2
           },
           {
-            "label": "Jellyfin & Emby",
-            "commits": 1
+            "label": "AniMetaFill & Metadata",
+            "commits": 2
           },
           {
-            "label": "AniMetaFill & Metadata",
+            "label": "Jellyfin & Emby",
             "commits": 1
           }
         ],
@@ -1647,7 +1647,7 @@
       "vsPrevYear": {
         "prevYear": "2026",
         "commitsDeltaPct": -98.3,
-        "commitsDelta": -1242,
+        "commitsDelta": -1241,
         "releasesDeltaPct": -100.0,
         "releasesDelta": -72,
         "contributorsDelta": -16,
@@ -1731,9 +1731,9 @@
     {
       "year": "2027",
       "era": "Posterizarr 2027",
-      "humanCommits": 21,
-      "totalCommits": 41,
-      "linesAdded": 3659,
+      "humanCommits": 22,
+      "totalCommits": 43,
+      "linesAdded": 3711,
       "releases": 0,
       "contributors": 1,
       "activeDays": 2,
