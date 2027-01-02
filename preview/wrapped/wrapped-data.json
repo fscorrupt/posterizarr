@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-02T13:42:44.885450+00:00",
+  "generatedAt": "2027-01-02T13:58:56.245578+00:00",
   "repo": "fscorrupt/posterizarr",
   "repoOverview": {
     "stars": 1019,
@@ -12,11 +12,11 @@
   "docker": {
     "registry": "ghcr.io",
     "image": "ghcr.io/fscorrupt/posterizarr",
-    "totalPulls": 4022140,
+    "totalPulls": 4022173,
     "totalPullsFormatted": "4.02M",
-    "last30dPulls": 1128238,
+    "last30dPulls": 1128271,
     "last30dDays": 30,
-    "avgDailyPulls": 37608,
+    "avgDailyPulls": 37609,
     "peakDay": {
       "date": "2026-12-22",
       "pulls": 46336
@@ -140,7 +140,7 @@
       },
       {
         "date": "2027-01-02",
-        "pulls": 6149
+        "pulls": 6182
       }
     ]
   },
@@ -1402,16 +1402,16 @@
     "2027": {
       "year": "2027",
       "era": "Posterizarr 2027",
-      "subtitle": "Shipping 19 human commits across 0 releases",
+      "subtitle": "Shipping 20 human commits across 0 releases",
       "highlights": [
         {
           "title": "WebUI & UX",
-          "detail": "Featured in 18 commits during 2027.",
+          "detail": "Featured in 19 commits during 2027.",
           "tag": "Focus"
         },
         {
           "title": "Dynamic Overlays",
-          "detail": "Featured in 17 commits during 2027.",
+          "detail": "Featured in 18 commits during 2027.",
           "tag": "Focus"
         },
         {
@@ -1421,22 +1421,22 @@
         },
         {
           "title": "Translations & i18n",
-          "detail": "Featured in 6 commits during 2027.",
+          "detail": "Featured in 7 commits during 2027.",
           "tag": "Focus"
         }
       ],
       "telemetry": null,
       "git": {
-        "totalCommits": 37,
-        "humanCommits": 19,
+        "totalCommits": 39,
+        "humanCommits": 20,
         "mergeCommits": 0,
-        "botCommits": 18,
-        "linesAdded": 3460,
-        "linesDeleted": 1270,
-        "netLines": 2190,
+        "botCommits": 19,
+        "linesAdded": 3564,
+        "linesDeleted": 1281,
+        "netLines": 2283,
         "filesTouched": 25,
         "monthlyCommits": [
-          19,
+          20,
           0,
           0,
           0,
@@ -1450,7 +1450,7 @@
           0
         ],
         "monthlyLines": [
-          3460,
+          3564,
           0,
           0,
           0,
@@ -1466,7 +1466,7 @@
         "peakMonth": {
           "monthIndex": 0,
           "monthName": "January",
-          "commits": 19
+          "commits": 20
         },
         "weekdayCommits": [
           0,
@@ -1474,10 +1474,10 @@
           0,
           0,
           12,
-          7,
+          8,
           0
         ],
-        "weekendSharePct": 36.8,
+        "weekendSharePct": 40.0,
         "hourlyCommits": [
           0,
           0,
@@ -1493,7 +1493,7 @@
           2,
           4,
           4,
-          5,
+          6,
           1,
           0,
           1,
@@ -1525,8 +1525,8 @@
         },
         "lastCommit": {
           "date": "2027-01-02",
-          "hash": "0b16ac5e",
-          "subject": "Handle absolute paths in overlay icon mappings"
+          "hash": "b542b92a",
+          "subject": "Add Edge Band item scaling and FSK fallback"
         },
         "contributors": {
           "total": 1,
@@ -1534,7 +1534,7 @@
           "topContributors": [
             {
               "name": "FSCorrupt",
-              "commits": 19,
+              "commits": 20,
               "sharePct": 100.0,
               "isNew": false
             }
@@ -1544,15 +1544,15 @@
           {
             "id": "frontend",
             "label": "WebUI Frontend",
-            "touches": 48,
-            "linesAdded": 3367,
-            "sharePct": 53.3
+            "touches": 54,
+            "linesAdded": 3471,
+            "sharePct": 54.0
           },
           {
             "id": "backend",
             "label": "WebUI Backend",
-            "touches": 36,
-            "linesAdded": 3457,
+            "touches": 40,
+            "linesAdded": 3561,
             "sharePct": 40.0
           },
           {
@@ -1560,31 +1560,31 @@
             "label": "Core Engine (PowerShell)",
             "touches": 3,
             "linesAdded": 110,
-            "sharePct": 3.3
+            "sharePct": 3.0
           },
           {
             "id": "docs",
             "label": "Documentation",
             "touches": 2,
             "linesAdded": 203,
-            "sharePct": 2.2
+            "sharePct": 2.0
           },
           {
             "id": "other",
             "label": "Config & Other",
             "touches": 1,
             "linesAdded": 107,
-            "sharePct": 1.1
+            "sharePct": 1.0
           }
         ],
         "themes": [
           {
             "label": "WebUI & UX",
-            "commits": 18
+            "commits": 19
           },
           {
             "label": "Dynamic Overlays",
-            "commits": 17
+            "commits": 18
           },
           {
             "label": "Silo",
@@ -1592,7 +1592,7 @@
           },
           {
             "label": "Translations & i18n",
-            "commits": 6
+            "commits": 7
           },
           {
             "label": "Docs & Guides",
@@ -1646,8 +1646,8 @@
       },
       "vsPrevYear": {
         "prevYear": "2026",
-        "commitsDeltaPct": -98.5,
-        "commitsDelta": -1244,
+        "commitsDeltaPct": -98.4,
+        "commitsDelta": -1243,
         "releasesDeltaPct": -100.0,
         "releasesDelta": -72,
         "contributorsDelta": -16,
@@ -1731,9 +1731,9 @@
     {
       "year": "2027",
       "era": "Posterizarr 2027",
-      "humanCommits": 19,
-      "totalCommits": 37,
-      "linesAdded": 3460,
+      "humanCommits": 20,
+      "totalCommits": 39,
+      "linesAdded": 3564,
       "releases": 0,
       "contributors": 1,
       "activeDays": 2,
