@@ -661,7 +661,8 @@ function Send-PosterizarrTelemetry {
     $hasDirectUpload = (& $isTruthy $config.PrerequisitePart.PlexUpload) -or
         (& $isTruthy $config.PlexPart.UploadExistingAssets) -or
         (& $isTruthy $config.JellyfinPart.UploadExistingAssets) -or
-        (& $isTruthy $config.EmbyPart.UploadExistingAssets)
+        (& $isTruthy $config.EmbyPart.UploadExistingAssets) -or
+        (& $isTruthy $config.SiloPart.UploadExistingAssets)
     $hasLibraryFolders = & $isTruthy $config.PrerequisitePart.LibraryFolders
     $deliveryMode = if ($hasDirectUpload -and $hasLibraryFolders) {
         'upload+folders'

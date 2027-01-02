@@ -330,6 +330,7 @@ CONFIG_GROUPS = {
     "UseSilo": "SiloPart",
     "SiloUrl": "SiloPart",
     "SiloProfileId": "SiloPart",
+    "SiloUploadExistingAssets": "SiloPart",
     "SiloLibstoExclude": "SiloPart",
     "SiloAPIKey": "ApiPart",
     # EmbyPart
@@ -696,6 +697,7 @@ UI_GROUPS = {
         "SiloUrl",
         "SiloAPIKey",
         "SiloProfileId",
+        "SiloUploadExistingAssets",
         "SiloLibstoExclude",
     ],
     "Language & Notifications": [
@@ -1041,6 +1043,8 @@ def flatten_config(grouped_config):
                     flat_key = "JellyfinUploadExistingAssets"
                 elif group_name == "EmbyPart":
                     flat_key = "EmbyUploadExistingAssets"
+                elif group_name == "SiloPart":
+                    flat_key = "SiloUploadExistingAssets"
                 else:
                     flat_key = key
             elif key == "ReplaceThumbwithBackdrop":
@@ -1140,6 +1144,8 @@ def unflatten_config(flat_config):
                 storage_key = "ReplaceThumbwithBackdropExclusively"
         elif key == "SiloLibstoExclude" and group_name == "SiloPart":
             storage_key = "LibstoExclude"
+        elif key == "SiloUploadExistingAssets" and group_name == "SiloPart":
+            storage_key = "UploadExistingAssets"
         # Use the new helper function to restore original case
         elif key.startswith("Poster") and group_name == "PosterOverlayPart":
             storage_key = remove_prefix_with_original_case(key)
@@ -1249,6 +1255,8 @@ DISPLAY_NAMES = {
     "EmbyUploadExistingAssets": "Upload Existing Assets",
     "EmbyReplaceThumbwithBackdrop": "Replace Thumbnail with Backdrop",
     "EmbyReplaceThumbwithBackdropExclusively": "Upload Backdrop to Thumb Only",
+    # Silo Settings
+    "SiloUploadExistingAssets": "Upload Existing Assets",
     # Notifications
     "SendNotification": "Send Notifications",
     "AppriseUrl": "Apprise URL",

@@ -73,6 +73,9 @@ CONFIG_TOOLTIPS = {
     "EmbyReplaceThumbwithBackdrop": "If set to true (Default value is: false), the script will replace the Thumb picture with the backdrop image. This will only occur if BackgroundPosters is also set to true.",
     "EmbyReplaceThumbwithBackdropExclusively": "If set to true, the script will ONLY upload the generated image as a Thumbnail and skip uploading it as a Background. This requires Replace Thumbnail with Backdrop to be enabled.",
 
+    # SiloPart
+    "SiloUploadExistingAssets": "If set to true, the script will check local assets and upload them to Silo when Dynamic Overlays is disabled.",
+
     # Notification
     "SendNotification": "Set to true if you want to send notifications via discord or apprise, else false.",
     "AppriseUrl": "Only possible on Docker or when Apprise CLI is installed - Url for apprise provider. See https://appriseit.com/ (and the URL builder) for details.",

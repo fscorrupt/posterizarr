@@ -153,6 +153,7 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
             "/api/overlayfiles/preview/", 
             "/api/thumbnail",
             "/api/proxy/poster",
+            "/api/proxy-image",
             "/api/media-server/image",
             "/api/mediux/image",
             "/api/tpdb/zip-image/",

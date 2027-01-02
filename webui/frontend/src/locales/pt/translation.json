@@ -181,14 +181,16 @@
       "SiloUrl": "URL do Silo",
       "SiloAPIKey": "Chave de API do Silo",
       "SiloProfileId": "ID do perfil Silo",
-      "SiloLibstoExclude": "Bibliotecas Silo excluídas"
+      "SiloLibstoExclude": "Bibliotecas Silo excluídas",
+      "SiloUploadExistingAssets": "Enviar ativos existentes"
     },
     "tooltips": {
       "UseSilo": "Utilizar a API nativa v2 do Silo como servidor principal (experimental). Suporta imagens de filmes, séries, temporadas e fotogramas de episódios.",
       "SiloUrl": "Endereço nativo do servidor Silo, incluindo qualquer prefixo de caminho do proxy inverso. Um endereço Docker interno evita a autenticação interativa.",
       "SiloAPIKey": "Chave de API do Silo de uma conta autorizada a ler o catálogo e os metadados dos ficheiros e a editar imagens. Nunca coloque esta chave no URL.",
       "SiloProfileId": "ID opcional do perfil principal do agregado familiar. Deixe em branco para detetar automaticamente o perfil principal.",
-      "SiloLibstoExclude": "Nomes das bibliotecas Silo a excluir da geração e da sincronização dos overlays."
+      "SiloLibstoExclude": "Nomes das bibliotecas Silo a excluir da geração e da sincronização dos overlays.",
+      "SiloUploadExistingAssets": "Se ativado, o Posterizarr verifica os ativos locais e os envia para o Silo quando o Dynamic Overlays está desativado."
     }
   },
   "support": {
@@ -2886,7 +2888,8 @@
     "addToQueue": "Adicionar à fila",
     "queueDescriptionOn": "O processo será enfileirado",
     "queueDescriptionOff": "O processo iniciará imediatamente",
-    "autoQueueLoadError": "Não foi possível carregar a configuração Auto-Queue; o enfileiramento automático está desativado."
+    "autoQueueLoadError": "Não foi possível carregar a configuração Auto-Queue; o enfileiramento automático está desativado.",
+    "cropLoadError": "Falha ao carregar a imagem para recorte. Tente outra prévia ou envie a imagem diretamente."
   },
   "assetOverview": {
     "viewInMediaServer": "Ver no servidor multimédia",

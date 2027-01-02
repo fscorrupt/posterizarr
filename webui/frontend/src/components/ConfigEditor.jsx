@@ -803,6 +803,7 @@ function ConfigEditor() {
     if (["EmbyUploadExistingAssets", "EmbyReplaceThumbwithBackdrop"].includes(key) && !embyEnabled) return true;
     if (key === "EmbyReplaceThumbwithBackdropExclusively" && (!embyEnabled || !getValue("EmbyReplaceThumbwithBackdrop"))) return true;
     if (["SiloUrl", "SiloAPIKey", "SiloProfileId", "SiloLibstoExclude"].includes(key) && !siloEnabled && !isOverlayTarget("silo")) return true;
+    if (key === "SiloUploadExistingAssets" && !siloEnabled) return true;
 
     // Season Template Dependencies
     if (key === "AutoUpdateExistingSeasonPosters" && !getValue("AutoCreateSeasonTemplate")) return true;

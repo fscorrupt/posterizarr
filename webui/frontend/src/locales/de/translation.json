@@ -181,14 +181,16 @@
       "SiloUrl": "Silo-URL",
       "SiloAPIKey": "Silo-API-Schlüssel",
       "SiloProfileId": "Silo-Profil-ID",
-      "SiloLibstoExclude": "Ausgeschlossene Silo-Bibliotheken"
+      "SiloLibstoExclude": "Ausgeschlossene Silo-Bibliotheken",
+      "SiloUploadExistingAssets": "Vorhandene Assets hochladen"
     },
     "tooltips": {
       "UseSilo": "Silos native API v2 als primären Server verwenden (experimentell). Unterstützt Film-, Serien-, Staffel- und Episoden-Still-Artwork.",
       "SiloUrl": "Native Silo-Serveradresse einschließlich eines möglichen Reverse-Proxy-Pfadpräfixes. Eine interne Docker-Adresse umgeht interaktive Authentifizierung.",
       "SiloAPIKey": "Silo-API-Schlüssel eines Kontos mit Lesezugriff auf Katalog und Dateimetadaten sowie Bearbeitungsrechten für Artwork. Den Schlüssel niemals in die URL eintragen.",
       "SiloProfileId": "Optionale ID des primären Haushaltsprofils. Leer lassen, um das primäre Profil automatisch zu ermitteln.",
-      "SiloLibstoExclude": "Namen der Silo-Bibliotheken, die von Generierung und Overlay-Synchronisierung ausgeschlossen werden."
+      "SiloLibstoExclude": "Namen der Silo-Bibliotheken, die von Generierung und Overlay-Synchronisierung ausgeschlossen werden.",
+      "SiloUploadExistingAssets": "Wenn aktiviert, prüft Posterizarr lokale Assets und lädt sie zu Silo hoch (nur wenn Dynamic Overlays deaktiviert ist)."
     }
   },
   "support": {
@@ -2926,7 +2928,8 @@
     "addToQueue": "Zur Warteschlange hinzufügen",
     "queueDescriptionOn": "Prozess wird eingereiht",
     "queueDescriptionOff": "Prozess startet sofort",
-    "autoQueueLoadError": "Auto-Queue-Einstellung konnte nicht geladen werden; automatische Einreihung ist deaktiviert."
+    "autoQueueLoadError": "Auto-Queue-Einstellung konnte nicht geladen werden; automatische Einreihung ist deaktiviert.",
+    "cropLoadError": "Das Bild konnte zum Zuschneiden nicht geladen werden. Bitte wähle eine andere Vorschau oder lade das Bild direkt hoch."
   },
   "assetOverview": {
     "viewInMediaServer": "Im Medienserver anzeigen",

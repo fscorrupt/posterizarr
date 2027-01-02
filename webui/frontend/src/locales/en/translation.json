@@ -181,14 +181,16 @@
       "SiloUrl": "Silo URL",
       "SiloAPIKey": "Silo API key",
       "SiloProfileId": "Silo profile ID",
-      "SiloLibstoExclude": "Excluded Silo libraries"
+      "SiloLibstoExclude": "Excluded Silo libraries",
+      "SiloUploadExistingAssets": "Upload existing assets"
     },
     "tooltips": {
       "UseSilo": "Use Silo's native API v2 as the primary server (experimental). Supports movie, show, season and episode still artwork.",
       "SiloUrl": "Silo's native server address, including any reverse-proxy path prefix. An internal Docker address avoids interactive authentication middleware.",
       "SiloAPIKey": "A Silo API key whose owner can read the catalog and file metadata and edit artwork. Never put this key in the URL.",
       "SiloProfileId": "Optional primary household profile ID. Leave blank to discover the primary profile automatically.",
-      "SiloLibstoExclude": "Silo library names to exclude from generation and overlay sync."
+      "SiloLibstoExclude": "Silo library names to exclude from generation and overlay sync.",
+      "SiloUploadExistingAssets": "If enabled, Posterizarr checks local assets and uploads them to Silo when Dynamic Overlays is disabled."
     }
   },
   "support": {
@@ -2886,7 +2888,8 @@
     "addToQueue": "Add to Queue",
     "queueDescriptionOn": "Process will be queued",
     "queueDescriptionOff": "Process will start immediately",
-    "autoQueueLoadError": "Could not load Auto-Queue setting; automatic queueing is off."
+    "autoQueueLoadError": "Could not load Auto-Queue setting; automatic queueing is off.",
+    "cropLoadError": "Failed to load image for cropping. Please try another preview or upload the image directly."
   },
   "assetOverview": {
     "viewInMediaServer": "View in media server",

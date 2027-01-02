@@ -181,14 +181,16 @@
       "SiloUrl": "URL de Silo",
       "SiloAPIKey": "Clé API Silo",
       "SiloProfileId": "ID du profil Silo",
-      "SiloLibstoExclude": "Bibliothèques Silo exclues"
+      "SiloLibstoExclude": "Bibliothèques Silo exclues",
+      "SiloUploadExistingAssets": "Téléverser les ressources existantes"
     },
     "tooltips": {
       "UseSilo": "Utiliser l'API native v2 de Silo comme serveur principal (expérimental). Prend en charge les illustrations des films, séries, saisons et vignettes d'épisodes.",
       "SiloUrl": "Adresse native du serveur Silo, y compris tout préfixe de chemin du proxy inverse. Une adresse Docker interne évite l'authentification interactive.",
       "SiloAPIKey": "Clé API Silo d'un compte autorisé à lire le catalogue et les métadonnées des fichiers et à modifier les illustrations. Ne placez jamais cette clé dans l'URL.",
       "SiloProfileId": "ID facultatif du profil principal du foyer. Laissez vide pour détecter automatiquement le profil principal.",
-      "SiloLibstoExclude": "Noms des bibliothèques Silo à exclure de la génération et de la synchronisation des overlays."
+      "SiloLibstoExclude": "Noms des bibliothèques Silo à exclure de la génération et de la synchronisation des overlays.",
+      "SiloUploadExistingAssets": "Si activé, Posterizarr vérifie les ressources locales et les téléverse vers Silo lorsque Dynamic Overlays est désactivé."
     }
   },
   "support": {
@@ -2886,7 +2888,8 @@
     "addToQueue": "Ajouter à la file d'attente",
     "queueDescriptionOn": "Le processus sera mis en file d'attente",
     "queueDescriptionOff": "Le processus démarrera immédiatement",
-    "autoQueueLoadError": "Impossible de charger le paramètre de file automatique ; la mise en file automatique est désactivée."
+    "autoQueueLoadError": "Impossible de charger le paramètre de file automatique ; la mise en file automatique est désactivée.",
+    "cropLoadError": "Impossible de charger l'image pour le recadrage. Essayez un autre aperçu ou importez l'image directement."
   },
   "assetOverview": {
     "viewInMediaServer": "Voir dans le serveur multimédia",

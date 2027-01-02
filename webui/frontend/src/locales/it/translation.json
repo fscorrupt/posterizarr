@@ -181,14 +181,16 @@
       "SiloUrl": "URL di Silo",
       "SiloAPIKey": "Chiave API Silo",
       "SiloProfileId": "ID del profilo Silo",
-      "SiloLibstoExclude": "Librerie Silo escluse"
+      "SiloLibstoExclude": "Librerie Silo escluse",
+      "SiloUploadExistingAssets": "Carica asset esistenti"
     },
     "tooltips": {
       "UseSilo": "Usa l'API nativa v2 di Silo come server principale (sperimentale). Supporta immagini di film, serie, stagioni e fotogrammi degli episodi.",
       "SiloUrl": "Indirizzo nativo del server Silo, incluso un eventuale prefisso del percorso del proxy inverso. Un indirizzo Docker interno evita l'autenticazione interattiva.",
       "SiloAPIKey": "Chiave API Silo di un account autorizzato a leggere il catalogo e i metadati dei file e a modificare le immagini. Non inserire mai questa chiave nell'URL.",
       "SiloProfileId": "ID facoltativo del profilo principale della famiglia. Lascia vuoto per rilevare automaticamente il profilo principale.",
-      "SiloLibstoExclude": "Nomi delle librerie Silo da escludere dalla generazione e dalla sincronizzazione degli overlay."
+      "SiloLibstoExclude": "Nomi delle librerie Silo da escludere dalla generazione e dalla sincronizzazione degli overlay.",
+      "SiloUploadExistingAssets": "Se abilitato, Posterizarr controlla gli asset locali e li carica su Silo quando Dynamic Overlays è disabilitato."
     }
   },
   "support": {
@@ -2886,7 +2888,8 @@
     "addToQueue": "Aggiungi alla coda",
     "queueDescriptionOn": "Il processo verrà messo in coda",
     "queueDescriptionOff": "Il processo inizierà immediatamente",
-    "autoQueueLoadError": "Impossibile caricare l'impostazione di Auto-Queue; l'accodamento automatico è disattivato."
+    "autoQueueLoadError": "Impossibile caricare l'impostazione di Auto-Queue; l'accodamento automatico è disattivato.",
+    "cropLoadError": "Impossibile caricare l'immagine per il ritaglio. Prova un'altra anteprima o carica l'immagine direttamente."
   },
   "assetOverview": {
     "viewInMediaServer": "Visualizza nel server multimediale",

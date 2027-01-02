@@ -28,6 +28,7 @@ function ImageCropModal({
 
   const [imgElement, setImgElement] = useState(null);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
+  const [loadError, setLoadError] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [cropPos, setCropPos] = useState({ x: 0, y: 0 }); // top-left in natural image coordinates
   const [isDragging, setIsDragging] = useState(false);
@@ -67,15 +68,33 @@ function ImageCropModal({
     if (!imageSrc || !isOpen) {
       setImgElement(null);
       setNaturalSize({ width: 0, height: 0 });
+      setLoadError(false);
       return;
     }
 
+    let cancelled = false;
+    setImgElement(null);
+    setNaturalSize({ width: 0, height: 0 });
+    setLoadError(false);
+
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    const isSameOriginOrLocal =
+      imageSrc.startsWith("/") ||
+      imageSrc.startsWith("data:") ||
+      imageSrc.startsWith("blob:") ||
+      (typeof window !== "undefined" && imageSrc.startsWith(window.location.origin));
+    if (!isSameOriginOrLocal) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => {
-      setImgElement(img);
+      if (cancelled) return;
       const nw = img.naturalWidth || img.width;
       const nh = img.naturalHeight || img.height;
+      if (!nw || !nh) {
+        setLoadError(true);
+        return;
+      }
+      setImgElement(img);
       setNaturalSize({ width: nw, height: nh });
 
       // Calculate initial crop box (at zoom = 1)
@@ -95,7 +114,17 @@ function ImageCropModal({
         y: Math.max(0, (nh - baseH) / 2),
       });
     };
+    img.onerror = () => {
+      if (cancelled) return;
+      setImgElement(null);
+      setNaturalSize({ width: 0, height: 0 });
+      setLoadError(true);
+    };
     img.src = imageSrc;
+
+    return () => {
+      cancelled = true;
+    };
   }, [imageSrc, isOpen, targetRatio]);
 
   useEffect(() => {
@@ -446,7 +475,18 @@ function ImageCropModal({
           className="flex-1 bg-black/90 p-2 sm:p-5 flex items-center justify-center overflow-hidden min-h-[180px] sm:min-h-[300px]"
           onWheel={handleWheel}
         >
-          {naturalSize.width > 0 && (
+          {loadError ? (
+            <div className="text-center px-4 py-8 text-sm text-red-400">
+              {t(
+                "assetReplacer.cropLoadError",
+                "Failed to load image for cropping. Please try another preview or upload the image directly."
+              )}
+            </div>
+          ) : naturalSize.width === 0 ? (
+            <div className="text-center px-4 py-8 text-sm text-theme-muted">
+              {t("common.loading", "Loading...")}
+            </div>
+          ) : (
             <div
               ref={containerRef}
               onClick={handleImageClick}
@@ -538,17 +578,19 @@ function ImageCropModal({
 
           {/* Dimension Info and Action Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
-            <div className="text-xs text-theme-muted font-mono text-center sm:text-right">
-              <span>
-                {cropIntW} × {cropIntH} px, {t("assetReplacer.scaledTo", "scaled to")}{" "}
-                <span className="text-theme-text font-semibold">{targetWidth} × {targetHeight}</span>
-                {isEnlarged && (
-                  <span className="text-theme-muted/80 ml-1">
-                    ({scaleMultiplier.toFixed(1)}× {t("assetReplacer.enlarged", "enlarged")})
-                  </span>
-                )}
-              </span>
-            </div>
+            {naturalSize.width > 0 && (
+              <div className="text-xs text-theme-muted font-mono text-center sm:text-right">
+                <span>
+                  {cropIntW} × {cropIntH} px, {t("assetReplacer.scaledTo", "scaled to")}{" "}
+                  <span className="text-theme-text font-semibold">{targetWidth} × {targetHeight}</span>
+                  {isEnlarged && (
+                    <span className="text-theme-muted/80 ml-1">
+                      ({scaleMultiplier.toFixed(1)}× {t("assetReplacer.enlarged", "enlarged")})
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
 
             <div className="flex items-center gap-2.5 w-full sm:w-auto">
               <button
@@ -561,7 +603,8 @@ function ImageCropModal({
               <button
                 type="button"
                 onClick={handleApplyCrop}
-                className="flex-1 sm:flex-initial px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-1.5"
+                disabled={loadError || naturalSize.width === 0}
+                className="flex-1 sm:flex-initial px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
                 {t("assetReplacer.useThisCrop", "Use this crop")}
