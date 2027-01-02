@@ -8688,7 +8688,7 @@ async def _run_overlay_sync_task(
                                                                     al_col = "#4ADE80"
                                                                 else:
                                                                     al_col = str(al.get("font_color") or "#4ADE80")
-                                                                folded_anime_items.append({"kind": "text", "text": al_up, "color": al_col})
+                                                                folded_anime_items.append({"kind": "text", "text": al_up, "color": al_col, "underline": True})
                                                             else:
                                                                 leftover_anime_layers.append(al)
                                                         if folded_anime_items and ep_layers:

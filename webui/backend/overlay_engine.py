@@ -888,16 +888,29 @@ class DynamicOverlayCompositor:
                 bbox = tmp.textbbox((0, 0), txt, font=fnt)
                 return bbox[0], bbox[1], bbox[2] - bbox[0], bbox[3] - bbox[1]
 
-            def _render_text_chip(txt: str, color: Tuple[int, int, int, int]) -> Optional[Image.Image]:
+            def _render_text_chip(txt: str, color: Tuple[int, int, int, int], underline: bool = False) -> Optional[Image.Image]:
                 if not txt:
                     return None
                 bx, by, tw, th = _measure_text(txt, font)
                 pad = 4 if use_shadow else 1
-                img = Image.new("RGBA", (max(1, tw + pad * 2), max(1, th + pad * 2)), (0, 0, 0, 0))
+                ul_h = max(3, int(round(font_size * 0.11))) if underline else 0
+                ul_gap = max(4, int(round(font_size * 0.16))) if underline else 0
+                img_h = max(1, th + pad * 2 + (ul_gap + ul_h if underline else 0))
+                img = Image.new("RGBA", (max(1, tw + pad * 2), img_h), (0, 0, 0, 0))
                 d = ImageDraw.Draw(img)
                 if use_shadow:
                     d.text((pad - bx + 2, pad - by + 2), txt, font=font, fill=(0, 0, 0, 210))
                 d.text((pad - bx, pad - by), txt, font=font, fill=color)
+                if underline:
+                    ul_w = max(12, int(round(tw * 0.56)))
+                    ul_x0 = (img.width - ul_w) // 2
+                    ul_x1 = ul_x0 + ul_w
+                    ul_y0 = pad + th + ul_gap
+                    ul_y1 = ul_y0 + ul_h
+                    r = ul_h // 2
+                    if use_shadow:
+                        d.rounded_rectangle([(ul_x0 + 1, ul_y0 + 1), (ul_x1 + 1, ul_y1 + 1)], radius=r, fill=(0, 0, 0, 170))
+                    d.rounded_rectangle([(ul_x0, ul_y0), (ul_x1, ul_y1)], radius=r, fill=color)
                 return img
 
             sub_imgs: List[Image.Image] = []
@@ -914,7 +927,11 @@ class DynamicOverlayCompositor:
                 if kind == "text":
                     txt = str(item.get("text") or "").strip()
                     if txt:
-                        rendered_item = _render_text_chip(txt, _eb_rgba(item.get("color"), (255, 255, 255, 255)))
+                        rendered_item = _render_text_chip(
+                            txt,
+                            _eb_rgba(item.get("color"), (255, 255, 255, 255)),
+                            underline=bool(item.get("underline", False)),
+                        )
                 elif kind == "rating":
                     icon_path = item.get("icon_path")
                     lbl = str(item.get("label") or "").strip()
