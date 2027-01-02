@@ -1,5 +1,6 @@
 import asyncio
 import io
+import copy
 import fnmatch
 import hashlib
 import json
@@ -593,21 +594,31 @@ def prepare_import(payload, overlays_dir, local_libraries, mapping, anime_librar
     profiles = {profile["name"]: profile for profile in summary["libraries"]}
     if not isinstance(mapping, dict) or set(mapping) - set(profiles):
         raise BundleError("Library mapping contains an unknown source library.", "invalidMapping")
-    if not all(isinstance(source, str) and isinstance(target, str) for source, target in mapping.items()):
-        raise BundleError("Library mapping values must be library names.", "invalidMapping")
-    selected = {source: target for source, target in mapping.items() if target}
+    selected = {}
+    all_targets = []
+    for source, raw_target in mapping.items():
+        if isinstance(raw_target, str):
+            norm_targets = [raw_target] if raw_target else []
+        elif isinstance(raw_target, list) and all(isinstance(t, str) for t in raw_target):
+            norm_targets = list(dict.fromkeys(t for t in raw_target if t))
+        else:
+            raise BundleError("Library mapping values must be library names.", "invalidMapping")
+        if norm_targets:
+            selected[source] = norm_targets
+            all_targets.extend(norm_targets)
     if not selected:
         raise BundleError("Choose at least one destination library.", "invalidMapping")
-    if len(set(selected.values())) != len(selected):
-        raise BundleError("Map each profile to a different destination library.", "invalidMapping")
-    for source, target in selected.items():
-        if target not in known:
-            raise BundleError("A mapped destination library does not exist on the selected server.", "missingLibrary")
+    if len(set(all_targets)) != len(all_targets):
+        raise BundleError("Map each profile to different destination libraries.", "invalidMapping")
+    for source, targets in selected.items():
         source_type = profiles[source].get("media_type")
-        target_type = known[target].get("type")
-        if source_type in {"movie", "show"} and target_type in {"movie", "show"} and source_type != target_type:
-            raise BundleError("Movie and show library types cannot be mixed.", "invalidMapping")
-    chosen = set(selected.values())
+        for target in targets:
+            if target not in known:
+                raise BundleError("A mapped destination library does not exist on the selected server.", "missingLibrary")
+            target_type = known[target].get("type")
+            if source_type in {"movie", "show"} and target_type in {"movie", "show"} and source_type != target_type:
+                raise BundleError("Movie and show library types cannot be mixed.", "invalidMapping")
+    chosen = set(all_targets)
     if not isinstance(anime_libraries, list) or not isinstance(season_libraries, list) or (set(anime_libraries) | set(season_libraries)) - chosen:
         raise BundleError("Feature targets must be mapped destination libraries.", "invalidMapping")
     if any(known[name].get("type") != "show" for name in set(anime_libraries) | set(season_libraries)):
@@ -642,9 +653,20 @@ def prepare_import(payload, overlays_dir, local_libraries, mapping, anime_librar
             result = {}
             for key, child in value.items():
                 if key == "libraries" and isinstance(child, dict):
-                    result[key] = {selected[name]: map_libraries(data) for name, data in child.items() if name in selected}
+                    mapped_libs = {}
+                    for name, data in child.items():
+                        if name in selected:
+                            for target in selected[name]:
+                                mapped_libs[target] = copy.deepcopy(map_libraries(data))
+                    result[key] = mapped_libs
                 elif key in {"target_libraries", "plex_libraries", "season_rating_libraries"} and isinstance(child, list):
-                    result[key] = [selected[name] for name in child if name in selected]
+                    mapped_list = []
+                    for name in child:
+                        if name in selected:
+                            for target in selected[name]:
+                                if target not in mapped_list:
+                                    mapped_list.append(target)
+                    result[key] = mapped_list
                 else:
                     result[key] = map_libraries(child)
             return result
@@ -677,15 +699,16 @@ def prepare_import(payload, overlays_dir, local_libraries, mapping, anime_librar
     main_path = root / "configs" / "config.yml"
     current = read_document(main_path)
     destination_libraries = current.setdefault("libraries", {})
-    for source, target in selected.items():
-        if target not in (imported_main.get("libraries") or {}):
-            continue
-        library = (imported_main.get("libraries") or {}).get(target) or {}
-        portable_library = {key: value for key, value in library.items() if key in LIBRARY_FIELDS}
-        existing = dict(destination_libraries.get(target) or {})
-        existing.pop("overlay_files", None)
-        existing.pop("overlays", None)
-        destination_libraries[target] = {**existing, **portable_library}
+    for source, targets in selected.items():
+        for target in targets:
+            if target not in (imported_main.get("libraries") or {}):
+                continue
+            library = (imported_main.get("libraries") or {}).get(target) or {}
+            portable_library = {key: value for key, value in library.items() if key in LIBRARY_FIELDS}
+            existing = dict(destination_libraries.get(target) or {})
+            existing.pop("overlay_files", None)
+            existing.pop("overlays", None)
+            destination_libraries[target] = {**existing, **portable_library}
     for key in ("templates", "queues"):
         if isinstance(imported_main.get(key), dict):
             current[key] = {**(current.get(key) or {}), **imported_main[key]}
@@ -710,7 +733,7 @@ def prepare_import(payload, overlays_dir, local_libraries, mapping, anime_librar
     return {"writes": writes, "settings": settings, "visual": visual,
             "animetafill": anime if import_settings else {}, "imdb_dataset": bool(manifest.get("imdb_dataset")) if import_settings else None,
             "official_dependencies": dict(manifest.get("official_dependencies") or {}),
-            "libraries": list(selected.values()), "summary": summary}
+            "libraries": all_targets, "summary": summary}
 
 
 async def fetch_official_dependencies(

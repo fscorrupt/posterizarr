@@ -47,7 +47,7 @@ export default function OverlayBundleTransfer({
 
   const applyPreviewData = useCallback((data) => {
     setMapping(Object.fromEntries(data.libraries.map((profile) => [profile.name,
-      data.local_libraries.some((library) => library.name === profile.name && (!profile.media_type || library.type === profile.media_type)) ? profile.name : ""
+      data.local_libraries.some((library) => library.name === profile.name && (!profile.media_type || library.type === profile.media_type)) ? [profile.name] : []
     ])));
     setTargets(Object.fromEntries(data.libraries.map((profile) => [profile.name, {
       anime: Boolean(profile.animetafill), seasons: Boolean(profile.season_ratings),
@@ -199,10 +199,13 @@ export default function OverlayBundleTransfer({
   const importBundle = async () => {
     setBusy("import");
     try {
-      const featureLibraries = (feature) => includeSettings ? preview.libraries
-        .filter((profile) => mapping[profile.name] && targets[profile.name]?.[feature]
-          && preview.local_libraries.some((library) => library.name === mapping[profile.name] && library.type === "show"))
-        .map((profile) => mapping[profile.name]) : [];
+      const featureLibraries = (feature) => includeSettings
+        ? [...new Set(preview.libraries.flatMap((profile) => {
+            if (!targets[profile.name]?.[feature]) return [];
+            const chosen = Array.isArray(mapping[profile.name]) ? mapping[profile.name] : (mapping[profile.name] ? [mapping[profile.name]] : []);
+            return chosen.filter((name) => preview.local_libraries.some((library) => library.name === name && library.type === "show"));
+          }))]
+        : [];
 
       let data;
       if (communitySource) {
@@ -260,7 +263,7 @@ export default function OverlayBundleTransfer({
     }
   };
 
-  const selected = Object.values(mapping).filter(Boolean);
+  const selected = Object.values(mapping).flatMap((v) => Array.isArray(v) ? v : (v ? [v] : [])).filter(Boolean);
   const duplicates = new Set(selected).size !== selected.length;
   const totalOfficialDeps = preview?.official_dependency_count || 0;
   const missingOfficialDeps = preview?.missing_official_dependency_count ?? totalOfficialDeps;
@@ -440,16 +443,66 @@ export default function OverlayBundleTransfer({
               {preview.features.imdb_dataset && <p className="text-xs text-theme-muted">{t("overlayBundle.imdbEnabled")}</p>}
               <div className="divide-y divide-theme border-y border-theme">
                 {preview.libraries.map((profile) => {
-                  const target = mapping[profile.name] || "";
-                  const showLibrary = preview.local_libraries.some((library) => library.name === target && library.type === "show");
-                  return <div key={profile.name} className="grid grid-cols-1 items-start gap-3 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                  const chosen = Array.isArray(mapping[profile.name]) ? mapping[profile.name] : (mapping[profile.name] ? [mapping[profile.name]] : []);
+                  const compatible = preview.local_libraries.filter((library) => !profile.media_type || library.type === profile.media_type);
+                  const usedByOthers = new Set(
+                    Object.entries(mapping)
+                      .filter(([src]) => src !== profile.name)
+                      .flatMap(([, v]) => Array.isArray(v) ? v : (v ? [v] : []))
+                  );
+                  const showLibrary = chosen.some((name) => preview.local_libraries.some((library) => library.name === name && library.type === "show"));
+                  const toggleTarget = (libName) => {
+                    setMapping((current) => {
+                      const prev = Array.isArray(current[profile.name]) ? current[profile.name] : (current[profile.name] ? [current[profile.name]] : []);
+                      const next = prev.includes(libName) ? prev.filter((x) => x !== libName) : [...prev, libName];
+                      return { ...current, [profile.name]: next };
+                    });
+                  };
+                  const selectAllAvailable = () => {
+                    setMapping((current) => ({
+                      ...current,
+                      [profile.name]: compatible.filter((l) => !usedByOthers.has(l.name)).map((l) => l.name),
+                    }));
+                  };
+                  const clearAll = () => setMapping((current) => ({ ...current, [profile.name]: [] }));
+                  return <div key={profile.name} className="grid grid-cols-1 items-start gap-3 py-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)_minmax(0,0.7fr)]">
                     <div className="min-w-0 break-words"><h3 className="text-sm font-semibold">{profile.name}</h3><p className="mt-1 text-xs text-theme-muted">{t("overlayBundle.profileSummary", { type: t(`overlayBundle.types.${["movie", "show"].includes(profile.media_type) ? profile.media_type : "mixed"}`), count: profile.rule_count })}</p></div>
-                    <label className="min-w-0 text-xs text-theme-muted">{t("overlayBundle.destination")}
-                      <select aria-label={t("overlayBundle.destinationFor", { library: profile.name })} value={target} onChange={(event) => setMapping((current) => ({ ...current, [profile.name]: event.target.value }))} disabled={Boolean(busy)} className="mt-1 w-full min-w-0 rounded border border-theme bg-theme-bg p-2 text-sm text-theme-text">
-                        <option value="">{t("overlayBundle.skip")}</option>
-                        {preview.local_libraries.filter((library) => !profile.media_type || library.type === profile.media_type).map((library) => <option key={library.name} value={library.name}>{library.name}</option>)}
-                      </select>
-                    </label>
+                    <div className="min-w-0 space-y-1.5 text-xs text-theme-muted">
+                      <div className="flex items-center justify-between gap-2">
+                        <span>{t("overlayBundle.destination")} ({chosen.length})</span>
+                        {compatible.length > 1 && (
+                          <span className="flex items-center gap-1.5 text-[11px]">
+                            <button type="button" disabled={Boolean(busy)} onClick={selectAllAvailable} className="text-theme-primary hover:underline disabled:opacity-50">{t("common.all", "All")}</button>
+                            <span>/</span>
+                            <button type="button" disabled={Boolean(busy)} onClick={clearAll} className="hover:text-theme-text disabled:opacity-50">{t("common.none", "None")}</button>
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {compatible.map((library) => {
+                          const isChecked = chosen.includes(library.name);
+                          const isTaken = !isChecked && usedByOthers.has(library.name);
+                          return (
+                            <button
+                              key={library.name}
+                              type="button"
+                              disabled={Boolean(busy) || isTaken}
+                              onClick={() => toggleTarget(library.name)}
+                              title={isTaken ? t("overlayBundle.duplicate") : library.name}
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                                isChecked
+                                  ? "border-theme-primary bg-theme-primary/20 text-theme-text"
+                                  : isTaken
+                                    ? "border-theme/40 bg-theme-bg/30 text-theme-muted/40 cursor-not-allowed line-through"
+                                    : "border-theme bg-theme-bg text-theme-muted hover:text-theme-text hover:bg-theme-hover"
+                              }`}
+                            >
+                              {library.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <div className="space-y-2 text-xs">
                       <label className="flex items-center gap-2"><input type="checkbox" aria-label={t("overlayBundle.animeFor", { library: profile.name })} checked={Boolean(targets[profile.name]?.anime)} disabled={Boolean(busy) || !includeSettings || !showLibrary} onChange={(event) => setTargets((current) => ({ ...current, [profile.name]: { ...current[profile.name], anime: event.target.checked } }))} />AniMetaFill</label>
                       <label className="flex items-center gap-2"><input type="checkbox" aria-label={t("overlayBundle.seasonFor", { library: profile.name })} checked={Boolean(targets[profile.name]?.seasons)} disabled={Boolean(busy) || !includeSettings || !showLibrary} onChange={(event) => setTargets((current) => ({ ...current, [profile.name]: { ...current[profile.name], seasons: event.target.checked } }))} />{t("overlayBundle.seasonRatings")}</label>
