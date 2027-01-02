@@ -3329,12 +3329,26 @@ def _resolve_edge_band_value_icon(
                 alias_vals.append(compact)
             if "/" in val_l:
                 alias_vals.append(val_l.split("/")[-1].strip())
-            if fsk_fallback and m_fsk:
-                age_num = int(m_fsk.group(1))
-                fsk_tier = 0 if age_num == 0 else (6 if age_num <= 6 else (12 if age_num <= 12 else (16 if age_num <= 16 else 18)))
-                for fa in (f"de/{fsk_tier}", f"FSK {fsk_tier}", f"FSK-{fsk_tier}", f"FSK{fsk_tier}"):
-                    if fa not in alias_vals:
-                        alias_vals.append(fa)
+            if fsk_fallback:
+                fsk_tier = None
+                if m_fsk:
+                    age_num = int(m_fsk.group(1))
+                    fsk_tier = 0 if age_num == 0 else (6 if age_num <= 6 else (12 if age_num <= 12 else (16 if age_num <= 16 else 18)))
+                else:
+                    norm_cr = val_l.split("/")[-1].strip() if "/" in val_l else val_l
+                    norm_cr_compact = re.sub(r"[\s_]+", "-", norm_cr)
+                    us_tv_to_fsk = {
+                        "tv-y": 0, "tv-g": 0, "g": 0, "approved": 0,
+                        "tv-y7": 6, "tv-y7-fv": 6, "pg": 6,
+                        "tv-pg": 12, "pg-13": 12, "pg13": 12,
+                        "tv-14": 16, "tv14": 16, "r": 16, "ma15+": 16, "15+": 16,
+                        "tv-ma": 18, "tvma": 18, "nc-17": 18, "nc17": 18, "x": 18, "r18+": 18, "18+": 18,
+                    }
+                    fsk_tier = us_tv_to_fsk.get(norm_cr_compact)
+                if fsk_tier is not None:
+                    for fa in (f"de/{fsk_tier}", f"FSK {fsk_tier}", f"FSK-{fsk_tier}", f"FSK{fsk_tier}"):
+                        if fa not in alias_vals:
+                            alias_vals.append(fa)
         elif cat_l == "audio_codec":
             if "atmos" in val_l:
                 alias_vals.extend(["Atmos", "atmos", "truehd_atmos", "dolby_atmos", "eac3_atmos"])
@@ -3736,7 +3750,9 @@ def build_edge_band_layers_for_item(
             cr_raw = str(item.get("content_rating") or "").strip()
             if not cr_raw:
                 return []
-            return _maybe_icon("content_rating", cr_raw, cr_raw.upper(), "#E2E8F0")
+            cr_upper = cr_raw.upper()
+            cr_disp = "NR" if cr_upper in ("DE/NOT RATED", "NOT RATED", "UNRATED", "DE/UNRATED", "DE/NR") else cr_upper
+            return _maybe_icon("content_rating", cr_raw, cr_disp, "#E2E8F0")
         if k == "runtime":
             rt = _fmt_runtime(item.get("runtime_mins"))
             return [{"kind": "text", "text": rt, "color": _tc("#FFFFFF")}] if rt else []
@@ -8653,11 +8669,36 @@ async def _run_overlay_sync_task(
                                                 if ep_eb_layers:
                                                     ep_layers = list(ep_eb_layers)
                                                     if anime_only_rules:
-                                                        ep_layers.extend(
-                                                            build_overlay_layers_for_item(
-                                                                ep_meta, anime_only_rules, overlays_dir, is_landscape=True
-                                                            )
+                                                        anime_layers = build_overlay_layers_for_item(
+                                                            ep_meta, anime_only_rules, overlays_dir, is_landscape=True
                                                         )
+                                                        folded_anime_items = []
+                                                        leftover_anime_layers = []
+                                                        for al in anime_layers:
+                                                            if not isinstance(al, dict):
+                                                                continue
+                                                            al_txt = str(al.get("text") or "").strip()
+                                                            if al_txt:
+                                                                al_up = al_txt.upper()
+                                                                if "FILLER" in al_up and "MIX" not in al_up:
+                                                                    al_col = "#F87171"
+                                                                elif "MIX" in al_up:
+                                                                    al_col = "#FBBF24"
+                                                                elif "CANON" in al_up:
+                                                                    al_col = "#4ADE80"
+                                                                else:
+                                                                    al_col = str(al.get("font_color") or "#4ADE80")
+                                                                folded_anime_items.append({"kind": "text", "text": al_up, "color": al_col})
+                                                            else:
+                                                                leftover_anime_layers.append(al)
+                                                        if folded_anime_items and ep_layers:
+                                                            top_idx = next((i for i, l in enumerate(ep_layers) if l.get("edge") == "top"), 0)
+                                                            ep_layers[top_idx] = {
+                                                                **ep_layers[top_idx],
+                                                                "items": list(ep_layers[top_idx].get("items") or []) + folded_anime_items,
+                                                            }
+                                                        if leftover_anime_layers:
+                                                            ep_layers.extend(leftover_anime_layers)
                                                 else:
                                                     ep_layers = build_overlay_layers_for_item(
                                                         ep_meta, effective_ep_rules, overlays_dir, is_landscape=True
