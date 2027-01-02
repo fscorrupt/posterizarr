@@ -2267,6 +2267,9 @@ PowerShell output keep their existing English format.</p>
     Keep it out of URLs and public diagnostics.</li>
 <li><code>SiloPart.SiloProfileId</code>: Optional primary household profile ID; auto-discovered
     when blank. Account/profile restrictions still apply.</li>
+<li><code>SiloPart.UploadExistingAssets</code>: If set to <code>"true"</code>, Posterizarr uploads
+    pre-existing local assets from <code>/assets</code> to Silo during normal/scheduled runs
+    (only applies when Dynamic Overlays is disabled).</li>
 <li><code>SiloPart.LibstoExclude</code>: Library names excluded from generation and overlay sync.</li>
 </ul>
 <h3 id="maintainerr-optional-leaving-soon-overlays">Maintainerr (Optional Leaving Soon Overlays)</h3>
