@@ -552,7 +552,8 @@ function Invoke-SiloPlexMirror {
         $targets.Add(@{ Id = $item.Id; Source = $source; Current = @{ Primary = $item.ImageTags.Primary; Backdrop = @($item.BackdropImageTags)[0]; Logo = $item.ImageTags.Logo } })
         if ($item.Type -eq 'Series') {
             [xml]$children = (Invoke-PlexWebRequest -Uri "$PlexUrl/library/metadata/$($source.ratingKey)/children" -Headers @{ 'X-Plex-Token' = $PlexToken }).Content
-            foreach ($season in $children.MediaContainer.Directory) {
+            # Plex adds an "All episodes" entry without ratingKey to shows with several seasons
+            foreach ($season in @($children.MediaContainer.Directory | Where-Object { $_.type -eq 'season' -and $_.ratingKey })) {
                 $nativeSeason = $global:SiloSeasons["$($item.Id):$($season.index)"]
                 if ($nativeSeason) {
                     $targets.Add(@{ Id = $nativeSeason.content_id; Source = $season; Current = @{ Primary = (Resolve-SiloArtworkUrl $nativeSeason.poster_url); Backdrop = (Resolve-SiloArtworkUrl $nativeSeason.backdrop_url) } })
@@ -579,7 +580,18 @@ function Invoke-SiloPlexMirror {
                 if ($slot.Type -eq 'Logo' -and $target.Source.type -eq 'season') { continue }
                 $sourcePath = [string]$target.Source.($slot.Field)
                 if (-not $sourcePath.StartsWith('/') -or $sourcePath.Contains('..') -or $sourcePath.StartsWith('//')) { continue }
-                $response = Invoke-WebRequest -Uri "$($PlexUrl.TrimEnd('/'))$sourcePath" -Headers @{ 'X-Plex-Token' = $PlexToken } -MaximumRedirection 0 -TimeoutSec 60 -ErrorAction Stop
+                # Without try/catch a 404 keeps the previous $response and uploads the wrong image
+                $response = $null
+                try {
+                    $response = Invoke-WebRequest -Uri "$($PlexUrl.TrimEnd('/'))$sourcePath" -Headers @{ 'X-Plex-Token' = $PlexToken } -MaximumRedirection 0 -TimeoutSec 60 -ErrorAction Stop
+                } catch {
+                    Write-Entry -Message "Silo mirror skipped $($slot.Type) for $($target.Id): Plex artwork could not be loaded ($($_.Exception.Message))" -Path $global:configLogging -Color Yellow -log Warning
+                    continue
+                }
+                if (-not $response -or -not $response.Content) {
+                    Write-Entry -Message "Silo mirror skipped $($slot.Type) for $($target.Id): Plex returned empty artwork." -Path $global:configLogging -Color Yellow -log Warning
+                    continue
+                }
                 $content = [byte[]]$response.Content
                 if ($target.Current[$slot.Type]) {
                     $currentUrl = Resolve-SiloArtworkUrl $target.Current[$slot.Type]
