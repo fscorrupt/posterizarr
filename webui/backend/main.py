@@ -24813,8 +24813,26 @@ async def _overlay_bundle_context(resolve_libraries=False):
     from dynamic_overlays_service import get_config_dir, get_overlays_dir, get_dynamic_overlays_settings, load_visual_config
     from animetafill_service import get_animetafill_config
     anime = await asyncio.to_thread(get_animetafill_config)
-    server = str(anime.get("media_server") or "plex").lower()
+    server = ""
+    try:
+        if CONFIG_PATH.exists():
+            with open(CONFIG_PATH, "r", encoding="utf-8") as cf:
+                cfg = json.load(cf)
+            if str((cfg.get("SiloPart") or {}).get("UseSilo", "")).lower() == "true":
+                server = "silo"
+            elif str((cfg.get("EmbyPart") or {}).get("UseEmby", "")).lower() == "true":
+                server = "emby"
+            elif str((cfg.get("JellyfinPart") or {}).get("UseJellyfin", "")).lower() == "true":
+                server = "jellyfin"
+            elif str((cfg.get("PlexPart") or {}).get("UsePlex", "")).lower() == "true":
+                server = "plex"
+    except Exception:
+        pass
+    if not server:
+        server = str(anime.get("media_server") or "plex").lower()
+    visual_cfg = await asyncio.to_thread(load_visual_config)
     libraries = []
+    seen_lib_names = set()
     if resolve_libraries:
         response = await get_cached_libraries(server, refresh=False)
         for library in response.get("libraries") or []:
@@ -24822,11 +24840,20 @@ async def _overlay_bundle_context(resolve_libraries=False):
             kind = str(library.get("type") or "").lower()
             kind = "show" if kind in ("show", "shows", "tv", "tvshows", "series") else "movie" if kind in ("movie", "movies") else kind
             if name and kind in ("movie", "show"):
-                libraries.append({"name": str(name), "type": kind})
+                s_name = str(name)
+                libraries.append({"name": s_name, "type": kind})
+                seen_lib_names.add(s_name.lower())
+        for v_name, v_cfg in ((visual_cfg or {}).get("libraries") or {}).items():
+            if not v_name or str(v_name).lower() in seen_lib_names:
+                continue
+            v_kind = str((v_cfg or {}).get("media_type") or "").lower()
+            v_kind = "show" if v_kind in ("show", "series", "tv") else "movie" if v_kind == "movie" else "show" if any(w in str(v_name).lower() for w in ("tv", "show", "series", "serie", "anime")) else "movie"
+            libraries.append({"name": str(v_name), "type": v_kind})
+            seen_lib_names.add(str(v_name).lower())
     return {
         "root": get_config_dir(), "overlays": get_overlays_dir(),
         "settings": await asyncio.to_thread(get_dynamic_overlays_settings),
-        "visual": await asyncio.to_thread(load_visual_config), "anime": anime,
+        "visual": visual_cfg, "anime": anime,
         "libraries": libraries, "server": server,
     }
 
