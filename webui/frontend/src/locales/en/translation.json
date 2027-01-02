@@ -4594,7 +4594,9 @@
       "studio": "Studio (Movies)",
       "network": "Network (Shows)",
       "streaming": "Streaming Service",
-      "ratings": "Ratings"
+      "ratings": "Ratings",
+      "resolution_hdr": "Resolution + HDR",
+      "resolution_hdr_audio": "Resolution + HDR + Audio"
     },
     "bottomRows": "Bottom band rows",
     "oneRow": "1 row",
@@ -4621,6 +4623,23 @@
     "rowSize": "Size",
     "removeRow": "Remove row",
     "importFromSilo": "Import from Silo",
-    "importingFromSilo": "Importing..."
+    "importingFromSilo": "Importing...",
+    "gradient": "Gradient",
+    "gradientTooltip": "Dark fade behind this band (0% = off)",
+    "offset": "Offset",
+    "resetOffset": "Reset offset",
+    "textColor": "Text color",
+    "textColorDefault": "Auto",
+    "resetTextColor": "Reset to automatic colors",
+    "disableForType": "Disable for {{type}}",
+    "disableForTypeTooltip": "Remove all items and disable Edge Band overlay for this media type",
+    "disabledForType": "Disabled Edge Band for {{type}}.",
+    "enableForType": "Enable for {{type}}",
+    "enabledForType": "Enabled Edge Band for {{type}}.",
+    "disabledBanner": "Edge Band is disabled for {{type}}. No overlays will be rendered for this type.",
+    "switchLibrary": "Switch library",
+    "copyFrom": "Copy from...",
+    "copyFromTooltip": "Copy Edge Band layout and icon map from another library",
+    "copiedFromLibrary": "Copied layout from {{source}}. Click Save to apply."
   }
 }

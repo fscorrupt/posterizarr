@@ -4640,7 +4640,9 @@
       "studio": "Studio (Filme)",
       "network": "Sender (Serien)",
       "streaming": "Streaming-Dienst",
-      "ratings": "Bewertungen"
+      "ratings": "Bewertungen",
+      "resolution_hdr": "Auflösung + HDR",
+      "resolution_hdr_audio": "Auflösung + HDR + Audio"
     },
     "bottomRows": "Zeilen untere Leiste",
     "oneRow": "1 Zeile",
@@ -4667,6 +4669,23 @@
     "rowSize": "Größe",
     "removeRow": "Zeile entfernen",
     "importFromSilo": "Aus Silo importieren",
-    "importingFromSilo": "Importiere..."
+    "importingFromSilo": "Importiere...",
+    "gradient": "Verlauf",
+    "gradientTooltip": "Dunkler Verlauf hinter diesem Band (0% = aus)",
+    "offset": "Versatz",
+    "resetOffset": "Versatz zurücksetzen",
+    "textColor": "Textfarbe",
+    "textColorDefault": "Auto",
+    "resetTextColor": "Auf automatische Farben zurücksetzen",
+    "disableForType": "Für {{type}} deaktivieren",
+    "disableForTypeTooltip": "Alle Elemente entfernen und Edge-Band-Overlay für diesen Medientyp deaktivieren",
+    "disabledForType": "Edge Band für {{type}} deaktiviert.",
+    "enableForType": "Für {{type}} aktivieren",
+    "enabledForType": "Edge Band für {{type}} aktiviert.",
+    "disabledBanner": "Edge Band ist für {{type}} deaktiviert. Für diesen Typ werden keine Overlays gerendert.",
+    "switchLibrary": "Bibliothek wechseln",
+    "copyFrom": "Kopieren von...",
+    "copyFromTooltip": "Edge-Band-Layout und Icon-Mapping von einer anderen Bibliothek kopieren",
+    "copiedFromLibrary": "Layout von {{source}} kopiert. Zum Übernehmen auf Speichern klicken."
   }
 }

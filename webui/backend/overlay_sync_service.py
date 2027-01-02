@@ -3172,6 +3172,32 @@ def _get_edge_band_config_for_library(lib_name: str, template_type: Optional[str
     return None
 
 
+def _is_edge_band_explicitly_disabled_for_type(lib_name: str, template_type: Optional[str] = None) -> bool:
+    """Return True when edge_band_by_type[template_type] explicitly sets enabled: False."""
+    try:
+        from dynamic_overlays_service import get_visual_config_file
+        cfg_path = get_visual_config_file(for_writing=False)
+        if not cfg_path or not cfg_path.is_file():
+            return False
+        mtime = cfg_path.stat().st_mtime
+        if _EDGE_BAND_CFG_CACHE["mtime"] != mtime:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            libs = data.get("libraries") if isinstance(data, dict) and isinstance(data.get("libraries"), dict) else {}
+            _EDGE_BAND_CFG_CACHE["mtime"] = mtime
+            _EDGE_BAND_CFG_CACHE["libs"] = {str(k).strip().lower(): v for k, v in libs.items() if isinstance(v, dict)}
+        lib_cfg = _EDGE_BAND_CFG_CACHE["libs"].get(str(lib_name or "").strip().lower())
+        if isinstance(lib_cfg, dict):
+            norm_type = _normalize_edge_band_template_type(template_type)
+            by_type = lib_cfg.get("edge_band_by_type")
+            if norm_type and isinstance(by_type, dict) and norm_type in by_type:
+                typed_eb = by_type.get(norm_type)
+                if isinstance(typed_eb, dict) and typed_eb.get("enabled") is False:
+                    return True
+    except Exception as eb_err:
+        logger.debug(f"[EdgeBand] Could not check disabled state for '{lib_name}/{template_type}': {eb_err}")
+    return False
+
+
 _EDGE_BAND_FLAG_ALIASES: Dict[str, Tuple[str, ...]] = {
     "en": ("en", "us", "gb", "uk", "en-us", "en-gb"),
     "de": ("de", "at", "ch"),
@@ -3282,8 +3308,63 @@ def _resolve_edge_band_value_icon(
 
     # 1. User-defined Silo-style value -> icon mapping (strictly contained in overlays_dir)
     if isinstance(icon_map, dict) and icon_map:
-        for lookup_key in (f"{cat_l}:{val_raw}", f"{cat_l}:{val_l}", val_raw, val_l):
+        alias_vals = [val_raw, val_l]
+        if cat_l == "resolution":
+            if "2160" in val_l or "4k" in val_l or "uhd" in val_l:
+                alias_vals.extend(["2160p", "4k", "4K", "uhd", "UHD"])
+            elif "1080" in val_l:
+                alias_vals.extend(["1080p", "1080P"])
+            elif "720" in val_l:
+                alias_vals.extend(["720p", "720P"])
+            elif "480" in val_l or "576" in val_l or "sd" in val_l:
+                alias_vals.extend(["480p", "576p", "sd", "SD"])
+        elif cat_l in ("content_rating", "age_rating"):
+            compact = re.sub(r"[^a-z0-9]+", "", val_l)
+            m_fsk = re.match(r"^(?:de[/\-_\s]*)?(?:fsk[/\-_\s]*)?(\d{1,2})\+?$", val_l)
+            if m_fsk and ("fsk" in val_l or val_l.startswith("de/")):
+                num = m_fsk.group(1)
+                alias_vals.extend([f"de/{num}", f"FSK {num}", f"FSK-{num}", f"FSK{num}", f"fsk {num}", f"fsk-{num}", f"fsk{num}"])
+            if compact:
+                alias_vals.append(compact)
+            if "/" in val_l:
+                alias_vals.append(val_l.split("/")[-1].strip())
+        elif cat_l == "audio_codec":
+            if "atmos" in val_l:
+                alias_vals.extend(["Atmos", "atmos", "truehd_atmos", "dolby_atmos", "eac3_atmos"])
+            elif "dtsx" in val_l or "dts:x" in val_l or "dts-x" in val_l:
+                alias_vals.extend(["DTS:X", "DTSX", "dtsx", "DTS-X"])
+            elif "truehd" in val_l:
+                alias_vals.extend(["TrueHD", "truehd", "TRUEHD"])
+            elif "dts-hd" in val_l or "dts_hd" in val_l or re.search(r"\bma\b", val_l):
+                alias_vals.extend(["DTS-HD", "DTS-HD MA", "dts-hd", "dts_hd_ma", "DTS"])
+            elif "eac3" in val_l or "ec3" in val_l or "plus" in val_l or "dd+" in val_l or "joc" in val_l:
+                alias_vals.extend(["EAC3", "eac3", "DD+", "dd+"])
+            elif "ac3" in val_l or "digital" in val_l or re.search(r"\bdd\b", val_l):
+                alias_vals.extend(["AC3", "ac3", "DD", "dd"])
+            elif "flac" in val_l:
+                alias_vals.extend(["FLAC", "flac"])
+            elif "opus" in val_l:
+                alias_vals.extend(["OPUS", "opus"])
+            elif "aac" in val_l:
+                alias_vals.extend(["AAC", "aac"])
+            elif "pcm" in val_l or "lpcm" in val_l:
+                alias_vals.extend(["PCM", "pcm", "LPCM"])
+            elif "dts" in val_l:
+                alias_vals.extend(["DTS", "dts"])
+        lookup_keys: List[str] = []
+        cat_aliases = ("content_rating", "age_rating") if cat_l in ("content_rating", "age_rating") else (cat_l,)
+        for av in alias_vals:
+            for ca in cat_aliases:
+                lk = f"{ca}:{av}"
+                if lk not in lookup_keys:
+                    lookup_keys.append(lk)
+            if av not in lookup_keys:
+                lookup_keys.append(av)
+        icon_map_lower = {str(k).strip().lower(): v for k, v in icon_map.items()}
+        for lookup_key in lookup_keys:
             mapped = icon_map.get(lookup_key)
+            if mapped is None:
+                mapped = icon_map_lower.get(lookup_key.lower())
             if mapped and isinstance(mapped, str):
                 mapped_clean = mapped.strip().lstrip("/\\")
                 if not mapped_clean or ".." in mapped_clean:
@@ -3382,6 +3463,25 @@ def build_edge_band_layers_for_item(
         return []
 
     separator = str(eb.get("separator") or "|")
+    raw_text_color = str(eb.get("text_color") or "").strip()
+    custom_text_color = raw_text_color if (raw_text_color.startswith("#") and len(raw_text_color) in (4, 7)) else ""
+    sep_color = f"{custom_text_color}70" if (custom_text_color and len(custom_text_color) == 7) else "#FFFFFF70"
+
+    def _tc(default_color: str) -> str:
+        return custom_text_color if custom_text_color else default_color
+
+    def _grad_alpha(field_name: str) -> int:
+        raw = eb.get(field_name)
+        if raw is None:
+            return 215
+        try:
+            return max(0, min(int(round(float(raw))), 255))
+        except (TypeError, ValueError):
+            return 215
+
+    top_gradient_opacity = _grad_alpha("top_gradient_opacity")
+    bottom_gradient_opacity = _grad_alpha("bottom_gradient_opacity")
+
     flag_direction = str(eb.get("flag_direction") or "horizontal").strip().lower()
     if flag_direction not in ("horizontal", "vertical"):
         flag_direction = "horizontal"
@@ -3407,7 +3507,7 @@ def build_edge_band_layers_for_item(
             )
             if ic_path and (use_kometa_icons or any(k in icon_map for k in (f"{cat}:{val}", f"{cat}:{val.lower()}", val, val.lower()))):
                 return [{"kind": "image", "path": ic_path}]
-        return [{"kind": "text", "text": fallback_text, "color": color}]
+        return [{"kind": "text", "text": fallback_text, "color": _tc(color)}]
     rating_sources = [str(s).strip().lower() for s in (eb.get("rating_sources") or ["imdb", "tmdb"])]
     is_movie = str(item.get("media_type") or "movie").lower() == "movie"
 
@@ -3477,6 +3577,67 @@ def build_edge_band_layers_for_item(
             if item.get("has_hdr"):
                 return _maybe_icon("hdr", "HDR", "HDR", "#FCD34D")
             return []
+        if k in ("resolution_hdr", "resolution_hdr_audio"):
+            res_raw = str(item.get("resolution") or "").strip().upper()
+            if not res_raw:
+                return []
+            if "2160" in res_raw or "4K" in res_raw or "UHD" in res_raw:
+                tier_silo, tier_disp = "2160p", "4K"
+            elif "1080" in res_raw:
+                tier_silo, tier_disp = "1080p", "1080P"
+            elif "720" in res_raw:
+                tier_silo, tier_disp = "720p", "720P"
+            elif "480" in res_raw or "576" in res_raw or "SD" in res_raw:
+                tier_silo, tier_disp = "480p", "SD"
+            else:
+                tier_silo, tier_disp = res_raw.lower(), res_raw
+            has_dv = bool(item.get("has_dolby_vision"))
+            has_hdr = bool(item.get("has_hdr"))
+            hdr_tag = "DV HDR" if (has_dv and has_hdr) else ("DV" if has_dv else ("HDR" if has_hdr else ""))
+            audio_disp = _fmt_audio(item.get("audio_codec")) if k == "resolution_hdr_audio" else ""
+            # Try exact combined keys in imported Silo icon_map (most specific first)
+            cand_vals: List[str] = []
+            if k == "resolution_hdr_audio" and audio_disp:
+                for base_t in (tier_silo, tier_disp):
+                    if has_dv and has_hdr:
+                        cand_vals.extend([f"{base_t} DV HDR10+ {audio_disp}", f"{base_t} DV HDR10 {audio_disp}", f"{base_t} DV HDR {audio_disp}"])
+                    elif has_dv:
+                        cand_vals.append(f"{base_t} DV {audio_disp}")
+                    elif has_hdr:
+                        cand_vals.extend([f"{base_t} HDR10+ {audio_disp}", f"{base_t} HDR10 {audio_disp}", f"{base_t} HDR {audio_disp}"])
+                    cand_vals.append(f"{base_t} {audio_disp}")
+            for base_t in (tier_silo, tier_disp):
+                if has_dv and has_hdr:
+                    cand_vals.extend([f"{base_t} DV HDR10+", f"{base_t} DV HDR10", f"{base_t} DV HDR", f"{base_t} DV", f"{base_t} HDR10+", f"{base_t} HDR10", f"{base_t} HDR"])
+                elif has_dv:
+                    cand_vals.append(f"{base_t} DV")
+                elif has_hdr:
+                    cand_vals.extend([f"{base_t} HDR10+", f"{base_t} HDR10", f"{base_t} HDR", f"{base_t} HLG"])
+                cand_vals.append(base_t)
+            if icon_map:
+                icon_map_lower = {str(mk).strip().lower(): mv for mk, mv in icon_map.items()}
+                safe_root = overlays_dir.resolve() if overlays_dir else None
+                for cv in cand_vals:
+                    for lk in (f"resolution:{cv}", f"{k}:{cv}", cv):
+                        mapped = icon_map.get(lk)
+                        if mapped is None:
+                            mapped = icon_map_lower.get(lk.lower())
+                        if mapped and isinstance(mapped, str) and overlays_dir and safe_root:
+                            mapped_clean = mapped.strip().lstrip("/\\")
+                            if not mapped_clean or ".." in mapped_clean:
+                                continue
+                            for base_d in (overlays_dir / "assets", overlays_dir / "silo_overlay_images", overlays_dir):
+                                cand_p = (base_d / mapped_clean).resolve()
+                                try:
+                                    if cand_p.is_relative_to(safe_root) and cand_p.is_file():
+                                        # If audio was requested in combined key but icon didn't include audio, append audio badge (using icon_map!)
+                                        if k == "resolution_hdr_audio" and audio_disp and audio_disp.lower() not in lk.lower():
+                                            return [{"kind": "image", "path": str(cand_p)}] + _maybe_icon("audio_codec", str(item.get("audio_codec") or audio_disp), audio_disp, "#E2E8F0")
+                                        return [{"kind": "image", "path": str(cand_p)}]
+                                except ValueError:
+                                    continue
+            combined_txt = " ".join(p for p in (tier_disp, hdr_tag, audio_disp) if p)
+            return [{"kind": "text", "text": combined_txt, "color": _tc("#FFFFFF")}]
         if k == "audio_codec":
             txt = _fmt_audio(item.get("audio_codec"))
             return _maybe_icon("audio_codec", str(item.get("audio_codec") or txt), txt, "#E2E8F0") if txt else []
@@ -3487,7 +3648,7 @@ def build_edge_band_layers_for_item(
             return _maybe_icon("video_format", vf, vf, "#CBD5E1")
         if k == "edition":
             ed = str(item.get("edition") or "").strip().upper()
-            return [{"kind": "text", "text": ed, "color": "#FDE68A"}] if ed else []
+            return [{"kind": "text", "text": ed, "color": _tc("#FDE68A")}] if ed else []
         if k == "aspect_ratio":
             ar = str(item.get("aspect_ratio") or "").strip()
             if not ar:
@@ -3497,16 +3658,16 @@ def build_edge_band_layers_for_item(
                 ar_txt = f"{num:.2f}:1"
             except (TypeError, ValueError):
                 ar_txt = ar
-            return [{"kind": "text", "text": ar_txt, "color": "#CBD5E1"}]
+            return [{"kind": "text", "text": ar_txt, "color": _tc("#CBD5E1")}]
         if k == "year":
             yr = str(item.get("year") or "").strip()
-            return [{"kind": "text", "text": yr, "color": "#E2E8F0"}] if yr else []
+            return [{"kind": "text", "text": yr, "color": _tc("#E2E8F0")}] if yr else []
         if k == "language_count":
             langs = item.get("audio_languages") or []
             if isinstance(langs, str):
                 langs = [x.strip() for x in langs.split(",") if x.strip()]
             cnt = len([l for l in langs if str(l).strip()])
-            return [{"kind": "text", "text": f"{cnt} AUDIO", "color": "#BAE6FD"}] if cnt >= 2 else []
+            return [{"kind": "text", "text": f"{cnt} AUDIO", "color": _tc("#BAE6FD")}] if cnt >= 2 else []
         if k == "subtitle_languages":
             subs = item.get("subtitle_languages") or []
             if isinstance(subs, str):
@@ -3517,7 +3678,7 @@ def build_edge_band_layers_for_item(
             sub_flag_paths = _resolve_edge_band_flag_paths(overlays_dir, sub_codes)
             if sub_flag_paths:
                 return [{"kind": "flags", "paths": sub_flag_paths, "gap": 8, "direction": flag_direction, "overlap": flag_overlap}]
-            return [{"kind": "text", "text": "SUB " + " ".join(c.upper() for c in sub_codes), "color": "#CBD5E1"}]
+            return [{"kind": "text", "text": "SUB " + " ".join(c.upper() for c in sub_codes), "color": _tc("#CBD5E1")}]
         if k == "studio":
             st_val = str(item.get("studio") or "").strip()
             return _maybe_icon("studio", st_val, st_val.upper()[:18], "#E2E8F0") if st_val else []
@@ -3551,13 +3712,15 @@ def build_edge_band_layers_for_item(
                     "direction": flag_direction,
                     "overlap": flag_overlap,
                 }]
-            return [{"kind": "text", "text": " ".join(c.upper() for c in norm_codes), "color": "#E2E8F0"}]
+            return [{"kind": "text", "text": " ".join(c.upper() for c in norm_codes), "color": _tc("#E2E8F0")}]
         if k == "age_rating":
-            cr = str(item.get("content_rating") or "").strip().upper()
-            return [{"kind": "text", "text": cr, "color": "#E2E8F0"}] if cr else []
+            cr_raw = str(item.get("content_rating") or "").strip()
+            if not cr_raw:
+                return []
+            return _maybe_icon("content_rating", cr_raw, cr_raw.upper(), "#E2E8F0")
         if k == "runtime":
             rt = _fmt_runtime(item.get("runtime_mins"))
-            return [{"kind": "text", "text": rt, "color": "#FFFFFF"}] if rt else []
+            return [{"kind": "text", "text": rt, "color": _tc("#FFFFFF")}] if rt else []
         if k == "status":
             if is_movie:
                 return []
@@ -3565,7 +3728,7 @@ def build_edge_band_layers_for_item(
             if not st:
                 return []
             st_color = "#4ADE80" if "RETURN" in st or "AIR" in st or "CONTINU" in st else ("#F87171" if "CANCEL" in st else "#FBBF24")
-            return [{"kind": "text", "text": st, "color": st_color}]
+            return [{"kind": "text", "text": st, "color": _tc(st_color)}]
         if k == "ratings":
             ratings_map = multi_ratings if isinstance(multi_ratings, dict) else (item.get("ratings") if isinstance(item.get("ratings"), dict) else {})
             out: List[Dict[str, Any]] = []
@@ -3612,7 +3775,7 @@ def build_edge_band_layers_for_item(
                         "label": lbl,
                         "label_color": lbl_col,
                         "score": score_txt,
-                        "score_color": "#FFFFFF",
+                        "score_color": _tc("#FFFFFF"),
                         **({"icon_path": icon_path} if icon_path else {}),
                     })
             return out
@@ -3650,12 +3813,20 @@ def build_edge_band_layers_for_item(
                     r_scale = max(50, min(int(round(float(r.get("scale") or fallback_scale))), 180))
                 except (TypeError, ValueError):
                     r_scale = fallback_scale
-                out_rows.append({"items": r_items, "align": r_align, "scale": r_scale, "max_rows": 1})
+                try:
+                    r_offset_x = max(-500, min(int(round(float(r.get("offset_x") or 0))), 500))
+                except (TypeError, ValueError):
+                    r_offset_x = 0
+                try:
+                    r_offset_y = max(-500, min(int(round(float(r.get("offset_y") or 0))), 500))
+                except (TypeError, ValueError):
+                    r_offset_y = 0
+                out_rows.append({"items": r_items, "align": r_align, "scale": r_scale, "offset_x": r_offset_x, "offset_y": r_offset_y, "max_rows": 1})
             if out_rows:
                 return out_rows
         f_items = [str(k).strip().lower() for k in (fallback_items or []) if str(k).strip()]
         if f_items:
-            return [{"items": f_items, "align": fallback_align, "scale": fallback_scale, "max_rows": legacy_max_rows}]
+            return [{"items": f_items, "align": fallback_align, "scale": fallback_scale, "offset_x": 0, "offset_y": 0, "max_rows": legacy_max_rows}]
         return []
 
     edge_row_defs = [
@@ -3691,14 +3862,16 @@ def build_edge_band_layers_for_item(
                     "align": spec["align"],
                     "max_rows": spec["max_rows"],
                     "band_height": full_band_h if idx == 0 else max(60, est_item_h + cur_pad_y),
-                    "gradient_opacity": 215 if idx == 0 else 0,
+                    "gradient_opacity": top_gradient_opacity if idx == 0 else 0,
                     "padding_x": 36,
                     "padding_y": cur_pad_y,
+                    "offset_x": spec["offset_x"],
+                    "offset_y": spec["offset_y"],
                     "gap": max(8, int(round(20 * sf))),
                     "item_height": est_item_h,
                     "font_size": max(18, int(round(36 * sf))),
                     "separator": separator,
-                    "separator_color": "#FFFFFF70",
+                    "separator_color": sep_color,
                     "shadow": True,
                     "items": resolved_items,
                 })
@@ -3709,7 +3882,6 @@ def build_edge_band_layers_for_item(
             for idx in range(len(resolved_rows) - 1, -1, -1):
                 offsets_from_bottom[idx] = acc
                 acc += resolved_rows[idx][2] + row_gap_px
-            last_idx = len(resolved_rows) - 1
             for idx, (spec, resolved_items, est_item_h) in enumerate(resolved_rows):
                 sf = spec["scale"] / 100.0
                 pad_y = offsets_from_bottom[idx]
@@ -3719,15 +3891,17 @@ def build_edge_band_layers_for_item(
                     "edge": "bottom",
                     "align": spec["align"],
                     "max_rows": spec["max_rows"],
-                    "band_height": full_band_h if idx == last_idx else max(60, est_item_h + pad_y),
-                    "gradient_opacity": 215 if idx == last_idx else 0,
+                    "band_height": full_band_h if idx == 0 else max(60, est_item_h + pad_y),
+                    "gradient_opacity": bottom_gradient_opacity if idx == 0 else 0,
                     "padding_x": 36,
                     "padding_y": pad_y,
+                    "offset_x": spec["offset_x"],
+                    "offset_y": spec["offset_y"],
                     "gap": max(8, int(round(20 * sf))),
                     "item_height": est_item_h,
                     "font_size": max(18, int(round(36 * sf))),
                     "separator": separator,
-                    "separator_color": "#FFFFFF70",
+                    "separator_color": sep_color,
                     "shadow": True,
                     "items": resolved_items,
                 })
@@ -7151,19 +7325,23 @@ async def _run_overlay_sync_task(
                     meta_hash = None
                     if clean_asset and process_poster:
                         mtime, size, clean_asset_hash = compute_file_fingerprint(clean_asset)
-                        eb_layers = build_edge_band_layers_for_item(
-                            item,
-                            lib_name,
-                            multi_ratings=multi_ratings,
-                            overlays_dir=overlays_dir,
-                            template_type=f"{m_type}_poster" if m_type in ("movie", "show", "season") else m_type,
-                        )
-                        if eb_layers:
-                            # Option B (mutually exclusive): Silo Band replaces standard badges — zero double-overlays.
-                            overlay_layers = eb_layers
+                        _poster_tpl_type = f"{m_type}_poster" if m_type in ("movie", "show", "season") else m_type
+                        if _is_edge_band_explicitly_disabled_for_type(lib_name, template_type=_poster_tpl_type):
+                            overlay_layers = []
                         else:
-                            # Option A (default): standard Visual Badges / Kometa YAML rules.
-                            overlay_layers = build_overlay_layers_for_item(item, lib_rules, overlays_dir, is_landscape=False)
+                            eb_layers = build_edge_band_layers_for_item(
+                                item,
+                                lib_name,
+                                multi_ratings=multi_ratings,
+                                overlays_dir=overlays_dir,
+                                template_type=_poster_tpl_type,
+                            )
+                            if eb_layers:
+                                # Option B (mutually exclusive): Silo Band replaces standard badges — zero double-overlays.
+                                overlay_layers = eb_layers
+                            else:
+                                # Option A (default): standard Visual Badges / Kometa YAML rules.
+                                overlay_layers = build_overlay_layers_for_item(item, lib_rules, overlays_dir, is_landscape=False)
                         recipe_hash = compute_layers_recipe_hash(overlay_layers)
                         meta_hash = compute_metadata_hash(
                             languages=item.get("audio_languages"),
@@ -7432,7 +7610,20 @@ async def _run_overlay_sync_task(
                     if clean_backdrop and process_background:
                         bmtime, bsize, bclean_hash = compute_file_fingerprint(clean_backdrop)
                         b_item_meta = {**item, "is_backdrop": True, "canvas_type": "landscape"}
-                        b_layers = build_overlay_layers_for_item(b_item_meta, lib_rules, overlays_dir, is_landscape=True)
+                        if _is_edge_band_explicitly_disabled_for_type(lib_name, template_type="backdrop"):
+                            b_layers = []
+                        else:
+                            b_eb_layers = build_edge_band_layers_for_item(
+                                b_item_meta,
+                                lib_name,
+                                multi_ratings=multi_ratings,
+                                overlays_dir=overlays_dir,
+                                template_type="backdrop",
+                            )
+                            if b_eb_layers:
+                                b_layers = b_eb_layers
+                            else:
+                                b_layers = build_overlay_layers_for_item(b_item_meta, lib_rules, overlays_dir, is_landscape=True)
                         b_recipe_hash = compute_layers_recipe_hash(b_layers)
 
                         b_cached_entry = cached_backdrop_entry or (cache_map.get((s_type.lower(), str(item_id), "background")) if cache_map is not None else cache.get_entry(s_type, str(item_id), "background"))
@@ -7842,7 +8033,20 @@ async def _run_overlay_sync_task(
                                             item, s_num, season_episode_numbers, dyn_settings["simkl_client_id"], http_client,
                                             force_refresh=scope == "full", catalog_cache=season_catalog_cache)
                                         s_item_meta["multi_ratings"] = _merge_season_rating_scores(item.get("multi_ratings"), season_ratings)
-                                    s_layers = build_overlay_layers_for_item(s_item_meta, lib_rules, overlays_dir, is_landscape=False)
+                                    if _is_edge_band_explicitly_disabled_for_type(lib_name, template_type="season_poster"):
+                                        s_layers = []
+                                    else:
+                                        s_eb_layers = build_edge_band_layers_for_item(
+                                            s_item_meta,
+                                            lib_name,
+                                            multi_ratings=s_item_meta.get("multi_ratings") or multi_ratings,
+                                            overlays_dir=overlays_dir,
+                                            template_type="season_poster",
+                                        )
+                                        if s_eb_layers:
+                                            s_layers = s_eb_layers
+                                        else:
+                                            s_layers = build_overlay_layers_for_item(s_item_meta, lib_rules, overlays_dir, is_landscape=False)
                                     s_recipe_hash = compute_layers_recipe_hash(s_layers)
                                     s_meta_hash = compute_metadata_hash(
                                         languages=s_item_meta.get("audio_languages"),
@@ -8405,12 +8609,36 @@ async def _run_overlay_sync_task(
                                                 if _animetafill_targets_library(lib_name, anim_config) and not has_anime_rule:
                                                     effective_ep_rules.append({"file": "config/anime_overlays.yml"})
 
+                                            anime_only_rules = [
+                                                r for r in effective_ep_rules
+                                                if isinstance(r, dict) and str(r.get("file", "")).strip().lower().endswith("anime_overlays.yml")
+                                            ]
                                             if skip_titlecard_overlays_for_spoiler_blur:
                                                 ep_layers = []
-                                            else:
+                                            elif _is_edge_band_explicitly_disabled_for_type(lib_name, template_type="titlecard"):
                                                 ep_layers = build_overlay_layers_for_item(
-                                                    ep_meta, effective_ep_rules, overlays_dir, is_landscape=True
+                                                    ep_meta, anime_only_rules, overlays_dir, is_landscape=True
+                                                ) if anime_only_rules else []
+                                            else:
+                                                ep_eb_layers = build_edge_band_layers_for_item(
+                                                    ep_meta,
+                                                    lib_name,
+                                                    multi_ratings=ep_meta.get("multi_ratings") or multi_ratings,
+                                                    overlays_dir=overlays_dir,
+                                                    template_type="titlecard",
                                                 )
+                                                if ep_eb_layers:
+                                                    ep_layers = list(ep_eb_layers)
+                                                    if anime_only_rules:
+                                                        ep_layers.extend(
+                                                            build_overlay_layers_for_item(
+                                                                ep_meta, anime_only_rules, overlays_dir, is_landscape=True
+                                                            )
+                                                        )
+                                                else:
+                                                    ep_layers = build_overlay_layers_for_item(
+                                                        ep_meta, effective_ep_rules, overlays_dir, is_landscape=True
+                                                    )
                                             ep_recipe_hash = compute_layers_recipe_hash(ep_layers)
                                             ep_meta_hash = compute_metadata_hash(
                                                 languages=ep_data.get("audio_languages"),

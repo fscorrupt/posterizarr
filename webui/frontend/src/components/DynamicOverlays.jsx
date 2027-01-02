@@ -10437,6 +10437,15 @@ export default function DynamicOverlays() {
                 <SiloBandEditor
                   libraryName={selectedSaveLibrary}
                   libraryConfig={lc}
+                  mediaType={lc?.media_type || previewMediaType}
+                  allLibraries={visualConfig?.libraries || {}}
+                  onSelectLibrary={(nextLib) => {
+                    const nextCfg = visualConfig?.libraries?.[nextLib];
+                    const nextIsShow =
+                      nextCfg?.media_type === "show" ||
+                      /(tv|show|series|serie|season|episode)/i.test(nextLib || "");
+                    syncPreviewWithLibraryAndFormat(nextLib, nextIsShow ? "show_poster" : "movie_poster");
+                  }}
                   previewTemplate={previewTemplate}
                   onChangePreviewTemplate={(fmt) => handleFormatChange(fmt)}
                   onSaved={(newConfig, newScan) => {

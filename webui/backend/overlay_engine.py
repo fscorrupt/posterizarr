@@ -844,6 +844,14 @@ class DynamicOverlayCompositor:
             grad_alpha = max(0, min(int(layer.get("gradient_opacity") if layer.get("gradient_opacity") is not None else 210), 255))
             pad_x = max(0, int(layer.get("padding_x") if layer.get("padding_x") is not None else 32))
             pad_y = max(0, int(layer.get("padding_y") if layer.get("padding_y") is not None else 24))
+            try:
+                offset_x = max(-cw, min(int(round(float(layer.get("offset_x") or 0))), cw))
+            except (TypeError, ValueError):
+                offset_x = 0
+            try:
+                offset_y = max(-ch, min(int(round(float(layer.get("offset_y") or 0))), ch))
+            except (TypeError, ValueError):
+                offset_y = 0
             gap = max(0, int(layer.get("gap") if layer.get("gap") is not None else 18))
             item_h = max(14, int(layer.get("item_height") or 40))
             font_size = max(12, int(layer.get("font_size") or 34))
@@ -936,9 +944,13 @@ class DynamicOverlayCompositor:
                         try:
                             with Image.open(str(img_path)) as src:
                                 im = src.convert("RGBA")
+                                bbox = im.getbbox()
+                                if bbox:
+                                    im = im.crop(bbox)
                                 if im.height > 0:
-                                    scale = item_h / im.height
-                                    im = im.resize((max(1, int(round(im.width * scale))), item_h), Image.Resampling.LANCZOS)
+                                    target_h = max(item_h, int(round(item_h * 1.12)))
+                                    scale = target_h / im.height
+                                    im = im.resize((max(1, int(round(im.width * scale))), target_h), Image.Resampling.LANCZOS)
                                 rendered_item = im
                         except Exception:
                             rendered_item = None
@@ -1078,7 +1090,7 @@ class DynamicOverlayCompositor:
                         if alpha > 0:
                             draw.line([(0, y), (cw, y)], fill=(0, 0, 0, alpha))
 
-            cur_y = pad_y if edge == "top" else max(0, ch - pad_y - total_block_h)
+            cur_y = (pad_y if edge == "top" else max(0, ch - pad_y - total_block_h)) + offset_y
             for r_im in rendered_rows:
                 if align == "center":
                     dest_x = (cw - r_im.width) // 2
@@ -1086,7 +1098,9 @@ class DynamicOverlayCompositor:
                     dest_x = max(0, cw - pad_x - r_im.width)
                 else:
                     dest_x = pad_x
-                canvas.alpha_composite(r_im, (dest_x, cur_y))
+                dest_x = max(0, min(dest_x + offset_x, cw - 1))
+                dest_y = max(0, min(cur_y, ch - 1))
+                canvas.alpha_composite(r_im, (dest_x, dest_y))
                 cur_y += r_im.height + row_gap
             return canvas
 

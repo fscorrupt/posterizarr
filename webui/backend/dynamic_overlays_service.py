@@ -848,6 +848,8 @@ def generate_silo_edge_band_visual_config(
     allowed_band_items = {
         "resolution",
         "hdr",
+        "resolution_hdr",
+        "resolution_hdr_audio",
         "audio_codec",
         "video_format",
         "edition",
@@ -987,8 +989,35 @@ def generate_silo_edge_band_visual_config(
                 r_scale = max(50, min(int(round(float(r.get("scale") or fallback_scale))), 180))
             except (TypeError, ValueError):
                 r_scale = fallback_scale
-            cleaned.append({"items": r_items, "align": r_align, "scale": r_scale})
+            try:
+                r_offset_x = max(-500, min(int(round(float(r.get("offset_x") or 0))), 500))
+            except (TypeError, ValueError):
+                r_offset_x = 0
+            try:
+                r_offset_y = max(-500, min(int(round(float(r.get("offset_y") or 0))), 500))
+            except (TypeError, ValueError):
+                r_offset_y = 0
+            cleaned.append({
+                "items": r_items,
+                "align": r_align,
+                "scale": r_scale,
+                "offset_x": r_offset_x,
+                "offset_y": r_offset_y,
+            })
         return cleaned
+
+    def _clean_grad_opacity(val: Any, default: int = 215) -> int:
+        if val is None or val == "":
+            return default
+        try:
+            return max(0, min(int(round(float(val))), 255))
+        except (TypeError, ValueError):
+            return default
+
+    raw_text_color = str(opts.get("text_color") or "").strip()
+    text_color = raw_text_color if (raw_text_color.startswith("#") and len(raw_text_color) in (4, 7)) else ""
+    top_gradient_opacity = _clean_grad_opacity(opts.get("top_gradient_opacity"), 215)
+    bottom_gradient_opacity = _clean_grad_opacity(opts.get("bottom_gradient_opacity"), 215)
 
     top_rows_cfg = _clean_rows(opts.get("top_rows"), top_align, top_scale)
     bottom_rows_cfg = _clean_rows(opts.get("bottom_rows_cfg"), bottom_align, bottom_scale)
@@ -1005,6 +1034,9 @@ def generate_silo_edge_band_visual_config(
         **({"bottom_rows_cfg": bottom_rows_cfg} if bottom_rows_cfg else {}),
         "rating_sources": list(rating_sources),
         "separator": separator,
+        "text_color": text_color,
+        "top_gradient_opacity": top_gradient_opacity,
+        "bottom_gradient_opacity": bottom_gradient_opacity,
         "flag_direction": flag_direction,
         "flag_overlap": flag_overlap,
         "use_kometa_icons": use_kometa_icons,

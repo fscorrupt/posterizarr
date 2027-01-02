@@ -23276,8 +23276,14 @@ def preview_dynamic_overlay(
                     preview_config = yaml.safe_load(config_file) or {}
                 library_config = (preview_config.get("libraries") or {}).get(library_name)
                 if library_config is None:
-                    from overlay_sync_service import _get_edge_band_config_for_library
-                    if _get_edge_band_config_for_library(library_name, template_type=template_type) is not None:
+                    from overlay_sync_service import (
+                        _get_edge_band_config_for_library,
+                        _is_edge_band_explicitly_disabled_for_type,
+                    )
+                    if (
+                        _get_edge_band_config_for_library(library_name, template_type=template_type) is not None
+                        or _is_edge_band_explicitly_disabled_for_type(library_name, template_type=template_type)
+                    ):
                         library_rules = []
                     else:
                         raise ValueError("Selected preview library is not configured")
@@ -23314,49 +23320,55 @@ def preview_dynamic_overlay(
         # Option A (default): leave standard Visual Badges / YAML layers untouched.
         if library_name:
             try:
-                from overlay_sync_service import build_edge_band_layers_for_item
-                sample_res_upper = str(resolution or "").upper()
-                parsed_multi_ratings = {}
-                if multi_ratings:
-                    try:
-                        parsed_multi_ratings = json.loads(multi_ratings) if isinstance(multi_ratings, str) else multi_ratings
-                    except Exception:
-                        parsed_multi_ratings = {}
-                preview_eb_item = {
-                    "media_type": "show" if template_type in ("show_poster", "season_poster", "titlecard") else "movie",
-                    "resolution": resolution or "4K",
-                    "has_dolby_vision": "DV" in sample_res_upper,
-                    "has_hdr": "HDR" in sample_res_upper or "DV" in sample_res_upper,
-                    "audio_codec": audio_codec or "truehd_atmos",
-                    "video_format": video_format or "REMUX",
-                    "video_source": video_format or "REMUX",
-                    "edition": "EXTENDED",
-                    "aspect_ratio": "2.39",
-                    "year": "2026",
-                    "audio_languages": [x.strip() for x in str(languages or "de,en").split(",") if x.strip()],
-                    "subtitle_languages": ["de", "en"],
-                    "content_rating": age_rating or "15+",
-                    "runtime_mins": 118,
-                    "status": status_label or "RETURNING",
-                    "studio": "A24",
-                    "network": "HBO",
-                    "streaming_providers": ["Netflix"],
-                    "ratings": {
-                        "imdb_rating": parsed_multi_ratings.get("imdb") or rating or "8.4",
-                        "tmdb_rating": parsed_multi_ratings.get("tmdb") or "8.1",
-                        "rt_critic_rating": parsed_multi_ratings.get("tomatoes") or parsed_multi_ratings.get("rt") or "92",
-                        "rt_audience_rating": parsed_multi_ratings.get("tomatoesaudience") or parsed_multi_ratings.get("rt_audience") or "88",
-                    },
-                }
-                eb_preview_layers = build_edge_band_layers_for_item(
-                    preview_eb_item,
-                    library_name,
-                    multi_ratings=preview_eb_item["ratings"],
-                    overlays_dir=get_overlays_dir(),
-                    template_type=template_type,
+                from overlay_sync_service import (
+                    build_edge_band_layers_for_item,
+                    _is_edge_band_explicitly_disabled_for_type,
                 )
-                if eb_preview_layers:
-                    layers = eb_preview_layers
+                if _is_edge_band_explicitly_disabled_for_type(library_name, template_type=template_type):
+                    layers = []
+                else:
+                    sample_res_upper = str(resolution or "").upper()
+                    parsed_multi_ratings = {}
+                    if multi_ratings:
+                        try:
+                            parsed_multi_ratings = json.loads(multi_ratings) if isinstance(multi_ratings, str) else multi_ratings
+                        except Exception:
+                            parsed_multi_ratings = {}
+                    preview_eb_item = {
+                        "media_type": "show" if template_type in ("show_poster", "season_poster", "titlecard") else "movie",
+                        "resolution": resolution or "4K",
+                        "has_dolby_vision": "DV" in sample_res_upper,
+                        "has_hdr": "HDR" in sample_res_upper or "DV" in sample_res_upper,
+                        "audio_codec": audio_codec or "truehd_atmos",
+                        "video_format": video_format or "REMUX",
+                        "video_source": video_format or "REMUX",
+                        "edition": "EXTENDED",
+                        "aspect_ratio": "2.39",
+                        "year": "2026",
+                        "audio_languages": [x.strip() for x in str(languages or "de,en").split(",") if x.strip()],
+                        "subtitle_languages": ["de", "en"],
+                        "content_rating": age_rating or "15+",
+                        "runtime_mins": 118,
+                        "status": status_label or "RETURNING",
+                        "studio": "A24",
+                        "network": "HBO",
+                        "streaming_providers": ["Netflix"],
+                        "ratings": {
+                            "imdb_rating": parsed_multi_ratings.get("imdb") or rating or "8.4",
+                            "tmdb_rating": parsed_multi_ratings.get("tmdb") or "8.1",
+                            "rt_critic_rating": parsed_multi_ratings.get("tomatoes") or parsed_multi_ratings.get("rt") or "92",
+                            "rt_audience_rating": parsed_multi_ratings.get("tomatoesaudience") or parsed_multi_ratings.get("rt_audience") or "88",
+                        },
+                    }
+                    eb_preview_layers = build_edge_band_layers_for_item(
+                        preview_eb_item,
+                        library_name,
+                        multi_ratings=preview_eb_item["ratings"],
+                        overlays_dir=get_overlays_dir(),
+                        template_type=template_type,
+                    )
+                    if eb_preview_layers:
+                        layers = eb_preview_layers
             except Exception as eb_preview_err:
                 logger.debug(f"[Preview] Could not evaluate edge_band layers: {eb_preview_err}")
 
@@ -26032,7 +26044,7 @@ async def preview_silo_edge_band_endpoint(request: Request):
         from overlay_sync_service import build_edge_band_layers_for_item
 
         allowed_items = {
-            "resolution", "hdr", "audio_codec", "video_format", "edition", "aspect_ratio",
+            "resolution", "hdr", "resolution_hdr", "resolution_hdr_audio", "audio_codec", "video_format", "edition", "aspect_ratio",
             "audio_languages", "subtitle_languages", "language_count",
             "age_rating", "year", "runtime", "status", "studio", "network", "streaming", "ratings",
         }
@@ -26104,6 +26116,9 @@ async def preview_silo_edge_band_endpoint(request: Request):
             **({"bottom_rows_cfg": opts["bottom_rows_cfg"]} if isinstance(opts.get("bottom_rows_cfg"), list) else {}),
             "rating_sources": rating_sources,
             "separator": separator,
+            "text_color": str(opts.get("text_color") or "").strip(),
+            "top_gradient_opacity": opts.get("top_gradient_opacity", 215),
+            "bottom_gradient_opacity": opts.get("bottom_gradient_opacity", 215),
             "flag_direction": flag_direction,
             "flag_overlap": flag_overlap,
             "use_kometa_icons": bool(opts.get("use_kometa_icons", True)),

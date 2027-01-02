@@ -4600,7 +4600,9 @@
       "studio": "Estúdio (Filmes)",
       "network": "Emissora (Séries)",
       "streaming": "Serviço de streaming",
-      "ratings": "Avaliações"
+      "ratings": "Avaliações",
+      "resolution_hdr": "Resolução + HDR",
+      "resolution_hdr_audio": "Resolução + HDR + Áudio"
     },
     "bottomRows": "Linhas da barra inferior",
     "oneRow": "1 linha",
@@ -4627,6 +4629,23 @@
     "rowSize": "Tamanho",
     "removeRow": "Remover linha",
     "importFromSilo": "Importar do Silo",
-    "importingFromSilo": "Importando..."
+    "importingFromSilo": "Importando...",
+    "gradient": "Gradiente",
+    "gradientTooltip": "Degradê escuro atrás desta faixa (0% = desativado)",
+    "offset": "Deslocamento",
+    "resetOffset": "Redefinir deslocamento",
+    "textColor": "Cor do texto",
+    "textColorDefault": "Auto",
+    "resetTextColor": "Redefinir para cores automáticas",
+    "disableForType": "Desativar para {{type}}",
+    "disableForTypeTooltip": "Remover todos os itens e desativar o overlay Edge Band para este tipo",
+    "disabledForType": "Edge Band desativado para {{type}}.",
+    "enableForType": "Ativar para {{type}}",
+    "enabledForType": "Edge Band ativado para {{type}}.",
+    "disabledBanner": "Edge Band está desativado para {{type}}. Nenhum overlay será renderizado para este tipo.",
+    "switchLibrary": "Trocar biblioteca",
+    "copyFrom": "Copiar de...",
+    "copyFromTooltip": "Copiar layout Edge Band e mapa de ícones de outra biblioteca",
+    "copiedFromLibrary": "Layout copiado de {{source}}. Clique em Salvar para aplicar."
   }
 }

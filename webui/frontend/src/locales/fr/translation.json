@@ -4600,7 +4600,9 @@
       "studio": "Studio (Films)",
       "network": "Chaîne (Séries)",
       "streaming": "Service de streaming",
-      "ratings": "Notes"
+      "ratings": "Notes",
+      "resolution_hdr": "Résolution + HDR",
+      "resolution_hdr_audio": "Résolution + HDR + Audio"
     },
     "bottomRows": "Lignes du bandeau inférieur",
     "oneRow": "1 ligne",
@@ -4627,6 +4629,23 @@
     "rowSize": "Taille",
     "removeRow": "Supprimer la ligne",
     "importFromSilo": "Importer depuis Silo",
-    "importingFromSilo": "Importation..."
+    "importingFromSilo": "Importation...",
+    "gradient": "Dégradé",
+    "gradientTooltip": "Dégradé sombre derrière ce bandeau (0% = désactivé)",
+    "offset": "Décalage",
+    "resetOffset": "Réinitialiser le décalage",
+    "textColor": "Couleur du texte",
+    "textColorDefault": "Auto",
+    "resetTextColor": "Réinitialiser aux couleurs automatiques",
+    "disableForType": "Désactiver pour {{type}}",
+    "disableForTypeTooltip": "Supprimer tous les éléments et désactiver le bandeau pour ce type",
+    "disabledForType": "Edge Band désactivé pour {{type}}.",
+    "enableForType": "Activer pour {{type}}",
+    "enabledForType": "Edge Band activé pour {{type}}.",
+    "disabledBanner": "Edge Band est désactivé pour {{type}}. Aucun overlay ne sera généré pour ce type.",
+    "switchLibrary": "Changer de bibliothèque",
+    "copyFrom": "Copier depuis...",
+    "copyFromTooltip": "Copier la mise en page et le mappage d'icônes d'une autre bibliothèque",
+    "copiedFromLibrary": "Mise en page copiée depuis {{source}}. Cliquez sur Enregistrer pour appliquer."
   }
 }

@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 const BAND_ITEMS = [
   { key: "resolution", labelKey: "siloEdgeBand.items.resolution", fallback: "Resolution" },
   { key: "hdr", labelKey: "siloEdgeBand.items.hdr", fallback: "HDR / DV" },
+  { key: "resolution_hdr", labelKey: "siloEdgeBand.items.resolution_hdr", fallback: "Resolution + HDR" },
+  { key: "resolution_hdr_audio", labelKey: "siloEdgeBand.items.resolution_hdr_audio", fallback: "Resolution + HDR + Audio" },
   { key: "audio_codec", labelKey: "siloEdgeBand.items.audio_codec", fallback: "Audio Codec" },
   { key: "video_format", labelKey: "siloEdgeBand.items.video_format", fallback: "Source / Version" },
   { key: "edition", labelKey: "siloEdgeBand.items.edition", fallback: "Edition" },
@@ -59,17 +61,22 @@ function normalizeRows(rawRows, fallbackItems, fallbackAlign, fallbackScale, def
         items: Array.isArray(r.items) ? [...r.items] : [],
         align: ["left", "center", "right"].includes(r.align) ? r.align : fallbackAlign,
         scale: Math.max(50, Math.min(180, Number(r.scale) || fallbackScale)),
+        offset_x: Math.max(-500, Math.min(500, Math.round(Number(r.offset_x) || 0))),
+        offset_y: Math.max(-500, Math.min(500, Math.round(Number(r.offset_y) || 0))),
       }));
   }
   if (Array.isArray(fallbackItems) && fallbackItems.length > 0) {
-    return [{ items: [...fallbackItems], align: fallbackAlign, scale: fallbackScale }];
+    return [{ items: [...fallbackItems], align: fallbackAlign, scale: fallbackScale, offset_x: 0, offset_y: 0 }];
   }
-  return defaultRows.map((r) => ({ ...r, items: [...r.items] }));
+  return defaultRows.map((r) => ({ ...r, items: [...r.items], offset_x: 0, offset_y: 0 }));
 }
 
 export default function SiloBandEditor({
   libraryName,
   libraryConfig,
+  mediaType,
+  allLibraries = {},
+  onSelectLibrary,
   previewTemplate,
   onChangePreviewTemplate,
   onSaved,
@@ -80,12 +87,27 @@ export default function SiloBandEditor({
   showError,
 }) {
   const { t } = useTranslation();
-  const initialFmt = FORMAT_TABS.some((f) => f.id === previewTemplate) ? previewTemplate : "movie_poster";
+  const effectiveMediaType = (() => {
+    const raw = String(mediaType || libraryConfig?.media_type || "").toLowerCase();
+    if (raw === "show" || raw === "series" || raw === "tv") return "show";
+    if (raw === "movie") return "movie";
+    return /(tv|show|series|serie|season|episode)/i.test(libraryName || "") ? "show" : "movie";
+  })();
+  const visibleFormatTabs =
+    effectiveMediaType === "show"
+      ? FORMAT_TABS.filter((tab) => tab.id !== "movie_poster")
+      : FORMAT_TABS.filter((tab) => tab.id === "movie_poster" || tab.id === "backdrop");
+  const initialFmt = visibleFormatTabs.some((f) => f.id === previewTemplate)
+    ? previewTemplate
+    : visibleFormatTabs[0]?.id || "movie_poster";
   const [activeFmt, setActiveFmt] = useState(initialFmt);
   const [topRows, setTopRows] = useState(DEFAULT_MOVIE_TOP);
   const [bottomRows, setBottomRows] = useState(DEFAULT_MOVIE_BOT);
   const [ratingSources, setRatingSources] = useState(["imdb", "tmdb", "tomatoesaudience"]);
   const [separator, setSeparator] = useState("|");
+  const [textColor, setTextColor] = useState("");
+  const [topGradientOpacity, setTopGradientOpacity] = useState(215);
+  const [bottomGradientOpacity, setBottomGradientOpacity] = useState(215);
   const [flagDirection, setFlagDirection] = useState("horizontal");
   const [flagOverlap, setFlagOverlap] = useState(0.35);
   const [useKometaIcons, setUseKometaIcons] = useState(true);
@@ -94,35 +116,73 @@ export default function SiloBandEditor({
   const [newMapVal, setNewMapVal] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const byTypeMap =
+    libraryConfig?.edge_band_by_type && typeof libraryConfig.edge_band_by_type === "object"
+      ? libraryConfig.edge_band_by_type
+      : {};
+  const isTypeDisabled = (fmtId) =>
+    Object.prototype.hasOwnProperty.call(byTypeMap, fmtId) &&
+    byTypeMap[fmtId] &&
+    typeof byTypeMap[fmtId] === "object" &&
+    byTypeMap[fmtId].enabled === false;
+  const isActiveFmtDisabled = isTypeDisabled(activeFmt);
+
   const labelFor = (key) => {
     const meta = BAND_ITEMS.find((i) => i.key === key);
     return meta ? t(meta.labelKey, meta.fallback) : key;
   };
 
   useEffect(() => {
-    if (FORMAT_TABS.some((f) => f.id === previewTemplate)) {
+    if (visibleFormatTabs.some((f) => f.id === previewTemplate)) {
       setActiveFmt(previewTemplate);
+    } else if (!visibleFormatTabs.some((f) => f.id === activeFmt)) {
+      const fallback = visibleFormatTabs[0]?.id || "movie_poster";
+      setActiveFmt(fallback);
     }
-  }, [previewTemplate]);
+  }, [previewTemplate, effectiveMediaType, libraryName]);
 
   useEffect(() => {
     const byType = libraryConfig?.edge_band_by_type && typeof libraryConfig.edge_band_by_type === "object"
       ? libraryConfig.edge_band_by_type
       : {};
-    const cfg = byType[activeFmt] || libraryConfig?.edge_band || null;
+    const hasTypedCfg = Object.prototype.hasOwnProperty.call(byType, activeFmt) && byType[activeFmt] && typeof byType[activeFmt] === "object";
+    const cfg = hasTypedCfg ? byType[activeFmt] : (libraryConfig?.edge_band || null);
     const isShow = activeFmt === "show_poster" || activeFmt === "season_poster";
-    setTopRows(normalizeRows(cfg?.top_rows, cfg?.top_items, cfg?.top_align || "left", Number(cfg?.top_scale) || 100, DEFAULT_MOVIE_TOP));
-    setBottomRows(
-      normalizeRows(
-        cfg?.bottom_rows_cfg,
-        cfg?.bottom_items,
-        cfg?.bottom_align || "center",
-        Number(cfg?.bottom_scale) || 100,
-        isShow ? DEFAULT_SHOW_BOT : DEFAULT_MOVIE_BOT
-      )
-    );
+    const isExplicitlyDisabled = Boolean(cfg && cfg.enabled === false);
+    if (isExplicitlyDisabled) {
+      setTopRows([{ items: [], align: cfg?.top_align || "left", scale: Number(cfg?.top_scale) || 100, offset_x: 0, offset_y: 0 }]);
+      setBottomRows([{ items: [], align: cfg?.bottom_align || "center", scale: Number(cfg?.bottom_scale) || 100, offset_x: 0, offset_y: 0 }]);
+    } else {
+      setTopRows(
+        Array.isArray(cfg?.top_items) && cfg.top_items.length === 0
+          ? [{ items: [], align: cfg?.top_align || "left", scale: Number(cfg?.top_scale) || 100, offset_x: 0, offset_y: 0 }]
+          : normalizeRows(cfg?.top_rows, cfg?.top_items, cfg?.top_align || "left", Number(cfg?.top_scale) || 100, DEFAULT_MOVIE_TOP)
+      );
+      setBottomRows(
+        Array.isArray(cfg?.bottom_items) && cfg.bottom_items.length === 0
+          ? [{ items: [], align: cfg?.bottom_align || "center", scale: Number(cfg?.bottom_scale) || 100, offset_x: 0, offset_y: 0 }]
+          : normalizeRows(
+              cfg?.bottom_rows_cfg,
+              cfg?.bottom_items,
+              cfg?.bottom_align || "center",
+              Number(cfg?.bottom_scale) || 100,
+              isShow ? DEFAULT_SHOW_BOT : DEFAULT_MOVIE_BOT
+            )
+      );
+    }
     setRatingSources(Array.isArray(cfg?.rating_sources) && cfg.rating_sources.length > 0 ? [...cfg.rating_sources] : ["imdb", "tmdb", "tomatoesaudience"]);
     setSeparator(cfg?.separator || "|");
+    setTextColor(typeof cfg?.text_color === "string" ? cfg.text_color : "");
+    setTopGradientOpacity(
+      cfg?.top_gradient_opacity !== undefined && cfg?.top_gradient_opacity !== null
+        ? Math.max(0, Math.min(255, Math.round(Number(cfg.top_gradient_opacity))))
+        : 215
+    );
+    setBottomGradientOpacity(
+      cfg?.bottom_gradient_opacity !== undefined && cfg?.bottom_gradient_opacity !== null
+        ? Math.max(0, Math.min(255, Math.round(Number(cfg.bottom_gradient_opacity))))
+        : 215
+    );
     setFlagDirection(cfg?.flag_direction === "vertical" ? "vertical" : "horizontal");
     setFlagOverlap(typeof cfg?.flag_overlap === "number" ? cfg.flag_overlap : 0.35);
     setUseKometaIcons(cfg?.use_kometa_icons !== false);
@@ -138,7 +198,80 @@ export default function SiloBandEditor({
     ...topRows.flatMap((r) => r.items || []),
     ...bottomRows.flatMap((r) => r.items || []),
   ]);
-  const unusedItems = BAND_ITEMS.filter((i) => !usedKeys.has(i.key));
+  const unusedItems = BAND_ITEMS.filter((i) => {
+    if (usedKeys.has(i.key)) return false;
+    if (effectiveMediaType === "movie" && (i.key === "status" || i.key === "network")) return false;
+    return true;
+  });
+
+  const copyableLibraries = Object.entries(allLibraries || {})
+    .filter(([name, cfg]) => {
+      if (!name || name === libraryName || !cfg || typeof cfg !== "object") return false;
+      const hasEb = Boolean(cfg.edge_band && typeof cfg.edge_band === "object" && (cfg.edge_band.enabled || (cfg.edge_band.top_items?.length || cfg.edge_band.bottom_items?.length)));
+      const hasByType = Boolean(
+        cfg.edge_band_by_type &&
+        typeof cfg.edge_band_by_type === "object" &&
+        Object.values(cfg.edge_band_by_type).some((v) => v && typeof v === "object" && v.enabled)
+      );
+      return hasEb || hasByType;
+    })
+    .map(([name]) => name);
+
+  const handleCopyFromLibrary = (sourceLibName) => {
+    if (!sourceLibName) return;
+    const srcLib = allLibraries?.[sourceLibName];
+    if (!srcLib || typeof srcLib !== "object") return;
+    const srcByType = srcLib.edge_band_by_type && typeof srcLib.edge_band_by_type === "object" ? srcLib.edge_band_by_type : {};
+    const posterFallbackKey = effectiveMediaType === "show" ? "movie_poster" : "show_poster";
+    const srcCfg =
+      srcByType[activeFmt] ||
+      srcByType[posterFallbackKey] ||
+      srcByType.movie_poster ||
+      srcByType.show_poster ||
+      srcLib.edge_band ||
+      Object.values(srcByType).find((v) => v && typeof v === "object" && v.enabled);
+    if (!srcCfg || typeof srcCfg !== "object") return;
+
+    const isShow = activeFmt === "show_poster" || activeFmt === "season_poster";
+    setTopRows(normalizeRows(srcCfg.top_rows, srcCfg.top_items, srcCfg.top_align || "left", Number(srcCfg.top_scale) || 100, DEFAULT_MOVIE_TOP));
+    setBottomRows(
+      normalizeRows(
+        srcCfg.bottom_rows_cfg,
+        srcCfg.bottom_items,
+        srcCfg.bottom_align || "center",
+        Number(srcCfg.bottom_scale) || 100,
+        isShow ? DEFAULT_SHOW_BOT : DEFAULT_MOVIE_BOT
+      )
+    );
+    if (Array.isArray(srcCfg.rating_sources) && srcCfg.rating_sources.length > 0) {
+      setRatingSources([...srcCfg.rating_sources]);
+    }
+    setSeparator(srcCfg.separator || "|");
+    setTextColor(typeof srcCfg.text_color === "string" ? srcCfg.text_color : "");
+    setTopGradientOpacity(
+      srcCfg.top_gradient_opacity !== undefined && srcCfg.top_gradient_opacity !== null
+        ? Math.max(0, Math.min(255, Math.round(Number(srcCfg.top_gradient_opacity))))
+        : 215
+    );
+    setBottomGradientOpacity(
+      srcCfg.bottom_gradient_opacity !== undefined && srcCfg.bottom_gradient_opacity !== null
+        ? Math.max(0, Math.min(255, Math.round(Number(srcCfg.bottom_gradient_opacity))))
+        : 215
+    );
+    setFlagDirection(srcCfg.flag_direction === "vertical" ? "vertical" : "horizontal");
+    setFlagOverlap(typeof srcCfg.flag_overlap === "number" ? srcCfg.flag_overlap : 0.35);
+    setUseKometaIcons(srcCfg.use_kometa_icons !== false);
+    const mergedMap = {
+      ...(iconMap || {}),
+      ...(srcLib.silo_icon_map || {}),
+      ...(srcLib.edge_band?.icon_map || {}),
+      ...(srcCfg.icon_map || {}),
+    };
+    setIconMap(mergedMap);
+    showSuccess(
+      t("siloEdgeBand.copiedFromLibrary", "Copied layout from {{source}}. Click Save to apply.", { source: sourceLibName })
+    );
+  };
 
   const moveItemInRow = (band, rIdx, idx, dir) => {
     const setter = band === "top" ? setTopRows : setBottomRows;
@@ -169,7 +302,7 @@ export default function SiloBandEditor({
 
   const addRow = (band) => {
     const setter = band === "top" ? setTopRows : setBottomRows;
-    setter((prev) => (prev.length >= 4 ? prev : [...prev, { items: [], align: band === "top" ? "left" : "center", scale: 100 }]));
+    setter((prev) => (prev.length >= 4 ? prev : [...prev, { items: [], align: band === "top" ? "left" : "center", scale: 100, offset_x: 0, offset_y: 0 }]));
   };
 
   const removeRow = (band, rIdx) => {
@@ -180,6 +313,97 @@ export default function SiloBandEditor({
   const updateRowProp = (band, rIdx, field, value) => {
     const setter = band === "top" ? setTopRows : setBottomRows;
     setter((prev) => prev.map((r, i) => (i === rIdx ? { ...r, [field]: value } : r)));
+  };
+
+  const handleDisableForType = async () => {
+    try {
+      setSaving(true);
+      const emptyTop = [{ items: [], align: "left", scale: 100, offset_x: 0, offset_y: 0 }];
+      const emptyBot = [{ items: [], align: "center", scale: 100, offset_x: 0, offset_y: 0 }];
+      setTopRows(emptyTop);
+      setBottomRows(emptyBot);
+      const payload = {
+        mode: "band",
+        libraries: [libraryName],
+        template_type: activeFmt,
+        top_rows: [],
+        bottom_rows_cfg: [],
+        top_items: [],
+        bottom_items: [],
+        rating_sources: ratingSources,
+        separator,
+        text_color: textColor,
+        top_gradient_opacity: 0,
+        bottom_gradient_opacity: 0,
+        flag_direction: flagDirection,
+        flag_overlap: flagOverlap,
+        use_kometa_icons: useKometaIcons,
+        icon_map: iconMap,
+      };
+      const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showSuccess(t("siloEdgeBand.disabledForType", "Disabled Edge Band for {{type}}.", { type: activeFmt }));
+        onSaved?.(data.config, data.scan);
+      } else {
+        showError(data.error || data.detail || "Failed to disable Edge Band for this type.");
+      }
+    } catch (err) {
+      showError("Save failed: " + (err.message || String(err)));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleEnableForType = async () => {
+    try {
+      setSaving(true);
+      const isShow = activeFmt === "show_poster" || activeFmt === "season_poster";
+      const nextTop = DEFAULT_MOVIE_TOP.map((r) => ({ ...r, items: [...r.items], offset_x: 0, offset_y: 0 }));
+      const nextBot = (isShow ? DEFAULT_SHOW_BOT : DEFAULT_MOVIE_BOT).map((r) => ({ ...r, items: [...r.items], offset_x: 0, offset_y: 0 }));
+      setTopRows(nextTop);
+      setBottomRows(nextBot);
+      setTopGradientOpacity(215);
+      setBottomGradientOpacity(215);
+      const payload = {
+        mode: "band",
+        libraries: [libraryName],
+        template_type: activeFmt,
+        top_rows: nextTop,
+        bottom_rows_cfg: nextBot,
+        top_items: nextTop.flatMap((r) => r.items),
+        bottom_items: nextBot.flatMap((r) => r.items),
+        rating_sources: ratingSources,
+        separator,
+        text_color: textColor,
+        top_gradient_opacity: 215,
+        bottom_gradient_opacity: 215,
+        flag_direction: flagDirection,
+        flag_overlap: flagOverlap,
+        use_kometa_icons: useKometaIcons,
+        icon_map: iconMap,
+      };
+      const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showSuccess(t("siloEdgeBand.enabledForType", "Enabled Edge Band for {{type}}.", { type: activeFmt }));
+        onSaved?.(data.config, data.scan);
+      } else {
+        showError(data.error || data.detail || "Failed to enable Edge Band for this type.");
+      }
+    } catch (err) {
+      showError("Save failed: " + (err.message || String(err)));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSave = async (applyAllTypes = false) => {
@@ -195,6 +419,9 @@ export default function SiloBandEditor({
         bottom_items: bottomRows.flatMap((r) => r.items),
         rating_sources: ratingSources,
         separator,
+        text_color: textColor,
+        top_gradient_opacity: topGradientOpacity,
+        bottom_gradient_opacity: bottomGradientOpacity,
         flag_direction: flagDirection,
         flag_overlap: flagOverlap,
         use_kometa_icons: useKometaIcons,
@@ -219,19 +446,48 @@ export default function SiloBandEditor({
     }
   };
 
-  const renderBand = (band, title, rows) => (
+  const renderBand = (band, title, rows) => {
+    const gradVal = band === "top" ? topGradientOpacity : bottomGradientOpacity;
+    const setGradVal = band === "top" ? setTopGradientOpacity : setBottomGradientOpacity;
+    const gradPct = Math.round((gradVal / 255) * 100);
+    return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-theme-muted">{title}</span>
-        {rows.length < 4 && (
-          <button
-            type="button"
-            onClick={() => addRow(band)}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/20"
-          >
-            <Plus className="w-3 h-3" /> {t("siloEdgeBand.addRow", "Row")}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          <label className="inline-flex items-center gap-1 text-[10px] text-theme-muted cursor-pointer" title={t("siloEdgeBand.gradientTooltip", "Dark fade behind this band (0% = off)")}>
+            <input
+              type="checkbox"
+              checked={gradVal > 0}
+              onChange={(e) => setGradVal(e.target.checked ? 215 : 0)}
+              className="rounded border-theme accent-sky-500"
+            />
+            <span>{t("siloEdgeBand.gradient", "Gradient")}</span>
+          </label>
+          {gradVal > 0 && (
+            <>
+              <input
+                type="range"
+                min={0}
+                max={255}
+                step={5}
+                value={gradVal}
+                onChange={(e) => setGradVal(Number(e.target.value))}
+                className="w-16 accent-sky-500"
+              />
+              <span className="font-mono text-[10px] text-theme-muted w-7 text-right">{gradPct}%</span>
+            </>
+          )}
+          {rows.length < 4 && (
+            <button
+              type="button"
+              onClick={() => addRow(band)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/20"
+            >
+              <Plus className="w-3 h-3" /> {t("siloEdgeBand.addRow", "Row")}
+            </button>
+          )}
+        </div>
       </div>
       {rows.map((row, rIdx) => (
         <div key={`${band}-${rIdx}`} className="rounded-xl border border-theme bg-theme-hover/25 p-2.5 space-y-2">
@@ -273,6 +529,49 @@ export default function SiloBandEditor({
                 </button>
               )}
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[10px] text-theme-muted">
+            <span className="font-semibold uppercase">{t("siloEdgeBand.offset", "Offset")}:</span>
+            <label className="inline-flex items-center gap-1">
+              <span>X</span>
+              <input
+                type="number"
+                min={-500}
+                max={500}
+                step={1}
+                value={row.offset_x ?? 0}
+                onChange={(e) => updateRowProp(band, rIdx, "offset_x", Math.max(-500, Math.min(500, Math.round(Number(e.target.value) || 0))))}
+                className="w-14 px-1.5 py-0.5 rounded border border-theme bg-theme-bg text-theme-text font-mono text-right"
+              />
+              <span>px</span>
+            </label>
+            <label className="inline-flex items-center gap-1">
+              <span>Y</span>
+              <input
+                type="number"
+                min={-500}
+                max={500}
+                step={1}
+                value={row.offset_y ?? 0}
+                onChange={(e) => updateRowProp(band, rIdx, "offset_y", Math.max(-500, Math.min(500, Math.round(Number(e.target.value) || 0))))}
+                className="w-14 px-1.5 py-0.5 rounded border border-theme bg-theme-bg text-theme-text font-mono text-right"
+              />
+              <span>px</span>
+            </label>
+            {((row.offset_x ?? 0) !== 0 || (row.offset_y ?? 0) !== 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  updateRowProp(band, rIdx, "offset_x", 0);
+                  updateRowProp(band, rIdx, "offset_y", 0);
+                }}
+                className="px-1.5 py-0.5 rounded border border-theme hover:text-theme-text"
+                title={t("siloEdgeBand.resetOffset", "Reset offset")}
+              >
+                0
+              </button>
+            )}
           </div>
 
           {row.items.length === 0 ? (
@@ -345,6 +644,7 @@ export default function SiloBandEditor({
       ))}
     </div>
   );
+  };
 
   return (
     <div className="bg-theme-card border border-sky-500/30 rounded-2xl p-4 space-y-4 shadow-sm">
@@ -361,6 +661,39 @@ export default function SiloBandEditor({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {Object.keys(allLibraries || {}).length > 1 && onSelectLibrary && (
+            <select
+              value={libraryName}
+              onChange={(e) => onSelectLibrary(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-theme bg-theme-bg text-theme-text text-xs font-semibold"
+              title={t("siloEdgeBand.switchLibrary", "Switch library")}
+            >
+              {Object.keys(allLibraries).map((libKey) => (
+                <option key={libKey} value={libKey}>
+                  {libKey}
+                </option>
+              ))}
+            </select>
+          )}
+          {copyableLibraries.length > 0 && (
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                const val = e.target.value;
+                e.target.value = "";
+                if (val) handleCopyFromLibrary(val);
+              }}
+              className="px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-semibold"
+              title={t("siloEdgeBand.copyFromTooltip", "Copy Edge Band layout and icon map from another library")}
+            >
+              <option value="">{t("siloEdgeBand.copyFrom", "Copy from...")}</option>
+              {copyableLibraries.map((srcName) => (
+                <option key={srcName} value={srcName}>
+                  {srcName}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             onClick={onImportFromSilo}
@@ -381,28 +714,69 @@ export default function SiloBandEditor({
         </div>
       </div>
 
-      {/* Format Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {FORMAT_TABS.map((tab) => (
+      {/* Format Tabs (filtered to media types supported by this library) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {visibleFormatTabs.map((tab) => {
+            const tabOff = isTypeDisabled(tab.id);
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveFmt(tab.id);
+                  onChangePreviewTemplate?.(tab.id);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                  activeFmt === tab.id
+                    ? tabOff
+                      ? "bg-rose-500/15 border-rose-500/50 text-rose-300"
+                      : "bg-sky-500/20 border-sky-500/50 text-sky-300"
+                    : tabOff
+                      ? "bg-theme-hover/20 border-theme/60 text-theme-muted/60 line-through hover:text-theme-muted"
+                      : "bg-theme-hover/40 border-theme text-theme-muted hover:text-theme-text"
+                }`}
+              >
+                {tabOff && <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {isActiveFmtDisabled ? (
           <button
-            key={tab.id}
             type="button"
-            onClick={() => {
-              setActiveFmt(tab.id);
-              onChangePreviewTemplate?.(tab.id);
-            }}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-              activeFmt === tab.id
-                ? "bg-sky-500/20 border-sky-500/50 text-sky-300"
-                : "bg-theme-hover/40 border-theme text-theme-muted hover:text-theme-text"
-            }`}
+            onClick={handleEnableForType}
+            disabled={saving}
+            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
           >
-            {tab.label}
+            {t("siloEdgeBand.enableForType", "Enable for {{type}}", { type: FORMAT_TABS.find((f) => f.id === activeFmt)?.label || activeFmt })}
           </button>
-        ))}
+        ) : (
+          <button
+            type="button"
+            onClick={handleDisableForType}
+            disabled={saving}
+            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+            title={t("siloEdgeBand.disableForTypeTooltip", "Remove all items and disable Edge Band overlay for this media type")}
+          >
+            {t("siloEdgeBand.disableForType", "Disable for {{type}}", { type: FORMAT_TABS.find((f) => f.id === activeFmt)?.label || activeFmt })}
+          </button>
+        )}
       </div>
 
+      {isActiveFmtDisabled && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200 flex items-center justify-between gap-2">
+          <span>
+            {t("siloEdgeBand.disabledBanner", "Edge Band is disabled for {{type}}. No overlays will be rendered for this type.", {
+              type: FORMAT_TABS.find((f) => f.id === activeFmt)?.label || activeFmt,
+            })}
+          </span>
+        </div>
+      )}
+
       {/* Bands */}
+      <div className={`space-y-4 transition-opacity ${isActiveFmtDisabled ? "opacity-40 pointer-events-none select-none" : ""}`}>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
         {renderBand("top", "Top Band", topRows)}
         {renderBand("bottom", "Bottom Band", bottomRows)}
@@ -488,6 +862,32 @@ export default function SiloBandEditor({
           />
           <span>Kometa icons</span>
         </label>
+        <div className="flex items-center gap-1.5">
+          <span className="text-theme-muted font-semibold">{t("siloEdgeBand.textColor", "Text color")}:</span>
+          <input
+            type="color"
+            value={textColor && /^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : "#ffffff"}
+            onChange={(e) => setTextColor(e.target.value)}
+            className="w-6 h-6 rounded border border-theme bg-transparent cursor-pointer p-0"
+          />
+          <input
+            type="text"
+            value={textColor}
+            onChange={(e) => setTextColor(e.target.value)}
+            placeholder={t("siloEdgeBand.textColorDefault", "Auto")}
+            className="w-20 px-1.5 py-0.5 rounded border border-theme bg-theme-bg text-theme-text font-mono text-[11px]"
+          />
+          {textColor && (
+            <button
+              type="button"
+              onClick={() => setTextColor("")}
+              className="px-1.5 py-0.5 rounded border border-theme text-theme-muted hover:text-theme-text"
+              title={t("siloEdgeBand.resetTextColor", "Reset to automatic colors")}
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Custom Icon Map */}
@@ -560,6 +960,7 @@ export default function SiloBandEditor({
       </div>
 
       {/* Save buttons */}
+      </div>
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-theme pt-3">
         <button
           type="button"
