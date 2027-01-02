@@ -933,7 +933,7 @@ export default function SiloBandEditor({
               <div key={mk} className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-theme bg-theme-hover/30 text-[11px]">
                 <div className="flex items-center gap-2 min-w-0">
                   <img
-                    src={`/api/dynamic-overlays/silo-edge-band-icon/${encodeURIComponent(mv)}`}
+                    src={`/api/dynamic-overlays/silo-edge-band-icon/${encodeURIComponent(String(mv || "").replace(/\\/g, "/").split("/").pop())}`}
                     alt={mk}
                     className="h-4 max-w-[48px] object-contain rounded bg-black/50 px-0.5 shrink-0"
                     loading="lazy"

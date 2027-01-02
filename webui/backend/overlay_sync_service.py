@@ -3366,7 +3366,8 @@ def _resolve_edge_band_value_icon(
             if mapped is None:
                 mapped = icon_map_lower.get(lookup_key.lower())
             if mapped and isinstance(mapped, str):
-                mapped_clean = mapped.strip().lstrip("/\\")
+                mapped_raw = mapped.strip()
+                mapped_clean = mapped_raw.replace("\\", "/").split("/")[-1] if mapped_raw.startswith("/") or (len(mapped_raw) > 2 and mapped_raw[1] == ":") else mapped_raw.lstrip("/\\")
                 if not mapped_clean or ".." in mapped_clean:
                     continue
                 for base in (overlays_dir / "assets", overlays_dir / "silo_overlay_images", overlays_dir):

@@ -645,6 +645,8 @@ def prepare_import(payload, overlays_dir, local_libraries, mapping, anime_librar
         relative = bundle_path(value[len("bundle://"):])
         if "<<" not in str(relative) and "files/" + relative.as_posix() not in files:
             raise BundleError("Bundle references a missing asset or YAML file.", "missingAsset")
+        if relative.as_posix().startswith("silo_overlay_images/"):
+            return relative.name
         return (root / relative).as_posix()
 
     def map_libraries(value):
