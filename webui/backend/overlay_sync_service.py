@@ -3624,7 +3624,12 @@ def build_edge_band_layers_for_item(
                         if mapped is None:
                             mapped = icon_map_lower.get(lk.lower())
                         if mapped and isinstance(mapped, str) and overlays_dir and safe_root:
-                            mapped_clean = mapped.strip().lstrip("/\\")
+                            mapped_raw = mapped.strip()
+                            mapped_clean = (
+                                mapped_raw.replace("\\", "/").split("/")[-1]
+                                if mapped_raw.startswith("/") or (len(mapped_raw) > 2 and mapped_raw[1] == ":")
+                                else mapped_raw.lstrip("/\\")
+                            )
                             if not mapped_clean or ".." in mapped_clean:
                                 continue
                             for base_d in (overlays_dir / "assets", overlays_dir / "silo_overlay_images", overlays_dir):
