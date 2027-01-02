@@ -108,9 +108,11 @@ export default function SiloBandEditor({
   const [textColor, setTextColor] = useState("");
   const [topGradientOpacity, setTopGradientOpacity] = useState(215);
   const [bottomGradientOpacity, setBottomGradientOpacity] = useState(215);
+  const [itemScales, setItemScales] = useState({});
   const [flagDirection, setFlagDirection] = useState("horizontal");
   const [flagOverlap, setFlagOverlap] = useState(0.35);
   const [useKometaIcons, setUseKometaIcons] = useState(true);
+  const [fskFallback, setFskFallback] = useState(false);
   const [iconMap, setIconMap] = useState({});
   const [newMapKey, setNewMapKey] = useState("");
   const [newMapVal, setNewMapVal] = useState("");
@@ -183,9 +185,11 @@ export default function SiloBandEditor({
         ? Math.max(0, Math.min(255, Math.round(Number(cfg.bottom_gradient_opacity))))
         : 215
     );
+    setItemScales(cfg?.item_scales && typeof cfg.item_scales === "object" ? { ...cfg.item_scales } : {});
     setFlagDirection(cfg?.flag_direction === "vertical" ? "vertical" : "horizontal");
     setFlagOverlap(typeof cfg?.flag_overlap === "number" ? cfg.flag_overlap : 0.35);
     setUseKometaIcons(cfg?.use_kometa_icons !== false);
+    setFskFallback(Boolean(cfg?.fsk_fallback));
     const mergedMap = {
       ...(libraryConfig?.silo_icon_map || {}),
       ...(libraryConfig?.edge_band?.icon_map || {}),
@@ -258,9 +262,11 @@ export default function SiloBandEditor({
         ? Math.max(0, Math.min(255, Math.round(Number(srcCfg.bottom_gradient_opacity))))
         : 215
     );
+    setItemScales(srcCfg.item_scales && typeof srcCfg.item_scales === "object" ? { ...srcCfg.item_scales } : {});
     setFlagDirection(srcCfg.flag_direction === "vertical" ? "vertical" : "horizontal");
     setFlagOverlap(typeof srcCfg.flag_overlap === "number" ? srcCfg.flag_overlap : 0.35);
     setUseKometaIcons(srcCfg.use_kometa_icons !== false);
+    setFskFallback(Boolean(srcCfg.fsk_fallback));
     const mergedMap = {
       ...(iconMap || {}),
       ...(srcLib.silo_icon_map || {}),
@@ -338,6 +344,7 @@ export default function SiloBandEditor({
         flag_direction: flagDirection,
         flag_overlap: flagOverlap,
         use_kometa_icons: useKometaIcons,
+        fsk_fallback: fskFallback,
         icon_map: iconMap,
       };
       const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
@@ -385,6 +392,7 @@ export default function SiloBandEditor({
         flag_direction: flagDirection,
         flag_overlap: flagOverlap,
         use_kometa_icons: useKometaIcons,
+        fsk_fallback: fskFallback,
         icon_map: iconMap,
       };
       const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
@@ -422,9 +430,11 @@ export default function SiloBandEditor({
         text_color: textColor,
         top_gradient_opacity: topGradientOpacity,
         bottom_gradient_opacity: bottomGradientOpacity,
+        item_scales: itemScales,
         flag_direction: flagDirection,
         flag_overlap: flagOverlap,
         use_kometa_icons: useKometaIcons,
+        fsk_fallback: fskFallback,
         icon_map: iconMap,
       };
       const res = await fetch("/api/dynamic-overlays/silo-edge-band-preset", {
@@ -587,6 +597,26 @@ export default function SiloBandEditor({
                 >
                   <span className="font-semibold text-theme-text truncate">{labelFor(key)}</span>
                   <div className="flex items-center gap-0.5 shrink-0">
+                    <label className="inline-flex items-center gap-0.5 mr-1 text-[10px] text-theme-muted" title="Item scale (%)">
+                      <input
+                        type="number"
+                        min={50}
+                        max={150}
+                        step={5}
+                        value={itemScales[key] ?? 100}
+                        onChange={(e) => {
+                          const val = Math.max(50, Math.min(150, Math.round(Number(e.target.value) || 100)));
+                          setItemScales((prev) => {
+                            const next = { ...prev };
+                            if (val === 100) delete next[key];
+                            else next[key] = val;
+                            return next;
+                          });
+                        }}
+                        className="w-11 px-1 py-0.5 rounded border border-theme bg-theme-bg text-theme-text font-mono text-[10px] text-right"
+                      />
+                      <span>%</span>
+                    </label>
                     <button
                       type="button"
                       onClick={() => moveItemInRow(band, rIdx, idx, -1)}
@@ -861,6 +891,18 @@ export default function SiloBandEditor({
             className="rounded border-theme accent-sky-500"
           />
           <span>Kometa icons</span>
+        </label>
+        <label
+          className="flex items-center gap-1.5 cursor-pointer text-theme-text font-semibold"
+          title={t("siloEdgeBand.fskFallbackTooltip", "Map numeric age ratings without an exact match (e.g. 8, 10) to the next German FSK tier (0, 6, 12, 16, 18)")}
+        >
+          <input
+            type="checkbox"
+            checked={fskFallback}
+            onChange={(e) => setFskFallback(e.target.checked)}
+            className="rounded border-theme accent-sky-500"
+          />
+          <span>{t("siloEdgeBand.fskFallback", "FSK fallback")}</span>
         </label>
         <div className="flex items-center gap-1.5">
           <span className="text-theme-muted font-semibold">{t("siloEdgeBand.textColor", "Text color")}:</span>

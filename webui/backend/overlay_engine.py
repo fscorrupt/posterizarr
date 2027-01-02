@@ -905,6 +905,10 @@ class DynamicOverlayCompositor:
                 if not isinstance(item, dict):
                     continue
                 kind = str(item.get("kind") or "text").strip().lower()
+                try:
+                    item_scale = max(0.4, min(float(item.get("scale") or 1.0), 2.0))
+                except (TypeError, ValueError):
+                    item_scale = 1.0
                 rendered_item: Optional[Image.Image] = None
 
                 if kind == "text":
@@ -997,6 +1001,10 @@ class DynamicOverlayCompositor:
                                     fx += step_fn(f)
 
                 if rendered_item is not None:
+                    if abs(item_scale - 1.0) > 0.01:
+                        nw = max(1, int(round(rendered_item.width * item_scale)))
+                        nh = max(1, int(round(rendered_item.height * item_scale)))
+                        rendered_item = rendered_item.resize((nw, nh), Image.Resampling.LANCZOS)
                     sub_imgs.append(rendered_item)
 
             if not sub_imgs:

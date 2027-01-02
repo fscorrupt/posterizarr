@@ -3295,6 +3295,7 @@ def _resolve_edge_band_value_icon(
     category: str,
     value: str,
     icon_map: Optional[Dict[str, str]] = None,
+    fsk_fallback: bool = False,
 ) -> Optional[str]:
     """Resolve an icon for an Edge Band item: custom value->icon map first, then existing Kometa assets."""
     if not overlays_dir:
@@ -3328,6 +3329,12 @@ def _resolve_edge_band_value_icon(
                 alias_vals.append(compact)
             if "/" in val_l:
                 alias_vals.append(val_l.split("/")[-1].strip())
+            if fsk_fallback and m_fsk:
+                age_num = int(m_fsk.group(1))
+                fsk_tier = 0 if age_num == 0 else (6 if age_num <= 6 else (12 if age_num <= 12 else (16 if age_num <= 16 else 18)))
+                for fa in (f"de/{fsk_tier}", f"FSK {fsk_tier}", f"FSK-{fsk_tier}", f"FSK{fsk_tier}"):
+                    if fa not in alias_vals:
+                        alias_vals.append(fa)
         elif cat_l == "audio_codec":
             if "atmos" in val_l:
                 alias_vals.extend(["Atmos", "atmos", "truehd_atmos", "dolby_atmos", "eac3_atmos"])
@@ -3482,6 +3489,15 @@ def build_edge_band_layers_for_item(
 
     top_gradient_opacity = _grad_alpha("top_gradient_opacity")
     bottom_gradient_opacity = _grad_alpha("bottom_gradient_opacity")
+    raw_item_scales = eb.get("item_scales") if isinstance(eb.get("item_scales"), dict) else {}
+    item_scales: Dict[str, float] = {}
+    for sk, sv in raw_item_scales.items():
+        try:
+            pct = max(50, min(int(round(float(sv))), 150))
+            if pct != 100:
+                item_scales[str(sk).strip().lower()] = pct / 100.0
+        except (TypeError, ValueError):
+            continue
 
     flag_direction = str(eb.get("flag_direction") or "horizontal").strip().lower()
     if flag_direction not in ("horizontal", "vertical"):
@@ -3491,6 +3507,7 @@ def build_edge_band_layers_for_item(
     except (TypeError, ValueError):
         flag_overlap = 0.0
     use_kometa_icons = bool(eb.get("use_kometa_icons", True))
+    fsk_fallback = bool(eb.get("fsk_fallback", False))
     icon_map = eb.get("icon_map") if isinstance(eb.get("icon_map"), dict) else {}
 
     def _maybe_icon(cat: str, val: str, fallback_text: str, color: str = "#FFFFFF") -> List[Dict[str, Any]]:
@@ -3500,11 +3517,7 @@ def build_edge_band_layers_for_item(
                 cat,
                 val,
                 icon_map=icon_map,
-            ) if use_kometa_icons else _resolve_edge_band_value_icon(
-                overlays_dir,
-                cat,
-                val,
-                icon_map=icon_map,
+                fsk_fallback=fsk_fallback,
             )
             if ic_path and (use_kometa_icons or any(k in icon_map for k in (f"{cat}:{val}", f"{cat}:{val.lower()}", val, val.lower()))):
                 return [{"kind": "image", "path": ic_path}]
@@ -3845,7 +3858,11 @@ def build_edge_band_layers_for_item(
         for spec in row_specs:
             resolved_items: List[Dict[str, Any]] = []
             for key in spec["items"]:
-                resolved_items.extend(_resolve_key(key))
+                k_items = _resolve_key(key)
+                k_scale = item_scales.get(str(key).strip().lower(), 1.0)
+                if abs(k_scale - 1.0) > 0.01:
+                    k_items = [{**it, "scale": round(k_scale, 3)} for it in k_items]
+                resolved_items.extend(k_items)
             if resolved_items:
                 sf = spec["scale"] / 100.0
                 est_item_h = max(20, int(round(42 * sf)))

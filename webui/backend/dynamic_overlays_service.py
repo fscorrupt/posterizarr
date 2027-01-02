@@ -1018,6 +1018,18 @@ def generate_silo_edge_band_visual_config(
     text_color = raw_text_color if (raw_text_color.startswith("#") and len(raw_text_color) in (4, 7)) else ""
     top_gradient_opacity = _clean_grad_opacity(opts.get("top_gradient_opacity"), 215)
     bottom_gradient_opacity = _clean_grad_opacity(opts.get("bottom_gradient_opacity"), 215)
+    raw_item_scales = opts.get("item_scales")
+    item_scales: Dict[str, int] = {}
+    if isinstance(raw_item_scales, dict):
+        for sk, sv in raw_item_scales.items():
+            k_str = str(sk or "").strip().lower()
+            if k_str in allowed_band_items:
+                try:
+                    pct = max(50, min(int(round(float(sv))), 150))
+                    if pct != 100:
+                        item_scales[k_str] = pct
+                except (TypeError, ValueError):
+                    continue
 
     top_rows_cfg = _clean_rows(opts.get("top_rows"), top_align, top_scale)
     bottom_rows_cfg = _clean_rows(opts.get("bottom_rows_cfg"), bottom_align, bottom_scale)
@@ -1037,9 +1049,11 @@ def generate_silo_edge_band_visual_config(
         "text_color": text_color,
         "top_gradient_opacity": top_gradient_opacity,
         "bottom_gradient_opacity": bottom_gradient_opacity,
+        **({"item_scales": item_scales} if item_scales else {}),
         "flag_direction": flag_direction,
         "flag_overlap": flag_overlap,
         "use_kometa_icons": use_kometa_icons,
+        "fsk_fallback": bool(opts.get("fsk_fallback", False)),
         "icon_map": icon_map,
         "bottom_rows": bottom_rows,
         "top_align": top_align,

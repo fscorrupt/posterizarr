@@ -4646,6 +4646,8 @@
     "switchLibrary": "Changer de bibliothèque",
     "copyFrom": "Copier depuis...",
     "copyFromTooltip": "Copier la mise en page et le mappage d'icônes d'une autre bibliothèque",
-    "copiedFromLibrary": "Mise en page copiée depuis {{source}}. Cliquez sur Enregistrer pour appliquer."
+    "copiedFromLibrary": "Mise en page copiée depuis {{source}}. Cliquez sur Enregistrer pour appliquer.",
+    "fskFallback": "Repli FSK",
+    "fskFallbackTooltip": "Associer les âges numériques sans correspondance exacte (ex. 8, 10) au palier FSK allemand supérieur (0, 6, 12, 16, 18)"
   }
 }

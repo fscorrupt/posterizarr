@@ -4686,6 +4686,8 @@
     "switchLibrary": "Bibliothek wechseln",
     "copyFrom": "Kopieren von...",
     "copyFromTooltip": "Edge-Band-Layout und Icon-Mapping von einer anderen Bibliothek kopieren",
-    "copiedFromLibrary": "Layout von {{source}} kopiert. Zum Übernehmen auf Speichern klicken."
+    "copiedFromLibrary": "Layout von {{source}} kopiert. Zum Übernehmen auf Speichern klicken.",
+    "fskFallback": "FSK-Fallback",
+    "fskFallbackTooltip": "Reine Alterszahlen ohne exakten Treffer (z. B. 8, 10) auf die nächste deutsche FSK-Stufe (0, 6, 12, 16, 18) aufrunden"
   }
 }
